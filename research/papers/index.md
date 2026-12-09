@@ -12,7 +12,7 @@
 |---|---|---|---|---|
 | 2014 | Anton & Polk — Connected Stocks | การถือร่วมของกองทุนรวมเชิงรุกทำให้หุ้นเคลื่อนไหวร่วมเกินพื้นฐาน แล้วกลับตัว เทรดแบบ cross-stock reversal | เต็ม | [การ์ด](cards/2014-anton-connected-stocks.md) |
 | 2026 | Robot Wealth (Longmore) — Statistical Arbitrage for Independent Traders (6 ตอน) | ต้นทางจริงของท่อโหวต triangulated: เลือกคู่ แปลง spread เป็นโหวตรายหุ้น ถ่วงด้วยคุณภาพ (บทความสายปฏิบัติ) | เต็ม | [การ์ด](cards/2026-robotwealth-triangulated-series.md) |
-| 2026 | Donets — Institutional Co-Holdings Geometries | PCA บนเมทริกซ์การถือร่วมจาก 13F รายไตรมาส จัดแนวข้ามเวลาด้วย Procrustes (วิทยานิพนธ์) | บทคัดย่อ | [การ์ด](cards/2026-donets-coholdings-geometries.md) |
+| 2026 | Donets — Institutional Co-Holdings Geometries | PCA บน active weight (w − m) ถ่วง AUM จาก 13F รายไตรมาส จัดแนวข้ามเวลาด้วย Generalized Procrustes (วิทยานิพนธ์ปริญญาตรี) | เต็ม | [การ์ด](cards/2026-donets-coholdings-geometries.md) |
 | 2025 | Gabaix, Koijen, Richmond, Yogo — Asset Embeddings | เรียนรู้เวกเตอร์ของหุ้นจากการถือครองของนักลงทุน ด้วย PCA, Word2Vec และ BERT | เต็ม | [การ์ด](cards/2025-gabaix-asset-embeddings.md) |
 | 2026 | Huang & Fan — Cross-Stock Predictability via LLM-Augmented Semantic Networks | ให้ LLM จัดประเภทเส้นในเครือข่าย 10-K แล้วตัดคู่แข่งออก ทำให้สัญญาณ spread ดีขึ้น | เต็ม | [การ์ด](cards/2026-huang-llm-semantic-networks.md) |
 | 2026 | Yılkı — Supply Chain Propagation of Textual Signals | ส่ง embedding ของ MD&A ไปตามกราฟซัพพลายเชน แล้วทำนายผลตอบแทนรายเดือน | เต็ม | [การ์ด](cards/2026-yilki-supply-chain-text-embeddings.md) |
@@ -52,7 +52,7 @@
 | ปี | งาน | ทำอะไร (หนึ่งบรรทัด) | สถานะ | การ์ด |
 |---|---|---|---|---|
 | 2026 | Gao, Jiang, Yan — Detecting Lookahead Bias in LLM Forecasts | วิธีทดสอบว่า LLM รู้อนาคตจากข้อมูลฝึกหรือไม่ ใช้ตรวจงานสาย 10-K + LLM | เต็ม | [การ์ด](cards/2026-gao-llm-lookahead-bias.md) |
-| 2026 | Donets — Institutional Co-Holdings Geometries | (ดู Q1) | บทคัดย่อ | [การ์ด](cards/2026-donets-coholdings-geometries.md) |
+| 2026 | Donets — Institutional Co-Holdings Geometries | (ดู Q1) | เต็ม | [การ์ด](cards/2026-donets-coholdings-geometries.md) |
 | 2025 | Gabaix, Koijen, Richmond, Yogo — Asset Embeddings | เรียนรู้เวกเตอร์ของหุ้นจากการถือครองของนักลงทุน ด้วย PCA, Word2Vec และ BERT | เต็ม | [การ์ด](cards/2025-gabaix-asset-embeddings.md) |
 | 2023 | Vamvourellis et al. — Company Similarity using LLMs | embedding ของ 10-K Item 1 หาคู่ที่ผลตอบแทนเคลื่อนไหวร่วมกันได้ดีกว่า GICS | เต็ม | [การ์ด](cards/2023-vamvourellis-company-similarity-llm.md) |
 | 2024 | Molinari et al. — Interpretable Company Similarity with SAEs | แยก feature ภายใน LLM จาก 10-K ด้วย sparse autoencoder จัดกลุ่มได้ดีกว่า SIC และอธิบายได้ว่าทำไม | เต็ม | [การ์ด](cards/2024-molinari-sae-company-similarity.md) |
