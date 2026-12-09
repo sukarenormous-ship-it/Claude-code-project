@@ -42,6 +42,12 @@
 - ยืมแนวคิดจาก **ทฤษฎีเครือข่าย** (degree centrality, eigenvector centrality, diffusion centrality) และใช้ความเชื่อมโยงทางอ้อมระดับสอง (A–B–C) เป็นตัวทำนาย (Section 3.6)
 - ผู้เขียนชี้ข้อได้เปรียบด้านเวลา: *"compared to linkages such as customer-supplier links that are identified from annual financial statements, analyst links can be identified in a more timely fashion"* (เชิงอรรถ 2)
 
+## ไอเดียต่อยอด
+
+ไอเดียที่งานนี้จุดประกาย เขียนแบบเปิดรับและยังไม่ได้ทดสอบ แบบฟอร์มเต็ม (กลไก สิ่งที่ต้องเห็นถ้าจริง การทดสอบเล็กสุด) อยู่ใน[สมุดไอเดีย](../../ideas.md)
+
+- [I-003](../../ideas.md#i-003) ให้ประเภทของเส้นเชื่อมกำหนดทิศการเทรดรายคู่ · รวมสองงาน, ข้อมูลเดิม กลไกใหม่ · สถานะ: เปิด
+
 ## ผลและข้อจำกัด
 ตัวเลขหลัก (ผู้เขียนรายงานเอง จากฉบับ working paper มีนาคม 2019):
 - **พอร์ต long–short 5 กลุ่ม:** แบบถ่วงตามมูลค่าตลาด ผลตอบแทนส่วนเกิน 0.86% (t = 2.98), alpha 4 ปัจจัย 0.89% (t = 2.99), alpha 5 ปัจจัย 1.19% (t = 6.71) แบบถ่วงเท่ากัน 1.76% (t = 6.23), 1.81% (t = 6.15) และ 2.10% (t = 11.88) ตามลำดับ (Table 3) alpha 5 ปัจจัยสูงกว่าเพราะพอร์ตมี loading ติดลบกับ short-term reversal (−1.45 และ −1.41) ผู้เขียนอธิบายว่า *"past month's CS return is highly correlated with stock's own return"* (Section 3.2)
