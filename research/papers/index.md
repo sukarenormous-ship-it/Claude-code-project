@@ -4,22 +4,53 @@
 
 สถานะการตรวจ: **เต็ม** = อ่านฉบับเต็มแล้ว · **บทคัดย่อ** = อ่านบทคัดย่อ · **ทุติยภูมิ** = รู้จากแหล่งอื่นที่เล่าถึงงานนั้น
 
+งานหนึ่งชิ้นอาจอยู่หลายคำถาม งานที่ยังไม่มีการ์ดแต่จดไว้แล้วอยู่ในหัวข้อ "งานที่รอทำการ์ด" ของ [updates/2026-12-09-q1-backfill.md](updates/2026-12-09-q1-backfill.md)
+
 ## Q1 — ความสัมพันธ์ระหว่างหุ้นที่ไม่ได้มาจากราคา
 
 | ปี | งาน | ทำอะไร (หนึ่งบรรทัด) | สถานะ | การ์ด |
 |---|---|---|---|---|
 | 2025 | Gabaix, Koijen, Richmond, Yogo — Asset Embeddings | เรียนรู้เวกเตอร์ของหุ้นจากการถือครองของนักลงทุน ด้วย PCA, Word2Vec และ BERT | เต็ม | [การ์ด](cards/2025-gabaix-asset-embeddings.md) |
+| 2026 | Huang & Fan — Cross-Stock Predictability via LLM-Augmented Semantic Networks | ให้ LLM จัดประเภทเส้นในเครือข่าย 10-K แล้วตัดคู่แข่งออก ทำให้สัญญาณ spread ดีขึ้น | เต็ม | [การ์ด](cards/2026-huang-llm-semantic-networks.md) |
+| 2026 | Yılkı — Supply Chain Propagation of Textual Signals | ส่ง embedding ของ MD&A ไปตามกราฟซัพพลายเชน แล้วทำนายผลตอบแทนรายเดือน | เต็ม | [การ์ด](cards/2026-yilki-supply-chain-text-embeddings.md) |
+| 2024 | Molinari et al. — Interpretable Company Similarity with SAEs | แยก feature ภายใน LLM จาก 10-K ด้วย sparse autoencoder จัดกลุ่มได้ดีกว่า SIC และอธิบายได้ว่าทำไม | เต็ม | [การ์ด](cards/2024-molinari-sae-company-similarity.md) |
+| 2023 | Vamvourellis et al. — Company Similarity using LLMs | embedding ของ 10-K Item 1 หาคู่ที่ผลตอบแทนเคลื่อนไหวร่วมกันได้ดีกว่า GICS | เต็ม | [การ์ด](cards/2023-vamvourellis-company-similarity-llm.md) |
+| 2026 | Hoberg et al. — Website Text Competitor Networks | Doc2Vec บนข้อความเว็บไซต์บริษัท สร้างเครือข่ายคู่แข่งที่รวมบริษัทนอกตลาด | เต็ม | [การ์ด](cards/2026-hoberg-website-competitor-networks.md) |
+| 2008 | Cohen & Frazzini — Economic Links and Predictable Returns | ผลตอบแทนของลูกค้ารายใหญ่ (จากการเปิดเผยตาม SFAS 131) ทำนายผลตอบแทนเดือนถัดไปของซัพพลายเออร์ | เต็ม | [การ์ด](cards/2008-cohen-economic-links.md) |
+| 2020 | Ali & Hirshleifer — Shared Analyst Coverage | หุ้นที่มีนักวิเคราะห์ร่วมกันทำนายกันเอง และอธิบาย spillover แบบอื่นเกือบหมด (ฉบับ working paper 2019) | เต็ม | [การ์ด](cards/2020-ali-shared-analyst-coverage.md) |
+| 2023 | Pinchuk — Customer Momentum | ทดสอบซ้ำถึงปี 2018: ผลอ่อนลงหลังปี 2004 และส่วนหนึ่งมาจาก lead-lag จากหุ้นใหญ่ไปหุ้นเล็ก | เต็ม | [การ์ด](cards/2023-pinchuk-customer-momentum.md) |
+| 2026 | Robot Wealth (Longmore) — The Wisdom of Very Small Crowds | ท่อโหวตแบบ triangulated: ความสม่ำเสมอมีความหมายเมื่อมีความลึกพอ (บทความสายปฏิบัติ) | เต็ม | [การ์ด](cards/2026-robotwealth-small-crowds.md) |
+| 2022 | Dolphin, Smyth, Dong — Stock Embeddings | Word2Vec บนหุ้นที่ผลตอบแทนใกล้กัน (ยังมาจากราคา) แต่โครงยกไปใช้กับข้อมูลนอกราคาได้ | เต็ม | [การ์ด](cards/2022-dolphin-stock-embeddings.md) |
 
 ## Q2 — การเบี่ยงของราคามาจาก flow หรือจากพื้นฐาน
 
-ยังไม่มีการ์ด
+| ปี | งาน | ทำอะไร (หนึ่งบรรทัด) | สถานะ | การ์ด |
+|---|---|---|---|---|
+| 2017 | Da & Shive — ETFs and Asset Return Correlations | turnover ของ ETF ทำให้หุ้นในตะกร้าเคลื่อนไหวร่วมเกินพื้นฐาน และกลับตัวใน 1–2 วัน | เต็ม | [การ์ด](cards/2017-da-etf-comovement.md) |
+| 2026 | Robot Wealth (Longmore) — The Wisdom of Very Small Crowds | ท่อโหวตแบบ triangulated: ความสม่ำเสมอมีความหมายเมื่อมีความลึกพอ (บทความสายปฏิบัติ) | เต็ม | [การ์ด](cards/2026-robotwealth-small-crowds.md) |
 
 ## Q3 — spread ที่ชนะค่าธรรมเนียมของรายย่อย
 
-ยังไม่มีการ์ด
+| ปี | งาน | ทำอะไร (หนึ่งบรรทัด) | สถานะ | การ์ด |
+|---|---|---|---|---|
+| 2008 | Cohen & Frazzini — Economic Links and Predictable Returns | ผลตอบแทนของลูกค้ารายใหญ่ (จากการเปิดเผยตาม SFAS 131) ทำนายผลตอบแทนเดือนถัดไปของซัพพลายเออร์ | เต็ม | [การ์ด](cards/2008-cohen-economic-links.md) |
+| 2020 | Ali & Hirshleifer — Shared Analyst Coverage | หุ้นที่มีนักวิเคราะห์ร่วมกันทำนายกันเอง และอธิบาย spillover แบบอื่นเกือบหมด (ฉบับ working paper 2019) | เต็ม | [การ์ด](cards/2020-ali-shared-analyst-coverage.md) |
+| 2023 | Pinchuk — Customer Momentum | ทดสอบซ้ำถึงปี 2018: ผลอ่อนลงหลังปี 2004 และส่วนหนึ่งมาจาก lead-lag จากหุ้นใหญ่ไปหุ้นเล็ก | เต็ม | [การ์ด](cards/2023-pinchuk-customer-momentum.md) |
+| 2026 | Robot Wealth (Longmore) — The Wisdom of Very Small Crowds | ท่อโหวตแบบ triangulated: ความสม่ำเสมอมีความหมายเมื่อมีความลึกพอ (บทความสายปฏิบัติ) | เต็ม | [การ์ด](cards/2026-robotwealth-small-crowds.md) |
+| 2026 | Huang & Fan — Cross-Stock Predictability via LLM-Augmented Semantic Networks | ให้ LLM จัดประเภทเส้นในเครือข่าย 10-K แล้วตัดคู่แข่งออก ทำให้สัญญาณ spread ดีขึ้น | เต็ม | [การ์ด](cards/2026-huang-llm-semantic-networks.md) |
+| 2026 | Yılkı — Supply Chain Propagation of Textual Signals | ส่ง embedding ของ MD&A ไปตามกราฟซัพพลายเชน แล้วทำนายผลตอบแทนรายเดือน | เต็ม | [การ์ด](cards/2026-yilki-supply-chain-text-embeddings.md) |
+| 2026 | Zhu, Zhu, Martin, Cucuringu — Graph-Informed Deep Factor Model | ใช้กราฟจาก residual correlation กำหนด loading ของ deep factor model สำหรับ stat arb รายวัน | เต็ม | [การ์ด](cards/2026-zhu-graph-informed-deep-factor.md) |
+| 2024 | Molinari et al. — Interpretable Company Similarity with SAEs | แยก feature ภายใน LLM จาก 10-K ด้วย sparse autoencoder จัดกลุ่มได้ดีกว่า SIC และอธิบายได้ว่าทำไม | เต็ม | [การ์ด](cards/2024-molinari-sae-company-similarity.md) |
 
 ## Q4 — ML ที่อ่านข้อมูลที่ไม่ใช่ราคา
 
 | ปี | งาน | ทำอะไร (หนึ่งบรรทัด) | สถานะ | การ์ด |
 |---|---|---|---|---|
-| 2025 | Gabaix, Koijen, Richmond, Yogo — Asset Embeddings | (ดู Q1) | เต็ม | [การ์ด](cards/2025-gabaix-asset-embeddings.md) |
+| 2025 | Gabaix, Koijen, Richmond, Yogo — Asset Embeddings | เรียนรู้เวกเตอร์ของหุ้นจากการถือครองของนักลงทุน ด้วย PCA, Word2Vec และ BERT | เต็ม | [การ์ด](cards/2025-gabaix-asset-embeddings.md) |
+| 2023 | Vamvourellis et al. — Company Similarity using LLMs | embedding ของ 10-K Item 1 หาคู่ที่ผลตอบแทนเคลื่อนไหวร่วมกันได้ดีกว่า GICS | เต็ม | [การ์ด](cards/2023-vamvourellis-company-similarity-llm.md) |
+| 2024 | Molinari et al. — Interpretable Company Similarity with SAEs | แยก feature ภายใน LLM จาก 10-K ด้วย sparse autoencoder จัดกลุ่มได้ดีกว่า SIC และอธิบายได้ว่าทำไม | เต็ม | [การ์ด](cards/2024-molinari-sae-company-similarity.md) |
+| 2026 | Huang & Fan — Cross-Stock Predictability via LLM-Augmented Semantic Networks | ให้ LLM จัดประเภทเส้นในเครือข่าย 10-K แล้วตัดคู่แข่งออก ทำให้สัญญาณ spread ดีขึ้น | เต็ม | [การ์ด](cards/2026-huang-llm-semantic-networks.md) |
+| 2026 | Yılkı — Supply Chain Propagation of Textual Signals | ส่ง embedding ของ MD&A ไปตามกราฟซัพพลายเชน แล้วทำนายผลตอบแทนรายเดือน | เต็ม | [การ์ด](cards/2026-yilki-supply-chain-text-embeddings.md) |
+| 2026 | Hoberg et al. — Website Text Competitor Networks | Doc2Vec บนข้อความเว็บไซต์บริษัท สร้างเครือข่ายคู่แข่งที่รวมบริษัทนอกตลาด | เต็ม | [การ์ด](cards/2026-hoberg-website-competitor-networks.md) |
+| 2022 | Dolphin, Smyth, Dong — Stock Embeddings | Word2Vec บนหุ้นที่ผลตอบแทนใกล้กัน (ยังมาจากราคา) แต่โครงยกไปใช้กับข้อมูลนอกราคาได้ | เต็ม | [การ์ด](cards/2022-dolphin-stock-embeddings.md) |
+| 2026 | Zhu, Zhu, Martin, Cucuringu — Graph-Informed Deep Factor Model | ใช้กราฟจาก residual correlation กำหนด loading ของ deep factor model สำหรับ stat arb รายวัน | เต็ม | [การ์ด](cards/2026-zhu-graph-informed-deep-factor.md) |
