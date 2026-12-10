@@ -16,6 +16,9 @@ p{margin-bottom:.8em}ul,ol{margin-bottom:1em;padding-left:1.8em}li{margin-bottom
 table{width:100%;border-collapse:collapse;margin:16px 0;font-size:.92em}th{background:var(--blue);color:#fff;padding:8px 12px;text-align:left}td{padding:8px 12px;border-bottom:1px solid var(--g2)}tr:nth-child(even){background:var(--g0)}
 svg.d{display:block;margin:20px auto;max-width:520px;width:100%}
 @media print{body{padding:15px;font-size:14px}h2{page-break-before:always}.cover{page-break-after:always}.bx,table{page-break-inside:avoid}}
+
+/* Thai line-break (house standard) */
+body{word-break:normal;word-break:auto-phrase;overflow-wrap:break-word;line-break:loose;text-wrap:pretty}
 </style>
 </head>
 <body>
@@ -122,7 +125,7 @@ Box Price = 12 + 6.50 = <strong>฿18.50</strong> ← ถูกกว่า fair
 (รับ ฿20 ที่ expiry ทั้งที่เงิน ฿18.50 ฝากที่ r ได้แค่ ≈ ฿18.73 → ส่วนเกิน ≈ ฿1.27 ณ expiry)</div>
 
 <h3>12.3 Synthetic Forward vs Actual Forward</h3>
-<p>Synthetic Forward = Long Call(K) + Short Put(K) → ราคาต้อง = Forward Price</p>
+<p>Synthetic Forward = Long Call(K) + Short Put(K) → มูลค่า = S - PV(K) = PV(F - K) ซึ่งเป็นศูนย์เมื่อ K เท่ากับ Forward Price (F)</p>
 <p>ถ้าไม่เท่า → Arb เหมือน PCP</p>
 
 <h3>12.4 Dividend Arbitrage</h3>
@@ -279,5 +282,13 @@ Index Vol ≤ weighted average of Component Vols (เพราะ correlation < 
 <p style="font-size:1.2em;font-weight:700;color:var(--blue)">จบ Part III</p>
 <p>Part IV: Cross-Market Arbitrage → Futures Basis, Forex, ETF, Platform</p>
 </div>
+<!-- ═══════════════ Thai line-break script — ต้องอยู่ก่อน </body> ทุกไฟล์ (ห้ามแก้) ═══════════════ -->
+<script>
+(function(){if(typeof Intl=='undefined'||typeof Intl.Segmenter!='function')return;if(document.body.getAttribute('data-thwbr')=='1')return;var T=/[฀-๿]/,E=/[฀-๿]$/,S=/^[฀-๿]/,SK={SCRIPT:1,STYLE:1,CODE:1,PRE:1,TEXTAREA:1,NOSCRIPT:1},seg;try{seg=new Intl.Segmenter('th',{granularity:'word'})}catch(e){return}
+function skip(n){for(var el=n.parentNode;el&&el.nodeType==1;el=el.parentNode){if(SK[el.tagName])return 1;if(el.classList&&el.classList.contains('fm'))return 1}return 0}
+function proc(tn){var s=tn.nodeValue;if(!s||s.length<2||!T.test(s))return;var parts=[],prev=null,buf='';for(var it of seg.segment(s)){var w=it.segment;if(prev!==null&&E.test(prev)&&S.test(w)){parts.push(buf);buf=''}buf+=w;prev=w}parts.push(buf);if(parts.length<2)return;var f=document.createDocumentFragment();for(var i=0;i<parts.length;i++){if(i>0)f.appendChild(document.createElement('wbr'));f.appendChild(document.createTextNode(parts[i]))}tn.parentNode.replaceChild(f,tn)}
+function run(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:function(n){return !T.test(n.nodeValue)||skip(n)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}}),t=[],n;while(n=w.nextNode())t.push(n);for(var i=0;i<t.length;i++)proc(t[i]);document.body.setAttribute('data-thwbr','1')}
+if(document.readyState=='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run()})();
+</script>
 </body>
 </html>

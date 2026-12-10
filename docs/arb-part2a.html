@@ -16,6 +16,9 @@ p{margin-bottom:.8em}ul,ol{margin-bottom:1em;padding-left:1.8em}li{margin-bottom
 table{width:100%;border-collapse:collapse;margin:16px 0;font-size:.92em}th{background:var(--blue);color:#fff;padding:8px 12px;text-align:left}td{padding:8px 12px;border-bottom:1px solid var(--g2)}tr:nth-child(even){background:var(--g0)}
 svg.d{display:block;margin:20px auto;max-width:520px;width:100%}
 @media print{body{padding:15px;font-size:14px}h2{page-break-before:always}.cover{page-break-after:always}.bx,table{page-break-inside:avoid}}
+
+/* Thai line-break (house standard) */
+body{word-break:normal;word-break:auto-phrase;overflow-wrap:break-word;line-break:loose;text-wrap:pretty}
 </style>
 </head>
 <body>
@@ -265,7 +268,7 @@ Decompose: Stock position (slope +1 from 2000)<br>
 <!-- Level 1: Exact (bottom, widest, most certain) -->
 <rect x="100" y="200" width="320" height="55" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
 <text x="260" y="222" text-anchor="middle" font-family="Sarabun" font-size="13" fill="#16a34a" font-weight="700">[Exact Identity]</text>
-<text x="260" y="242" text-anchor="middle" font-family="Sarabun" font-size="10" fill="#374151">PCP, Box Spread — จริงเสมอ ไม่มีเงื่อนไข</text>
+<text x="260" y="242" text-anchor="middle" font-family="Sarabun" font-size="10" fill="#374151">PCP, Box Spread (European) — จริงเสมอเมื่อถือถึงหมดอายุ</text>
 <!-- Level 2: Contract-specific -->
 <rect x="140" y="145" width="240" height="48" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
 <text x="260" y="165" text-anchor="middle" font-family="Sarabun" font-size="12" fill="#2563eb" font-weight="700">[Contract-specific]</text>
@@ -337,5 +340,13 @@ Decompose: Stock position (slope +1 from 2000)<br>
 <p style="font-size:1.2em;font-weight:700;color:var(--blue)">จบ Part II-A</p>
 </div>
 
+<!-- ═══════════════ Thai line-break script — ต้องอยู่ก่อน </body> ทุกไฟล์ (ห้ามแก้) ═══════════════ -->
+<script>
+(function(){if(typeof Intl=='undefined'||typeof Intl.Segmenter!='function')return;if(document.body.getAttribute('data-thwbr')=='1')return;var T=/[฀-๿]/,E=/[฀-๿]$/,S=/^[฀-๿]/,SK={SCRIPT:1,STYLE:1,CODE:1,PRE:1,TEXTAREA:1,NOSCRIPT:1},seg;try{seg=new Intl.Segmenter('th',{granularity:'word'})}catch(e){return}
+function skip(n){for(var el=n.parentNode;el&&el.nodeType==1;el=el.parentNode){if(SK[el.tagName])return 1;if(el.classList&&el.classList.contains('fm'))return 1}return 0}
+function proc(tn){var s=tn.nodeValue;if(!s||s.length<2||!T.test(s))return;var parts=[],prev=null,buf='';for(var it of seg.segment(s)){var w=it.segment;if(prev!==null&&E.test(prev)&&S.test(w)){parts.push(buf);buf=''}buf+=w;prev=w}parts.push(buf);if(parts.length<2)return;var f=document.createDocumentFragment();for(var i=0;i<parts.length;i++){if(i>0)f.appendChild(document.createElement('wbr'));f.appendChild(document.createTextNode(parts[i]))}tn.parentNode.replaceChild(f,tn)}
+function run(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:function(n){return !T.test(n.nodeValue)||skip(n)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}}),t=[],n;while(n=w.nextNode())t.push(n);for(var i=0;i<t.length;i++)proc(t[i]);document.body.setAttribute('data-thwbr','1')}
+if(document.readyState=='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run()})();
+</script>
 </body>
 </html>
