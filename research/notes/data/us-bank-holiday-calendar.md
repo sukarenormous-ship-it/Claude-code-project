@@ -2,7 +2,7 @@
 type: dataset
 access: unknown
 markets: [us-equity]
-ideas: [I-081]
+ideas: [I-081, I-106]
 ---
 # ปฏิทินวันหยุดของ Fedwire และธนาคารสหรัฐฯ
 

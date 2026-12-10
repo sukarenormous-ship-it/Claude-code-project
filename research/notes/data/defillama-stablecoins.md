@@ -2,7 +2,7 @@
 type: dataset
 access: here
 markets: [crypto]
-ideas: [I-082, I-084, I-101]
+ideas: [I-082, I-084, I-101, I-105, I-106, I-108, I-109, I-118]
 ---
 # DefiLlama: supply ของ stablecoin รายเหรียญและรายเชน (mint และ burn)
 

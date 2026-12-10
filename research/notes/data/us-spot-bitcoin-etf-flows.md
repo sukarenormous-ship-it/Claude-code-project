@@ -2,7 +2,7 @@
 type: dataset
 access: unknown
 markets: [crypto]
-ideas: [I-085]
+ideas: [I-085, I-110, I-111, I-112]
 ---
 # เงินไหลรายวันและวิธีสร้างหน่วยของ spot bitcoin ETF สหรัฐฯ
 

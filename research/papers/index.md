@@ -33,6 +33,7 @@
 |---|---|---|---|---|
 | 2014 | Anton & Polk — Connected Stocks | flow ของกองทุนผู้ถือร่วมคือกลไกของการเคลื่อนไหวร่วมที่กลับตัว (ใช้กรณีอื้อฉาวกองทุนปี 2003 เป็นการทดลองธรรมชาติ) | เต็ม | [การ์ด](cards/2014-anton-connected-stocks.md) |
 | 2017 | Da & Shive — ETFs and Asset Return Correlations | turnover ของ ETF ทำให้หุ้นในตะกร้าเคลื่อนไหวร่วมเกินพื้นฐาน และกลับตัวใน 1–2 วัน | เต็ม | [การ์ด](cards/2017-da-etf-comovement.md) |
+| 2026 | Schmeling, Schrimpf, Todorov — Crypto Carry | (ดู Q5) carry ขยับตามความต้องการ leverage ของรายย่อยที่ไล่ราคา ไม่ใช่ตามอัตราดอกเบี้ย | เต็ม | [การ์ด](cards/2026-schmeling-crypto-carry.md) |
 | 2026 | Robot Wealth (Longmore) — The Wisdom of Very Small Crowds | ท่อโหวตแบบ triangulated: ความสม่ำเสมอมีความหมายเมื่อมีความลึกพอ (บทความสายปฏิบัติ) | เต็ม | [การ์ด](cards/2026-robotwealth-small-crowds.md) |
 
 ## Q3 — spread ที่ชนะค่าธรรมเนียมของรายย่อย
@@ -76,5 +77,10 @@
 | 2022 | He, Manela, Ross, von Wachter — Fundamentals of Perpetual Futures | ราคาที่ไม่มี arbitrage ของ perpetual futures และการเบี่ยงจากราคานั้นที่แคบลงตามเวลา | เต็ม | [การ์ด](cards/2022-he-perpetual-futures-fundamentals.md) |
 | 2026 | Kim & Hansen — The Quarter-Hour Effect | algorithm ที่ทำงานเป็นรอบทำให้ 10 วินาทีแรกของทุก 15 นาทีบน Binance perpetual มีรูปแบบที่ทำนายได้ | เต็ม | [การ์ด](cards/2026-kim-quarter-hour-effect.md) |
 | 2026 | Lim — CeFi และ DeFi ในการบังคับปิดสถานะ 10 ต.ค. 2025 | ราคาเดียวกันบน Binance กับ Hyperliquid แยกกันถึง 7% ในวินาทีเดียวระหว่างการบังคับปิดสถานะครั้งใหญ่ (preprint) | เต็ม | [การ์ด](cards/2026-lim-october-2025-liquidation-cascade.md) |
+| 2020 | Ante, Fiedler, Strehle — The Influence of Stablecoin Issuances on Cryptocurrency Markets | event study รายชั่วโมงรอบการออก stablecoin 565 ครั้ง: ราคาลงในสัปดาห์ก่อนการออก แล้ว abnormal return เป็นบวกรอบ 24 ชั่วโมงของการออก (อ่านฉบับ working paper) | เต็ม | [การ์ด](cards/2020-ante-stablecoin-issuance.md) |
+| 2025 | Ackerer, Hugonnier, Jermann — Perpetual Futures Pricing | ราคาที่ไม่มี arbitrage ของ perpetual แบบ linear, inverse, quanto เป็นค่าคาดหวังของ spot ณ เวลาสุ่มที่ขึ้นกับ funding (ทฤษฎีล้วน อ่านฉบับ arXiv) | เต็ม | [การ์ด](cards/2025-ackerer-perpetual-futures-pricing.md) |
+| 2026 | Fabuš et al. — Spot Bitcoin ETF flows and Bitcoin returns: Timestamp alignment | ผลของ ETF flow ต่อผลตอบแทน Bitcoin เล็กลงมากเมื่อจัดเวลาให้ตรงกัน และผลตอบแทนทำนาย flow ชัดกว่า flow ทำนายผลตอบแทน | บทคัดย่อ | [การ์ด](cards/2026-fabus-etf-flows-timestamp.md) |
+| 2026 | Ma, Zeng, Zhang — Stablecoin Runs and the Centralization of Arbitrage | USDT ให้ redeem กับ arbitrageur ไม่กี่ราย ราคาจึงเบี่ยงจาก 1 ดอลลาร์มากกว่า USDC แต่เสี่ยง run น้อยกว่า | เต็ม | [การ์ด](cards/2026-ma-stablecoin-runs-arbitrage.md) |
+| 2026 | Schmeling, Schrimpf, Todorov — Crypto Carry | ส่วนต่าง futures กับ spot ของ BTC/ETH เฉลี่ยราว 10% ต่อปี ขับด้วยความต้องการ leverage ของรายย่อยกับทุนที่จำกัดของฝั่ง cash and carry (อ่านฉบับ BIS) | เต็ม | [การ์ด](cards/2026-schmeling-crypto-carry.md) |
 
-งานที่ผ่านการคัดบทคัดย่อแต่ยังไม่มีการ์ด (102 งาน) อยู่ใน [updates/2026-12-10-q5-backfill.md](updates/2026-12-10-q5-backfill.md)
+งานที่ผ่านการคัดบทคัดย่อ (102 งาน) อยู่ใน [updates/2026-12-10-q5-backfill.md](updates/2026-12-10-q5-backfill.md) ห้างานในนั้นทำการ์ดแล้วในรอบที่ 2 ดู [updates/2026-12-10-q5-round2.md](updates/2026-12-10-q5-round2.md)

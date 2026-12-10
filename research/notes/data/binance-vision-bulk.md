@@ -2,7 +2,7 @@
 type: dataset
 access: here
 markets: [crypto]
-ideas: [I-078, I-079, I-081, I-082, I-083, I-084, I-085, I-086, I-087, I-088, I-090, I-091, I-093, I-094, I-095, I-096, I-097, I-098, I-100, I-101, I-102, I-103]
+ideas: [I-078, I-079, I-081, I-082, I-083, I-084, I-085, I-086, I-087, I-088, I-090, I-091, I-093, I-094, I-095, I-096, I-097, I-098, I-100, I-101, I-102, I-103, I-104, I-105, I-106, I-107, I-108, I-109, I-110, I-111, I-112, I-113, I-114, I-115, I-116, I-117, I-118]
 ---
 # Binance bulk data: ราคา funding rate และ metrics ของ futures ย้อนหลัง
 
@@ -17,4 +17,5 @@ ideas: [I-078, I-079, I-081, I-082, I-083, I-084, I-085, I-086, I-087, I-088, I-
 สร้างด้วย `vault.py sync` อย่าแก้ส่วนนี้ด้วยมือ
 
 - mentions ← [Fundamentals of Perpetual Futures](../../papers/cards/2022-he-perpetual-futures-fundamentals.md)
+- mentions ← [Crypto Carry](../../papers/cards/2026-schmeling-crypto-carry.md)
 <!-- backlinks:end -->

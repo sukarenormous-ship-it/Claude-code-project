@@ -32,6 +32,7 @@ type: mechanism
 - mechanism ← [หน้าต่างหาราคาชำระของ Deribit ตอนหมดอายุ: แรงปิด hedge ดันราคาในหน้าต่างนั้นแล้วกลับ (ย้ายโครงวันหมดอายุ SET50 มา crypto)](../../ideas/I-095.md)
 - mechanism ← [ตลาดไทย: force sell ของบัญชี margin คือ liquidation engine ของหุ้นไทย หุ้นที่ซื้อด้วย margin ได้ถูกขายต่อเช้าวันถัดไปแล้วฟื้นใน 2–5 วัน](../../ideas/I-099.md)
 - mechanism ← [ตลาดตั้งราคาการจ่าย funding ครบไหม: premium ของ perpetual กระโดดที่เวลาเก็บเท่ากับ f หรือน้อยกว่า](../../ideas/I-103.md)
+- mechanism ← [ETF ปิดสุดสัปดาห์แต่ BTC ไม่ปิด: ความต้องการที่สะสมช่วงเสาร์อาทิตย์ถูกปล่อยในรอบซื้อขายวันจันทร์ของตลาดหุ้นสหรัฐฯ แล้วกลับวันอังคาร](../../ideas/I-111.md)
 - mechanism ← [Is Bitcoin Really Untethered?](../../papers/cards/2020-griffin-tether-bitcoin.md)
 - mechanism ← [The Quarter-Hour Effect: Periodic Algorithmic Trading and Return Predictability in Cryptocurrency Futures](../../papers/cards/2026-kim-quarter-hour-effect.md)
 <!-- backlinks:end -->

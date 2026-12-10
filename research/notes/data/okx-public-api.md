@@ -2,7 +2,7 @@
 type: dataset
 access: here
 markets: [crypto]
-ideas: [I-088, I-097, I-100]
+ideas: [I-088, I-097, I-100, I-114]
 ---
 # OKX public API: funding rate history ราคา และ open interest
 
@@ -15,5 +15,5 @@ ideas: [I-088, I-097, I-100]
 
 สร้างด้วย `vault.py sync` อย่าแก้ส่วนนี้ด้วยมือ
 
-- ยังไม่มี
+- mentions ← [Crypto Carry](../../papers/cards/2026-schmeling-crypto-carry.md)
 <!-- backlinks:end -->

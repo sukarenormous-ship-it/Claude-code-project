@@ -8,7 +8,7 @@ ids:
   openalex: W4416441166
 questions: [Q5]
 markets: [crypto]
-mechanisms: []
+mechanisms: [arbitrage-limits]
 carded: 2026-12-10
 summary: >-
   งานทฤษฎีที่หาราคาที่ไม่มี arbitrage ของ perpetual futures แบบ linear, inverse และ quanto ทั้งในเวลาไม่ต่อเนื่องและเวลาต่อเนื่อง
@@ -73,7 +73,13 @@ perpetual futures ไม่มีวันหมดอายุ ราคาจ�
 - **เป็นงานทฤษฎีแรกของ inverse และ quanto perpetual** ตามที่ผู้เขียนอ้าง *"To the best of our knowledge there are currently no other theoretical studies of perpetual inverse and quanto futures contracts."* (หน้า 5)
 
 ## ไอเดียต่อยอด
-- ยังไม่มีไอเดีย รอขั้นขยาย
+
+ไอเดียที่งานนี้จุดประกาย เขียนแบบเปิดรับและยังไม่ได้ทดสอบ แบบฟอร์มเต็ม (กลไก สิ่งที่ต้องเห็นถ้าจริง การทดสอบเล็กสุด) อยู่ในไฟล์ของแต่ละไอเดีย ดูทั้งหมดที่[สมุดไอเดีย](../../ideas.md)
+
+- [I-108](../../ideas/I-108.md) USDe คือ cash and carry ที่ถูกบังคับให้ hedge: การ mint ของ Ethena กด premium ของ perpetual และการแลกคืนดันกลับ · รวมสองงาน, สลับตลาด, ใครถูกบังคับ ใครรู้ช้า · สถานะ: เปิด
+- [I-113](../../ideas/I-113.md) เหรียญที่ stake ได้ควรมี perpetual ถูกกว่า: อัตราผลตอบแทนของตัวเหรียญ (r_b) กด premium ภายในแถบ clamp · ข้อจำกัดเป็นไอเดีย, สลับตลาด · สถานะ: เปิด
+- [I-114](../../ideas/I-114.md) perpetual แบบ inverse กับ linear ของเหรียญเดียวกัน: ผู้ long inverse ถูกบังคับปิดแรงกว่าตอนราคาลง ส่วนต่างราคาของสองสัญญากว้างแล้วกลับ · สลับเครื่องมือ, ใครถูกบังคับ ใครรู้ช้า · สถานะ: เปิด
+- [I-115](../../ideas/I-115.md) perpetual คือ futures ที่วันหมดอายุสุ่ม: เทียบ premium ของ perpetual กับเส้น basis ของ quarterly futures ที่อายุ 1/κ แล้วดูว่าขาไหนปิดส่วนที่ไม่ตรง · รวมสองงาน, เปลี่ยนกรอบเวลา · สถานะ: เปิด
 
 ## ผลและข้อจำกัด
 ผลหลักเป็นสูตรและทฤษฎีบท ไม่มีตัวเลขผลตอบแทน ไม่มีกลยุทธ์ และไม่มีเรื่องต้นทุนการซื้อขาย

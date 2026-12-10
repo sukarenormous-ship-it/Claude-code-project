@@ -2,7 +2,7 @@
 type: dataset
 access: unknown
 markets: [crypto]
-ideas: [I-087]
+ideas: [I-087, I-118]
 ---
 # อัตรา supply และ borrow ของ stablecoin บน Aave ย้อนหลัง
 
@@ -14,5 +14,5 @@ ideas: [I-087]
 
 สร้างด้วย `vault.py sync` อย่าแก้ส่วนนี้ด้วยมือ
 
-- ยังไม่มี
+- mentions ← [Crypto Carry](../../papers/cards/2026-schmeling-crypto-carry.md)
 <!-- backlinks:end -->

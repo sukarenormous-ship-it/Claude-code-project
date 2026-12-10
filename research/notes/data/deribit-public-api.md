@@ -2,7 +2,7 @@
 type: dataset
 access: here
 markets: [crypto]
-ideas: [I-095, I-102]
+ideas: [I-095, I-102, I-115, I-116, I-117]
 ---
 # Deribit public API: futures และ options ของ BTC และ ETH (basis, implied vol, วันหมดอายุ)
 
@@ -15,5 +15,5 @@ ideas: [I-095, I-102]
 
 สร้างด้วย `vault.py sync` อย่าแก้ส่วนนี้ด้วยมือ
 
-- ยังไม่มี
+- mentions ← [Crypto Carry](../../papers/cards/2026-schmeling-crypto-carry.md)
 <!-- backlinks:end -->

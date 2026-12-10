@@ -48,8 +48,10 @@ type: mechanism
 - mechanism ← [เส้นลบในกราฟ residual ของ Zhu: คู่แข่งจริงหรือผลข้างเคียงของการตัด eigenmode และใช้เทรดข่าวงบที่ส่งไปหาเพื่อนขั้วลบ](../../ideas/I-071.md)
 - mechanism ← [อย่าให้ factor กินแหล่งกำไร: กราฟแบบไหนควรอยู่ใน loading ระหว่างกราฟราคา กราฟการถือร่วม และกราฟนักวิเคราะห์ร่วม](../../ideas/I-073.md)
 - mechanism ← [เพื่อนบ้านในกราฟ residual ขยับก่อน: residual ของเพื่อนทำนายแบบตามกัน ขณะที่ residual ของตัวเองทำนายแบบกลับตัว](../../ideas/I-074.md)
+- mechanism ← [flow ที่ทำนายได้กับ flow ที่ไม่มีใครคาด: ราคา BTC หลังตัวเลข ETF flow เผยแพร่ตอบสนองเฉพาะส่วน surprise](../../ideas/I-110.md)
 - mechanism ← [Economic Links and Predictable Returns](../../papers/cards/2008-cohen-economic-links.md)
 - mechanism ← [Shared Analyst Coverage: Unifying Momentum Spillover Effects](../../papers/cards/2020-ali-shared-analyst-coverage.md)
 - mechanism ← [Customer Momentum](../../papers/cards/2023-pinchuk-customer-momentum.md)
+- mechanism ← [Spot Bitcoin ETF flows and Bitcoin returns: Timestamp alignment and asymmetric feedback](../../papers/cards/2026-fabus-etf-flows-timestamp.md)
 - mechanism ← [Supply Chain Propagation of Textual Signals: LLM Embeddings and Cross-Sectional Return Predictability](../../papers/cards/2026-yilki-supply-chain-text-embeddings.md)
 <!-- backlinks:end -->

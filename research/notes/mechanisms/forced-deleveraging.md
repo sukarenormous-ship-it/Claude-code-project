@@ -28,5 +28,8 @@ type: mechanism
 - mechanism ← [ตลาดไทย: force sell ของบัญชี margin คือ liquidation engine ของหุ้นไทย หุ้นที่ซื้อด้วย margin ได้ถูกขายต่อเช้าวันถัดไปแล้วฟื้นใน 2–5 วัน](../../ideas/I-099.md)
 - mechanism ← [เข้าเทรดส่วนต่างข้ามตลาดเฉพาะตอนที่ช่องทางโอนกลับมาเปิด: ส่วนต่างของ CeFi ที่หยุดถอนกับตลาดอื่นหลัง cascade](../../ideas/I-100.md)
 - mechanism ← [ρ ร่วมสูงทำนายความผันผวนและหางทั้งสองฝั่ง ไม่ใช่ทิศ: leverage ที่แออัดขยายแรงกระแทกไม่ว่าทิศไหน](../../ideas/I-102.md)
+- mechanism ← [perpetual แบบ inverse กับ linear ของเหรียญเดียวกัน: ผู้ long inverse ถูกบังคับปิดแรงกว่าตอนราคาลง ส่วนต่างราคาของสองสัญญากว้างแล้วกลับ](../../ideas/I-114.md)
+- mechanism ← [ผู้ทำ cash and carry ถูกบังคับปิด short: basis กระโดดในชั่วโมงที่ราคาขึ้นแรงขณะที่ carry สูง แล้วหดกลับใน 1–5 วัน](../../ideas/I-116.md)
 - mechanism ← [Same Shock, Same Assets, Different Microstructure: A Comparative Analysis of CeFi and DeFi Venue Performance During the October 10, 2025 Cryptocurrency Cascade](../../papers/cards/2026-lim-october-2025-liquidation-cascade.md)
+- mechanism ← [Crypto Carry](../../papers/cards/2026-schmeling-crypto-carry.md)
 <!-- backlinks:end -->
