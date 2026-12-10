@@ -198,6 +198,62 @@ def analyse(outdir, holders=None):
         nb_ = math.sqrt(sum(v * v for v in vec[b].values()))
         contrib = sorted(((vec[a][w] * vec[b][w] / (na * nb_), w) for w in vec[a] if w in vec[b]), reverse=True)[:3]
         print(f"  {a}–{b} cosine {results['tfidf'][0][a][b]:.2f}: " + ", ".join(f"{w} {c:.2f}" for c, w in contrib))
+    analyse_no_peg(docs, holders, cats)
+
+
+# สินทรัพย์ที่ผูกราคาหรือห่อไว้: เพื่อนบ้านของมันเป็นกลไก (สัญญาเดียวกัน ตรึงราคาเดียวกัน) ไม่ใช่คู่สำหรับ stat arb
+PEGGED = {"USDT", "USDC", "DAI", "USDe", "WETH", "WBTC", "stETH", "wstETH"}
+
+
+def analyse_no_peg(docs, holders, cats=None, rounds=5000, seed=7):
+    import random
+    univ = [s for s in SYMBOLS if s not in PEGGED]
+
+    def nbrs(score):
+        out = {}
+        for a in univ:
+            r = sorted((b for b in univ if b != a), key=lambda b: (-score(a, b), univ.index(b)))
+            out[a] = [b for b in r[:K] if score(a, b) > 0]
+        return out
+
+    def share(nb, g=None):
+        g = g or oc.GROUP
+        return sum(g[a] == g[b] for a in nb for b in nb[a]), sum(len(v) for v in nb.values())
+
+    def perm(nb):
+        rng = random.Random(seed)
+        h0 = share(nb)[0]
+        lab = [oc.GROUP[s] for s in univ]
+        hit = 0
+        for _ in range(rounds):
+            rng.shuffle(lab)
+            if share(nb, dict(zip(univ, lab)))[0] >= h0:
+                hit += 1
+        return hit
+
+    print(f"\n[ตัดสินทรัพย์ที่ผูกราคา 8 ตัว เหลือ {len(univ)} ตัว สี่กลุ่ม กลุ่มละ 4 เดาสุ่ม 3/15 = 20%]")
+    sub = {s: docs[s] for s in univ}
+    res = {}
+    for kind in ("tfidf", "binary"):
+        vec = vectors(sub, kind)
+        nb = nbrs(lambda a, b: cosine(vec[a], vec[b]))
+        h, t = share(nb)
+        res[kind] = nb
+        print(f"  {kind:7s} {h}/{t} = {h / t:.0%}  สลับป้ายกลุ่ม {rounds} ครั้ง ได้เท่าหรือมากกว่า {perm(nb)} ครั้ง")
+    if cats:
+        cn = nbrs(lambda a, b: jaccard(cats[a], cats[b]))
+        h, t = share(cn)
+        print(f"  category {h}/{t} = {h / t:.0%}  (วนเป็นวงกลม ใช้เทียบเท่านั้น)")
+    if holders:
+        rows = oc.load(holders)
+        bk = {a: {x for x in t if x in univ} for a, t in oc.baskets_from(rows, ("contract", "other")).items()}
+        held, co = oc.co_counts(bk)
+        n = sum(1 for t in bk.values() if len(t) >= 2)
+        on = nbrs(lambda a, b: oc.ppmi(held, co, n, a, b))
+        h, t = share(on)
+        print(f"  PPMI    {h}/{t} = {h / t:.0%}  สลับป้ายกลุ่ม {rounds} ครั้ง ได้เท่าหรือมากกว่า {perm(on)} ครั้ง")
+        ov = sum(len(set(res["tfidf"][a]) & set(on[a])) for a in univ)
+        print(f"  เพื่อนบ้าน tf-idf ตรงกับ PPMI {ov}/{sum(len(v) for v in res['tfidf'].values())}")
 
 
 if __name__ == "__main__":
