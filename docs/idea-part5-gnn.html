@@ -1,0 +1,835 @@
+<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>คำถามก่อนโมเดล — Part 5 สายเครือข่าย</title><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>:root{--green:#16a34a;--green-bg:#f0fdf4;--red:#dc2626;--red-bg:#fef2f2;--blue:#2563eb;--blue-bg:#eff6ff;--amber:#d97706;--amber-bg:#fffbeb;--purple:#7c3aed;--purple-bg:#f5f3ff;--g7:#374151;--g8:#1f2937;--g9:#111827;--g1:#f3f4f6;--g2:#e5e7eb;--g0:#f9fafb}*{margin:0;padding:0;box-sizing:border-box}body{font-family:"Sarabun",sans-serif;font-size:16px;line-height:1.8;color:var(--g8);background:#fff;max-width:900px;margin:0 auto;padding:40px 30px;word-break:normal;word-break:auto-phrase;overflow-wrap:break-word;line-break:loose;text-wrap:pretty;hanging-punctuation:allow-end}h1{font-size:2.2em;font-weight:800;color:var(--g9)}h2{font-size:1.7em;font-weight:700;color:var(--g9);margin-top:2em;margin-bottom:.8em;padding-bottom:.3em;border-bottom:3px solid var(--blue)}h3{font-size:1.3em;font-weight:700;color:var(--g8);margin-top:1.5em;margin-bottom:.6em}p{margin-bottom:.8em}ul,ol{margin-bottom:1em;padding-left:1.8em}li{margin-bottom:.4em}strong{color:var(--g9)}a{color:var(--blue)}.cover{text-align:center;padding:50px 20px;border-bottom:3px solid var(--blue);margin-bottom:30px}.cover h1{font-size:2em;line-height:1.3}.cover .sub{font-size:1.2em;color:var(--blue);font-weight:600;margin:8px 0}.cover .desc{color:#64748b;max-width:640px;margin:12px auto}
+.bx{padding:14px 18px;border-radius:0 8px 8px 0;margin:16px 0}.bg{background:var(--green-bg);border-left:4px solid var(--green)}.br{background:var(--red-bg);border-left:4px solid var(--red)}.bb{background:var(--blue-bg);border-left:4px solid var(--blue)}.ba{background:var(--amber-bg);border-left:4px solid var(--amber)}.bp{background:var(--purple-bg);border-left:4px solid var(--purple)}.bt{font-weight:700;margin-bottom:5px}.fm{font-family:'Courier New',monospace;background:var(--g1);padding:12px 16px;border-radius:6px;margin:12px 0;overflow-x:auto;font-size:.93em}
+.tw{overflow-x:auto;margin:16px 0}table{width:100%;border-collapse:collapse;font-size:.9em;min-width:520px}th{background:var(--blue);color:#fff;padding:8px 10px;text-align:left}td{padding:7px 10px;border-bottom:1px solid var(--g2);vertical-align:top}tr:nth-child(even){background:var(--g0)}.nw{white-space:nowrap}
+.card{border:1px solid var(--g2);border-radius:10px;padding:6px 22px 18px;margin:24px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}.yr{display:inline-block;background:var(--g9);color:#fff;font-size:.6em;font-weight:700;padding:3px 9px;border-radius:20px;vertical-align:middle;margin-left:8px}.must{color:var(--red);font-weight:700}.lvl{font-size:.85em;letter-spacing:1px;white-space:nowrap}.cc{font-size:.7em;color:#64748b}
+.pq{font-size:1.3em;font-weight:700;color:var(--g9);font-style:italic;border-left:5px solid var(--purple);background:var(--purple-bg);padding:18px 22px;margin:22px 0;border-radius:0 10px 10px 0}
+.ad{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:16px 0;border-radius:8px;overflow:hidden;border:1px solid var(--g2)}.ad>div{padding:12px 16px}.ad .pro{background:var(--green-bg)}.ad .con{background:#fff7ed;border-left:1px solid var(--g2)}.ad .bt{margin-bottom:6px}.ad ul{margin:0;padding-left:1.3em;font-size:.93em}
+.qv{background:#f3effe;border:1px solid #ddd6fe;border-left:5px solid var(--purple);border-radius:0 8px 8px 0;padding:14px 18px;margin:16px 0}.qv .bt{color:var(--purple)}
+.why{background:#fff7ed;border:1px dashed var(--amber);border-radius:8px;padding:12px 18px;margin:14px 0}.why .bt{color:var(--amber)}
+abbr[title]{border-bottom:1px dotted var(--g7);cursor:help;text-decoration:none}
+@media(max-width:640px){.ad{grid-template-columns:1fr}.ad .con{border-left:none;border-top:1px solid var(--g2)}.fm{font-size:.82em}}
+@media print{body{padding:15px;font-size:14px}h2{page-break-before:always}.cover{page-break-after:always}.bx,table,.card,.ad,.qv{page-break-inside:avoid}abbr[title]{border:none}}
+figure{margin:22px 0}figure svg{width:100%;height:auto;display:block;border:1px solid var(--g2);border-radius:10px;background:#fff}figcaption{font-size:.88em;color:#64748b;margin-top:8px}
+.tg{display:inline-block;font-size:.72em;font-weight:700;padding:1px 8px;border-radius:10px;white-space:nowrap;vertical-align:middle}.tg.ok{background:var(--green-bg);color:#15803d;border:1px solid #bbf7d0}.tg.sim{background:var(--blue-bg);color:#1d4ed8;border:1px solid #bfdbfe}.tg.hyp{background:var(--purple-bg);color:#6d28d9;border:1px solid #ddd6fe}.tg.unv{background:var(--amber-bg);color:#92400e;border:1px solid #fde68a}
+code{font-family:'Courier New',monospace;font-size:.9em;background:var(--g1);padding:1px 5px;border-radius:4px}
+@media print{figure{page-break-inside:avoid}}@media (max-width:700px){figure{overflow-x:auto;-webkit-overflow-scrolling:touch}figure svg{min-width:640px}}
+</style></head><body>
+<!-- ═══════════════ COVER ═══════════════ -->
+<div class="cover">
+<h1>คำถามก่อนโมเดล</h1>
+<div class="sub">Part 5 · เครื่องมือที่ยืมมา — สายที่ 3: เครือข่าย จากหน้าเว็บที่ลิงก์หากัน ถึงลูกค้ากับซัพพลายเออร์ ถึงกราฟของเหรียญ</div>
+<div class="desc">โจทย์เดิม · หลักการดั้งเดิม · สายงานวิจัยในการเงิน · ตัวเทรดและตัวเทียบที่ต้องชนะ · ลองกับกราฟเหรียญจริง — เครื่องมือที่สร้างมาเพื่อจัดอันดับหน้าเว็บและจำแนกบทความ ถูกใช้ส่งข่าวจากบริษัทหนึ่งไปหาบริษัทที่ค้าขายกับมัน บทนี้ตามดูว่ากราฟแบบไหนที่ทำให้มันใช้ได้ และกราฟของเหรียญมีคุณสมบัตินั้นแค่ไหน</div>
+</div>
+
+<div class="bx ba" style="font-size:.92em"><div class="bt">📝 สถานะของบทนี้</div>
+<p>ร่างฉบับที่ 1 (2026-12-10) เขียนตามแบบของสายนำร่อง Word2Vec และสายเครื่องอ่านข้อความฉบับที่ผ่านรีวิวแล้ว ยังไม่ผ่านรีวิวของตัวเอง งานทุกชิ้นที่อ้างมีการ์ดสรุปใน <code>research/papers/cards/</code> คำว่า<strong>การ์ด</strong>และ<strong>สมุดไอเดีย</strong>ใช้ความหมายเดียวกับสองสายก่อน คือสรุปงานวิจัยหนึ่งชิ้นที่เราอ่านแล้ว และไฟล์ <code>research/ideas.md</code> ที่จดไอเดียในรูปที่ทดสอบได้</p>
+</div>
+
+<div class="bx bb" style="font-size:.92em"><div class="bt">🧭 เส้นทางอ่าน</div>
+<ul>
+<li><strong>🟢 มือใหม่:</strong> "ก่อนเริ่ม" แล้วช่องที่ 1–3 ตัวอย่างหกบริษัทในช่องที่ 2 ทำตามด้วยดินสอได้ แล้วข้ามไปช่องที่ 7 หัวข้อ "อ่านผลอย่างไร" เพื่อตรวจคำตอบที่ทายไว้ในช่องที่ 3</li>
+<li><strong>🔵 มีพื้น อ่านเพื่อเอาไปใช้:</strong> ตารางในช่องที่ 4 แล้วช่องที่ 5–7 (ช่องที่ 7 ใช้ label propagation จากช่องที่ 2)</li>
+<li><strong>ถ้าอ่านสองสายก่อนแล้ว</strong> ข้ามคำที่ซ้ำใน "ก่อนเริ่ม" ได้ คำว่า vector, เพื่อนบ้าน, PPMI และ residual ใช้ความหมายเดิม</li>
+<li>หัวข้อที่มีป้าย <strong>[รอบสอง]</strong> ข้ามได้ในการอ่านรอบแรก</li>
+</ul>
+<p><strong>ป้ายที่มาของข้ออ้าง:</strong> <span class="tg ok">ตรวจแล้ว</span> อ่านจากต้นฉบับหรือดึงข้อมูลเอง บอกด้วยว่าจากส่วนไหน · <span class="tg sim">จำลอง</span> ผลจากสคริปต์ใน <code>tools/</code> ที่รันซ้ำได้ · <span class="tg hyp">สมมติฐาน</span> ข้อสังเคราะห์ที่ยังไม่ได้ทดสอบ · <span class="tg unv">ยังไม่ได้ตรวจ</span> อ่านแค่บทคัดย่อ อ้างจากแหล่งอื่น หรือจากความจำ</p>
+</div>
+
+<div class="bx" style="background:var(--g0);border-left:4px solid var(--g7);font-size:.95em"><div class="bt">📑 ในบทนี้</div>
+<ol>
+<li><a href="#s0">ก่อนเริ่ม: ห้าคำที่ต้องรู้</a></li>
+<li><a href="#s1">ช่องที่ 1 · โจทย์เดิม: จัดอันดับหน้าเว็บ และทายป้ายจากตัวอย่างไม่กี่ตัว</a></li>
+<li><a href="#s2">ช่องที่ 2 · หลักการดั้งเดิม: เฉลี่ยกับเพื่อนบ้าน ทีละรอบ</a></li>
+<li><a href="#s3">ช่องที่ 3 · อะไรทำให้ยืมได้: เส้นที่บอกว่าใครเหมือนใคร</a></li>
+<li><a href="#s4">ช่องที่ 4 · สายงานวิจัย: จากลูกค้ากับซัพพลายเออร์ถึง GNN</a></li>
+<li><a href="#s5">ช่องที่ 5 · เอามาเทรดอย่างไร: ส่งข่าวตามเส้น และตัวเทียบที่ต้องชนะ</a></li>
+<li><a href="#s6">ช่องที่ 6 · ข้อสมมติของโจทย์เดิมที่ไม่ตรงกับตลาด</a></li>
+<li><a href="#s7">ช่องที่ 7 · ต่อที่งานของเรา: กราฟของเหรียญ</a></li>
+<li><a href="#s8">แบบฝึก สรุป และศัพท์ใหม่ในตอนนี้</a></li>
+</ol></div>
+
+<!-- ═══════════════ เปิดเรื่อง ═══════════════ -->
+<h2>เปิดเรื่อง: ข่าวของลูกค้า ไปถึงราคาของซัพพลายเออร์เมื่อไร</h2>
+
+<p>สมมติว่าเดือนที่แล้วหุ้นของบริษัทหนึ่งร่วงแรงเพราะยอดขายแย่ บริษัทนี้เป็นลูกค้ารายใหญ่ที่ซื้อของเกือบหนึ่งในห้าของยอดขายทั้งหมดของซัพพลายเออร์รายหนึ่ง คำถามคือ ราคาหุ้นของซัพพลายเออร์รายนั้นสะท้อนข่าวร้ายนี้ไปแล้วหรือยัง</p>
+
+<p>ข้อมูลว่าใครเป็นลูกค้ารายใหญ่ของใครไม่ได้เป็นความลับ ในสหรัฐฯ กฎบัญชีบังคับให้บริษัทเปิดเผยชื่อลูกค้าที่ซื้อเกิน 10% ของยอดขาย ใครก็อ่านได้ ในปี 2008 Lauren Cohen กับ Andrea Frazzini ใช้ข้อมูลนี้ตอบคำถามข้างบน พวกเขาพบว่าในเดือนที่ลูกค้ามีข่าว ราคาของซัพพลายเออร์ปรับไปได้ราว 60% ของที่ควร อีก 40% ทยอยปรับในหกเดือนถัดมา พอร์ตที่ซื้อซัพพลายเออร์ที่ลูกค้าเพิ่งขึ้นและขายซัพพลายเออร์ที่ลูกค้าเพิ่งลง ได้ราว 1.55% ต่อเดือนก่อนหักต้นทุน ในช่วงปี 1981–2004 <span class="tg ok">ตรวจแล้ว · Cohen &amp; Frazzini Table III และ IV</span></p>
+
+<p>ข้อมูลชุดนี้มีรูปเป็น<strong>เครือข่าย</strong> บริษัทคือจุด ความสัมพันธ์แบบลูกค้ากับซัพพลายเออร์คือเส้น และข่าวไหลไปตามเส้นอย่างช้า ๆ เครื่องมือที่เรียนจากเครือข่ายแบบนี้ไม่ได้เกิดในการเงิน มันเกิดจากโจทย์จัดอันดับหน้าเว็บ (1998) โจทย์ทายป้ายของข้อมูลเมื่อมีตัวอย่างที่ติดป้ายแค่ไม่กี่ตัว (2002) และโจทย์จำแนกบทความในเครือข่ายการอ้างอิง ซึ่งให้กำเนิด graph neural network หรือ GNN (2017)</p>
+
+<p>บทนี้คือสายที่ 3 ของ Part 5 สายนำร่องยืม Word2Vec มาอ่าน "หุ้นที่อยู่ด้วยกันในพอร์ต" สายที่ 2 ยืมเครื่องค้นเอกสารมาอ่าน "คำที่บริษัทเขียนถึงตัวเอง" สองสายนั้นยังมองความสัมพันธ์ทีละคู่ สายนี้มองทั้งเครือข่ายพร้อมกัน ให้แต่ละจุดรับข้อมูลจากเพื่อนบ้าน และจากเพื่อนบ้านของเพื่อนบ้าน</p>
+
+<div class="pq">สองสายแรกถามว่าใครอยู่ใกล้ใคร สายนี้ถามว่าถ้าข่าวเกิดที่จุดหนึ่ง มันจะไหลไปถึงใคร และเมื่อไร</div>
+
+<p>ประเด็นหลักของบทอยู่ในช่องที่ 3: เครื่องมือทุกตัวในสายนี้เฉลี่ยข้อมูลของจุดหนึ่งกับเพื่อนบ้าน การเฉลี่ยแบบนี้ช่วยได้ก็ต่อเมื่อเพื่อนบ้านเหมือนกันในเรื่องที่เราจะทาย ช่องที่ 7 วัดเรื่องนี้กับกราฟของเหรียญ 24 ตัวชุดเดียวกับสองสายก่อน ช่องที่ 3 จะให้คุณทายผลไว้ก่อน</p>
+
+<p>ช่องที่ 5 ตอบด้วยสามคำถามเดิมของเล่ม (Part 2):</p>
+<ul>
+<li><strong>ใครจ่าย:</strong> กำไรมาจากใคร</li>
+<li><strong>ทำไมเราเห็น:</strong> ข้อมูลหรือมุมไหนทำให้เราเห็น ทั้งที่คนอื่นมีข้อมูลเดียวกัน</li>
+<li><strong>ทำไมเราเก็บได้:</strong> หลังหักต้นทุนยังเหลือไหม และทำไมคนที่ใหญ่กว่าไม่เก็บไปก่อน</li>
+</ul>
+
+<figure>
+<svg viewBox="0 0 760 178" font-family="Sarabun" role="img" aria-label="โครงเจ็ดช่องของสายเครื่องมือ">
+<line x1="60" y1="78" x2="700" y2="78" stroke="#cbd5e1" stroke-width="2"/>
+<g font-size="10.5" font-weight="700">
+<rect x="34" y="18" width="160" height="20" rx="10" fill="#f3f4f6"/><text x="114" y="32" text-anchor="middle" fill="#374151">สาขาต้นทาง</text>
+<rect x="247" y="18" width="160" height="20" rx="10" fill="#f5f3ff"/><text x="327" y="32" text-anchor="middle" fill="#6d28d9">สะพานข้ามสาขา</text>
+<rect x="460" y="18" width="266" height="20" rx="10" fill="#eff6ff"/><text x="593" y="32" text-anchor="middle" fill="#1d4ed8">ตลาดของเรา</text>
+</g>
+<g font-size="13" font-weight="700" text-anchor="middle" fill="#fff">
+<circle cx="60" cy="78" r="15" fill="#6b7280"/><text x="60" y="82.5">1</text>
+<circle cx="167" cy="78" r="15" fill="#6b7280"/><text x="167" y="82.5">2</text>
+<circle cx="273" cy="78" r="18" fill="#7c3aed"/><text x="273" y="82.5">3</text>
+<circle cx="380" cy="78" r="15" fill="#7c3aed" fill-opacity=".75"/><text x="380" y="82.5">4</text>
+<circle cx="487" cy="78" r="15" fill="#2563eb"/><text x="487" y="82.5">5</text>
+<circle cx="593" cy="78" r="15" fill="#2563eb"/><text x="593" y="82.5">6</text>
+<circle cx="700" cy="78" r="15" fill="#2563eb"/><text x="700" y="82.5">7</text>
+</g>
+<g font-size="11" text-anchor="middle" fill="#374151">
+<text x="60" y="116" font-weight="700">โจทย์เดิม</text><text x="60" y="131" fill="#6b7280" font-size="10">เครื่องมือเกิดมาแก้อะไร</text>
+<text x="167" y="116" font-weight="700">หลักการดั้งเดิม</text><text x="167" y="131" fill="#6b7280" font-size="10">ทำงานอย่างไรในสาขาเดิม</text>
+<text x="273" y="116" font-weight="700" fill="#6d28d9">อะไรทำให้ยืมได้</text><text x="273" y="131" fill="#6d28d9" font-size="10">โครงสร้างที่เหมือนกัน</text>
+<text x="380" y="116" font-weight="700">สายงานวิจัย</text><text x="380" y="131" fill="#6b7280" font-size="10">ใครต่อยอดใคร ตรวจถึงไหน</text>
+<text x="487" y="116" font-weight="700">เอามาเทรด</text><text x="487" y="131" fill="#6b7280" font-size="10">ตอบด้วยสามคำถาม</text>
+<text x="593" y="116" font-weight="700">ข้อสมมติที่ไม่ตรง</text><text x="593" y="131" fill="#6b7280" font-size="10">เขียนเป็นคำถามตอนทดสอบ</text>
+<text x="700" y="116" font-weight="700">ต่อที่งานของเรา</text><text x="700" y="131" fill="#6b7280" font-size="10">ช่องที่ยังไม่มีใครทำ</text>
+</g>
+<path d="M273,146 L273,158" stroke="#7c3aed" stroke-width="1.25"/>
+<text x="273" y="171" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6d28d9">ช่องที่ผู้อ่านต้องคิดเอง ก่อนเปิดเฉลย</text>
+</svg>
+<figcaption><strong>ภาพ F5-1 โครงเจ็ดช่อง</strong> ใช้เล่าเครื่องมือทุกตัวใน Part นี้ ช่องที่ 1–2 อยู่ในสาขาเดิม ช่องที่ 3–4 คือทางที่เครื่องมือข้ามมา ช่องที่ 5–7 คือสิ่งที่ต้องตอบเมื่อเอามาใช้กับตลาด</figcaption>
+</figure>
+
+<!-- ═══════════════ ก่อนเริ่ม ═══════════════ -->
+<h2 id="s0">ก่อนเริ่ม: ห้าคำที่ต้องรู้</h2>
+
+<p>ส่วนนี้สำหรับคนที่ยังไม่เคยเจอคำว่ากราฟในความหมายของเครือข่าย คำที่สองสายก่อนนิยามไว้แล้วจะเล่าสั้น ๆ</p>
+
+<h3>1. กราฟ จุด และเส้น</h3>
+<p>ในบทนี้ <strong>กราฟ</strong> ไม่ได้แปลว่ากราฟราคา แต่แปลว่าเครือข่าย ประกอบด้วย<strong>จุด</strong> (node) เช่นบริษัทหรือเหรียญ และ<strong>เส้น</strong> (edge) ที่เชื่อมจุดสองจุดที่สัมพันธ์กัน เส้นอาจมี<strong>น้ำหนัก</strong>บอกว่าสัมพันธ์กันแรงแค่ไหน และอาจมี<strong>ทิศ</strong> เช่นลูกค้าไปหาซัพพลายเออร์ หรือไม่มีทิศ เช่นสองเหรียญที่ถูกถือร่วมกัน</p>
+
+<h3>2. เพื่อนบ้าน และระยะกี่ทอด</h3>
+<p><strong>เพื่อนบ้าน</strong>ของจุดหนึ่งในบทนี้ คือจุดที่ต่อเส้นตรงกับมัน ต่างจากสองสายก่อนที่เพื่อนบ้านคือตัวที่คะแนนความใกล้สูงสุดสามอันดับ เพื่อนบ้านของเพื่อนบ้านอยู่ห่าง<strong>สองทอด</strong> (two hops) ข่าวที่ไหลไปตามเส้นต้องผ่านทีละทอด</p>
+
+<h3>3. ตารางเพื่อนบ้าน และดีกรี</h3>
+<p>กราฟเขียนเป็นตารางได้ แถวและคอลัมน์คือจุดทั้งหมด ช่องเป็น 1 (หรือน้ำหนักของเส้น) ถ้าสองจุดต่อกัน และเป็น 0 ถ้าไม่ต่อ ตารางนี้เรียกว่า <strong>adjacency matrix</strong> เขียนด้วยตัว A จำนวนเส้นที่ต่อเข้าจุดหนึ่งเรียกว่า<strong>ดีกรี</strong> (degree) ของจุดนั้น จุดที่มีดีกรีสูงคือจุดที่มีเพื่อนบ้านมาก</p>
+
+<h3>4. homophily: จุดที่ต่อกันมักเหมือนกัน</h3>
+<p><strong>homophily</strong> คือแนวโน้มที่จุดซึ่งต่อเส้นกันจะมีคุณสมบัติเหมือนกัน เช่นบทความที่อ้างถึงกันมักอยู่สาขาเดียวกัน คำนี้มาจากสังคมวิทยา และถูกใช้กับ GNN ในงานภายหลัง <span class="tg unv">ยังไม่ได้ตรวจ · จากความจำ</span> งานต้นทางในช่องที่ 1 ไม่ได้ใช้คำนี้ แต่เขียนข้อสมมติเดียวกันไว้ด้วยถ้อยคำอื่น บทนี้วัด homophily ด้วยสัดส่วนของน้ำหนักเส้นที่สองปลายอยู่กลุ่มเดียวกัน</p>
+
+<h3>5. residual</h3>
+<p>ผลตอบแทนส่วนที่เหลือหลังหักส่วนที่ทุกตัวขยับตามตลาด ถ้า residual ของสองตัวมี correlation สูง แปลว่ามีอะไรผูกสองตัวนั้นไว้นอกเหนือจากตลาดรวม (นิยามเต็มอยู่ในสายนำร่อง) งานของ Zhu และคณะในช่องที่ 4 สร้างกราฟจาก correlation ของ residual</p>
+
+<!-- ═══════════════ ช่อง 1 ═══════════════ -->
+<h2 id="s1">ช่องที่ 1 · โจทย์เดิม: จัดอันดับหน้าเว็บ และทายป้ายจากตัวอย่างไม่กี่ตัว</h2>
+
+<p>เครื่องมือในสายนี้มาจากสามโจทย์ แต่ละโจทย์มีกราฟที่คนอื่นสร้างไว้ให้แล้ว และต้องการรู้บางอย่างเกี่ยวกับจุดในกราฟที่ยังไม่มีใครบอก</p>
+
+<h3>โจทย์ที่ 1: หน้าเว็บไหนสำคัญ (PageRank, 1998)</h3>
+<p>Lawrence Page, Sergey Brin และเพื่อนร่วมงานที่ Stanford เผชิญเว็บที่มีกว่า 150 ล้านหน้า วิธีวัดความสำคัญแบบเดิมคือนับว่ามีกี่หน้าลิงก์มาหาหน้านั้น แต่การนับแบบนี้ปั่นได้ง่าย แค่สร้างหน้าปลอมมาลิงก์ <span class="tg ok">ตรวจแล้ว · Page et al. หัวข้อ 1 และ 1.1</span> คำตอบของพวกเขาคือให้ลิงก์จากหน้าสำคัญมีน้ำหนักมากกว่า: <em>"a page has high rank if the sum of the ranks of its backlinks is high"</em> หน้าหนึ่งสำคัญถ้าหน้าที่ลิงก์มาหามันสำคัญ <span class="tg ok">ตรวจแล้ว · หัวข้อ 2.3</span></p>
+
+<p>นิยามนี้วนกลับมาหาตัวเอง จึงคำนวณด้วยการส่งค่าตามลิงก์ซ้ำหลายรอบจนค่านิ่ง ผู้เขียนเล่าภาพของ "นักท่องเว็บสุ่ม" ที่คลิกลิงก์ไปเรื่อย ๆ และบางครั้งเบื่อแล้วกระโดดไปหน้าสุ่ม <span class="tg ok">ตรวจแล้ว · หัวข้อ 2.5</span> กับเว็บที่มีลิงก์ 322 ล้านเส้น ค่านิ่งในราว 52 รอบ <span class="tg ok">ตรวจแล้ว · หัวข้อ 4</span> ตัวเลข 0.85 ที่หลายคนจำว่าเป็นค่าตั้งของ PageRank ไม่ปรากฏในรายงานฉบับนี้ ซึ่งใช้ส่วนกระโดดสุ่มรวม 0.15 <span class="tg ok">ตรวจแล้ว · หัวข้อ 6</span> รูปที่มี 0.85 น่าจะมาจากงานอีกชิ้นของ Brin และ Page <span class="tg unv">ยังไม่ได้ตรวจ · จากความจำ</span></p>
+
+<h3>โจทย์ที่ 2: ทายป้ายเมื่อมีตัวอย่างติดป้ายไม่กี่ตัว (label propagation, 2002)</h3>
+<p>Xiaojin Zhu กับ Zoubin Ghahramani ที่ Carnegie Mellon มีข้อมูลจำนวนมากที่ไม่มีป้าย และมีแค่ไม่กี่ตัวที่ติดป้ายไว้ ข้อสมมติของพวกเขาเขียนไว้ตรง ๆ: <em>"closer data points tend to have similar class labels"</em> ข้อมูลที่อยู่ใกล้กันมักมีป้ายเหมือนกัน <span class="tg ok">ตรวจแล้ว · Zhu &amp; Ghahramani หน้า 1</span> วิธีคือส่งป้ายจากจุดที่รู้ไปหาจุดข้างเคียงซ้ำหลายรอบ และทุกรอบให้ "ตรึง" จุดที่รู้ป้ายกลับเป็นค่าเดิม ผู้เขียนบอกว่าขั้นตรึงนี้ <em>"is critical"</em> <span class="tg ok">ตรวจแล้ว · หัวข้อ 2.2</span></p>
+
+<p>มีสองข้อที่ต่างจากที่คนมักเล่า ข้อแรก กราฟในงานนี้ไม่ได้มีใครให้มา ผู้เขียนสร้างเองจากระยะห่างระหว่างข้อมูล ทุกคู่ต่อกันด้วยน้ำหนักที่ลดลงตามระยะ <span class="tg ok">ตรวจแล้ว · สมการ 1</span> ข้อสอง ผู้เขียนเตือนเองว่าวิธีนี้ <em>"works only if the structure of the data distribution … fits the classification goal"</em> คือใช้ได้ก็ต่อเมื่อโครงสร้างของข้อมูลตรงกับสิ่งที่จะทาย <span class="tg ok">ตรวจแล้ว · หัวข้อ 6</span> และในชุดตัวเลขเขียนมือที่ทดสอบ label propagation แบบพื้นฐานแพ้วิธีทายจากเพื่อนบ้านที่ใกล้ที่สุดตัวเดียว (1NN) จนกว่าจะมีตัวอย่างติดป้ายราว 40 ตัว <span class="tg ok">ตรวจแล้ว · หน้า 6 และ Table 1</span></p>
+
+<h3>โจทย์ที่ 3: จำแนกบทความในเครือข่ายการอ้างอิง (GCN, 2017)</h3>
+<p>Thomas Kipf กับ Max Welling มีเครือข่ายที่บทความเป็นจุดและการอ้างอิงเป็นเส้น แต่ละบทความมี vector ของคำที่ใช้ และมีป้ายสาขาแค่ 20 บทความต่อสาขา งานคือทายสาขาของบทความที่เหลือ <span class="tg ok">ตรวจแล้ว · Kipf &amp; Welling หน้า 1 และ 6</span> วิธีของพวกเขาชื่อ graph convolutional network หรือ GCN ซึ่งต่อมากลายเป็นตัวแทนของ GNN ทั้งตระกูล</p>
+
+<p>ตัวเลขที่บอกว่ากราฟให้อะไร อยู่ในการเทียบสามแบบบนชุด Cora ซึ่งเป็นเครือข่ายการอ้างอิงที่ใช้ทดสอบกันมาก <span class="tg ok">ตรวจแล้ว · Table 2 และ 3</span></p>
+<ul>
+<li><strong>ไม่ใช้กราฟเลย</strong> ทายจากคำในบทความอย่างเดียว (MLP): ถูก 55.1%</li>
+<li><strong>ใช้กราฟอย่างเดียว</strong> ส่งป้ายตามเส้น (label propagation): ถูก 68.0%</li>
+<li><strong>ใช้ทั้งคำและกราฟ</strong> (GCN): ถูก 81.5%</li>
+</ul>
+
+<div class="why"><div class="bt">❓ ทำไมต้องรู้โจทย์เดิม</div>
+<p>ทั้งสามโจทย์มีสองอย่างร่วมกัน อย่างแรก คนอื่นสร้างกราฟไว้ให้แล้ว ทั้งลิงก์ระหว่างหน้าเว็บและการอ้างอิงระหว่างบทความ ผู้สร้างกราฟไม่ได้สร้างมาเพื่อหลอกเครื่อง อย่างที่สอง เส้นในกราฟบอกความเหมือนในเรื่องที่จะทาย บทความที่อ้างถึงกันมักอยู่สาขาเดียวกัน หน้าที่ลิงก์มาหามักเห็นว่าหน้าปลายทางมีค่า ช่องที่ 6 จะกลับมาถามว่าในตลาด สองข้อนี้ยังจริงไหม</p>
+</div>
+
+<!-- ═══════════════ ช่อง 2 ═══════════════ -->
+<h2 id="s2">ช่องที่ 2 · หลักการดั้งเดิม: เฉลี่ยกับเพื่อนบ้าน ทีละรอบ</h2>
+
+<p>ทั้ง PageRank, label propagation และ GCN ใช้หลักเดียวกัน คือทุกจุดรับข้อมูลจากเพื่อนบ้าน รวมกับข้อมูลของตัวเอง แล้วทำซ้ำ ส่วนนี้ใช้กราฟหกบริษัทที่คำนวณด้วยมือได้</p>
+
+<ul>
+<li><strong>ธนาคารสามแห่ง</strong> A, B และ C เชื่อมกันครบทุกคู่</li>
+<li><strong>เหมืองสามแห่ง</strong> D, E และ F เชื่อมกันครบทุกคู่</li>
+<li><strong>สะพานเส้นเดียว</strong> C–D เช่น ธนาคาร C เป็นผู้ให้กู้รายใหญ่ของเหมือง D</li>
+</ul>
+
+<p>นับตัวเองด้วย A, B, E และ F มีดีกรี 3 ส่วน C และ D มีดีกรี 4 เพราะมีเส้นสะพานเพิ่ม</p>
+
+<h3>ส่งข่าวหนึ่งรอบ</h3>
+
+<div class="bx bb"><div class="bt">🚶 อ่านเป็นภาษาคนก่อน</div>
+<p>วันนี้มีข่าวดีของ A เท่านั้น ให้ A มีค่า 3 และที่เหลือมีค่า 0 แต่ละรอบ ทุกบริษัทเอาค่าเฉลี่ยของตัวเองกับเพื่อนบ้านที่ต่อเส้นตรง ข่าวจึงไหลออกจาก A ไปทีละทอด</p>
+</div>
+
+<p>รอบที่ 1: A ได้ (3 + 0 + 0) ÷ 3 = 1 B ได้ค่าเดียวกัน C ได้ (3 + 0 + 0 + 0) ÷ 4 = 0.75 ส่วน D ยังได้ 0 เพราะเพื่อนบ้านของ D ไม่มีใครมีข่าว รอบที่ 2: D ได้ (0.75 + 0 + 0 + 0) ÷ 4 = 0.19 ข่าวข้ามสะพานไปถึงฝั่งเหมือง รอบที่ 3: E และ F ได้ 0.06 <span class="tg sim">จำลอง · tools/idea_graph_toy.py</span></p>
+
+<figure>
+<svg viewBox="0 0 760 300" font-family="Sarabun" role="img" aria-label="ข่าวของบริษัท A ไหลไปหาเพื่อนบ้านทีละรอบ และเมื่อส่งหลายรอบทุกจุดกลายเป็นค่าเดียวกัน">
+<defs><marker id="ar13" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9ca3af"/></marker></defs>
+<text x="95" y="26" font-size="12" font-weight="700" fill="#374151" text-anchor="middle">ค่าเริ่ม: ข่าวดีของ A</text>
+<line x1="23" y1="90" x2="23" y2="170" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="23" y1="90" x2="65" y2="130" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="23" y1="170" x2="65" y2="130" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="125" y1="130" x2="167" y2="90" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="125" y1="130" x2="167" y2="170" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="167" y1="90" x2="167" y2="170" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="65" y1="130" x2="125" y2="130" stroke="#d97706" stroke-width="2.4"/>
+<circle cx="23" cy="90" r="20" fill="#179d74" stroke="#374151" stroke-width="1"/>
+<text x="23" y="88" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">A</text>
+<text x="23" y="101" font-size="9.5" fill="#374151" text-anchor="middle">3.00</text>
+<circle cx="23" cy="170" r="20" fill="#ebf7f3" stroke="#374151" stroke-width="1"/>
+<text x="23" y="168" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">B</text>
+<text x="23" y="181" font-size="9.5" fill="#374151" text-anchor="middle">0.00</text>
+<circle cx="65" cy="130" r="20" fill="#ebf7f3" stroke="#374151" stroke-width="1"/>
+<text x="65" y="128" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">C</text>
+<text x="65" y="141" font-size="9.5" fill="#374151" text-anchor="middle">0.00</text>
+<circle cx="125" cy="130" r="20" fill="#ebf7f3" stroke="#374151" stroke-width="1"/>
+<text x="125" y="128" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">D</text>
+<text x="125" y="141" font-size="9.5" fill="#374151" text-anchor="middle">0.00</text>
+<circle cx="167" cy="90" r="20" fill="#ebf7f3" stroke="#374151" stroke-width="1"/>
+<text x="167" y="88" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">E</text>
+<text x="167" y="101" font-size="9.5" fill="#374151" text-anchor="middle">0.00</text>
+<circle cx="167" cy="170" r="20" fill="#ebf7f3" stroke="#374151" stroke-width="1"/>
+<text x="167" y="168" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">F</text>
+<text x="167" y="181" font-size="9.5" fill="#374151" text-anchor="middle">0.00</text>
+<line x1="173" y1="130" x2="205" y2="130" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#ar13)"/>
+<text x="285" y="26" font-size="12" font-weight="700" fill="#374151" text-anchor="middle">รอบที่ 1: เฉลี่ยกับเพื่อนบ้าน</text>
+<line x1="213" y1="90" x2="213" y2="170" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="213" y1="90" x2="255" y2="130" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="213" y1="170" x2="255" y2="130" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="315" y1="130" x2="357" y2="90" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="315" y1="130" x2="357" y2="170" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="357" y1="90" x2="357" y2="170" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="255" y1="130" x2="315" y2="130" stroke="#d97706" stroke-width="2.4"/>
+<circle cx="213" cy="90" r="20" fill="#7dc8b1" stroke="#374151" stroke-width="1"/>
+<text x="213" y="88" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">A</text>
+<text x="213" y="101" font-size="9.5" fill="#374151" text-anchor="middle">1.00</text>
+<circle cx="213" cy="170" r="20" fill="#7dc8b1" stroke="#374151" stroke-width="1"/>
+<text x="213" y="168" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">B</text>
+<text x="213" y="181" font-size="9.5" fill="#374151" text-anchor="middle">1.00</text>
+<circle cx="255" cy="130" r="20" fill="#8fd0bc" stroke="#374151" stroke-width="1"/>
+<text x="255" y="128" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">C</text>
+<text x="255" y="141" font-size="9.5" fill="#374151" text-anchor="middle">0.75</text>
+<circle cx="315" cy="130" r="20" fill="#ebf7f3" stroke="#374151" stroke-width="1"/>
+<text x="315" y="128" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">D</text>
+<text x="315" y="141" font-size="9.5" fill="#374151" text-anchor="middle">0.00</text>
+<circle cx="357" cy="90" r="20" fill="#ebf7f3" stroke="#374151" stroke-width="1"/>
+<text x="357" y="88" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">E</text>
+<text x="357" y="101" font-size="9.5" fill="#374151" text-anchor="middle">0.00</text>
+<circle cx="357" cy="170" r="20" fill="#ebf7f3" stroke="#374151" stroke-width="1"/>
+<text x="357" y="168" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">F</text>
+<text x="357" y="181" font-size="9.5" fill="#374151" text-anchor="middle">0.00</text>
+<line x1="363" y1="130" x2="395" y2="130" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#ar13)"/>
+<text x="475" y="26" font-size="12" font-weight="700" fill="#374151" text-anchor="middle">รอบที่ 2: ข่าวข้ามสะพาน C–D</text>
+<line x1="403" y1="90" x2="403" y2="170" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="403" y1="90" x2="445" y2="130" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="403" y1="170" x2="445" y2="130" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="505" y1="130" x2="547" y2="90" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="505" y1="130" x2="547" y2="170" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="547" y1="90" x2="547" y2="170" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="445" y1="130" x2="505" y2="130" stroke="#d97706" stroke-width="2.4"/>
+<circle cx="403" cy="90" r="20" fill="#83cbb4" stroke="#374151" stroke-width="1"/>
+<text x="403" y="88" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">A</text>
+<text x="403" y="101" font-size="9.5" fill="#374151" text-anchor="middle">0.92</text>
+<circle cx="403" cy="170" r="20" fill="#83cbb4" stroke="#374151" stroke-width="1"/>
+<text x="403" y="168" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">B</text>
+<text x="403" y="181" font-size="9.5" fill="#374151" text-anchor="middle">0.92</text>
+<circle cx="445" cy="130" r="20" fill="#93d2be" stroke="#374151" stroke-width="1"/>
+<text x="445" y="128" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">C</text>
+<text x="445" y="141" font-size="9.5" fill="#374151" text-anchor="middle">0.69</text>
+<circle cx="505" cy="130" r="20" fill="#c3e6db" stroke="#374151" stroke-width="1"/>
+<text x="505" y="128" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">D</text>
+<text x="505" y="141" font-size="9.5" fill="#374151" text-anchor="middle">0.19</text>
+<circle cx="547" cy="90" r="20" fill="#ebf7f3" stroke="#374151" stroke-width="1"/>
+<text x="547" y="88" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">E</text>
+<text x="547" y="101" font-size="9.5" fill="#374151" text-anchor="middle">0.00</text>
+<circle cx="547" cy="170" r="20" fill="#ebf7f3" stroke="#374151" stroke-width="1"/>
+<text x="547" y="168" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">F</text>
+<text x="547" y="181" font-size="9.5" fill="#374151" text-anchor="middle">0.00</text>
+<line x1="566.0" y1="30" x2="566.0" y2="240" stroke="#d1d5db" stroke-dasharray="4 4"/>
+<text x="665" y="26" font-size="12" font-weight="700" fill="#374151" text-anchor="middle">รอบที่ 40: ทุกจุดเท่ากัน</text>
+<line x1="593" y1="90" x2="593" y2="170" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="593" y1="90" x2="635" y2="130" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="593" y1="170" x2="635" y2="130" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="695" y1="130" x2="737" y2="90" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="695" y1="130" x2="737" y2="170" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="737" y1="90" x2="737" y2="170" stroke="#c7cdd6" stroke-width="1.6"/>
+<line x1="635" y1="130" x2="695" y2="130" stroke="#d97706" stroke-width="2.4"/>
+<circle cx="593" cy="90" r="20" fill="#d8c4fb" stroke="#374151" stroke-width="1"/>
+<text x="593" y="88" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">A</text>
+<text x="593" y="101" font-size="9.5" fill="#374151" text-anchor="middle">+0.003</text>
+<circle cx="593" cy="170" r="20" fill="#d8c4fb" stroke="#374151" stroke-width="1"/>
+<text x="593" y="168" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">B</text>
+<text x="593" y="181" font-size="9.5" fill="#374151" text-anchor="middle">+0.003</text>
+<circle cx="635" cy="130" r="20" fill="#d8c4fb" stroke="#374151" stroke-width="1"/>
+<text x="635" y="128" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">C</text>
+<text x="635" y="141" font-size="9.5" fill="#374151" text-anchor="middle">+0.002</text>
+<circle cx="695" cy="130" r="20" fill="#d8c4fb" stroke="#374151" stroke-width="1"/>
+<text x="695" y="128" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">D</text>
+<text x="695" y="141" font-size="9.5" fill="#374151" text-anchor="middle">-0.002</text>
+<circle cx="737" cy="90" r="20" fill="#d8c4fb" stroke="#374151" stroke-width="1"/>
+<text x="737" y="88" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">E</text>
+<text x="737" y="101" font-size="9.5" fill="#374151" text-anchor="middle">-0.003</text>
+<circle cx="737" cy="170" r="20" fill="#d8c4fb" stroke="#374151" stroke-width="1"/>
+<text x="737" y="168" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">F</text>
+<text x="737" y="181" font-size="9.5" fill="#374151" text-anchor="middle">-0.003</text>
+<text x="8" y="205" font-size="10" fill="#6b7280">ธนาคาร A B C</text>
+<text x="187" y="205" font-size="10" fill="#6b7280" text-anchor="end">เหมือง D E F</text>
+<text x="665" y="205" font-size="10" fill="#6b7280" text-anchor="middle">เริ่มจากธนาคาร +1 เหมือง −1</text>
+<text x="285" y="205" font-size="10" fill="#6b7280" text-anchor="middle">C ได้ (3+0+0+0) ÷ 4 = 0.75</text>
+<text x="475" y="205" font-size="10" fill="#6b7280" text-anchor="middle">D ได้ (0.75+0+0+0) ÷ 4 = 0.19</text>
+<text x="12" y="266" font-size="10" fill="#6b7280">แต่ละรอบ ทุกจุดเอาค่าเฉลี่ยของตัวเองกับเพื่อนบ้านที่ต่อเส้นตรง หนึ่งรอบ = หนึ่ง layer ของ GNN · สีเขียวเข้มคือได้รับข่าวมาก · เส้นสีส้มคือสะพานเส้นเดียวระหว่างสองกลุ่ม</text>
+<text x="12" y="282" font-size="10" fill="#6b7280">ช่องขวาสุด: ส่งต่อ 40 รอบ ความต่างระหว่างธนาคารกับเหมืองหายเกือบหมด (over-smoothing) · ตัวเลขจาก tools/idea_graph_toy.py</text>
+</svg>
+<figcaption><strong>ภาพ F5-13 ข่าวไหลไปตามเส้นทีละรอบ</strong> ข่าวดีของ A ถึงธนาคารด้วยกันในรอบแรก ข้ามสะพาน C–D ไปถึงฝั่งเหมืองในรอบที่ 2 ส่วนแผงขวาสุดเริ่มจากธนาคาร +1 และเหมือง −1 แล้วเฉลี่ยกับเพื่อนบ้าน 40 รอบ ความต่างระหว่างสองกลุ่มหายไปเกือบหมด</figcaption>
+</figure>
+
+<p>GCN ใช้การเฉลี่ยที่ต่างไปเล็กน้อย แทนที่จะหารด้วยดีกรีของตัวรับอย่างเดียว มันหารด้วยรากของดีกรีทั้งสองฝั่ง ข้อมูลจากเพื่อนบ้านที่มีเพื่อนมากจึงถูกลดน้ำหนักลง <span class="tg ok">ตรวจแล้ว · Kipf &amp; Welling ภาคผนวก A สมการ 12</span> ในตัวอย่างนี้ C ได้ 3 ÷ √(4 × 3) = 0.87 แทน 0.75 <span class="tg sim">จำลอง · tools/idea_graph_toy.py</span></p>
+
+<div class="fm">H′ = σ( D̃<sup>−½</sup> Ã D̃<sup>−½</sup> H W )</div>
+<ul>
+<li><strong>H:</strong> ตารางข้อมูลของทุกจุด แถวละหนึ่งจุด เช่นค่าข่าวในตัวอย่าง หรือ vector ของคำในบทความ</li>
+<li><strong>Ã:</strong> ตารางเพื่อนบ้านที่บวกเส้นของตัวเองเข้าไปแล้ว (A + I) ทำให้ทุกจุดนับตัวเองด้วย</li>
+<li><strong>D̃:</strong> ดีกรีของแต่ละจุดใน Ã การคูณ D̃<sup>−½</sup> สองข้างคือการหารด้วยรากของดีกรีทั้งสองฝั่ง</li>
+<li><strong>W:</strong> น้ำหนักที่เครื่องเรียนเอง ส่วนนี้คือสิ่งที่ทำให้ GCN ต่างจากการเฉลี่ยเฉย ๆ มันเรียนว่าข้อมูลช่องไหนควรส่งต่อแรงแค่ไหน</li>
+<li><strong>σ:</strong> ฟังก์ชันที่ไม่เป็นเส้นตรง เช่นตัดค่าติดลบทิ้ง</li>
+</ul>
+<p>หนึ่งรอบของสูตรนี้เรียกว่าหนึ่ง <strong>layer</strong> GCN สอง layer คือการรับข้อมูลจากเพื่อนบ้านสองทอด <span class="tg ok">ตรวจแล้ว · Kipf &amp; Welling สมการ 2</span></p>
+
+<h3>ทายป้ายด้วยการส่งป้าย</h3>
+<p>ใช้กราฟเดิม รู้แค่ว่า A เป็นธนาคาร (ค่า 1) และ F เป็นเหมือง (ค่า 0) ที่เหลือเริ่มที่ 0.5 ทุกรอบเฉลี่ยกับเพื่อนบ้าน แล้วตรึง A กับ F กลับเป็นค่าเดิม หลังหลายรอบค่านิ่งที่ B 0.86, C 0.71, D 0.29 และ E 0.14 ถ้าตัดที่ 0.5 ทายถูกทั้งสี่ตัว <span class="tg sim">จำลอง · tools/idea_graph_toy.py</span> สังเกตว่า C กับ D ซึ่งอยู่ปลายสะพานได้ค่าใกล้ 0.5 มากกว่าตัวอื่น ความไม่แน่ใจรวมอยู่ที่จุดที่ต่อกับอีกกลุ่ม</p>
+
+<div class="bx ba"><div class="bt">⚠️ ส่งหลายรอบเกินไป ทุกจุดกลายเป็นค่าเดียวกัน</div>
+<p>เริ่มใหม่ ให้ธนาคารมีค่า +1 และเหมืองมีค่า −1 แล้วเฉลี่ยกับเพื่อนบ้านไปเรื่อย ๆ โดยไม่ตรึงใคร ช่องว่างระหว่างค่าเฉลี่ยของธนาคารกับของเหมืองลดจาก 1.67 ในรอบที่ 1 เป็น 0.43 ในรอบที่ 10 และ 0.005 ในรอบที่ 40 <span class="tg sim">จำลอง · tools/idea_graph_toy.py</span> ความต่างที่เราอยากให้เครื่องเห็นถูกเฉลี่ยทิ้ง งานภายหลังเรียกอาการนี้ว่า over-smoothing <span class="tg unv">ยังไม่ได้ตรวจ · จากความจำ คำนี้ไม่ปรากฏในงานต้นทางทั้งสี่ชิ้นที่เราอ่าน</span></p>
+<p>Kipf และ Welling รายงานว่าผลดีที่สุดอยู่ที่ 2–3 layer และเมื่อเกิน 7 layer การฝึกโดยไม่มีทางลัดข้าม layer <em>"can become difficult"</em> <span class="tg ok">ตรวจแล้ว · ภาคผนวก B</span> ผู้เขียนโทษความยากของการฝึกและ overfitting ไม่ได้ใช้คำว่า over-smoothing</p>
+</div>
+
+<div class="pq">หนึ่ง layer คือหนึ่งทอด ส่งน้อยไปข่าวไปไม่ถึง ส่งมากไปทุกจุดเหมือนกันหมด จำนวน layer คือการตัดสินใจ เหมือนจำนวนมิติของ LSA ในสายที่ 2</div>
+
+<h3>[รอบสอง] สามรุ่นหลัง GCN</h3>
+<ol>
+<li><strong>GraphSAGE (Hamilton, Ying และ Leskovec 2017):</strong> GCN ต้องเห็นกราฟทั้งหมดตอนฝึก ถ้ามีจุดใหม่ต้องฝึกใหม่ GraphSAGE เรียน "วิธีรวมเพื่อนบ้าน" แทนการเรียน vector ของแต่ละจุด จึงใช้กับจุดที่ไม่เคยเห็นได้ มันสุ่มเพื่อนบ้านมาจำนวนจำกัด (25 ตัวในทอดแรก 10 ตัวในทอดที่สอง) และต่อ vector ของตัวเองไว้ข้างค่ารวมของเพื่อนบ้าน แทนที่จะผสมเข้าด้วยกัน <span class="tg ok">ตรวจแล้ว · Hamilton et al. บทคัดย่อ และหน้า 5–6</span> สองข้อที่ใกล้ตลาดมาก: ผู้เขียนแบ่งข้อมูลฝึกและทดสอบตามเวลา เช่นฝึกกับบทความปี 2000–2004 แล้วทดสอบกับปี 2005 และกราฟ Reddit ของงานนี้ต่อเส้นระหว่างสองโพสต์ <em>"if the same user comments on both"</em> ซึ่งมีรูปเดียวกับกราฟการถือร่วม <span class="tg ok">ตรวจแล้ว · หน้า 7</span></li>
+<li><strong>GAT (Veličković และคณะ 2018):</strong> ให้แต่ละจุดเรียนเองว่าจะเชื่อเพื่อนบ้านตัวไหนมากน้อยแค่ไหน (attention) แทนการใช้น้ำหนักตามดีกรี บน Cora ได้ 83.0% เทียบกับ 81.5% ของ GCN และบน Pubmed ได้เท่ากันที่ 79.0% <span class="tg ok">ตรวจแล้ว · Veličković et al. Table 2</span> ในชุดข้อมูลโปรตีน แบบที่ให้น้ำหนักเพื่อนบ้านเท่ากันโดยไม่มี attention ได้ 0.934 อยู่แล้ว เทียบกับ 0.973 ของแบบเต็ม <span class="tg ok">ตรวจแล้ว · Table 3</span> ผู้เขียนปล่อยเรื่องการตีความน้ำหนัก attention ไว้เป็นงานอนาคต <span class="tg ok">ตรวจแล้ว · หน้า 9</span></li>
+<li><strong>message passing (Gilmer และคณะ 2017):</strong> งานจากเคมีที่เขียนกรอบรวมว่าโมเดลกราฟอย่างน้อยแปดแบบที่มีอยู่ คือการส่ง "ข้อความ" จากเพื่อนบ้าน แล้วปรับสถานะของตัวเอง ซ้ำหลายรอบ และ GCN เป็นกรณีหนึ่งของกรอบนี้ <span class="tg ok">ตรวจแล้ว · Gilmer et al. หน้า 2–3</span> งานนี้มีตัวอย่างข้อมูลรั่วที่ผู้เขียนเตือนเอง: ข้อมูลประจุของอะตอมที่ใส่เป็น input <em>"is an output of the DFT calculation and thus could not be used in an applied setting"</em> คือเป็นผลลัพธ์ของการคำนวณที่โมเดลพยายามแทน ใช้จริงไม่ได้ <span class="tg ok">ตรวจแล้ว · หน้า 7</span></li>
+</ol>
+
+<div class="tw"><table>
+<thead><tr><th>วิธี</th><th>กราฟมาจากไหน</th><th>เรียนอะไร</th><th>จุดใหม่</th><th>ตรวจซ้ำด้วยมือได้ไหม</th></tr></thead>
+<tbody>
+<tr><td class="nw">PageRank</td><td>ลิงก์ที่คนอื่นสร้าง</td><td>ไม่เรียน ส่งค่าจนนิ่ง</td><td>คำนวณใหม่ทั้งกราฟ</td><td>ได้</td></tr>
+<tr><td class="nw">label propagation</td><td>ผู้เขียนสร้างจากระยะห่างของข้อมูล</td><td>ไม่เรียน ส่งป้ายจนนิ่ง</td><td>คำนวณใหม่</td><td>ได้</td></tr>
+<tr><td class="nw">GCN</td><td>ให้มา คงที่</td><td>น้ำหนัก W ต่อ layer</td><td>ต้องฝึกใหม่</td><td>ไม่ได้ ต้องรันซ้ำ</td></tr>
+<tr><td class="nw">GraphSAGE</td><td>ให้มา เปลี่ยนได้</td><td>วิธีรวมเพื่อนบ้าน</td><td>ใช้ได้ทันที</td><td>ไม่ได้</td></tr>
+<tr><td class="nw">GAT</td><td>ให้มา</td><td>น้ำหนักต่อเพื่อนบ้านแต่ละตัว</td><td>ใช้ได้</td><td>ไม่ได้</td></tr>
+</tbody></table></div>
+
+<p>สังเกตคอลัมน์ที่สอง ทุกวิธีรับกราฟมา ไม่มีวิธีไหนบอกว่ากราฟควรเป็นอย่างไร ช่องถัดไปถามว่าอะไรในกราฟของโจทย์เดิมที่ทำให้วิธีเหล่านี้ใช้ได้</p>
+
+<!-- ═══════════════ ช่อง 3 ═══════════════ -->
+<h2 id="s3">ช่องที่ 3 · อะไรทำให้ยืมได้: เส้นที่บอกว่าใครเหมือนใคร</h2>
+
+<p>กล่อง ❓ ในช่องที่ 1 ชี้สองอย่างที่โจทย์เดิมมีร่วมกัน ช่องนี้ถามว่าตลาดมีสองอย่างนั้นไหม แล้วเพิ่มอย่างที่สามที่โจทย์เดิมไม่ต้องใช้ แต่การเทรดต้องใช้</p>
+
+<h3>1. กราฟที่คนอื่นถูกบังคับให้สร้าง</h3>
+<p>ในโจทย์เดิม คนเขียนเว็บและคนเขียนบทความสร้างเส้นไว้ให้แล้ว ในตลาด แหล่งที่ใกล้เคียงที่สุดคือข้อมูลที่กฎบังคับให้เปิดเผย เพราะบริษัทไม่ได้เลือกเองว่าจะบอกหรือไม่ และไม่ได้สร้างมาเพื่อให้นักเทรดใช้</p>
+<ul>
+<li><strong>ลูกค้ารายใหญ่:</strong> SFAS No. 131 บังคับให้บริษัทรายงานลูกค้าที่ซื้อเกิน 10% ของยอดขาย ก่อนปี 1997 ใช้ SFAS No. 14 <span class="tg ok">ตรวจแล้ว · Cohen &amp; Frazzini หน้า 1978 และเชิงอรรถ 4</span> มาตรฐานปัจจุบันอาจไม่บังคับให้ระบุชื่อลูกค้า ชื่อมักมาจากกฎอีกข้อ <span class="tg unv">ยังไม่ได้ตรวจ · จากความจำ</span></li>
+<li><strong>ตาราง input-output ของอุตสาหกรรม:</strong> หน่วยงานสถิติของสหรัฐฯ (BEA) ทำตารางว่าอุตสาหกรรมไหนซื้อของจากอุตสาหกรรมไหนเท่าไร Menzly กับ Ozbas ใช้ตารางนี้ และเขียนว่ามัน <em>"are freely available"</em> <span class="tg ok">ตรวจแล้ว · Menzly &amp; Ozbas Internet Appendix หัวข้อ II.F</span></li>
+<li><strong>การถือร่วม:</strong> 13F ของกองทุนสหรัฐฯ หรือรายชื่อผู้ถือรายใหญ่บน blockchain ซึ่งเป็นกราฟของสองสายก่อน กราฟ Reddit ของ GraphSAGE ในช่องที่ 2 ก็มีรูปนี้ คือสองโพสต์ต่อกันถ้าคนเดียวกันไปแสดงความเห็นทั้งสองที่</li>
+<li><strong>นักวิเคราะห์ร่วม:</strong> สองบริษัทต่อกันถ้ามีนักวิเคราะห์คนเดียวกันทำประมาณการให้ทั้งคู่ในรอบ 12 เดือน (Ali &amp; Hirshleifer) ข้อมูลนี้ต้องซื้อ</li>
+</ul>
+
+<h3>2. เส้นที่บอกความเหมือนในเรื่องที่จะทาย</h3>
+<p>Zhu กับ Ghahramani เตือนไว้แล้วว่าการส่งป้ายใช้ได้ก็ต่อเมื่อโครงสร้างของข้อมูลตรงกับสิ่งที่จะทาย ในการเทรด สิ่งที่จะทายคือผลตอบแทนข้างหน้า ไม่ใช่ป้ายที่คงที่ ความเหมือนที่ต้องการจึงไม่ใช่ "อยู่สาขาเดียวกัน" แต่เป็น "ข่าวที่กระทบตัวหนึ่ง กระทบอีกตัวด้วย" ลูกค้าที่ยอดขายตกกระทบซัพพลายเออร์ที่ขายให้มัน เส้นแบบนี้จึงผ่านข้อนี้ได้โดยตรง</p>
+
+<h3>3. ความช้า: อย่างที่โจทย์เดิมไม่ต้องใช้</h3>
+<p>ในเครือข่ายการอ้างอิง สาขาของบทความไม่เปลี่ยนตามเวลา GCN จึงเฉลี่ยข้อมูลของเพื่อนบ้าน ณ เวลาเดียวกันได้เลย ในตลาด ถ้าราคาของทุกบริษัทปรับตามข่าวของเพื่อนบ้านทันที การรู้ว่าใครเป็นเพื่อนบ้านใครก็ทำนายอะไรไม่ได้ กราฟช่วยการเทรดได้ก็ต่อเมื่อข่าวไหลตามเส้น<strong>ช้า</strong> และมีหลักฐานว่าช้าตรงที่คนสนใจน้อย</p>
+<ul>
+<li>ซัพพลายเออร์ขนาดเล็กปรับราคาตามข่าวของลูกค้าในเดือนแรกได้ 35% ของที่ควร ขณะที่ซัพพลายเออร์ขนาดใหญ่ได้ 69% <span class="tg ok">ตรวจแล้ว · Cohen &amp; Frazzini Table IV</span></li>
+<li>อำนาจทำนายของผลตอบแทนอุตสาหกรรมต้นน้ำและปลายน้ำ ลดจาก 0.287 ในกลุ่มที่มีนักวิเคราะห์น้อยสุด เหลือ −0.003 ในกลุ่มที่มีมากสุด <span class="tg ok">ตรวจแล้ว · Menzly &amp; Ozbas Table IA.II</span></li>
+<li>ในหุ้นที่มีนักวิเคราะห์น้อย เพื่อนบ้านสองทอดทำนายได้แรงกว่าเพื่อนบ้านทอดเดียว <span class="tg ok">ตรวจแล้ว · Ali &amp; Hirshleifer Table 8</span> นี่คือเหตุผลทางการเงินของการใช้สอง layer: ข่าวที่ต้องผ่านสองทอดถูกมองข้ามมากกว่า</li>
+</ul>
+
+<div class="pq">กราฟไม่ได้ให้ edge เพราะมันเป็นกราฟ มันให้ edge เมื่อข่าวไหลตามเส้นช้ากว่าที่ราคาควรปรับ และช้าที่สุดตรงที่ไม่มีใครดู</div>
+
+<div class="bx bp"><div class="bt">✋ หยุดตรงนี้ก่อน: ทายก่อนเฉลย</div>
+<p>ช่องที่ 7 วัดกราฟการถือร่วมของเหรียญ 24 ตัวจากสายนำร่อง เหรียญถูกจัดไว้หกกลุ่มกลุ่มละสี่ตัว เช่น stablecoin, DeFi และ meme ถ้าลากเส้นแบบสุ่ม น้ำหนักเส้นราว 13% จะอยู่ระหว่างเหรียญกลุ่มเดียวกัน ในกราฟการอ้างอิงที่ GCN ถูกสร้างมาให้ใช้ ตัวเลขนี้อยู่ราว 80%</p>
+<p>ทายไว้ก่อน: ในกราฟการถือร่วมของเหรียญ ตัวเลขนี้จะอยู่ราว 13% ราว 30% ราว 50% หรือราว 80% และทำไม จดคำตอบไว้ แล้วไปตรวจในช่องที่ 7</p>
+</div>
+
+<!-- ═══════════════ ช่อง 4 ═══════════════ -->
+<h2 id="s4">ช่องที่ 4 · สายงานวิจัย: จากลูกค้ากับซัพพลายเออร์ถึง GNN</h2>
+
+<p>สายนี้มีสองกลุ่มที่แทบไม่อ้างถึงกัน กลุ่มแรกเป็นนักเศรษฐศาสตร์การเงิน ใช้กราฟจากข้อมูลที่ถูกบังคับเปิดเผย และใช้สัญญาณที่ง่ายที่สุด คือค่าเฉลี่ยผลตอบแทนเดือนก่อนของเพื่อนบ้าน กลุ่มที่สองเป็นนักวิทยาการคอมพิวเตอร์ ใช้ GNN กับกราฟจาก Wikidata หรือ correlation ของราคา และทำนายรายวัน งาน GNN สามชิ้นในตารางข้างล่างไม่อ้างถึง Cohen กับ Frazzini หรือ Menzly กับ Ozbas เลย <span class="tg ok">ตรวจแล้ว · จากรายการอ้างอิงของ Feng, Kim และ Matsunaga ตามที่การ์ดบันทึก</span></p>
+
+<figure>
+<svg viewBox="0 0 760 470" font-family="Sarabun" role="img" aria-label="สายงานเครือข่าย สี่เลน จากปี 1998 ถึงงานของเรา">
+<line x1="150.0" y1="40" x2="150.0" y2="432" stroke="#eef0f3"/>
+<text x="150.0" y="30" font-size="10" fill="#9ca3af" text-anchor="middle">1998</text>
+<line x1="213.7" y1="40" x2="213.7" y2="432" stroke="#eef0f3"/>
+<text x="213.7" y="30" font-size="10" fill="#9ca3af" text-anchor="middle">2005</text>
+<line x1="259.2" y1="40" x2="259.2" y2="432" stroke="#eef0f3"/>
+<text x="259.2" y="30" font-size="10" fill="#9ca3af" text-anchor="middle">2010</text>
+<line x1="313.8" y1="40" x2="313.8" y2="432" stroke="#eef0f3"/>
+<text x="313.8" y="30" font-size="10" fill="#9ca3af" text-anchor="middle">2016</text>
+<line x1="474.3" y1="40" x2="474.3" y2="432" stroke="#eef0f3"/>
+<text x="474.3" y="30" font-size="10" fill="#9ca3af" text-anchor="middle">2020</text>
+<line x1="674.8" y1="40" x2="674.8" y2="432" stroke="#eef0f3"/>
+<text x="674.8" y="30" font-size="10" fill="#9ca3af" text-anchor="middle">2025</text>
+<text x="236.5" y="46" font-size="9" fill="#9ca3af" text-anchor="middle">(ช่วงก่อน 2016 ย่อให้สั้น)</text>
+<text x="12" y="83" font-size="12" font-weight="700" fill="#7c3aed">วิธีจากสาขาอื่น</text>
+<text x="12" y="98" font-size="9.5" fill="#6b7280">เว็บ บทความ เคมี</text>
+<line x1="142" y1="85" x2="735" y2="85" stroke="#7c3aed" stroke-opacity=".3" stroke-width="2"/>
+<text x="150.0" y="55" font-size="11" font-weight="700" fill="#374151" text-anchor="middle">PageRank</text>
+<text x="150.0" y="67" font-size="9.5" fill="#6b7280" text-anchor="middle">จัดอันดับเว็บ</text>
+<circle cx="150.0" cy="85" r="5.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" stroke-width="1.6"/>
+<text x="186.4" y="107" font-size="11" font-weight="700" fill="#374151" text-anchor="middle">Label propagation</text>
+<text x="186.4" y="119" font-size="9.5" fill="#6b7280" text-anchor="middle">ส่งป้าย + ตรึง</text>
+<circle cx="186.4" cy="85" r="5.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" stroke-width="1.6"/>
+<text x="353.9" y="55" font-size="11" font-weight="700" fill="#374151" text-anchor="middle">GCN · GraphSAGE</text>
+<text x="353.9" y="67" font-size="9.5" fill="#6b7280" text-anchor="middle">MPNN</text>
+<circle cx="353.9" cy="85" r="5.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" stroke-width="1.6"/>
+<text x="394.0" y="107" font-size="11" font-weight="700" fill="#374151" text-anchor="middle">GAT</text>
+<text x="394.0" y="119" font-size="9.5" fill="#6b7280" text-anchor="middle">attention</text>
+<circle cx="394.0" cy="85" r="5.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" stroke-width="1.6"/>
+<text x="12" y="188" font-size="12" font-weight="700" fill="#2563eb">การเงิน</text>
+<text x="12" y="203" font-size="9.5" fill="#6b7280">ค่าเฉลี่ยของเพื่อนบ้าน</text>
+<line x1="142" y1="190" x2="735" y2="190" stroke="#2563eb" stroke-opacity=".3" stroke-width="2"/>
+<text x="241.0" y="160" font-size="11" font-weight="700" fill="#374151" text-anchor="middle">Cohen &amp; Frazzini</text>
+<text x="241.0" y="172" font-size="9.5" fill="#6b7280" text-anchor="middle">ลูกค้า→ซัพพลายเออร์</text>
+<circle cx="241.0" cy="190" r="5.5" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="1.6"/>
+<text x="259.2" y="212" font-size="11" font-weight="700" fill="#374151" text-anchor="middle">Menzly &amp; Ozbas</text>
+<text x="259.2" y="224" font-size="9.5" fill="#6b7280" text-anchor="middle">ตาราง input-output</text>
+<circle cx="259.2" cy="190" r="5.5" fill="#fff" fill-opacity="1" stroke="#2563eb" stroke-width="1.6"/>
+<text x="474.3" y="160" font-size="11" font-weight="700" fill="#374151" text-anchor="middle">Ali &amp; Hirshleifer</text>
+<text x="474.3" y="172" font-size="9.5" fill="#6b7280" text-anchor="middle">นักวิเคราะห์ร่วม</text>
+<circle cx="474.3" cy="190" r="5.5" fill="#2563eb" fill-opacity=".45" stroke="#2563eb" stroke-width="1.6"/>
+<text x="12" y="293" font-size="12" font-weight="700" fill="#059669">GNN กับหุ้น</text>
+<text x="12" y="308" font-size="9.5" fill="#6b7280">เทียบกับไม่มีกราฟ</text>
+<line x1="142" y1="295" x2="735" y2="295" stroke="#059669" stroke-opacity=".3" stroke-width="2"/>
+<text x="394.0" y="317" font-size="11" font-weight="700" fill="#374151" text-anchor="middle">Chen และคณะ</text>
+<text x="394.0" y="329" font-size="9.5" fill="#6b7280" text-anchor="middle">เครือข่ายการลงทุน</text>
+<circle cx="394.0" cy="295" r="5.5" fill="#fff" fill-opacity="1" stroke="#059669" stroke-width="1.6"/>
+<text x="446.2" y="265" font-size="11" font-weight="700" fill="#374151" text-anchor="middle">Feng · HATS · Matsunaga</text>
+<text x="446.2" y="277" font-size="9.5" fill="#6b7280" text-anchor="middle">บางตารางไม่มีกราฟชนะ</text>
+<circle cx="446.2" cy="295" r="5.5" fill="#059669" fill-opacity="1" stroke="#059669" stroke-width="1.6"/>
+<text x="722.9" y="317" font-size="11" font-weight="700" fill="#374151" text-anchor="end">Zhu · Yılkı · StockGraphs</text>
+<text x="722.9" y="329" font-size="9.5" fill="#6b7280" text-anchor="end">ตัวเทียบสุ่ม ต้นทุน</text>
+<circle cx="714.9" cy="295" r="5.5" fill="#059669" fill-opacity="1" stroke="#059669" stroke-width="1.6"/>
+<text x="12" y="398" font-size="12" font-weight="700" fill="#d97706">คริปโต</text>
+<text x="12" y="413" font-size="9.5" fill="#6b7280">กราฟบน chain</text>
+<line x1="142" y1="400" x2="735" y2="400" stroke="#d97706" stroke-opacity=".3" stroke-width="2"/>
+<text x="434.1" y="422" font-size="11" font-weight="700" fill="#374151" text-anchor="middle">Li</text>
+<text x="434.1" y="434" font-size="9.5" fill="#6b7280" text-anchor="middle">รูปทรงกราฟ</text>
+<circle cx="434.1" cy="400" r="5.5" fill="#d97706" fill-opacity="1" stroke="#d97706" stroke-width="1.6"/>
+<text x="498.3" y="370" font-size="11" font-weight="700" fill="#374151" text-anchor="middle">Somin</text>
+<text x="498.3" y="382" font-size="9.5" fill="#6b7280" text-anchor="middle">ไม่แตะราคา</text>
+<circle cx="498.3" cy="400" r="5.5" fill="#d97706" fill-opacity="1" stroke="#d97706" stroke-width="1.6"/>
+<text x="538.4" y="422" font-size="11" font-weight="700" fill="#374151" text-anchor="middle">Guo</text>
+<text x="538.4" y="434" font-size="9.5" fill="#6b7280" text-anchor="middle">วันถัดไป</text>
+<circle cx="538.4" cy="400" r="5.5" fill="#d97706" fill-opacity="1" stroke="#d97706" stroke-width="1.6"/>
+<text x="610.6" y="370" font-size="11" font-weight="700" fill="#374151" text-anchor="middle">Mungo · Coquidé</text>
+<text x="610.6" y="382" font-size="9.5" fill="#6b7280" text-anchor="middle">สัปดาห์เดียวกัน</text>
+<circle cx="610.6" cy="400" r="5.5" fill="#d97706" fill-opacity="1" stroke="#d97706" stroke-width="1.6"/>
+<text x="706.9" y="422" font-size="11" font-weight="700" fill="#374151" text-anchor="end">Mukhia · Ma · CryptoGAT</text>
+<circle cx="698.9" cy="400" r="5.5" fill="#d97706" fill-opacity="1" stroke="#d97706" stroke-width="1.6"/>
+<line x1="308.3" y1="246" x2="308.3" y2="298" stroke="#dc2626" stroke-width="1.4" stroke-dasharray="4 3"/>
+<text x="301.3" y="266" font-size="10" font-weight="700" fill="#dc2626" text-anchor="end">งาน GNN สามชิ้น</text>
+<text x="301.3" y="279" font-size="10" font-weight="700" fill="#dc2626" text-anchor="end">ไม่อ้างสายการเงิน</text>
+<text x="12" y="438" font-size="10" font-weight="700" fill="#d97706">ช่องว่าง: กราฟบน chain × ราคาข้างหน้า × ต้นทุน</text>
+<circle cx="18" cy="456" r="5" fill="#374151" stroke="#374151" stroke-width="1.5"/><text x="28" y="460" font-size="10" fill="#6b7280">อ่านฉบับเต็มแล้ว</text>
+<circle cx="128" cy="456" r="5" fill="#374151" fill-opacity=".45" stroke="#374151" stroke-width="1.5"/><text x="138" y="460" font-size="10" fill="#6b7280">ฉบับ working paper</text>
+<circle cx="248" cy="456" r="5" fill="#fff" stroke="#374151" stroke-width="1.5"/><text x="258" y="460" font-size="10" fill="#6b7280">บทคัดย่อ ภาคผนวก หรือแหล่งทุติยภูมิ</text>
+<text x="735" y="460" font-size="10" fill="#6b7280" text-anchor="end">ที่มา: การ์ดใน research/papers/cards/</text>
+</svg>
+<figcaption><strong>ภาพ F5-18 สายงานเครือข่าย</strong> เลนบนคือวิธีที่สาขาอื่นสร้าง เลนการเงินใช้ค่าเฉลี่ยของเพื่อนบ้านแบบไม่มีการเรียน เลน GNN กับหุ้นใช้วิธีจากเลนบน แต่งานสามชิ้นของ Feng, Kim และ Matsunaga ไม่อ้างถึงเลนการเงิน เลนคริปโตมีกราฟมาก แต่เราไม่พบงานที่ทดสอบกราฟบน chain กับราคาข้างหน้าหลังหักต้นทุน</figcaption>
+</figure>
+
+<h3>สายการเงิน: สัญญาณจากเพื่อนบ้านแบบไม่มีการเรียน</h3>
+<ol>
+<li><strong>Cohen &amp; Frazzini (2008):</strong> เปิดเรื่องของบทนี้ พอร์ตลูกค้าขึ้น-ลงได้ alpha 3 ปัจจัย 1.555% ต่อเดือน (t = 3.60) ในปี 1981–2004 <span class="tg ok">ตรวจแล้ว · Table III</span> ผลมาจากข่าวร้ายที่ไหลช้าเป็นหลัก <em>"largely driven by slow diffusion of negative news"</em> <span class="tg ok">ตรวจแล้ว · หัวข้อ IV</span> ครึ่งหลัง 1993–2004 อ่อนลง แบบถ่วงตามมูลค่าตลาดเหลือ 1.266% (t = 1.99) และแบบถ่วงเท่ากัน 0.698% (t = 1.66) <span class="tg ok">ตรวจแล้ว · ตามการ์ด</span> งานนี้ไม่รายงานต้นทุนหรือ turnover</li>
+<li><strong>Menzly &amp; Ozbas (2010):</strong> ใช้ระดับอุตสาหกรรมแทนรายบริษัท จากตาราง input-output ผลตอบแทนเดือนก่อนของอุตสาหกรรมต้นน้ำทำนายได้ (สัมประสิทธิ์ 0.102, t = 2.96) แม้คุม momentum และการกลับตัวของตัวเองแล้ว พอร์ตรวมได้ 7.8% ต่อปี Sharpe 0.59 เมื่อตัดหุ้นเล็ก <span class="tg ok">ตรวจแล้ว · Internet Appendix Table IA.I และ IA.V</span> ถือ 1 เดือนได้ 8.7% ต่อปี ถือ 12 เดือนเหลือ 2.1% <span class="tg ok">ตรวจแล้ว · Table IA.VI</span> เราอ่านได้แค่บทคัดย่อของตัวงาน กับภาคผนวกฉบับเต็ม</li>
+<li><strong>Ali &amp; Hirshleifer (2020):</strong> รวมสัญญาณจากเพื่อนบ้านหลายแบบเข้าด้วยกัน เช่น อุตสาหกรรม ภูมิศาสตร์ และลูกค้ากับซัพพลายเออร์ แล้วพบว่าเพื่อนบ้านจากนักวิเคราะห์ร่วมอธิบายแบบอื่นได้เกือบหมด customer momentum เหลือ alpha 0.74% (t = 1.79) เมื่อคุมด้วยปัจจัยนี้ <span class="tg ok">ตรวจแล้ว · Table 4</span> ผู้เขียนคำนวณจุดคุ้มทุนเองที่ 42.5 basis points ต่อการซื้อขาย เพราะ turnover 313% ต่อเดือน <span class="tg ok">ตรวจแล้ว · ตามการ์ด</span> และผลในปี 2000–2015 เหลือราวครึ่งของปี 1984–1999 <span class="tg ok">ตรวจแล้ว · Table 13</span></li>
+</ol>
+
+<h3>สาย GNN: เรียนจากเพื่อนบ้าน แล้วเทียบกับแบบไม่มีกราฟ</h3>
+<p>สิ่งที่ควรดูในแต่ละงาน ไม่ใช่ตัวเลขที่ดีที่สุด แต่เป็นแถวที่ผู้เขียนเทียบโมเดลเดียวกันแบบมีกราฟกับไม่มีกราฟ</p>
+<ol>
+<li><strong>Chen และคณะ (2018):</strong> ใช้ GCN กับเครือข่ายการลงทุนระหว่างบริษัทจีน เราอ่านได้แค่บทคัดย่อกับคำเล่าในงานอื่น ไม่มีตัวเลขให้อ้าง <span class="tg unv">ยังไม่ได้ตรวจ · บทคัดย่อและแหล่งทุติยภูมิ</span></li>
+<li><strong>Feng และคณะ (2019):</strong> หุ้น NASDAQ และ NYSE กราฟจากรายชื่ออุตสาหกรรมกับ Wikidata บน NYSE แบบมีกราฟชนะแบบไม่มีกราฟ แต่บน NASDAQ ทุกแบบที่ใส่กราฟอุตสาหกรรมได้ 0.20–0.24 ขณะที่แบบไม่มีกราฟได้ 0.68 และส่วนเบี่ยงเบนมาตรฐานใหญ่พอ ๆ กับค่าเฉลี่ย <span class="tg ok">ตรวจแล้ว · Table 6</span> ผู้เขียนเขียนว่า <em>"transaction costs are ignored"</em> และไฟล์ Wikidata ที่ใช้ลงวันที่หลังช่วงทดสอบจบ <span class="tg ok">ตรวจแล้ว · หัวข้อ 5.1.1 และ 4.2.2</span></li>
+<li><strong>Kim และคณะ (2019) HATS:</strong> ใช้ความสัมพันธ์ 75 แบบจาก Wikidata ผู้เขียนเตือนเอง: <em>"Using relation data does not always yield good results"</em> <span class="tg ok">ตรวจแล้ว · หัวข้อ 5.2</span> Sharpe เฉลี่ยของ LSTM ที่ไม่มีกราฟคือ 1.15 สูงกว่า GCN (0.78) มีแค่ HATS ที่สูงกว่า (1.99) <span class="tg ok">ตรวจแล้ว · Table 3</span> และการเลือกความสัมพันธ์ 20 แบบที่ดีที่สุดใช้ข้อมูลของช่วงทดสอบ</li>
+<li><strong>Matsunaga และคณะ (2019):</strong> งานเดียวในกลุ่มนี้ที่ใช้กราฟซัพพลายเชนจริง (ข้อมูลเชิงพาณิชย์ของ Nikkei 176 บริษัท) และทดสอบแบบหน้าต่างเลื่อน 20 ปี LSTM ไม่มีกราฟได้ 23.6% ต่อปี กราฟ customer-of ได้ 27.5% แต่ห้าในเจ็ดแบบของกราฟได้น้อยกว่าไม่มีกราฟ <span class="tg ok">ตรวจแล้ว · Table 4</span> ไม่รายงานต้นทุน</li>
+<li><strong>Zhu และคณะ (2026):</strong> กราฟจาก correlation ของ residual สำหรับ stat arb รายวัน ส่วนที่กราฟเพิ่มให้คือ Sharpe +0.17 ถึง +0.26 เทียบแบบเดียวกันที่ไม่มีเพื่อนบ้าน แต่ turnover 154% ต่อวัน ทำให้ Sharpe สุทธิติดลบที่ต้นทุน 5 basis points <span class="tg ok">ตรวจแล้ว · Table 4 และ 7</span></li>
+<li><strong>Yılkı (2026):</strong> ส่งข้อความในส่วน MD&amp;A ของ 10-K จากซัพพลายเออร์ไปหาลูกค้า บนกราฟซัพพลายเชนที่สร้างด้วยมือ งานนี้ปิดท้ายสายเครื่องอ่านข้อความ และเป็นงานเดียวในรายการที่ทำ placebo ด้วยการสลับเส้นแบบสุ่ม 100 รอบ ได้ p = 0.000 พอร์ตได้ Sharpe 0.86 ก่อนต้นทุน และ 0.67 หลังหัก 20 basis points ต่อเดือน <span class="tg ok">ตรวจแล้ว · Table 3 และหัวข้อ 6</span> แต่ทิศของพอร์ตที่เขียนในสองหัวข้อไม่ตรงกัน และกราฟเป็นชุดเดียวที่ไม่บอกว่าสร้างจากเอกสารปีไหน</li>
+<li><strong>StockGraphs (2026):</strong> โปรเจกต์ส่วนตัวบน GitHub ไม่ผ่านการตรวจโดยผู้ทรงคุณวุฒิ แต่เป็นงานเดียวที่เราพบซึ่งตั้งตัวเทียบครบ: กราฟสุ่ม กราฟ sector โมเดลไม่มีกราฟ และ Ridge ทดสอบแบบเดินหน้าปี 2014–2025 ผล: ไม่มี GNN ตัวไหนชนะ MLP ที่ไม่มีกราฟ (GCN − MLP = −0.003, p = 0.43) Ridge ได้ IC สูงสุด และหลังหักต้นทุน 10 basis points ทุกกลยุทธ์ได้ Sharpe ราวศูนย์หรือติดลบ <span class="tg ok">ตรวจแล้ว · README และ paired_tests.csv</span> กราฟหลักของงานนี้มาจากราคา จึงยังไม่ได้บอกอะไรเรื่องกราฟนอกราคา</li>
+</ol>
+
+<h3>สายคริปโต: กราฟมีมาก ทดสอบกับราคาข้างหน้าน้อย</h3>
+<div class="tw"><table>
+<thead><tr><th>งาน</th><th>กราฟ</th><th>ทดสอบกับราคาแบบไหน</th></tr></thead>
+<tbody>
+<tr><td class="nw">Somin และคณะ 2020</td><td>กระเป๋าโอน token ให้กระเป๋า รายสัปดาห์ 2016–2018</td><td>ไม่แตะราคา</td></tr>
+<tr><td class="nw">Mukhia และคณะ 2025</td><td>การโอน ERC-20 แยกตามว่าแต่ละฝั่งเป็น contract หรือไม่</td><td>ไม่แตะราคา</td></tr>
+<tr><td class="nw">Coquidé และคณะ 2024</td><td>กระเป๋าของกองทุนกับ token ที่ถือ เช่น Alameda</td><td>ไม่แตะราคา</td></tr>
+<tr><td class="nw">Mungo และคณะ 2023</td><td>เหรียญสองตัวต่อกันถ้ามีผู้ลงทุนร่วม (Crunchbase ต้องซื้อ)</td><td>correlation ในสัปดาห์เดียวกันเท่านั้น</td></tr>
+<tr><td class="nw">Ma และคณะ 2026</td><td>ห้า chain เช่น ETH, SOL และ ARB</td><td>regression ในช่วงเดียวกัน</td></tr>
+<tr><td class="nw">Guo และคณะ 2021</td><td>อำนาจทำนายข้ามเหรียญจากราคาอดีต รวมกับการใช้อัลกอริทึมเดียวกัน</td><td>ราคาวันถัดไป ไม่หักต้นทุน ไม่มีช่วงกันไว้ทดสอบ</td></tr>
+<tr><td class="nw">Li และคณะ 2019</td><td>รูปทรงของกราฟการโอนของแต่ละ token</td><td>นอกตัวอย่าง แต่ทายขนาดของการขยับ ไม่ใช่ทิศ</td></tr>
+<tr><td class="nw">Peng และคณะ 2026 CryptoGAT</td><td>correlation ของราคา 66 เหรียญบน Binance</td><td>นอกตัวอย่าง หักต้นทุนแล้ว</td></tr>
+</tbody></table></div>
+<p>ตัวเลขที่ควรรู้สองชุด Guo และคณะรายงานพอร์ตชนะ-แพ้ได้ 1.08% ต่อวันในวันถัดไป (t = 12.24) แต่ตั้งแต่วันที่สองถึงวันที่เจ็ดไม่มีนัยสำคัญ <span class="tg ok">ตรวจแล้ว · Guo et al. Table 4</span> CryptoGAT ได้ Sharpe 3.128 ก่อนต้นทุนและ 2.117 ที่ต้นทุน 30 basis points ด้วย turnover 35.5% ต่อวัน และ drawdown สูงสุด −36.6% โดยไม่เทียบกับการถือตลาดเฉย ๆ <span class="tg ok">ตรวจแล้ว · Peng et al. Table I–III</span></p>
+
+<div class="bx bb"><div class="bt">🔑 ช่องว่างที่สายคริปโตยังไม่ได้ทำ</div>
+<p>เราไม่พบงานที่สร้างกราฟระหว่างเหรียญจากข้อมูลบน chain เช่นผู้ถือร่วม การโอน หรือผู้ลงทุนร่วม แล้วทดสอบกับผลตอบแทนข้างหน้า นอกตัวอย่าง หลังหักต้นทุน <span class="tg ok">ตรวจแล้ว · สรุปรอบ updates/2026-12-10-gnn-crypto.md</span> การไม่พบไม่ได้แปลว่าไม่มี เราค้นด้วยเครื่องมือชุดเดียวในรอบเดียว</p>
+</div>
+
+<div class="pq">งาน GNN ในการเงินส่วนใหญ่ไม่ได้แพ้เพราะ GNN อ่อน มันแพ้ให้โมเดลเดียวกันที่ไม่มีกราฟ และไม่เคยถูกเทียบกับสัญญาณง่าย ๆ ที่นักเศรษฐศาสตร์ใช้มาตั้งแต่ปี 2008</div>
+
+<!-- ═══════════════ ช่อง 5 ═══════════════ -->
+<h2 id="s5">ช่องที่ 5 · เอามาเทรดอย่างไร: ส่งข่าวตามเส้น และตัวเทียบที่ต้องชนะ</h2>
+
+<p>กลับไปดูตัวอย่างหกบริษัท การส่งข่าวหนึ่งรอบด้วยค่าเฉลี่ยของเพื่อนบ้านคือ GCN หนึ่ง layer ที่ไม่เรียน W และ customer momentum ของ Cohen กับ Frazzini ก็คือค่าเฉลี่ยของเพื่อนบ้านแบบเดียวกัน ต่างแค่ใช้ผลตอบแทนเดือนก่อนของลูกค้า และถ่วงด้วยสัดส่วนยอดขาย ดังนั้นสัญญาณจากกราฟเรียงได้เป็นขั้น</p>
+<ol>
+<li><strong>ค่าเฉลี่ยของเพื่อนบ้าน:</strong> ไม่มีพารามิเตอร์ให้เรียน ตรวจซ้ำได้ด้วยมือ เช่น customer momentum</li>
+<li><strong>ส่งต่อหลายทอดแบบไม่เรียน:</strong> เช่น label propagation หรือ PageRank ใช้เพื่อนบ้านสองทอดขึ้นไป</li>
+<li><strong>GNN ที่เรียน W:</strong> เรียนว่าข้อมูลช่องไหนควรส่งต่อแรงแค่ไหน ต้องมีข้อมูลมากพอ และมีที่ให้ overfit มาก</li>
+</ol>
+
+<div class="bx bb"><div class="bt">🎬 ฉากหน้าจอ: สัญญาณของซัพพลายเออร์หนึ่งตัว</div>
+<p>ซัพพลายเออร์ S มีลูกค้ารายใหญ่สองราย ลูกค้า X ซื้อ 15% ของยอดขาย ลูกค้า Y ซื้อ 10% เดือนที่แล้ว X ลง 12% และ Y ขึ้น 3%</p>
+<ul>
+<li>น้ำหนักของ X คือ 15 ÷ 25 = 0.6 น้ำหนักของ Y คือ 0.4</li>
+<li>สัญญาณของ S คือ 0.6 × (−12%) + 0.4 × 3% = −6.0%</li>
+<li>ทุกสิ้นเดือน เรียงซัพพลายเออร์ทุกตัวตามสัญญาณนี้ แบ่งห้ากลุ่ม ซื้อกลุ่มบน ขายกลุ่มล่าง ถือหนึ่งเดือน</li>
+</ul>
+<p>ตัวเลขในฉากนี้สมมติขึ้นเพื่อแสดงวิธีคำนวณ วิธีถ่วงน้ำหนักในงานจริงอาจต่างจากนี้ <span class="tg hyp">สมมติฐาน</span></p>
+</div>
+
+<h3>ตัวเทียบสามตัวที่ต้องชนะ</h3>
+<p>บทเรียนจากช่องที่ 4 คือ GNN ต้องชนะสามอย่างพร้อมกัน ก่อนจะเชื่อว่ากราฟให้อะไร</p>
+<ul>
+<li><strong>โมเดลเดียวกันที่ไม่มีกราฟ:</strong> แยกส่วนที่มาจากกราฟออกจากส่วนที่มาจากความซับซ้อนของโมเดล Feng, HATS และ Matsunaga ต่างมีแถวที่แบบไม่มีกราฟชนะ</li>
+<li><strong>โมเดลเดียวกันบนกราฟสุ่ม:</strong> แยกส่วนที่มาจาก "เส้นที่ถูกต้อง" ออกจากส่วนที่มาจากการเฉลี่ยข้ามหลายตัว StockGraphs พบว่าส่วนที่ GNN ทำได้ดีในการทายความผันผวน เท่ากับที่ได้บนกราฟสุ่ม <span class="tg ok">ตรวจแล้ว · README</span></li>
+<li><strong>ค่าเฉลี่ยของเพื่อนบ้านบนกราฟเดียวกัน:</strong> ถ้า GNN ชนะไม่ได้ สิ่งที่มันเรียนเพิ่มยังไม่ได้จ่ายค่าความซับซ้อน เราไม่พบงาน GNN ในการ์ดของเราที่ทำการเทียบนี้</li>
+</ul>
+
+<h3>สามคำถาม</h3>
+<div class="tw"><table>
+<thead><tr><th>คำถาม</th><th>หุ้น: ลูกค้ากับซัพพลายเออร์</th><th>คริปโต: กราฟผู้ถือร่วม</th></tr></thead>
+<tbody>
+<tr><td class="nw">ใครจ่าย</td><td>ผู้ถือซัพพลายเออร์ที่ไม่ได้ติดตามข่าวของลูกค้า ผลแรงกว่าในหุ้นเล็กและหุ้นที่มีนักวิเคราะห์น้อย <span class="tg ok">ตรวจแล้ว · ช่องที่ 3</span></td><td>ตามเลนส์ความสัมพันธ์สามแหล่ง เส้นจากคนถือชุดเดียวกันน่าจะเป็นเรื่อง flow มากกว่าข่าว เช่นกองทุนหรือกระเป๋าใหญ่ขายหลายเหรียญพร้อมกัน คนจ่ายคือคนที่ขายตามแรงกดชั่วคราว ทิศที่คาดคือกลับตัว ไม่ใช่ตามกัน <span class="tg hyp">สมมติฐาน</span></td></tr>
+<tr><td class="nw">ทำไมเราเห็น</td><td>ข้อมูลเปิดเผยฟรี แต่ต้องอ่านและจับคู่เอง และผลอยู่ในหุ้นที่กองทุนใหญ่ไม่สนใจ</td><td>รายชื่อผู้ถือดึงได้ฟรี แต่ต้องคัดกระเป๋าของ exchange และ contract ออกเอง งานส่วนใหญ่ในช่องที่ 4 ไม่ได้คัด</td></tr>
+<tr><td class="nw">ทำไมเราเก็บได้</td><td>ยังตอบไม่ได้ Cohen กับ Frazzini ไม่รายงาน turnover ตัวเลขที่ใกล้ที่สุดคือจุดคุ้มทุน 42.5 basis points ของสัญญาณนักวิเคราะห์ร่วม ซึ่ง Ali กับ Hirshleifer เขียนเองว่า <em>"considerably lower than the average transaction costs in the US"</em> ที่งานอื่นรายงาน</td><td>ยังไม่มีงานให้ดู ต้องทดสอบเอง</td></tr>
+</tbody></table></div>
+
+<h3>กรอบเวลาและขาขาย</h3>
+<ul>
+<li><strong>กรอบเวลา:</strong> สายการเงินถือเป็นเดือน และผลจาง: Menzly กับ Ozbas ถือ 1 เดือนได้ 8.7% ต่อปี ถือ 12 เดือนเหลือ 2.1% ผลตอบแทนของกราฟ customer-of ใน Matsunaga และคณะลดจาก 27.5% ต่อปีเมื่อทาย 1 วันข้างหน้า เหลือ 17.4% เมื่อทาย 20 วัน <span class="tg ok">ตรวจแล้ว · Matsunaga Table 5</span> ส่วน Guo และคณะเห็นผลแค่วันถัดไป ผู้อ่านเล่มนี้ถือ 2–15 วัน ซึ่งอยู่ระหว่างสองสาย ยังไม่มีงานที่วัดตรงกรอบนี้</li>
+<li><strong>ขาขาย:</strong> customer momentum มาจากข่าวร้ายเป็นหลัก กำไรจึงอยู่ที่ขาขาย ในตลาดหุ้นไทย การขายหุ้นเล็กทำได้ยาก ในคริปโตขายได้ผ่าน perpetual futures แต่ต้องจ่ายหรือรับ funding ทุกแปดชั่วโมง <span class="tg unv">ยังไม่ได้ตรวจ · รอบ funding ต่างกันตาม exchange</span></li>
+</ul>
+
+<div class="bx bb"><div class="bt">🔑 กราฟช้าหรือกราฟเร็ว</div>
+<p>สายเครื่องอ่านข้อความแบ่งข้อมูลเป็นชั้นช้ากับชั้นเร็ว กราฟก็แบ่งได้แบบเดียวกัน กราฟจากข้อมูลที่เปิดเผยปีละครั้งหรือไตรมาสละครั้ง เช่นลูกค้าหรือผู้ถือในรายงาน เป็นชั้นช้า ใช้บอกว่า "ใครควรขยับตามใคร" กราฟจาก correlation ของราคาเช่นใน CryptoGAT และ Zhu และคณะ เป็นชั้นเร็ว เปลี่ยนตามราคาและมักต้องเทรดถี่ ผลที่หักต้นทุนแล้วในช่องที่ 4 บอกว่าชั้นเร็วถูกต้นทุนกินเร็ว <span class="tg ok">ตรวจแล้ว · Zhu Table 7 และ StockGraphs</span></p>
+</div>
+
+<!-- ═══════════════ ช่อง 6 ═══════════════ -->
+<h2 id="s6">ช่องที่ 6 · ข้อสมมติของโจทย์เดิมที่ไม่ตรงกับตลาด</h2>
+
+<p>ทุกแถวเขียนเป็นคำถามตอนทดสอบ ไม่ใช่เหตุผลที่จะไม่ทดสอบ</p>
+
+<div class="tw"><table>
+<thead><tr><th>ข้อสมมติของโจทย์เดิม</th><th>ในตลาดต่างอย่างไร</th><th>คำถามตอนทดสอบ</th></tr></thead>
+<tbody>
+<tr><td>กราฟคงที่ การอ้างอิงที่เกิดแล้วไม่หายไป</td><td>ลูกค้าเปลี่ยนทุกปี ผู้ถือเปลี่ยนทุกวัน Feng และคณะใช้กราฟก้อนเดียวไม่มีวันที่ และไฟล์ Wikidata ลงวันที่หลังช่วงทดสอบ</td><td>กราฟที่ใช้ในแต่ละวันของ backtest มีอยู่จริง ณ วันนั้นไหม Cohen กับ Frazzini หน่วงข้อมูลลูกค้า 6 เดือนหลังปีบัญชี เราหน่วงเท่าไร</td></tr>
+<tr><td>เส้นไม่มีทิศ (GCN ใช้ได้กับกราฟไม่มีทิศเท่านั้น)</td><td>ข่าวไหลจากลูกค้าไปซัพพลายเออร์ไม่เท่ากับทางกลับ สัมประสิทธิ์ฝั่งต้นน้ำกับปลายน้ำของ Menzly กับ Ozbas ไม่เท่ากัน (0.102 กับ 0.078)</td><td>ถ้าแยกทิศ ผลต่างจากรวมทิศไหม</td></tr>
+<tr><td>ป้ายของเพื่อนบ้านเหมือนกัน (homophily)</td><td>สิ่งที่ทายคือผลตอบแทนข้างหน้า และเส้นบางแบบน่าจะทำนายการกลับตัว ไม่ใช่การตามกัน <span class="tg hyp">สมมติฐาน</span></td><td>เพื่อนบ้านในกราฟทำนายผลตอบแทนของเราได้ดีกว่าเพื่อนบ้านในกราฟสุ่มที่มีดีกรีเท่ากันไหม และทิศเป็นตามกันหรือกลับตัว</td></tr>
+<tr><td>เห็นทุกจุดตอนฝึก (GCN เป็นแบบ transductive)</td><td>เหรียญใหม่เข้าตลาดทุกสัปดาห์ หุ้นใหม่เข้าตลาดทุกปี</td><td>โมเดลที่ฝึกก่อนเหรียญหนึ่งเกิด ใช้กับเหรียญนั้นได้ไหม (แบบ GraphSAGE)</td></tr>
+<tr><td>ข้อมูลของแต่ละจุดหาได้ตอนใช้งาน</td><td>MPNN ใส่ข้อมูลที่เป็นผลลัพธ์ของการคำนวณที่โมเดลพยายามแทน Feng และคณะกับ Li และคณะหารราคาด้วยค่าสูงสุดของทั้งช่วง ซึ่งรวมช่วงทดสอบ</td><td>ทุกตัวแปรคำนวณจากข้อมูลถึงวันก่อนหน้าเท่านั้นไหม ไล่ทีละตัว</td></tr>
+<tr><td>ป้ายมีสัญญาณชัด ทายถูกได้ 80%</td><td>IC ของผลตอบแทนในงานที่ทดสอบอย่างระวังอยู่ราว 0.02–0.03 และส่วนเบี่ยงเบนมาตรฐานของผล Feng ใหญ่พอ ๆ กับค่าเฉลี่ย</td><td>ทดสอบกี่ช่วงเวลา ผลต่างระหว่างมีกราฟกับไม่มีกราฟใหญ่กว่าความผันผวนข้ามช่วงไหม</td></tr>
+<tr><td>คนสร้างกราฟไม่ได้สร้างมาเพื่อหลอก</td><td>บน chain กระเป๋าของ exchange กับ contract ดูเหมือนผู้ถือรายใหญ่ Somin และคณะไม่ได้แยก Mukhia และคณะนับกระเป๋าที่ไม่ใช่ contract ว่าเป็นคน</td><td>คัดกระเป๋าของ exchange, bridge และ contract ออกแล้ว ผลเปลี่ยนไหม</td></tr>
+<tr><td>ชุดข้อมูลครบ ไม่มีจุดหาย</td><td>Feng คัดหุ้นที่ไม่เคยต่ำกว่า $5 ตลอดช่วงเก็บข้อมูล StockGraphs ใช้สมาชิก S&amp;P 500 ปัจจุบัน Guo คัดเหรียญตามอันดับตอนจบช่วง</td><td>ชุดหุ้นหรือเหรียญถูกเลือกด้วยข้อมูล ณ วันเริ่มของแต่ละช่วงไหม เหรียญที่ตายแล้วอยู่ในชุดไหม</td></tr>
+<tr><td>เลือกโครงสร้างจากข้อมูลตรวจสอบ ไม่ใช่ข้อมูลทดสอบ</td><td>HATS เลือกความสัมพันธ์ 20 แบบจากผลของช่วงทดสอบ</td><td>ลองกราฟไปกี่แบบก่อนได้ผลนี้ นับเป็นจำนวนรูปแบบตามขั้น 4 ของสมุดไอเดีย</td></tr>
+<tr><td>ส่วนที่ดีขึ้นมาจากเส้น</td><td>StockGraphs พบว่าส่วนที่ดีขึ้นมาจากการเฉลี่ยข้ามหลายตัว ซึ่งได้เท่ากันบนกราฟสุ่ม</td><td>ผลบนกราฟสุ่มเป็นเท่าไร</td></tr>
+</tbody></table></div>
+
+<div class="bx ba"><div class="bt">⚠️ [รอบสอง] สองข้อที่งานต้นทางไม่ได้พูด</div>
+<ul>
+<li><strong>คำว่า over-smoothing และ homophily</strong> ไม่ปรากฏในงานต้นทางทั้งสี่ชิ้นที่เราอ่าน (GCN, GraphSAGE, GAT, MPNN) <span class="tg ok">ตรวจแล้ว · ค้นในฉบับเต็ม</span> สองคำนี้มาจากงานภายหลัง ถ้าเห็นบทความเล่าว่า "Kipf และ Welling พบ over-smoothing" ให้รู้ว่านั่นเป็นการตีความภายหลัง</li>
+<li><strong>ผลทุกชิ้นในช่องที่ 4 เป็นตัวเลขที่ผู้เขียนรายงานเอง</strong> เราไม่ได้รันซ้ำ ยกเว้นตัวอย่างหกบริษัทและผลในช่องที่ 7</li>
+</ul>
+</div>
+
+
+<!-- ═══════════════ ช่อง 7 ═══════════════ -->
+<h2 id="s7">ช่องที่ 7 · ต่อที่งานของเรา: กราฟของเหรียญ</h2>
+
+<p>GNN ไม่ได้สร้างกราฟเอง มันรับกราฟที่มีคนให้มา แล้วเรียนจากเพื่อนบ้านในกราฟนั้น คำถามแรกของช่องนี้จึงไม่ใช่ "GNN ตัวไหนดี" แต่เป็น "เรามีกราฟอะไร และเพื่อนบ้านในกราฟนั้นเหมือนกันจริงไหม" สองสายก่อนหน้าให้กราฟของเหรียญ 24 ตัวชุดเดียวกันมาแล้วสองกราฟ</p>
+
+<ul>
+<li><strong>กราฟการถือร่วม (สายนำร่อง):</strong> เส้นระหว่างสองเหรียญมีน้ำหนักเท่ากับ PPMI คือการถือร่วมที่ปรับด้วยความนิยมแล้ว จากผู้ถือ 200 อันดับแรกบน Ethereum ไม่นับกระเป๋าของ exchange</li>
+<li><strong>กราฟข้อความ (สายเครื่องอ่านข้อความ):</strong> เส้นมีน้ำหนักเท่ากับ cosine ของ tf-idf จากคำอธิบายบน CoinGecko</li>
+</ul>
+
+<div class="bx ba"><div class="bt">⚠️ ส่วนนี้ไม่ใช่การทดสอบกับราคา</div>
+<p>ส่วนนี้วัดแค่ว่ากราฟมีคุณสมบัติที่ GNN ต้องการหรือไม่ ยังไม่ได้วัดว่ากราฟช่วยทำนายราคา การทดสอบกับราคาต้องเขียนแผนก่อนรันตามสมุดไอเดีย และไอเดียที่จะทดสอบเป็นของผู้ใช้เลือก</p>
+</div>
+
+<h3>ตัววัดสองตัว</h3>
+<p>ใช้กลุ่มหกกลุ่มที่จัดไว้ก่อนดูผลของสายนำร่อง กลุ่มละสี่ตัว: stablecoin · ETH และ BTC ที่ห่อไว้ · DeFi · meme · โครงสร้างและ AI · เหรียญของ chain อื่น แล้ววัดสองอย่าง <span class="tg sim">จำลอง · tools/idea_graph_toy.py</span></p>
+<ul>
+<li><strong>น้ำหนักเส้นที่อยู่ในกลุ่มเดียวกัน:</strong> รวมน้ำหนักของทุกเส้นที่สองปลายอยู่กลุ่มเดียวกัน หารด้วยน้ำหนักรวมของทุกเส้น ถ้าเส้นลากแบบสุ่ม ค่านี้จะได้ราว 3 ใน 23 หรือ 13% ค่านี้คือตัววัด homophily แบบตรงที่สุด</li>
+<li><strong>label propagation รู้ครึ่ง ทายครึ่ง:</strong> สุ่มให้รู้กลุ่มของเหรียญครึ่งหนึ่ง แล้วส่งป้ายตามเส้นแบบในตัวอย่างหกบริษัท จนค่านิ่ง จากนั้นทายกลุ่มของอีกครึ่งจากป้ายที่ไหลมาถึงมากที่สุด ทำซ้ำ 400 รอบด้วยการแบ่งต่างกัน เดาสุ่มได้ 1 ใน 6 หรือ 17% แล้วเทียบกับการสลับป้ายกลุ่ม 200 รอบ</li>
+</ul>
+
+<div class="tw"><table>
+<thead><tr><th>กราฟ</th><th>ชุดเหรียญ</th><th>น้ำหนักเส้นในกลุ่มเดียวกัน</th><th>label propagation ทายถูก</th><th>สลับป้าย 200 รอบ ได้เท่าหรือดีกว่า</th></tr></thead>
+<tbody>
+<tr><td>การถือร่วม</td><td>ทั้ง 24 ตัว</td><td>33% (สุ่ม 13%)</td><td>36% (สุ่ม 17%)</td><td>0 รอบ</td></tr>
+<tr><td>ข้อความ</td><td>ทั้ง 24 ตัว</td><td>27% (สุ่ม 13%)</td><td>26% (สุ่ม 17%)</td><td>0 รอบ</td></tr>
+<tr><td>การถือร่วม</td><td>ตัดตัวที่ผูกราคา เหลือ 16</td><td>35% (สุ่ม 20%)</td><td>37% (สุ่ม 25%)</td><td>0 รอบ</td></tr>
+<tr><td>ข้อความ</td><td>ตัดตัวที่ผูกราคา เหลือ 16</td><td>34% (สุ่ม 20%)</td><td>34% (สุ่ม 25%)</td><td>0 รอบ</td></tr>
+</tbody></table></div>
+<p>ในกราฟข้อความ LDO กับ POL ไม่มีเส้นเลยเพราะไม่มีคำอธิบาย สองตัวนี้ถูกนับว่าทายผิดทุกครั้งที่อยู่ในครึ่งที่ต้องทาย</p>
+
+<figure>
+<svg viewBox="0 0 760 330" font-family="Sarabun" role="img" aria-label="กราฟของเหรียญมีเพื่อนบ้านในกลุ่มเดียวกันมากกว่าสุ่ม แต่ราวหนึ่งในสาม">
+<text x="170.0" y="22" font-size="12" font-weight="700" fill="#374151">น้ำหนักเส้นที่อยู่ในกลุ่มเดียวกัน</text>
+<g font-size="9.5" fill="#9ca3af" text-anchor="middle">
+<line x1="170.0" y1="42" x2="170.0" y2="254" stroke="#eef0f3"/><text x="170.0" y="268">0%</text>
+<line x1="285.0" y1="42" x2="285.0" y2="254" stroke="#eef0f3"/><text x="285.0" y="268">25%</text>
+<line x1="400.0" y1="42" x2="400.0" y2="254" stroke="#eef0f3"/><text x="400.0" y="268">50%</text>
+</g>
+<rect x="170.0" y="52" width="151.8" height="22" rx="4" fill="#2563eb" fill-opacity=".8"/>
+<line x1="229.8" y1="48" x2="229.8" y2="78" stroke="#374151" stroke-width="2" stroke-dasharray="3 2"/>
+<text x="327.8" y="67" font-size="11" font-weight="700" fill="#374151">33%</text>
+<text x="359.8" y="67" font-size="9.5" fill="#6b7280">สุ่ม 13%</text>
+<rect x="170.0" y="106" width="124.2" height="22" rx="4" fill="#7c3aed" fill-opacity=".8"/>
+<line x1="229.8" y1="102" x2="229.8" y2="132" stroke="#374151" stroke-width="2" stroke-dasharray="3 2"/>
+<text x="300.2" y="121" font-size="11" font-weight="700" fill="#374151">27%</text>
+<text x="332.2" y="121" font-size="9.5" fill="#6b7280">สุ่ม 13%</text>
+<rect x="170.0" y="160" width="161.0" height="22" rx="4" fill="#2563eb" fill-opacity=".8"/>
+<line x1="262.0" y1="156" x2="262.0" y2="186" stroke="#374151" stroke-width="2" stroke-dasharray="3 2"/>
+<text x="337.0" y="175" font-size="11" font-weight="700" fill="#374151">35%</text>
+<text x="369.0" y="175" font-size="9.5" fill="#6b7280">สุ่ม 20%</text>
+<rect x="170.0" y="214" width="156.4" height="22" rx="4" fill="#7c3aed" fill-opacity=".8"/>
+<line x1="262.0" y1="210" x2="262.0" y2="240" stroke="#374151" stroke-width="2" stroke-dasharray="3 2"/>
+<text x="332.4" y="229" font-size="11" font-weight="700" fill="#374151">34%</text>
+<text x="364.4" y="229" font-size="9.5" fill="#6b7280">สุ่ม 20%</text>
+<text x="470.0" y="22" font-size="12" font-weight="700" fill="#374151">label propagation ทายกลุ่มถูก</text>
+<g font-size="9.5" fill="#9ca3af" text-anchor="middle">
+<line x1="470.0" y1="42" x2="470.0" y2="254" stroke="#eef0f3"/><text x="470.0" y="268">0%</text>
+<line x1="585.0" y1="42" x2="585.0" y2="254" stroke="#eef0f3"/><text x="585.0" y="268">25%</text>
+<line x1="700.0" y1="42" x2="700.0" y2="254" stroke="#eef0f3"/><text x="700.0" y="268">50%</text>
+</g>
+<rect x="470.0" y="52" width="165.6" height="22" rx="4" fill="#2563eb" fill-opacity=".8"/>
+<line x1="548.2" y1="48" x2="548.2" y2="78" stroke="#374151" stroke-width="2" stroke-dasharray="3 2"/>
+<text x="641.6" y="67" font-size="11" font-weight="700" fill="#374151">36%</text>
+<text x="673.6" y="67" font-size="9.5" fill="#6b7280">สุ่ม 17%</text>
+<rect x="470.0" y="106" width="119.6" height="22" rx="4" fill="#7c3aed" fill-opacity=".8"/>
+<line x1="548.2" y1="102" x2="548.2" y2="132" stroke="#374151" stroke-width="2" stroke-dasharray="3 2"/>
+<text x="595.6" y="121" font-size="11" font-weight="700" fill="#374151">26%</text>
+<text x="627.6" y="121" font-size="9.5" fill="#6b7280">สุ่ม 17%</text>
+<rect x="470.0" y="160" width="170.2" height="22" rx="4" fill="#2563eb" fill-opacity=".8"/>
+<line x1="585.0" y1="156" x2="585.0" y2="186" stroke="#374151" stroke-width="2" stroke-dasharray="3 2"/>
+<text x="646.2" y="175" font-size="11" font-weight="700" fill="#374151">37%</text>
+<text x="678.2" y="175" font-size="9.5" fill="#6b7280">สุ่ม 25%</text>
+<rect x="470.0" y="214" width="156.4" height="22" rx="4" fill="#7c3aed" fill-opacity=".8"/>
+<line x1="585.0" y1="210" x2="585.0" y2="240" stroke="#374151" stroke-width="2" stroke-dasharray="3 2"/>
+<text x="632.4" y="229" font-size="11" font-weight="700" fill="#374151">34%</text>
+<text x="664.4" y="229" font-size="9.5" fill="#6b7280">สุ่ม 25%</text>
+<text x="158" y="62" font-size="11.5" font-weight="700" fill="#374151" text-anchor="end">การถือร่วม</text>
+<text x="158" y="76" font-size="9.5" fill="#6b7280" text-anchor="end">ทั้ง 24 ตัว</text>
+<text x="158" y="116" font-size="11.5" font-weight="700" fill="#374151" text-anchor="end">ข้อความ</text>
+<text x="158" y="130" font-size="9.5" fill="#6b7280" text-anchor="end">ทั้ง 24 ตัว</text>
+<text x="158" y="170" font-size="11.5" font-weight="700" fill="#374151" text-anchor="end">การถือร่วม</text>
+<text x="158" y="184" font-size="9.5" fill="#6b7280" text-anchor="end">ตัดตัวที่ผูกราคา เหลือ 16</text>
+<text x="158" y="224" font-size="11.5" font-weight="700" fill="#374151" text-anchor="end">ข้อความ</text>
+<text x="158" y="238" font-size="9.5" fill="#6b7280" text-anchor="end">ตัดตัวที่ผูกราคา เหลือ 16</text>
+<text x="12" y="300" font-size="10" fill="#6b7280">เส้นประคือระดับที่ได้ถ้าเส้นหรือการทายเป็นแบบสุ่ม · กลุ่มคือกลุ่มที่จัดไว้ก่อนดูผลในสายนำร่อง กลุ่มละสี่ตัว · ข้อมูลวันที่ 2026-12-10</text>
+<text x="12" y="316" font-size="10" fill="#6b7280">label propagation: รู้กลุ่มครึ่งหนึ่ง ทายอีกครึ่ง เฉลี่ย 400 การแบ่ง · คำนวณด้วย tools/idea_graph_toy.py</text>
+</svg>
+<figcaption><strong>ภาพ F5-19 กราฟของเหรียญมีเพื่อนบ้านกลุ่มเดียวกันแค่ไหน</strong> แท่งคือค่าที่วัดได้ เส้นประคือระดับสุ่มของชุดเดียวกัน ทุกกราฟดีกว่าสุ่ม แต่เส้นในกลุ่มเดียวกันมีราวหนึ่งในสามเท่านั้น ยังไม่ใช่การทดสอบกับราคา</figcaption>
+</figure>
+
+<h3>อ่านผลอย่างไร</h3>
+<p>ทุกกราฟดีกว่าสุ่ม และการสลับป้ายไม่เคยได้ผลเท่าของจริงเลยใน 200 รอบ แต่ระดับที่ได้ต่ำ น้ำหนักเส้นราวหนึ่งในสามเท่านั้นที่อยู่ในกลุ่มเดียวกัน อีกสองในสามข้ามกลุ่ม กราฟแบบนี้ห่างไกลจากกราฟการอ้างอิงที่ GCN ถูกสร้างมาให้ใช้ ซึ่งงานภายหลังวัดไว้ว่าราว 80% ของเส้นต่อบทความสาขาเดียวกัน <span class="tg unv">ยังไม่ได้ตรวจ · จากความจำ</span></p>
+
+<p>ตัวเลขนี้ไม่ได้แปลว่ากราฟของเหรียญไร้ค่า กลุ่มที่เราจัดตอบคำถามว่า "เหรียญนี้คืออะไร" ส่วนกราฟการถือร่วมตอบคำถามว่า "ใครถือมันอยู่ด้วยกัน" ตามเลนส์ความสัมพันธ์สามแหล่ง สองคำถามนี้คือความสัมพันธ์คนละแหล่ง และควรให้ทิศของราคาต่างกัน <span class="tg hyp">สมมติฐาน</span> สิ่งที่ตัวเลขนี้บอกตรง ๆ คือ ถ้าเราป้อนกราฟการถือร่วมให้ GNN แล้วสั่งให้มันทาย "ประเภทของเหรียญ" มันจะได้ข้อมูลจากเพื่อนบ้านผิดกลุ่มมากกว่าถูกกลุ่ม</p>
+
+<div class="pq">ก่อนป้อนกราฟให้ GNN ให้ถามว่าเพื่อนบ้านในกราฟเหมือนกันในเรื่องที่เราจะให้มันทายไหม ถ้าไม่ การเฉลี่ยกับเพื่อนบ้านคือการเฉลี่ยกับ noise</div>
+
+<p>ในตลาด สิ่งที่เราจะให้ GNN ทายคือผลตอบแทน ไม่ใช่ประเภทของเหรียญ คำถามที่ถูกจึงเป็น "เพื่อนบ้านในกราฟมี residual ขยับด้วยกันในช่วงถัดไปไหม" ซึ่งเป็นการทดสอบกับราคา และต้องรอผู้ใช้เลือกไอเดียก่อน</p>
+
+<h3>ข้อที่ต้องรู้ก่อนสร้าง GNN บนเหรียญ</h3>
+<ul>
+<li><strong>กราฟวันเดียว:</strong> ทั้งสองกราฟเป็นภาพของวันที่ 2026-12-10 วันเดียว GNN ที่ใช้กับราคาย้อนหลังต้องมีกราฟของแต่ละวันในอดีต ผู้ถือดึงย้อนหลังได้จากรายการโอนบน chain ส่วนคำอธิบายบน CoinGecko ดึงย้อนหลังไม่ได้ (สายเครื่องอ่านข้อความ ช่องที่ 7)</li>
+<li><strong>24 จุดเล็กเกินไปสำหรับ GNN:</strong> GNN ที่มีพารามิเตอร์หลายพันตัวกับกราฟ 24 จุด จะจำข้อมูลมากกว่าเรียน ตัวเทียบที่ต้องชนะก่อนคือการส่งต่อแบบไม่มีพารามิเตอร์ เช่นค่าเฉลี่ยของเพื่อนบ้านในตัวอย่างหกบริษัท ซึ่งคือ label propagation ในช่องนี้</li>
+<li><strong>เหรียญที่ผูกราคาครองกราฟ:</strong> ตัดแปดตัวที่ผูกราคาออกแล้ว น้ำหนักในกลุ่มเดียวกันของกราฟข้อความขึ้นจาก 27% เป็น 34% แต่ระดับสุ่มก็ขึ้นจาก 13% เป็น 20% ด้วย ต้องเทียบกับระดับสุ่มของชุดเดียวกันเสมอ</li>
+<li><strong>กราฟจากราคาเป็นทางเลือกที่สาม:</strong> Zhu และคณะ (ช่องที่ 4) สร้างกราฟจาก correlation ของ residual ซึ่งผูกกับสิ่งที่จะทาย แต่ก็เสี่ยงที่จะเรียนสิ่งที่ราคาบอกไปแล้ว ไอเดีย I-073 ถามตรงนี้</li>
+</ul>
+
+
+<h3>ไอเดียในสมุดที่ใช้กราฟ</h3>
+<p>ตอนทำการ์ดของสายนี้ เราขยายไอเดียจากส่วนบรรยายของการ์ด 20 ใบได้ 69 ข้อ (I-117 ถึง I-185) ทุกข้อมีสถานะ "เปิด" รอผู้ใช้เลือก ตัวอย่างที่ใช้ข้อมูลที่มีอยู่แล้วหรือหาได้ฟรี และผูกกับบทนี้โดยตรง:</p>
+<div class="tw"><table>
+<thead><tr><th>ไอเดีย</th><th>กราฟที่ใช้</th><th>คำทำนายที่คำอธิบายอื่นไม่ทำนาย</th></tr></thead>
+<tbody>
+<tr><td class="nw">I-152</td><td>กราฟผู้ถือของช่องนี้ เทียบกับกราฟสุ่มที่ดีกรีเท่ากันและกราฟ category</td><td>กราฟผู้ถือชนะกราฟสุ่มเฉพาะวันที่มีการบังคับปิดสถานะมาก ในวันปกติไม่ชนะ ถ้าส่วนที่ชนะมาจากความซับซ้อนของโมเดล ควรชนะทุกวัน</td></tr>
+<tr><td class="nw">I-174</td><td>กราฟผู้ถือกับกราฟข้อความของช่องนี้</td><td>ผลตอบแทนของเพื่อนในชุมชนข้อความทำนายทิศตามกัน แต่ของเพื่อนในชุมชนผู้ถือทำนายการกลับตัว momentum ทั่วไปทำนายว่าตามกันทั้งสองกราฟ</td></tr>
+<tr><td class="nw">I-125</td><td>กราฟผู้ถือ แยกคู่ตามระยะหนึ่ง สอง และสามทอด</td><td>จุดสูงสุดของ cross-correlation เลื่อนไปทาง lag ที่ยาวขึ้นตามจำนวนทอด ถ้าทุกตัวขยับตามปัจจัยร่วม ทุกระยะควรมีจุดสูงสุดที่ lag 0</td></tr>
+<tr><td class="nw">I-150</td><td>กราฟผู้ถือหลายภาพตามเวลา แยกเส้นใหม่กับเส้นเก่า</td><td>บนเส้นอายุไม่ถึงเดือน สัญญาณจากเพื่อนบ้านเป็นการกลับตัว บนเส้นที่อยู่มาเกินหกเดือนเป็นการตามกัน</td></tr>
+<tr><td class="nw">I-161</td><td>กราฟผู้ถือที่ตัดกระเป๋าที่เป็น contract ออก</td><td>คู่ที่ต่อกันเพราะอยู่ใน pool เดียวกันไม่แยกตัวมากขึ้นในวันบังคับปิดสถานะ ส่วนคู่ที่ต่อกันด้วยกระเป๋าของคนแยกตัวมากขึ้น</td></tr>
+<tr><td class="nw">I-137</td><td>ตาราง input-output ของไทยกับหมวดของ SET</td><td>อำนาจทำนายลดลงตามจำนวนนักวิเคราะห์ ถ้าเป็นแค่ความเสี่ยงร่วมของห่วงโซ่อุปทาน ไม่ควรขึ้นกับจำนวนคนดู</td></tr>
+</tbody></table></div>
+<p>ไอเดียเหล่านี้ยังไม่ได้ทดสอบกับราคา และการเลือกข้อที่จะทดสอบเป็นของผู้ใช้ตามขั้น 3 ของสมุดไอเดีย ข้อ I-152 คือการทดสอบที่ช่องที่ 5 บอกว่าต้องมีก่อนเชื่อ GNN ตัวไหน ส่วน I-161 ตอบข้อสมมติแถว "คนสร้างกราฟไม่ได้สร้างมาเพื่อหลอก" ในช่องที่ 6</p>
+
+
+<!-- ═══════════════ ช่อง 8 ═══════════════ -->
+<h2 id="s8">แบบฝึกของสายนี้</h2>
+
+<ol>
+<li><strong>ส่งข่าวด้วยมือ:</strong> ใช้ตัวอย่างหกบริษัทในช่องที่ 2 หลังรอบที่ 1 ได้ A = 1, B = 1, C = 0.75 และ D, E, F = 0 คำนวณค่าของ C ในรอบที่ 2 คำตอบ: C เฉลี่ยตัวเองกับ A, B และ D ได้ (1 + 1 + 0.75 + 0) ÷ 4 = 0.69 ค่าของ C ลดจากรอบแรก เพราะข่าวเริ่มรั่วข้ามสะพานไปฝั่งเหมือง</li>
+<li><strong>น้ำหนักแบบ GCN:</strong> ในตัวอย่างเดียวกัน น้ำหนักที่ C ให้กับข้อมูลจาก A คือ 1 ÷ √(4 × 3) = 0.29 น้ำหนักที่ D ให้กับข้อมูลจาก C เป็นเท่าไร คำตอบ: ทั้งสองจุดมีดีกรี 4 ได้ 1 ÷ √(4 × 4) = 0.25 เส้นสะพานได้น้ำหนักต่ำกว่าเส้นในกลุ่ม เพราะปลายทั้งสองมีเพื่อนมาก</li>
+<li><strong>ตรวจค่านิ่งของ label propagation:</strong> ค่านิ่งที่ B = 0.86 และ C = 0.71 จริงไหม ใช้กฎ "ค่าของแต่ละจุดเท่ากับค่าเฉลี่ยของตัวเองกับเพื่อนบ้าน" คำตอบ: B ต้องเท่ากับ (1 + B + C) ÷ 3 แทนค่า (1 + 0.857 + 0.714) ÷ 3 = 0.857 ตรง ส่วน C ต้องเท่ากับ (1 + 0.857 + C + 0.286) ÷ 4 แทนค่าได้ 0.714 ตรงเช่นกัน</li>
+<li><strong>ระดับสุ่มมาจากไหน:</strong> ในช่องที่ 7 ระดับสุ่มของเหรียญ 24 ตัวคือ 13% และเมื่อเหลือ 16 ตัวคือ 20% ทำไม คำตอบ: เหรียญแต่ละตัวมีเพื่อนกลุ่มเดียวกัน 3 ตัวจากเหรียญอื่น 23 ตัว ได้ 3 ÷ 23 = 13% เมื่อตัดสองกลุ่มที่ผูกราคาออกทั้งกลุ่ม เหลือ 3 ÷ 15 = 20% ตัวเลขที่ได้จริงต้องเทียบกับระดับสุ่มของชุดเดียวกันเสมอ</li>
+<li><strong>กราฟ ณ วันนั้น:</strong> บริษัทหนึ่งปิดงบเดือนธันวาคม 2025 และรายงานลูกค้ารายใหญ่ในรายงานประจำปี ถ้าหน่วงข้อมูล 6 เดือนหลังปีบัญชีแบบ Cohen กับ Frazzini เดือนแรกที่ใช้เส้นนี้ได้คือเดือนไหน คำตอบ: กรกฎาคม 2026 ถ้า backtest ใช้เส้นนี้ตั้งแต่มกราคม 2025 จะใช้ข้อมูลล่วงหน้าราว 18 เดือน</li>
+<li><strong>ตั้งตัวเทียบให้งาน GNN:</strong> สมมติมีบทความเขียนว่า "GNN บนกราฟผู้ถือร่วมของเหรียญ 100 ตัว ได้ Sharpe 2.5" เขียนคำถามที่ต้องถามก่อนเชื่อ อย่างน้อยห้าข้อ คำตอบตัวอย่าง: ไม่มีกราฟได้เท่าไร บนกราฟสุ่มได้เท่าไร ค่าเฉลี่ยของเพื่อนบ้านได้เท่าไร กราฟของแต่ละวันมีอยู่จริง ณ วันนั้นไหม คัดกระเป๋าของ exchange ออกไหม หักต้นทุนที่ turnover เท่าไร และเทียบกับการถือตลาดเฉย ๆ ไหม</li>
+<li><strong>ทายทิศก่อนทดสอบ:</strong> เลือกเส้นสามแบบ คือลูกค้ากับซัพพลายเออร์ ผู้ถือร่วม และคำอธิบายใกล้กัน ทายว่าหลังเพื่อนบ้านขยับแรง ตัวเราจะตามไป หรือกลับตัว และในกี่วัน เขียนเหตุผลเป็นเรื่องของคน แล้วเทียบกับเลนส์ความสัมพันธ์สามแหล่งในสมุดไอเดีย ข้อนี้ไม่มีเฉลย เพราะยังไม่มีใครทดสอบกับเหรียญ</li>
+</ol>
+
+<div class="bx bg"><div class="bt">✓ สรุปสายเครือข่าย</div>
+<ul>
+<li>เครื่องมือในสายนี้มาจากโจทย์จัดอันดับหน้าเว็บ (PageRank) ทายป้ายจากตัวอย่างไม่กี่ตัว (label propagation) และจำแนกบทความในเครือข่ายการอ้างอิง (GCN) ทุกตัวใช้หลักเดียวกัน คือเฉลี่ยกับเพื่อนบ้านทีละรอบ หนึ่งรอบคือหนึ่งทอด และส่งมากรอบเกินไปทุกจุดจะเหมือนกันหมด</li>
+<li>ทุกวิธีรับกราฟมา ไม่มีวิธีไหนบอกว่ากราฟควรเป็นอย่างไร สิ่งที่ทำให้มันใช้ได้คือเส้นที่บอกความเหมือนในเรื่องที่จะทาย</li>
+<li>ในตลาดต้องมีอย่างที่สามเพิ่ม คือข่าวไหลตามเส้นช้า หลักฐานคือผลแรงกว่าในหุ้นเล็กและหุ้นที่มีนักวิเคราะห์น้อย</li>
+<li>สายการเงินใช้สัญญาณง่ายที่สุด คือค่าเฉลี่ยผลตอบแทนเดือนก่อนของเพื่อนบ้าน ได้ผลก่อนหักต้นทุน แต่อ่อนลงตามเวลา และไม่มีงานไหนในการ์ดของเราที่ยืนยันว่าเหลือหลังต้นทุนของรายย่อย</li>
+<li>งาน GNN หลายชิ้นมีแถวที่แบบไม่มีกราฟชนะ และไม่มีชิ้นไหนเทียบกับค่าเฉลี่ยของเพื่อนบ้าน ตัวเทียบที่ต้องชนะมีสามตัว คือไม่มีกราฟ กราฟสุ่ม และค่าเฉลี่ยของเพื่อนบ้าน</li>
+<li>ในคริปโต เราไม่พบงานที่ทดสอบกราฟจากข้อมูลบน chain กับผลตอบแทนข้างหน้า นอกตัวอย่าง หลังหักต้นทุน</li>
+<li>กราฟการถือร่วมและกราฟข้อความของเหรียญ 24 ตัว มีเส้นในกลุ่มเดียวกันราวหนึ่งในสาม ดีกว่าสุ่มชัดเจนแต่ห่างจากกราฟการอ้างอิงมาก และยังไม่ได้ทดสอบกับราคา</li>
+</ul></div>
+
+<div class="bx bb"><div class="bt">🧭 นิสัยคิดที่สายนี้ฝึก</div>
+<ol>
+<li><strong>ถามว่ากราฟมาจากไหน</strong> ก่อนถามว่าใช้ GNN ตัวไหน ใครสร้างเส้น และถูกบังคับให้สร้างไหม</li>
+<li><strong>วัด homophily ก่อนเรียน</strong> เพื่อนบ้านเหมือนกันในเรื่องที่จะทายไหม เทียบกับระดับสุ่มของชุดเดียวกัน</li>
+<li><strong>ถามว่าข่าวไหลช้าตรงไหน</strong> เพราะกราฟให้ edge เฉพาะตรงที่ราคาปรับช้า</li>
+<li><strong>ตั้งตัวเทียบสามตัว</strong> ไม่มีกราฟ กราฟสุ่ม และค่าเฉลี่ยของเพื่อนบ้าน</li>
+<li><strong>ใช้กราฟ ณ วันนั้น</strong> และไล่ทุกตัวแปรว่าคำนวณจากข้อมูลถึงวันก่อนหน้าเท่านั้น</li>
+</ol></div>
+
+<div class="bx bg"><div class="bt">🎯 3 อย่างที่ต้องจำ</div>
+<ol>
+<li>GNN คือการเฉลี่ยกับเพื่อนบ้านที่เรียนน้ำหนักได้ มันดีได้เท่าที่กราฟดี และกราฟดีเมื่อเพื่อนบ้านเหมือนกันในเรื่องที่จะทาย</li>
+<li>ในตลาด กราฟให้ edge เมื่อข่าวไหลตามเส้นช้า ไม่ใช่เพราะมันเป็นกราฟ</li>
+<li>ก่อนเชื่อผลของ GNN ให้ถามว่ามันชนะโมเดลที่ไม่มีกราฟ กราฟสุ่ม และค่าเฉลี่ยของเพื่อนบ้านไหม</li>
+</ol></div>
+
+<div class="pq" style="border-left-color:var(--blue);background:var(--blue-bg)">สามสายแรกของ Part 5 ถามเรื่องเดียวกันจากสามมุม คือใครเกี่ยวข้องกับใคร จากคนถือ จากคำที่บริษัทเขียน และจากเส้นที่ข่าวไหลผ่าน สายถัดไปเลิกมองข้ามบริษัท แล้วมองบริษัทเดียวข้ามเวลา: เอกสารปีนี้ต่างจากปีก่อนตรงไหน และทำไมคนที่เปลี่ยนเงียบ ๆ ถึงทำนายราคาได้</div>
+
+<div class="bx" style="background:var(--g0);border-left:4px solid var(--g7)"><div class="bt">📖 อ่านต่อ</div>
+<ul>
+<li>สายนำร่องของ Part 5: <a href="idea-part5-w2v.html">Word2Vec จากประโยค ถึงพอร์ตกองทุน ถึง address บน chain</a> ช่องที่ 4 นิยาม PPMI และช่องที่ 7 สร้างกราฟผู้ถือรายใหญ่ที่บทนี้ใช้</li>
+<li>สายที่ 2 ของ Part 5: <a href="idea-part5-text.html">เครื่องอ่านข้อความ จากการนับคำถึง LLM</a> ช่องที่ 7 สร้างกราฟข้อความ และกล่องชั้นช้ากับชั้นเร็วในช่องที่ 5</li>
+<li>pairs trading และ mean reversion พื้นฐาน: <a href="arb-part5.html#ch18">Arbitrage Part V บทที่ 18–19</a></li>
+</ul></div>
+
+<div class="bx" style="background:var(--g0);border-left:4px solid var(--g7)"><div class="bt">📚 ต้นฉบับที่ใช้ในบทนี้</div>
+<p><strong>งานต้นทาง</strong></p>
+<ul>
+<li>Page, Brin, Motwani, Winograd (ระเบียนลงปี 1999). The PageRank Citation Ranking: Bringing Order to the Web. Stanford InfoLab technical report — มีการ์ดสรุป · อ่านฉบับเต็มจากสำเนาลงวันที่ 29 มกราคม 1998</li>
+<li>Zhu, Ghahramani (2002). Learning from Labeled and Unlabeled Data with Label Propagation. CMU technical report CMU-CALD-02-107 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Kipf, Welling (2017). Semi-Supervised Classification with Graph Convolutional Networks. ICLR 2017, arXiv:1609.02907 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Hamilton, Ying, Leskovec (2017). Inductive Representation Learning on Large Graphs. NIPS 2017, arXiv:1706.02216 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Gilmer, Schoenholz, Riley, Vinyals, Dahl (2017). Neural Message Passing for Quantum Chemistry. ICML 2017, arXiv:1704.01212 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Veličković และคณะ (2018). Graph Attention Networks. ICLR 2018, arXiv:1710.10903 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+</ul>
+<p><strong>การเงิน</strong></p>
+<ul>
+<li>Cohen, Frazzini (2008). Economic Links and Predictable Returns. Journal of Finance 63(4) — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Menzly, Ozbas (2010). Market Segmentation and Cross-predictability of Returns. Journal of Finance 65(4) — มีการ์ดสรุป · อ่านบทคัดย่อ และ Internet Appendix ฉบับเต็ม</li>
+<li>Ali, Hirshleifer (2020). Shared Analyst Coverage: Unifying Momentum Spillover Effects. Journal of Financial Economics 136(3) — มีการ์ดสรุป · อ่านฉบับ working paper มีนาคม 2019</li>
+<li>Chen, Wei, Huang (2018). Incorporating Corporation Relationship via Graph Convolutional Neural Networks for Stock Price Prediction. CIKM 2018 — มีการ์ดสรุป · อ่านบทคัดย่อและแหล่งทุติยภูมิ</li>
+<li>Feng, He, Wang, Luo, Liu, Chua (2019). Temporal Relational Ranking for Stock Prediction. ACM TOIS 37(2), arXiv:1809.09441 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Kim, So, Jeong, Lee, Kim, Kang (2019). HATS: A Hierarchical Graph Attention Network for Stock Movement Prediction. arXiv:1908.07999 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Matsunaga, Suzumura, Takahashi (2019). Exploring Graph Neural Networks for Stock Market Predictions with Rolling Window Analysis. NeurIPS 2019 Workshop on Robust AI in Financial Services, arXiv:1909.10660 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Zhu, Zhu, Martin, Cucuringu (2026). Graph-Informed Deep Factor Model for Statistical Arbitrage. arXiv:2611.34209 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Yılkı (2026). Supply Chain Propagation of Textual Signals. arXiv:2606.29290 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>asif1424 (น่าจะปี 2026). StockGraphs — Do stock networks help? A leakage-free evaluation of graph neural networks for cross-sectional return and volatility prediction. GitHub repository ส่วนตัว — มีการ์ดสรุป · อ่าน README ผลการทดสอบ และโค้ดบางส่วน ยังไม่ได้รันซ้ำ</li>
+</ul>
+<p><strong>คริปโต</strong></p>
+<ul>
+<li>Li และคณะ (2019). Dissecting Ethereum Blockchain Analytics: What We Learn from Topology and Geometry of Ethereum Graph. arXiv:1912.10105 (SDM 2020) — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Somin, Gordon, Pentland, Shmueli, Altshuler (2020). ERC20 Transactions over Ethereum Blockchain: Network Analysis and Predictions. arXiv:2004.08201 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Guo, Härdle, Tao (2021). A Time-Varying Network for Cryptocurrencies. arXiv:2108.11921 (JBES 2022) — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Mungo, Bartolucci, Alessandretti (2023). Cryptocurrency co-investment network: token returns reflect investment patterns. arXiv:2301.02027 (EPJ Data Science 2024) — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Coquidé, Cazabet, Tovanich (2024). Inside Alameda Research: A Multi-Token Network Analysis. arXiv:2409.10949 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Mukhia และคณะ (2025). Universal Patterns in the Blockchain: Analysis of EOAs and Smart Contracts in ERC20 Token Networks. arXiv:2508.04671 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Ma, Bao, Wen (2026). One Rising Ship Sinks Other Ships: Cross-Chain Negative Spillovers in Crypto Markets. arXiv:2602.23762 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Peng, Poon, Khushi (2026). CryptoGAT: Are Time Series Models Effective for Cryptocurrency Forecasting? arXiv:2606.27670 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+</ul>
+<p>ตัวเลขในช่องที่ 2 และช่องที่ 7 รันซ้ำได้ด้วยคำสั่งเหล่านี้:</p>
+<ul>
+<li><code>python3 tools/idea_graph_toy.py toy</code> ตัวอย่างหกบริษัท การส่งหลายรอบ และ label propagation</li>
+<li><code>python3 tools/idea_graph_toy.py real research/data/onchain/holders-ethereum-2026-12-10.csv &lt;โฟลเดอร์คำอธิบาย&gt;</code> ช่องที่ 7 ทั้งชุดเต็มและชุดที่ตัดเหรียญผูกราคา ใช้เวลาราวสองนาที (คำอธิบายเหรียญดึงด้วย <code>tools/idea_text_coins.py fetch</code> และจะเปลี่ยนตามวันที่ดึง)</li>
+</ul>
+</div>
+
+<div class="bx bb"><div class="bt">📖 ศัพท์ใหม่ในตอนนี้</div>
+<p><strong>3 คำที่ต้องจำก่อน</strong></p>
+<ul>
+<li><strong>homophily</strong> แนวโน้มที่จุดซึ่งต่อเส้นกันจะเหมือนกัน บทนี้วัดด้วยสัดส่วนน้ำหนักเส้นที่สองปลายอยู่กลุ่มเดียวกัน</li>
+<li><strong>layer (ใน GNN)</strong> การรับข้อมูลจากเพื่อนบ้านหนึ่งรอบ สอง layer คือการรับจากเพื่อนบ้านสองทอด</li>
+<li><strong>กราฟสุ่ม (ตัวเทียบ)</strong> กราฟที่ลากเส้นแบบสุ่ม ใช้แยกส่วนที่มาจากเส้นที่ถูกต้องออกจากส่วนที่มาจากการเฉลี่ยข้ามหลายตัว</li>
+</ul>
+<p><strong>คำอื่น</strong></p>
+<ul>
+<li><strong>กราฟ (เครือข่าย)</strong> ชุดของจุดกับเส้นที่เชื่อมจุดที่สัมพันธ์กัน ไม่ใช่กราฟราคา</li>
+<li><strong>จุด (node) และเส้น (edge)</strong> จุดคือบริษัทหรือเหรียญ เส้นคือความสัมพันธ์ระหว่างสองจุด อาจมีน้ำหนักและมีทิศ</li>
+<li><strong>เพื่อนบ้าน (ในบทนี้)</strong> จุดที่ต่อเส้นตรงกับจุดหนึ่ง ต่างจากสองสายก่อนที่หมายถึงตัวที่คะแนนความใกล้สูงสุด</li>
+<li><strong>ทอด (hop)</strong> จำนวนเส้นที่ต้องผ่านจากจุดหนึ่งไปอีกจุด</li>
+<li><strong>adjacency matrix (ตารางเพื่อนบ้าน)</strong> ตารางที่ช่องเป็น 1 หรือน้ำหนักของเส้นเมื่อสองจุดต่อกัน และเป็น 0 เมื่อไม่ต่อ</li>
+<li><strong>ดีกรี (degree)</strong> จำนวนเส้นที่ต่อเข้าจุดหนึ่ง</li>
+<li><strong>PageRank</strong> การจัดอันดับหน้าเว็บที่ให้หน้าสำคัญเมื่อหน้าที่ลิงก์มาหามันสำคัญ</li>
+<li><strong>label propagation</strong> การส่งป้ายจากจุดที่รู้ป้ายไปหาเพื่อนบ้านซ้ำหลายรอบ โดยตรึงจุดที่รู้ป้ายไว้ทุกรอบ</li>
+<li><strong>GNN (graph neural network)</strong> โครงข่ายที่ให้แต่ละจุดรวมข้อมูลจากเพื่อนบ้านด้วยน้ำหนักที่เรียนได้</li>
+<li><strong>GCN</strong> GNN ของ Kipf และ Welling ที่เฉลี่ยกับเพื่อนบ้านโดยหารด้วยรากของดีกรีทั้งสองฝั่ง</li>
+<li><strong>transductive และ inductive</strong> แบบแรกต้องเห็นทุกจุดตอนฝึก แบบหลังใช้กับจุดใหม่ที่ไม่เคยเห็นได้</li>
+<li><strong>GraphSAGE</strong> GNN ที่เรียนวิธีรวมเพื่อนบ้าน จึงใช้กับจุดใหม่ได้</li>
+<li><strong>GAT</strong> GNN ที่เรียนน้ำหนักของเพื่อนบ้านแต่ละตัวด้วย attention</li>
+<li><strong>message passing</strong> กรอบที่มองโมเดลกราฟว่าเป็นการส่งข้อความจากเพื่อนบ้านแล้วปรับสถานะ ซ้ำหลายรอบ</li>
+<li><strong>over-smoothing</strong> อาการที่ส่งต่อหลายรอบจนทุกจุดมีค่าใกล้กันหมด คำนี้มาจากงานภายหลัง</li>
+<li><strong>Cora</strong> เครือข่ายการอ้างอิงของบทความที่ใช้ทดสอบ GNN กันมาก</li>
+<li><strong>MLP</strong> โครงข่ายประสาทพื้นฐานที่ไม่ใช้กราฟ</li>
+<li><strong>LSTM</strong> โครงข่ายที่อ่านข้อมูลตามลำดับเวลา ใช้เป็นตัวเทียบแบบไม่มีกราฟในหลายงาน</li>
+<li><strong>SFAS No. 131</strong> มาตรฐานบัญชีสหรัฐฯ ที่บังคับให้รายงานลูกค้าที่ซื้อเกิน 10% ของยอดขาย</li>
+<li><strong>ตาราง input-output</strong> ตารางว่าอุตสาหกรรมไหนซื้อของจากอุตสาหกรรมไหนเท่าไร ทำโดยหน่วยงานสถิติ</li>
+<li><strong>customer momentum</strong> สัญญาณที่ซื้อซัพพลายเออร์ซึ่งลูกค้าเพิ่งขึ้น และขายซัพพลายเออร์ซึ่งลูกค้าเพิ่งลง</li>
+<li><strong>Wikidata</strong> ฐานข้อมูลความรู้แบบเปิดที่บันทึกความสัมพันธ์ระหว่างสิ่งต่าง ๆ รวมถึงบริษัท</li>
+<li><strong>IC (information coefficient)</strong> correlation ระหว่างสัญญาณกับผลตอบแทนที่เกิดตามมา</li>
+<li><strong>turnover</strong> สัดส่วนของพอร์ตที่ซื้อขายใหม่ในแต่ละรอบ</li>
+<li><strong>basis point</strong> หนึ่งในร้อยของหนึ่งเปอร์เซ็นต์</li>
+<li><strong>placebo (สลับเส้น)</strong> การสลับเส้นของกราฟแบบสุ่มแล้วรันซ้ำ ถ้าผลของจริงไม่ต่างจากผลที่สลับ เส้นไม่ได้ให้อะไร</li>
+<li><strong>survivorship bias</strong> การเลือกชุดหุ้นหรือเหรียญด้วยข้อมูลตอนท้าย ทำให้ตัวที่ตายไปแล้วไม่อยู่ในชุด</li>
+<li><strong>EOA</strong> กระเป๋าบน Ethereum ที่ควบคุมด้วยกุญแจ ไม่ใช่ contract ไม่จำเป็นต้องเป็นคนหนึ่งคน</li>
+</ul>
+</div>
+
+<!-- ═══════════════ Thai line-break script — ต้องอยู่ก่อน </body> ทุกไฟล์ (ห้ามแก้) ═══════════════ -->
+<script>
+(function(){if(typeof Intl=='undefined'||typeof Intl.Segmenter!='function')return;if(document.body.getAttribute('data-thwbr')=='1')return;var T=/[฀-๿]/,E=/[฀-๿]$/,S=/^[฀-๿]/,SK={SCRIPT:1,STYLE:1,CODE:1,PRE:1,TEXTAREA:1,NOSCRIPT:1},seg;try{seg=new Intl.Segmenter('th',{granularity:'word'})}catch(e){return}
+function skip(n){for(var el=n.parentNode;el&&el.nodeType==1;el=el.parentNode){if(SK[el.tagName])return 1;if(el.classList&&el.classList.contains('fm'))return 1}return 0}
+function proc(tn){var s=tn.nodeValue;if(!s||s.length<2||!T.test(s))return;var parts=[],prev=null,buf='';for(var it of seg.segment(s)){var w=it.segment;if(prev!==null&&E.test(prev)&&S.test(w)){parts.push(buf);buf=''}buf+=w;prev=w}parts.push(buf);if(parts.length<2)return;var f=document.createDocumentFragment();for(var i=0;i<parts.length;i++){if(i>0)f.appendChild(document.createElement('wbr'));f.appendChild(document.createTextNode(parts[i]))}tn.parentNode.replaceChild(f,tn)}
+function run(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:function(n){return !T.test(n.nodeValue)||skip(n)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}}),t=[],n;while(n=w.nextNode())t.push(n);for(var i=0;i<t.length;i++)proc(t[i]);document.body.setAttribute('data-thwbr','1')}
+if(document.readyState=='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run()})();
+</script>
+</body></html>
