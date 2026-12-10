@@ -53,6 +53,9 @@
 
 | ปี | งาน | ทำอะไร (หนึ่งบรรทัด) | สถานะ | การ์ด |
 |---|---|---|---|---|
+| 2013 | Mikolov et al. — Word2Vec (สองงานต้นทาง) | ให้คำกลางเดาคำข้างเคียง คำที่มีบริบทคล้ายกันได้ vector ใกล้กัน ต้นทางของเครื่องมือที่สาย 13F ยืมมา | เต็มบางส่วน | [การ์ด](cards/2013-mikolov-word2vec.md) |
+| 2015 | Grbovic et al. — E-commerce in Your Inbox (prod2vec) | มองลำดับการซื้อเป็นประโยค และสินค้าเป็นคำ | เต็มบางส่วน | [การ์ด](cards/2015-grbovic-prod2vec.md) |
+| 2016 | Barkan & Koenigstein — Item2Vec | ใช้กับตะกร้าที่ไม่มีลำดับ นับทุกคู่ในตะกร้า และรายงานว่าแข่งกับ SVD ได้ | เต็มบางส่วน | [การ์ด](cards/2016-barkan-item2vec.md) |
 | 2026 | Gao, Jiang, Yan — Detecting Lookahead Bias in LLM Forecasts | วิธีทดสอบว่า LLM รู้อนาคตจากข้อมูลฝึกหรือไม่ ใช้ตรวจงานสาย 10-K + LLM | เต็ม | [การ์ด](cards/2026-gao-llm-lookahead-bias.md) |
 | 2026 | Donets — Institutional Co-Holdings Geometries | (ดู Q1) | เต็ม | [การ์ด](cards/2026-donets-coholdings-geometries.md) |
 | 2025 | Gabaix, Koijen, Richmond, Yogo — Asset Embeddings | เรียนรู้เวกเตอร์ของหุ้นจากการถือครองของนักลงทุน ด้วย PCA, Word2Vec และ BERT | เต็ม | [การ์ด](cards/2025-gabaix-asset-embeddings.md) |

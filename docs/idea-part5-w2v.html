@@ -1,0 +1,486 @@
+<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>คำถามก่อนโมเดล — Part 5 สายนำร่อง: Word2Vec</title><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>:root{--green:#16a34a;--green-bg:#f0fdf4;--red:#dc2626;--red-bg:#fef2f2;--blue:#2563eb;--blue-bg:#eff6ff;--amber:#d97706;--amber-bg:#fffbeb;--purple:#7c3aed;--purple-bg:#f5f3ff;--g7:#374151;--g8:#1f2937;--g9:#111827;--g1:#f3f4f6;--g2:#e5e7eb;--g0:#f9fafb}*{margin:0;padding:0;box-sizing:border-box}body{font-family:"Sarabun",sans-serif;font-size:16px;line-height:1.8;color:var(--g8);background:#fff;max-width:900px;margin:0 auto;padding:40px 30px;word-break:normal;word-break:auto-phrase;overflow-wrap:break-word;line-break:loose;text-wrap:pretty;hanging-punctuation:allow-end}h1{font-size:2.2em;font-weight:800;color:var(--g9)}h2{font-size:1.7em;font-weight:700;color:var(--g9);margin-top:2em;margin-bottom:.8em;padding-bottom:.3em;border-bottom:3px solid var(--blue)}h3{font-size:1.3em;font-weight:700;color:var(--g8);margin-top:1.5em;margin-bottom:.6em}p{margin-bottom:.8em}ul,ol{margin-bottom:1em;padding-left:1.8em}li{margin-bottom:.4em}strong{color:var(--g9)}a{color:var(--blue)}.cover{text-align:center;padding:50px 20px;border-bottom:3px solid var(--blue);margin-bottom:30px}.cover h1{font-size:2em;line-height:1.3}.cover .sub{font-size:1.2em;color:var(--blue);font-weight:600;margin:8px 0}.cover .desc{color:#64748b;max-width:640px;margin:12px auto}
+.bx{padding:14px 18px;border-radius:0 8px 8px 0;margin:16px 0}.bg{background:var(--green-bg);border-left:4px solid var(--green)}.br{background:var(--red-bg);border-left:4px solid var(--red)}.bb{background:var(--blue-bg);border-left:4px solid var(--blue)}.ba{background:var(--amber-bg);border-left:4px solid var(--amber)}.bp{background:var(--purple-bg);border-left:4px solid var(--purple)}.bt{font-weight:700;margin-bottom:5px}.fm{font-family:'Courier New',monospace;background:var(--g1);padding:12px 16px;border-radius:6px;margin:12px 0;overflow-x:auto;font-size:.93em}
+.tw{overflow-x:auto;margin:16px 0}table{width:100%;border-collapse:collapse;font-size:.9em;min-width:520px}th{background:var(--blue);color:#fff;padding:8px 10px;text-align:left}td{padding:7px 10px;border-bottom:1px solid var(--g2);vertical-align:top}tr:nth-child(even){background:var(--g0)}.nw{white-space:nowrap}
+.card{border:1px solid var(--g2);border-radius:10px;padding:6px 22px 18px;margin:24px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}.yr{display:inline-block;background:var(--g9);color:#fff;font-size:.6em;font-weight:700;padding:3px 9px;border-radius:20px;vertical-align:middle;margin-left:8px}.must{color:var(--red);font-weight:700}.lvl{font-size:.85em;letter-spacing:1px;white-space:nowrap}.cc{font-size:.7em;color:#64748b}
+.pq{font-size:1.3em;font-weight:700;color:var(--g9);font-style:italic;border-left:5px solid var(--purple);background:var(--purple-bg);padding:18px 22px;margin:22px 0;border-radius:0 10px 10px 0}
+.ad{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:16px 0;border-radius:8px;overflow:hidden;border:1px solid var(--g2)}.ad>div{padding:12px 16px}.ad .pro{background:var(--green-bg)}.ad .con{background:#fff7ed;border-left:1px solid var(--g2)}.ad .bt{margin-bottom:6px}.ad ul{margin:0;padding-left:1.3em;font-size:.93em}
+.qv{background:#f3effe;border:1px solid #ddd6fe;border-left:5px solid var(--purple);border-radius:0 8px 8px 0;padding:14px 18px;margin:16px 0}.qv .bt{color:var(--purple)}
+.why{background:#fff7ed;border:1px dashed var(--amber);border-radius:8px;padding:12px 18px;margin:14px 0}.why .bt{color:var(--amber)}
+abbr[title]{border-bottom:1px dotted var(--g7);cursor:help;text-decoration:none}
+@media(max-width:640px){.ad{grid-template-columns:1fr}.ad .con{border-left:none;border-top:1px solid var(--g2)}.fm{font-size:.82em}}
+@media print{body{padding:15px;font-size:14px}h2{page-break-before:always}.cover{page-break-after:always}.bx,table,.card,.ad,.qv{page-break-inside:avoid}abbr[title]{border:none}}
+figure{margin:22px 0}figure svg{width:100%;height:auto;display:block;border:1px solid var(--g2);border-radius:10px;background:#fff}figcaption{font-size:.88em;color:#64748b;margin-top:8px}
+.tg{display:inline-block;font-size:.72em;font-weight:700;padding:1px 8px;border-radius:10px;white-space:nowrap;vertical-align:middle}.tg.ok{background:var(--green-bg);color:#15803d;border:1px solid #bbf7d0}.tg.sim{background:var(--blue-bg);color:#1d4ed8;border:1px solid #bfdbfe}.tg.hyp{background:var(--purple-bg);color:#6d28d9;border:1px solid #ddd6fe}.tg.unv{background:var(--amber-bg);color:#92400e;border:1px solid #fde68a}
+code{font-family:'Courier New',monospace;font-size:.9em;background:var(--g1);padding:1px 5px;border-radius:4px}
+@media print{figure{page-break-inside:avoid}}</style></head><body>
+
+<!-- ═══════════════ COVER ═══════════════ -->
+<div class="cover">
+<h1>คำถามก่อนโมเดล</h1>
+<div class="sub">Part 5 · เครื่องมือที่ยืมมา — สายนำร่อง: Word2Vec จากประโยค ถึงพอร์ตกองทุน ถึง wallet</div>
+<div class="desc">โจทย์เดิม · หลักการดั้งเดิม · สายงานวิจัย · คำถามตอนทดสอบ — เครื่องมือที่ Strategy 3 ใช้ ถูกสร้างมาเพื่อเดาคำ ไม่ใช่เพื่อเทรด บทนี้ตามดูว่ามันเดินทางมาถึงตลาดได้อย่างไร และหยุดอยู่ตรงไหน</div>
+</div>
+
+<div class="bx ba" style="font-size:.92em"><div class="bt">📝 สถานะของบทนี้</div>
+<p>ร่างนำร่อง เขียนเมื่อ 2026-12-10 เพื่อให้ดูรูปแบบของ "สายเครื่องมือ" ก่อนเขียนสายอื่น ยังไม่ผ่านการรีวิว ชื่อเล่มและเลข Part เป็นชื่อชั่วคราว</p></div>
+
+<div class="bx bb" style="font-size:.92em"><div class="bt">🧭 เส้นทางอ่าน</div>
+<p><strong>🟢 อ่านรอบแรก:</strong> เปิดเรื่อง ช่องที่ 1–3 แล้วหยุดทำแบบฝึก "ทายก่อนเฉลย" ก่อนอ่านต่อ · <strong>🔵 อ่านเพื่อเอาไปใช้:</strong> ช่องที่ 5–7 และตารางคำถามตอนทดสอบ</p>
+<p><strong>ป้ายที่มาของข้ออ้าง:</strong> <span class="tg ok">ตรวจแล้ว</span> อ่านจากต้นฉบับ บอกด้วยว่าอ่านส่วนไหน · <span class="tg sim">จำลอง</span> ผลจากสคริปต์ใน <code>tools/</code> ที่รันซ้ำได้ · <span class="tg hyp">สมมติฐาน</span> ข้อสังเคราะห์ที่ยังไม่ได้ทดสอบ · <span class="tg unv">ยังไม่ได้ตรวจ</span> ความรู้ทั่วไปหรือจากความจำ</p></div>
+
+<!-- ═══════════════ เปิดเรื่อง ═══════════════ -->
+<h2>เปิดเรื่อง: เครื่องมือที่ไม่ได้เกิดมาเพื่อตลาด</h2>
+
+<p>Strategy 3 ของคอร์สใช้ Word2Vec กับข้อมูล 13F เพื่อเลือกคู่หุ้น ถ้าดูแค่โค้ด จะเห็นเป็นเทคนิคการเงินแบบหนึ่ง แต่ Word2Vec ถูกสร้างขึ้นในปี 2013 โดยทีมวิจัยด้านภาษา เพื่อแก้โจทย์ว่าจะทำให้คอมพิวเตอร์รู้ได้อย่างไรว่าคำสองคำมีความหมายใกล้กัน ไม่มีบรรทัดไหนในงานต้นทางพูดถึงหุ้น</p>
+
+<p>ระหว่างปี 2013 ถึงวันที่มันมาอยู่ในโค้ดของคอร์ส มีคนอย่างน้อยห้ากลุ่มหยิบเครื่องมือนี้ไปใช้กับของที่ไม่ใช่คำ ได้แก่สินค้าในใบเสร็จ เพลงที่คนฟัง หุ้นที่ขยับพร้อมกัน และหุ้นในพอร์ตกองทุน แต่ละกลุ่มแทบไม่ได้แก้ตัวเครื่องมือเลย สิ่งที่เปลี่ยนคือคำตอบของคำถามเดียว</p>
+
+<div class="pq">ไม่มีใครในสายนี้คิดจากศูนย์ ทุกคนเปลี่ยนแค่คำตอบของคำถามเดียว: ในโจทย์ของเรา อะไรคือ "ประโยค" และอะไรคือ "คำ"</div>
+
+<p>บทนี้เล่าเครื่องมือหนึ่งตัวด้วยโครงเจ็ดช่อง ซึ่งจะใช้ซ้ำกับเครื่องมือทุกตัวใน Part นี้ ช่องที่ 3 คือช่องที่ต้องคิดเอง เพราะเป็นจุดที่เครื่องมือข้ามจากสาขาเดิมมาสู่ตลาด</p>
+
+<figure>
+<svg viewBox="0 0 760 178" font-family="Sarabun" role="img" aria-label="โครงเจ็ดช่องของสายเครื่องมือ">
+<line x1="60" y1="78" x2="700" y2="78" stroke="#cbd5e1" stroke-width="2"/>
+<g font-size="10.5" font-weight="700">
+<rect x="34" y="18" width="160" height="20" rx="10" fill="#f3f4f6"/><text x="114" y="32" text-anchor="middle" fill="#374151">สาขาต้นทาง</text>
+<rect x="247" y="18" width="160" height="20" rx="10" fill="#f5f3ff"/><text x="327" y="32" text-anchor="middle" fill="#6d28d9">สะพานข้ามสาขา</text>
+<rect x="460" y="18" width="266" height="20" rx="10" fill="#eff6ff"/><text x="593" y="32" text-anchor="middle" fill="#1d4ed8">ตลาดของเรา</text>
+</g>
+<g font-size="13" font-weight="700" text-anchor="middle" fill="#fff">
+<circle cx="60" cy="78" r="15" fill="#6b7280"/><text x="60" y="82.5">1</text>
+<circle cx="167" cy="78" r="15" fill="#6b7280"/><text x="167" y="82.5">2</text>
+<circle cx="273" cy="78" r="18" fill="#7c3aed"/><text x="273" y="82.5">3</text>
+<circle cx="380" cy="78" r="15" fill="#7c3aed" fill-opacity=".75"/><text x="380" y="82.5">4</text>
+<circle cx="487" cy="78" r="15" fill="#2563eb"/><text x="487" y="82.5">5</text>
+<circle cx="593" cy="78" r="15" fill="#2563eb"/><text x="593" y="82.5">6</text>
+<circle cx="700" cy="78" r="15" fill="#2563eb"/><text x="700" y="82.5">7</text>
+</g>
+<g font-size="11" text-anchor="middle" fill="#374151">
+<text x="60" y="116" font-weight="700">โจทย์เดิม</text><text x="60" y="131" fill="#6b7280" font-size="10">เครื่องมือเกิดมาแก้อะไร</text>
+<text x="167" y="116" font-weight="700">หลักการดั้งเดิม</text><text x="167" y="131" fill="#6b7280" font-size="10">ทำงานอย่างไรในสาขาเดิม</text>
+<text x="273" y="116" font-weight="700" fill="#6d28d9">อะไรทำให้ยืมได้</text><text x="273" y="131" fill="#6d28d9" font-size="10">โครงสร้างที่เหมือนกัน</text>
+<text x="380" y="116" font-weight="700">สายงานวิจัย</text><text x="380" y="131" fill="#6b7280" font-size="10">ใครต่อยอดใคร ตรวจถึงไหน</text>
+<text x="487" y="116" font-weight="700">เอามาเทรด</text><text x="487" y="131" fill="#6b7280" font-size="10">ตอบด้วยสามคำถาม</text>
+<text x="593" y="116" font-weight="700">สมมติฐานที่ไม่ตรง</text><text x="593" y="131" fill="#6b7280" font-size="10">เขียนเป็นคำถามตอนทดสอบ</text>
+<text x="700" y="116" font-weight="700">ต่อที่งานของเรา</text><text x="700" y="131" fill="#6b7280" font-size="10">ช่องที่ยังไม่มีใครทำ</text>
+</g>
+<path d="M273,146 L273,158" stroke="#7c3aed" stroke-width="1.25"/>
+<text x="273" y="171" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6d28d9">ช่องที่ผู้อ่านต้องคิดเอง ก่อนเปิดเฉลย</text>
+</svg>
+<figcaption><strong>ภาพ F5-1 โครงเจ็ดช่อง</strong> ใช้เล่าเครื่องมือทุกตัวใน Part นี้ ช่องที่ 1–2 อยู่ในสาขาเดิม ช่องที่ 3–4 คือทางที่เครื่องมือข้ามมา ช่องที่ 5–7 คือสิ่งที่ต้องตอบเมื่อเอามาใช้กับตลาด</figcaption>
+</figure>
+
+<!-- ═══════════════ ช่อง 1 ═══════════════ -->
+<h2>ช่องที่ 1 · โจทย์เดิม: ทำให้เครื่องรู้ว่าคำไหนใกล้กับคำไหน</h2>
+
+<p>ก่อนปี 2013 ระบบประมวลผลภาษาส่วนใหญ่มองคำเป็นรหัสที่ไม่เกี่ยวข้องกัน คำว่า "ธนาคาร" กับ "แบงก์" เป็นรหัสคนละตัว เครื่องไม่รู้ว่าสองคำนี้ใช้แทนกันได้ <span class="tg unv">ยังไม่ได้ตรวจ</span> ทางแก้คือแทนคำแต่ละคำด้วยชุดตัวเลขที่เรียกว่า vector โดยให้คำที่ความหมายใกล้กันมี vector ใกล้กัน วิธีที่มีอยู่ตอนนั้นใช้โครงข่ายประสาทขนาดใหญ่และฝึกช้า</p>
+
+<p>Mikolov, Chen, Corrado และ Dean ซึ่งทำงานที่ Google เสนอโมเดลที่เรียบง่ายลงมาก เพื่อให้ฝึกกับข้อความปริมาณมหาศาลได้ บทคัดย่อของงานรายงานว่าใช้เวลา "less than a day to learn high quality word vectors from a 1.6 billion words data set" <span class="tg ok">ตรวจแล้ว · บทคัดย่อ arXiv:1301.3781</span></p>
+
+<div class="why"><div class="bt">❓ ทำไมต้องรู้โจทย์เดิม</div>
+<p>เครื่องมือทุกตัวพกสมมติฐานของโจทย์ที่มันเกิดมาแก้ติดตัวมาด้วย Word2Vec ถูกออกแบบสำหรับข้อความพันล้านคำที่มีลำดับ ถ้าไม่รู้เรื่องนี้ จะไม่รู้ว่าต้องถามอะไรเมื่อเอามันมาใช้กับพอร์ตกองทุนไม่กี่พันพอร์ตที่ไม่มีลำดับ (ช่องที่ 6)</p></div>
+
+<!-- ═══════════════ ช่อง 2 ═══════════════ -->
+<h2>ช่องที่ 2 · หลักการดั้งเดิม: ให้คำหนึ่งคำเดาคำข้างเคียง</h2>
+
+<p><strong>🚶 อ่านเป็นภาษาคนก่อน:</strong> เลื่อนไปทีละคำในประโยค ให้คำที่ยืนอยู่เดาว่าคำรอบตัวมันในระยะไม่กี่คำคือคำอะไร ทำซ้ำหลายพันล้านครั้ง แล้วปรับ vector ของแต่ละคำให้เดาถูกมากขึ้น คำสองคำที่มีคำข้างเคียงชุดเดียวกันจะถูกปรับไปในทางเดียวกัน จึงลงเอยด้วย vector ที่ใกล้กัน แม้สองคำนั้นไม่เคยอยู่ในประโยคเดียวกันเลย</p>
+
+<p>โมเดลนี้ชื่อ skip-gram งานต้นทางเขียนไว้ว่า "we use each current word as an input to a log-linear classifier with continuous projection layer, and predict words within a certain range before and after the current word" ระยะที่ว่านี้เรียกว่า <abbr title="จำนวนคำข้างเคียงที่นับเป็นบริบทของคำกลาง">หน้าต่างบริบท (window)</abbr> <span class="tg ok">ตรวจแล้ว · arXiv:1301.3781 หัวข้อ 3.2</span></p>
+
+<figure>
+<svg viewBox="0 0 760 262" font-family="Sarabun" role="img" aria-label="หน้าต่างของ Word2Vec">
+<defs><marker id="ar2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M1,1 L7,4 L1,7" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<text x="24" y="24" font-size="11" font-weight="700" fill="#374151">ประโยคที่ 1</text>
+<g font-size="12.5" text-anchor="middle">
+<rect x="24" y="34" width="96" height="32" rx="7" fill="#2563eb"/><text x="72" y="55" fill="#fff" font-weight="700">แบงก์ชาติ</text>
+<rect x="130" y="34" width="96" height="32" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="178" y="55" fill="#374151">ขึ้น</text>
+<rect x="236" y="34" width="96" height="32" rx="7" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/><text x="284" y="55" fill="#6d28d9" font-weight="600">ดอกเบี้ย</text>
+<rect x="342" y="34" width="96" height="32" rx="7" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/><text x="390" y="55" fill="#6d28d9" font-weight="600">นโยบาย</text>
+</g>
+<path d="M72,70 C100,98 150,98 176,72" fill="none" stroke="#2563eb" stroke-width="1.4" marker-end="url(#ar2)"/>
+<path d="M72,70 C120,112 240,112 282,72" fill="none" stroke="#2563eb" stroke-width="1.4" marker-end="url(#ar2)"/>
+<path d="M72,70 C140,126 330,126 388,72" fill="none" stroke="#2563eb" stroke-width="1.4" marker-end="url(#ar2)"/>
+<text x="24" y="150" font-size="11" font-weight="700" fill="#374151">ประโยคที่ 2</text>
+<g font-size="12.5" text-anchor="middle">
+<rect x="24" y="160" width="96" height="32" rx="7" fill="#2563eb"/><text x="72" y="181" fill="#fff" font-weight="700">เฟด</text>
+<rect x="130" y="160" width="96" height="32" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="178" y="181" fill="#374151">ลด</text>
+<rect x="236" y="160" width="96" height="32" rx="7" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/><text x="284" y="181" fill="#6d28d9" font-weight="600">ดอกเบี้ย</text>
+<rect x="342" y="160" width="96" height="32" rx="7" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/><text x="390" y="181" fill="#6d28d9" font-weight="600">นโยบาย</text>
+</g>
+<path d="M72,196 C100,224 150,224 176,198" fill="none" stroke="#2563eb" stroke-width="1.4" marker-end="url(#ar2)"/>
+<path d="M72,196 C120,238 240,238 282,198" fill="none" stroke="#2563eb" stroke-width="1.4" marker-end="url(#ar2)"/>
+<path d="M72,196 C140,252 330,252 388,198" fill="none" stroke="#2563eb" stroke-width="1.4" marker-end="url(#ar2)"/>
+<line x1="478" y1="20" x2="478" y2="246" stroke="#e5e7eb"/>
+<text x="500" y="24" font-size="11" font-weight="700" fill="#374151">ผลในปริภูมิของ vector (ภาพร่าง)</text>
+<rect x="500" y="36" width="240" height="176" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+<ellipse cx="578" cy="92" rx="56" ry="34" fill="#2563eb" fill-opacity=".08" stroke="#2563eb" stroke-opacity=".35" stroke-dasharray="4 4"/>
+<circle cx="556" cy="86" r="5" fill="#2563eb"/><text x="566" y="82" font-size="11" fill="#1f2937">แบงก์ชาติ</text>
+<circle cx="584" cy="106" r="5" fill="#2563eb"/><text x="594" y="111" font-size="11" fill="#1f2937">เฟด</text>
+<circle cx="676" cy="158" r="4.5" fill="#7c3aed"/><text x="668" y="162" font-size="11" fill="#1f2937" text-anchor="end">ดอกเบี้ย</text>
+<circle cx="700" cy="182" r="4.5" fill="#7c3aed"/><text x="692" y="190" font-size="11" fill="#1f2937" text-anchor="end">นโยบาย</text>
+<circle cx="536" cy="178" r="4" fill="#9ca3af"/><text x="546" y="182" font-size="11" fill="#6b7280">ขึ้น</text>
+<circle cx="700" cy="60" r="4" fill="#9ca3af"/><text x="692" y="64" font-size="11" fill="#6b7280" text-anchor="end">ลด</text>
+<text x="500" y="230" font-size="10.5" fill="#374151">สองคำนี้ไม่เคยอยู่ประโยคเดียวกัน</text>
+<text x="500" y="245" font-size="10.5" fill="#374151">แต่เดาคำข้างเคียงชุดเดียวกัน จึงได้ vector ใกล้กัน</text>
+</svg>
+<figcaption><strong>ภาพ F5-2 หน้าต่างของ Word2Vec</strong> คำกลาง (กล่องน้ำเงิน) เดาคำในหน้าต่าง คำที่ถูกเดาซ้ำกันในสองประโยคอยู่ในกรอบม่วง ตัวอย่างประโยคแต่งขึ้นเพื่ออธิบาย ไม่ได้มาจากงานต้นทาง ตำแหน่งของจุดในกรอบขวาเป็นภาพร่าง ไม่ใช่ผลคำนวณ</figcaption>
+</figure>
+
+<p>สูตรที่อยู่เบื้องหลังมีบรรทัดเดียว ต้นฉบับฉบับที่สองเขียนว่าเป้าหมายคือ "to find word representations that are useful for predicting the surrounding words in a sentence or a document" <span class="tg ok">ตรวจแล้ว · arXiv:1310.4546 หัวข้อ 2</span></p>
+
+<div class="fm">เลือก vector ให้ค่านี้มากที่สุด:  (1/T) · Σ<sub>t</sub> Σ<sub>−c ≤ j ≤ c, j ≠ 0</sub> log p(w<sub>t+j</sub> | w<sub>t</sub>)</div>
+<ul>
+<li><strong>w<sub>t</sub></strong> คือคำกลางตัวที่ t และ T คือจำนวนคำทั้งหมด</li>
+<li><strong>c</strong> คือขนาดของหน้าต่าง งานต้นทางบอกว่า c ที่ใหญ่ขึ้นให้ตัวอย่างฝึกมากขึ้น แลกกับเวลาฝึก</li>
+<li><strong>p(w<sub>t+j</sub> | w<sub>t</sub>)</strong> คือความน่าจะเป็นที่โมเดลให้กับคำข้างเคียง เมื่อรู้คำกลาง</li>
+</ul>
+
+<p>รายละเอียดสามข้อของงานต้นทางที่จะกลับมาสำคัญในช่องที่ 6:</p>
+<ul>
+<li><strong>คำที่อยู่ไกลได้น้ำหนักน้อยกว่า</strong> ผู้เขียนให้เหตุผลว่า "the more distant words are usually less related to the current word than those close to it" ระยะห่างในประโยคจึงมีความหมาย <span class="tg ok">ตรวจแล้ว · arXiv:1301.3781 หัวข้อ 3.2</span></li>
+<li><strong>Negative sampling</strong> แทนที่จะคำนวณความน่าจะเป็นของทุกคำในพจนานุกรม โมเดลฝึกให้แยกคำข้างเคียงจริงออกจากคำที่สุ่มมา k คำ ผู้เขียนแนะนำ k 5–20 สำหรับข้อมูลเล็ก และ 2–5 สำหรับข้อมูลใหญ่ คำที่สุ่มมาเลือกตามความถี่ของคำยกกำลัง 3/4 <span class="tg ok">ตรวจแล้ว · arXiv:1310.4546 หัวข้อ 2.2</span></li>
+<li><strong>ข้อจำกัดที่ผู้เขียนบอกเอง</strong> บทคัดย่อฉบับที่สองเขียนว่า "An inherent limitation of word representations is their indifference to word order and their inability to represent idiomatic phrases" <span class="tg ok">ตรวจแล้ว · บทคัดย่อ arXiv:1310.4546</span></li>
+</ul>
+
+<p>ผลที่ทำให้วิธีนี้ดัง คือ vector ที่ได้เก็บความสัมพันธ์ไว้ในรูปที่บวกลบกันได้ งานต้นทางยกตัวอย่างที่มีผู้พบไว้ก่อนว่า vector("King") − vector("Man") + vector("Woman") ให้ผลใกล้ vector ของคำว่า Queen ที่สุด <span class="tg ok">ตรวจแล้ว · arXiv:1301.3781 หัวข้อ 1.1</span></p>
+
+<!-- ═══════════════ ทายก่อนเฉลย ═══════════════ -->
+<div class="bx bp"><div class="bt">✋ หยุดตรงนี้ก่อน: ทายก่อนเฉลย</div>
+<p>เครื่องมือนี้ไม่รู้ความหมายของคำเลย มันเห็นแค่ว่า "ของชิ้นไหนถูกวางไว้ใกล้ของชิ้นไหน โดยคนที่เลือกวาง" ก่อนอ่านช่องที่ 3 ลองเขียนคำตอบของสองข้อนี้</p>
+<ol>
+<li>ในตลาดที่คุณดูทุกวัน มีอะไรบ้างที่เป็น "ของหลายชิ้นที่มีคนเลือกมาวางรวมกัน" เขียนให้ได้สามอย่าง</li>
+<li>ในแต่ละอย่าง ใครเป็นคนเลือก และเขาเลือกด้วยเหตุผลอะไร</li>
+</ol>
+<p>ข้อ 2 สำคัญกว่าข้อ 1 เพราะเหตุผลของคนเลือกคือสิ่งที่ vector จะเก็บไว้</p></div>
+
+<!-- ═══════════════ ช่อง 3 ═══════════════ -->
+<h2>ช่องที่ 3 · อะไรทำให้ยืมได้: ตะกร้าที่มีคนเลือก</h2>
+
+<p>โครงสร้างที่เครื่องมือต้องการมีสองอย่างเท่านั้น คือของจำนวนมากที่มีชื่อเรียก กับกลุ่มของของเหล่านั้นที่เกิดจากการตัดสินใจของใครบางคน ในภาษา กลุ่มนั้นคือประโยค และคนตัดสินใจคือผู้เขียน เมื่อมองแบบนี้ ของอย่างอื่นที่มีโครงสร้างเดียวกันก็ใช้เครื่องมือเดียวกันได้</p>
+
+<p>คนที่ยืมเครื่องมือนี้ไปใช้เขียนเรื่องนี้ไว้ตรงตัวอักษร:</p>
+<ul>
+<li>งานของ Yahoo ที่แนะนำสินค้าจากใบเสร็จในอีเมล: "using a notion of a purchase sequence as a “sentence” and products within the sequence as “words”, borrowing the terminology from the NLP domain" <span class="tg ok">ตรวจแล้ว · arXiv:1606.07154 หัวข้อ 3.1</span></li>
+<li>งาน item2vec ของ Microsoft: "a sequence of words is equivalent to a set or basket of items" <span class="tg ok">ตรวจแล้ว · arXiv:1603.04259 หัวข้อ 3</span></li>
+<li>งาน Asset Embeddings: เอกสารจัดเรียงคำในแบบที่ทำให้เรียนรู้ความหมายของคำได้ฉันใด นักลงทุนก็จัดพอร์ตในแบบที่ทำให้เรียนรู้ลักษณะของสินทรัพย์ได้ฉันนั้น <span class="tg ok">ตรวจแล้ว · สรุปความจากบทนำ ฉบับ BFI</span></li>
+<li>โค้ด Strategy 3 ของคอร์ส เขียนในคำอธิบายฟังก์ชันว่า "Fund as sentence" <span class="tg ok">ตรวจแล้ว · อ่านโค้ด</span></li>
+</ul>
+
+<div class="tw"><table>
+<thead><tr><th>งาน</th><th>"ประโยค" คืออะไร</th><th>"คำ" คืออะไร</th><th>ใครเป็นคนเลือก</th></tr></thead>
+<tbody>
+<tr><td class="nw">Word2Vec (2013)</td><td>ประโยคในข่าว</td><td>คำ</td><td>ผู้เขียน</td></tr>
+<tr><td class="nw">prod2vec (2015)</td><td>ลำดับการซื้อของผู้ใช้หนึ่งคน</td><td>สินค้า</td><td>ผู้ซื้อ</td></tr>
+<tr><td class="nw">item2vec (2016)</td><td>ตะกร้าสินค้าหนึ่งใบ หรือรายการเพลงที่คนหนึ่งฟัง</td><td>สินค้า หรือศิลปิน</td><td>ผู้ซื้อ หรือผู้ฟัง</td></tr>
+<tr><td class="nw">Stock Embeddings (2022)</td><td>หุ้นที่ผลตอบแทนใกล้กันในวันเดียวกัน</td><td>หุ้น</td><td>ไม่มีคนเลือก บริบทมาจากราคา</td></tr>
+<tr><td class="nw">Asset Embeddings (2025)</td><td>พอร์ตของนักลงทุนหนึ่งราย</td><td>หุ้น</td><td>ผู้จัดการกองทุน</td></tr>
+<tr><td class="nw">Strategy 3 ของคอร์ส</td><td>รายงาน 13F ของกองทุนหนึ่งกอง</td><td>หุ้น</td><td>ผู้จัดการกองทุน</td></tr>
+<tr><td class="nw">งานของเรา (ช่องที่ 7)</td><td>wallet หนึ่งใบ</td><td>เหรียญ</td><td>เจ้าของ wallet</td></tr>
+</tbody></table></div>
+
+<p>แถวของ Stock Embeddings ต่างจากแถวอื่น งานนั้นใช้ราคาอย่างเดียว ผู้เขียนเขียนเองว่า "using only historical returns data" วัตถุดิบจึงเป็นชุดเดียวกับที่ทุกคนมี ความต่างอยู่ที่วิธีสรุปเท่านั้น แถวอื่นใช้การตัดสินใจของคนเป็นวัตถุดิบ ซึ่งตรงกับหลักของ Part 4 ว่าวัตถุดิบที่ต่างสำคัญกว่าเครื่องมือที่ต่าง <span class="tg ok">ตรวจแล้ว · การ์ด Dolphin อ่านฉบับเต็ม</span></p>
+
+<div class="qv"><div class="bt">🧠 มุมที่มองต่าง</div>
+<p><strong>มองแบบเริ่มจากเครื่องมือ:</strong> Word2Vec เป็นเทคนิค machine learning ที่เอามาหาคู่หุ้นได้<br>
+<strong>มองแบบเริ่มจากคำถาม:</strong> คำถามคือ "ใครเลือกของพวกนี้มาอยู่ด้วยกัน และถ้าเขาถูกบีบ ของพวกนี้จะขยับพร้อมกันไหม" ส่วน Word2Vec เป็นแค่วิธีหนึ่งในการสรุปคำตอบของครึ่งแรก</p></div>
+
+<!-- ═══════════════ ช่อง 4 ═══════════════ -->
+<h2>ช่องที่ 4 · สายงานวิจัย: จากปี 2013 ถึงโค้ดของคอร์ส</h2>
+
+<figure>
+<svg viewBox="0 0 760 318" font-family="Sarabun" role="img" aria-label="สายของ Word2Vec จากปี 2013 ถึงงานของเรา">
+<line x1="40" y1="160" x2="640" y2="160" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="640" y1="160" x2="724" y2="160" stroke="#d97706" stroke-width="2.5" stroke-dasharray="5 5" stroke-linecap="round"/>
+<g stroke="#cbd5e1" stroke-width="1">
+<line x1="70" y1="160" x2="70" y2="112"/><line x1="185" y1="160" x2="185" y2="206"/><line x1="300" y1="160" x2="300" y2="112"/>
+<line x1="415" y1="160" x2="415" y2="206"/><line x1="530" y1="160" x2="530" y2="112"/><line x1="640" y1="160" x2="640" y2="206"/></g>
+<line x1="724" y1="160" x2="724" y2="112" stroke="#d97706" stroke-width="1" stroke-dasharray="3 3"/>
+<g>
+<circle cx="70" cy="160" r="6.5" fill="#2563eb"/><circle cx="185" cy="160" r="6.5" fill="#2563eb"/><circle cx="300" cy="160" r="6.5" fill="#2563eb"/>
+<circle cx="415" cy="160" r="6.5" fill="#fff" stroke="#6b7280" stroke-width="2.5"/><circle cx="530" cy="160" r="6.5" fill="#2563eb"/><circle cx="640" cy="160" r="6.5" fill="#2563eb"/>
+<circle cx="724" cy="160" r="6.5" fill="#fff" stroke="#d97706" stroke-width="2.5" stroke-dasharray="3 2"/>
+</g>
+<g font-size="10.5" fill="#6b7280">
+<text x="24" y="40" font-size="12.5" font-weight="700" fill="#1f2937">2013 · Word2Vec</text>
+<text x="24" y="57">Mikolov และคณะ (Google)</text>
+<text x="24" y="73">ประโยค = ประโยคในข่าว</text>
+<text x="24" y="89">คำ = คำ</text>
+<text x="24" y="105" fill="#374151" font-weight="600">ข้อความ 1.6 พันล้านคำ</text>
+
+<text x="185" y="224" font-size="12.5" font-weight="700" fill="#1f2937" text-anchor="middle">2015 · prod2vec</text>
+<text x="185" y="241" text-anchor="middle">Grbovic และคณะ (Yahoo)</text>
+<text x="185" y="257" text-anchor="middle">ประโยค = ลำดับการซื้อ</text>
+<text x="185" y="273" text-anchor="middle">คำ = สินค้า</text>
+<text x="185" y="289" text-anchor="middle" fill="#374151" font-weight="600">ผู้ใช้กว่า 29 ล้านคน</text>
+
+<text x="300" y="40" font-size="12.5" font-weight="700" fill="#1f2937" text-anchor="middle">2016 · item2vec</text>
+<text x="300" y="57" text-anchor="middle">Barkan และ Koenigstein</text>
+<text x="300" y="73" text-anchor="middle">ประโยค = ตะกร้า ไม่มีลำดับ</text>
+<text x="300" y="89" text-anchor="middle">คำ = สินค้า หรือศิลปิน</text>
+<text x="300" y="105" text-anchor="middle" fill="#374151" font-weight="600">ทิ้งลำดับ นับทุกคู่ในตะกร้า</text>
+
+<text x="415" y="224" font-size="12.5" font-weight="700" fill="#1f2937" text-anchor="middle">2022 · Stock Embeddings</text>
+<text x="415" y="241" text-anchor="middle">Dolphin, Smyth และ Dong</text>
+<text x="415" y="257" text-anchor="middle">บริบท = หุ้นที่ขยับใกล้กัน</text>
+<text x="415" y="273" text-anchor="middle">คำ = หุ้น</text>
+<text x="415" y="289" text-anchor="middle" fill="#374151" font-weight="600">เข้าตลาด แต่ยังใช้ราคา</text>
+
+<text x="530" y="40" font-size="12.5" font-weight="700" fill="#1f2937" text-anchor="middle">2025 · Asset Embeddings</text>
+<text x="530" y="57" text-anchor="middle">Gabaix และคณะ (ฉบับแรก 2023)</text>
+<text x="530" y="73" text-anchor="middle">ประโยค = พอร์ตนักลงทุน</text>
+<text x="530" y="89" text-anchor="middle">คำ = หุ้น</text>
+<text x="530" y="105" text-anchor="middle" fill="#374151" font-weight="600">ใช้การถือครองแทนราคา</text>
+
+<text x="640" y="224" font-size="12.5" font-weight="700" fill="#1f2937" text-anchor="middle">2026 · Strategy 3</text>
+<text x="640" y="241" text-anchor="middle">คอร์ส PopQuants</text>
+<text x="640" y="257" text-anchor="middle">ประโยค = รายงาน 13F</text>
+<text x="640" y="273" text-anchor="middle">คำ = หุ้น</text>
+<text x="640" y="289" text-anchor="middle" fill="#374151" font-weight="600">แปลงเป็นตัวเลือกคู่</text>
+
+<text x="744" y="57" font-size="12.5" font-weight="700" fill="#92400e" text-anchor="end">? · งานของเรา</text>
+<text x="744" y="73" text-anchor="end">ประโยค = wallet</text>
+<text x="744" y="89" text-anchor="end">คำ = เหรียญ</text>
+<text x="744" y="105" text-anchor="end" fill="#92400e" font-weight="600">ยังค้นไม่เจองาน</text>
+</g>
+<g font-size="10" fill="#6b7280">
+<circle cx="30" cy="308" r="4.5" fill="#2563eb"/><text x="40" y="311.5">อ่านต้นฉบับหรือโค้ดแล้ว</text>
+<circle cx="176" cy="308" r="4.5" fill="#fff" stroke="#6b7280" stroke-width="2"/><text x="186" y="311.5">สายข้าง: วัตถุดิบยังเป็นราคา</text>
+<circle cx="340" cy="308" r="4.5" fill="#fff" stroke="#d97706" stroke-width="2" stroke-dasharray="3 2"/><text x="350" y="311.5">ช่องว่าง: ค้นสี่รอบไม่เจอ ซึ่งยังไม่ได้พิสูจน์ว่าไม่มี</text>
+</g>
+</svg>
+<figcaption><strong>ภาพ F5-3 สายของ Word2Vec</strong> ทุกขั้นใช้เครื่องมือเกือบเหมือนเดิม สิ่งที่เปลี่ยนคือคำตอบว่าอะไรคือประโยคและอะไรคือคำ ตัวเลขใต้ปี 2013 และ 2015 มาจากบทคัดย่อของงานนั้น</figcaption>
+</figure>
+
+<div class="tw"><table>
+<thead><tr><th>ปี</th><th>งาน</th><th>เพิ่มอะไรให้สาย</th><th>ตรวจถึงระดับไหน</th></tr></thead>
+<tbody>
+<tr><td>2013</td><td>Mikolov, Chen, Corrado, Dean — Efficient Estimation of Word Representations in Vector Space</td><td>โมเดล skip-gram และ CBOW ที่ฝึกได้เร็วกับข้อความขนาดใหญ่</td><td>อ่านบทคัดย่อ หัวข้อ 1.1 และ 3.2</td></tr>
+<tr><td>2013</td><td>Mikolov, Sutskever, Chen, Corrado, Dean — Distributed Representations of Words and Phrases and their Compositionality</td><td>negative sampling และการสุ่มทิ้งคำที่พบบ่อย ซึ่งเป็นรูปที่คนใช้กันจนถึงวันนี้</td><td>อ่านบทคัดย่อ หัวข้อ 2, 2.2, 2.3</td></tr>
+<tr><td>2015</td><td>Grbovic และคณะ — E-commerce in Your Inbox (KDD 2015)</td><td>ใช้กับของที่ไม่ใช่คำเป็นงานแรกในสายนี้ที่เราตรวจ ผู้เขียนรายงานว่าอัตราคลิกสูงขึ้น 9% เทียบกับโฆษณารูปแบบอื่น</td><td>อ่านบทคัดย่อ และหัวข้อ 3.1</td></tr>
+<tr><td>2016</td><td>Barkan, Koenigstein — Item2Vec</td><td>ทิ้งลำดับ ให้ทุกคู่ในตะกร้าเป็นคู่ที่เกี่ยวข้องกัน และรายงานว่าผล "competitive with SVD"</td><td>อ่านบทคัดย่อ และหัวข้อ 3</td></tr>
+<tr><td>2022</td><td>Dolphin, Smyth, Dong — Stock Embeddings</td><td>นำเข้าตลาดหุ้น โดยนิยามบริบทจากผลตอบแทนรายวัน</td><td>การ์ด อ่านฉบับเต็ม</td></tr>
+<tr><td>2025</td><td>Gabaix, Koijen, Richmond, Yogo — Asset Embeddings</td><td>เปลี่ยนวัตถุดิบเป็นการถือครองของนักลงทุน และเทียบ Word2Vec กับ PCA และ BERT</td><td>การ์ด อ่านบทนำ หัวข้อ 3.1, 3.3 และเชิงอรรถที่ 3</td></tr>
+<tr><td>2026</td><td>Donets — Institutional Co-Holdings Geometries</td><td>ใช้ข้อมูล 13F เหมือนกัน แต่ใช้ PCA แทน Word2Vec และแก้ปัญหาว่า vector ของแต่ละไตรมาสเทียบกันตรงๆ ไม่ได้</td><td>การ์ด อ่านฉบับเต็ม</td></tr>
+<tr><td>—</td><td>บทความของ Quantitativo ที่ใช้ embedding เลือกคู่หุ้น</td><td>แปลงงานวิชาการเป็นกลยุทธ์ stat arb</td><td>จากแหล่งทุติยภูมิ ต้นฉบับอยู่หลัง paywall ยังไม่ได้อ่าน</td></tr>
+<tr><td>2026</td><td>Strategy 3 ของคอร์ส PopQuants</td><td>ย่อเป็นการทดลองในห้องเรียนด้วยหุ้นสี่ตัว</td><td>อ่านโค้ด</td></tr>
+</tbody></table></div>
+
+<p>มีสองเรื่องที่ยังไม่ได้ตรวจในสายนี้ และไม่ควรเขียนให้ดูแน่นอนกว่าที่รู้:</p>
+<ul>
+<li>ผมยังไม่ได้ตรวจว่างาน Asset Embeddings อ้างถึง prod2vec หรือ item2vec โดยตรงหรือไม่ ที่ตรวจแล้วคืองานนั้นทดลองโมเดลตระกูล recommender systems ด้วย ขั้นของระบบแนะนำสินค้าในภาพจึงเป็นลำดับของความคิด ยังไม่ใช่ลำดับของการอ้างอิง <span class="tg unv">ยังไม่ได้ตรวจ</span></li>
+<li>ผมยังไม่ได้ค้นว่ามีงานก่อนปี 2015 ที่ใช้ Word2Vec กับของที่ไม่ใช่คำหรือไม่ prod2vec จึงเป็นงานแรก "ในบรรดางานที่เราตรวจ" เท่านั้น</li>
+</ul>
+
+<!-- ═══════════════ worked example ═══════════════ -->
+<h3>ตัวอย่างที่นับด้วยมือได้</h3>
+
+<p>ก่อนใช้โมเดล ลองทำสิ่งเดียวกันด้วยการนับ สมมติมีตะกร้าหกใบและสินทรัพย์หกตัว (A ถึง F) ตะกร้าจะเป็นพอร์ตกองทุนหรือ wallet ก็ได้ วิธีทำไม่ต่างกัน</p>
+
+<figure>
+<svg viewBox="0 0 760 286" font-family="Sarabun" role="img" aria-label="จากตารางถือครองสู่เพื่อนบ้าน">
+<defs><filter id="sf4" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#2563eb" flood-opacity="0.28"/></filter></defs>
+<g font-size="11.5" font-weight="700" fill="#1f2937">
+<text x="16" y="22">① ตะกร้าที่มีคนเลือก</text><text x="206" y="22">② นับการถือร่วม</text><text x="396" y="22">③ ใครใกล้ใคร (ภาพร่าง)</text><text x="586" y="22">④ คู่ที่เอาไปดูต่อ</text></g>
+<g fill="#f9fafb" stroke="#e5e7eb"><rect x="12" y="32" width="168" height="206" rx="10"/><rect x="202" y="32" width="168" height="206" rx="10"/><rect x="392" y="32" width="168" height="206" rx="10"/><rect x="582" y="32" width="168" height="206" rx="10"/></g>
+<g stroke="#9ca3af" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M184,135 L197,135 M192,130 L197,135 L192,140"/><path d="M374,135 L387,135 M382,130 L387,135 L382,140"/><path d="M564,135 L577,135 M572,130 L577,135 L572,140"/></g>
+<!-- panel 1 -->
+<g font-size="10.5" fill="#6b7280" text-anchor="middle">
+<text x="72" y="54">A</text><text x="92" y="54">B</text><text x="112" y="54">C</text><text x="132" y="54">D</text><text x="152" y="54">E</text><text x="172" y="54" dx="-4">F</text></g>
+<g font-size="10" fill="#6b7280"><text x="20" y="76">ตะกร้า 1</text><text x="20" y="102">ตะกร้า 2</text><text x="20" y="128">ตะกร้า 3</text><text x="20" y="154">ตะกร้า 4</text><text x="20" y="180">ตะกร้า 5</text><text x="20" y="206">ตะกร้า 6</text></g>
+<g fill="#e5e7eb">
+<circle cx="72" cy="72" r="3"/><circle cx="92" cy="72" r="3"/><circle cx="112" cy="72" r="3"/><circle cx="132" cy="72" r="3"/><circle cx="152" cy="72" r="3"/><circle cx="168" cy="72" r="3"/>
+<circle cx="72" cy="98" r="3"/><circle cx="92" cy="98" r="3"/><circle cx="112" cy="98" r="3"/><circle cx="132" cy="98" r="3"/><circle cx="152" cy="98" r="3"/><circle cx="168" cy="98" r="3"/>
+<circle cx="72" cy="124" r="3"/><circle cx="92" cy="124" r="3"/><circle cx="112" cy="124" r="3"/><circle cx="132" cy="124" r="3"/><circle cx="152" cy="124" r="3"/><circle cx="168" cy="124" r="3"/>
+<circle cx="72" cy="150" r="3"/><circle cx="92" cy="150" r="3"/><circle cx="112" cy="150" r="3"/><circle cx="132" cy="150" r="3"/><circle cx="152" cy="150" r="3"/><circle cx="168" cy="150" r="3"/>
+<circle cx="72" cy="176" r="3"/><circle cx="92" cy="176" r="3"/><circle cx="112" cy="176" r="3"/><circle cx="132" cy="176" r="3"/><circle cx="152" cy="176" r="3"/><circle cx="168" cy="176" r="3"/>
+<circle cx="72" cy="202" r="3"/><circle cx="92" cy="202" r="3"/><circle cx="112" cy="202" r="3"/><circle cx="132" cy="202" r="3"/><circle cx="152" cy="202" r="3"/><circle cx="168" cy="202" r="3"/></g>
+<g fill="#2563eb">
+<circle cx="72" cy="72" r="6"/><circle cx="92" cy="72" r="6"/><circle cx="112" cy="72" r="6"/>
+<circle cx="72" cy="98" r="6"/><circle cx="92" cy="98" r="6"/><circle cx="132" cy="98" r="6"/>
+<circle cx="72" cy="124" r="6"/><circle cx="92" cy="124" r="6"/><circle cx="112" cy="124" r="6"/>
+<circle cx="132" cy="150" r="6"/><circle cx="152" cy="150" r="6"/><circle cx="168" cy="150" r="6"/>
+<circle cx="112" cy="176" r="6"/><circle cx="152" cy="176" r="6"/><circle cx="168" cy="176" r="6"/>
+<circle cx="132" cy="202" r="6"/><circle cx="152" cy="202" r="6"/><circle cx="168" cy="202" r="6"/></g>
+<text x="96" y="228" font-size="10" fill="#6b7280" text-anchor="middle">จุดทึบ = ตะกร้านี้ถือตัวนี้</text>
+<!-- panel 2 -->
+<g font-size="10.5" fill="#6b7280" text-anchor="middle">
+<text x="246" y="54">A</text><text x="268" y="54">B</text><text x="290" y="54">C</text><text x="312" y="54">D</text><text x="334" y="54">E</text><text x="356" y="54">F</text>
+<text x="220" y="78">A</text><text x="220" y="104">B</text><text x="220" y="130">C</text><text x="220" y="156">D</text><text x="220" y="182">E</text><text x="220" y="208">F</text></g>
+<rect x="257" y="62" width="22" height="22" rx="5" fill="#7c3aed"/><rect x="345" y="166" width="22" height="22" rx="5" fill="#7c3aed"/>
+<g font-size="12" text-anchor="middle" fill="#374151">
+<text x="268" y="78" fill="#fff" font-weight="700">3</text><text x="290" y="78">2</text><text x="312" y="78">1</text><text x="334" y="78" fill="#cbd5e1">0</text><text x="356" y="78" fill="#cbd5e1">0</text>
+<text x="290" y="104">2</text><text x="312" y="104">1</text><text x="334" y="104" fill="#cbd5e1">0</text><text x="356" y="104" fill="#cbd5e1">0</text>
+<text x="312" y="130" fill="#cbd5e1">0</text><text x="334" y="130">1</text><text x="356" y="130">1</text>
+<text x="334" y="156">2</text><text x="356" y="156">2</text>
+<text x="356" y="182" fill="#fff" font-weight="700">3</text></g>
+<text x="286" y="228" font-size="10" fill="#6b7280" text-anchor="middle">จำนวนตะกร้าที่ถือทั้งสองตัว</text>
+<!-- panel 3 -->
+<ellipse cx="434" cy="96" rx="30" ry="22" fill="#7c3aed" fill-opacity=".08" stroke="#7c3aed" stroke-opacity=".4" stroke-dasharray="4 4"/>
+<ellipse cx="518" cy="178" rx="30" ry="22" fill="#7c3aed" fill-opacity=".08" stroke="#7c3aed" stroke-opacity=".4" stroke-dasharray="4 4"/>
+<g fill="#2563eb"><circle cx="424" cy="92" r="6"/><circle cx="444" cy="102" r="6"/><circle cx="472" cy="106" r="6"/><circle cx="480" cy="166" r="6"/><circle cx="510" cy="172" r="6"/><circle cx="528" cy="184" r="6"/></g>
+<g font-size="11.5" font-weight="700" fill="#1f2937"><text x="410" y="84">A</text><text x="452" y="96">B</text><text x="482" y="102">C</text><text x="462" y="162">D</text><text x="494" y="186">E</text><text x="538" y="180">F</text></g>
+<text x="476" y="228" font-size="10" fill="#6b7280" text-anchor="middle">ถือร่วมกันบ่อย = วางใกล้กัน</text>
+<!-- panel 4 -->
+<line x1="596" y1="120" x2="738" y2="120" stroke="#9ca3af" stroke-width="1" stroke-dasharray="4 4"/>
+<path d="M596,122 C606,100 614,98 622,116 C630,136 640,142 650,124 C658,108 666,104 674,118 C682,134 690,150 702,158 C712,164 724,160 736,150" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" filter="url(#sf4)"/>
+<circle cx="702" cy="158" r="4.5" fill="#fff" stroke="#7c3aed" stroke-width="2.5"/>
+<text x="596" y="60" font-size="11" fill="#374151" font-weight="600">ส่วนต่างราคาของ A กับ B</text>
+<text x="596" y="76" font-size="10" fill="#6b7280">เส้นประ = ค่าเฉลี่ย</text>
+<text x="666" y="186" font-size="10.5" fill="#6d28d9" font-weight="700" text-anchor="middle">จะกลับ หรือไปต่อ?</text>
+<text x="666" y="210" font-size="10" fill="#6b7280" text-anchor="middle">การนับตอบข้อนี้ไม่ได้</text>
+<text x="666" y="224" font-size="10" fill="#6b7280" text-anchor="middle">ต้องมาจากกลไก</text>
+<text x="12" y="262" font-size="10" fill="#9ca3af">ข้อมูลสมมติ · ขั้นที่ ① และ ② คำนวณด้วย tools/idea_w2v_toy.py ส่วน ก · ขั้นที่ ③ และ ④ เป็นภาพร่าง ไม่ใช่ผลคำนวณ</text>
+</svg>
+<figcaption><strong>ภาพ F5-4 จากตารางถือครองสู่เพื่อนบ้าน</strong> A กับ B อยู่ด้วยกันสามตะกร้า เช่นเดียวกับ E กับ F ส่วน C และ D อยู่ก้ำกึ่งระหว่างสองกลุ่ม เครื่องมือพาเรามาได้ถึงขั้นที่ ③ เท่านั้น</figcaption>
+</figure>
+
+<div class="bx ba"><div class="bt">🧮 ลองกับข้อมูลที่ใหญ่ขึ้น <span class="tg sim">จำลอง</span></div>
+<p>สคริปต์ <code>tools/idea_w2v_toy.py</code> สร้างสินทรัพย์ 63 ตัว ซึ่ง 60 ตัวมีกลุ่มซ่อนอยู่หกกลุ่ม และอีกสามตัวเป็นตัวยอดนิยมที่ตะกร้าราว 90% ถือ แล้วเทียบสี่วิธีหาเพื่อนบ้านห้าอันดับแรก ตัวเลขคือสัดส่วนของเพื่อนบ้านที่อยู่กลุ่มซ่อนเดียวกัน เฉลี่ยจากสิบรอบ ถ้าเดาสุ่มจะได้ 14.5%</p>
+<div class="tw"><table>
+<thead><tr><th>วิธี</th><th>แบบชัด: 400 ตะกร้า ถือในกลุ่ม 7 นอกกลุ่ม 4</th><th>แบบพร่า: 150 ตะกร้า ถือในกลุ่ม 4 นอกกลุ่ม 7</th></tr></thead>
+<tbody>
+<tr><td>นับการถือร่วมดิบ</td><td>40.0%</td><td>13.2%</td></tr>
+<tr><td>นับแล้วปรับด้วยความนิยม (PPMI)</td><td>100.0%</td><td>30.0%</td></tr>
+<tr><td>PPMI แล้วย่อด้วย SVD เหลือ 8 มิติ</td><td>100.0%</td><td>28.4%</td></tr>
+<tr><td>skip-gram แบบ item2vec 16 มิติ</td><td>97.2%</td><td>16.4%</td></tr>
+</tbody></table></div>
+<p>อ่านผลได้สามข้อ:</p>
+<ul>
+<li><strong>การนับดิบถูกตัวยอดนิยมครอง</strong> ในทั้งสองแบบ ช่องเพื่อนบ้าน 60% เป็นตัวยอดนิยมสามตัวเดิม เพราะมันอยู่ในเกือบทุกตะกร้า ต้องปรับด้วยความนิยมก่อนเสมอ</li>
+<li><strong>เมื่อกลุ่มชัด วิธีนับที่ปรับแล้วได้ผลเท่ากับโมเดล</strong> สอดคล้องกับที่ item2vec รายงานว่าผล "competitive with SVD" และที่การ์ด Asset Embeddings บันทึกว่า PCA ทำได้ดีในสองจากสามโจทย์</li>
+<li><strong>skip-gram สองรอบที่ต่างกันแค่เลขสุ่มตั้งต้น ให้เพื่อนบ้านไม่เหมือนกัน</strong> ตรงกันเฉลี่ย 60.4% ในแบบชัด และ 40.6% ในแบบพร่า ส่วนวิธีนับให้ผลเดิมทุกครั้ง</li>
+</ul>
+<p>ข้อจำกัดของตัวอย่างนี้: skip-gram ที่ใช้เป็นฉบับย่อที่ผมเขียนเองและไม่ได้ปรับค่าตั้ง ข้อมูลเป็นข้อมูลสมมติที่สร้างให้มีกลุ่มอยู่จริง ตัวเลขจึงบอกได้ว่าเครื่องมือทำงานอย่างไร แต่บอกไม่ได้ว่าวิธีไหนชนะบนข้อมูลจริง</p></div>
+
+<!-- ═══════════════ ช่อง 5 ═══════════════ -->
+<h2>ช่องที่ 5 · เอามาเทรดอย่างไร: ตอบด้วยสามคำถาม</h2>
+
+<p>งาน Asset Embeddings เป็นงานด้านการตีราคาสินทรัพย์ และไม่ได้เสนอกลยุทธ์เทรด คนที่แปลงมันเป็นการเทรดคือสายปฏิบัติ โค้ด Strategy 3 ของคอร์สทำตามลำดับนี้ <span class="tg ok">ตรวจแล้ว · อ่านโค้ด</span></p>
+<ol>
+<li>อ่านรายงาน 13F ของแต่ละกองทุนในไตรมาสนั้น เก็บหุ้นที่ถือมากที่สุดไม่เกิน 160 ตัวต่อกองทุน</li>
+<li>เรียงหุ้นในแต่ละกองทุนตาม "active tilt" คือน้ำหนักในพอร์ต หารด้วยน้ำหนักรวมของหุ้นตัวนั้นในทุกกองทุน</li>
+<li>ฝึก Word2Vec แบบ skip-gram โดยถือว่ากองทุนหนึ่งกองคือหนึ่งประโยค ใช้ vector 48 มิติ หน้าต่าง 12 และตัวอย่างลบ 6 ตัว กับหุ้นราว 3,000 ตัวที่พบบ่อยที่สุด</li>
+<li>เลือกคู่ที่ต่างฝ่ายต่างอยู่ในเพื่อนบ้าน 20 อันดับแรกของอีกฝ่าย</li>
+<li>ส่งคู่ที่ได้ให้ตัวเทรดแบบ z-score ซึ่งเป็นตัวเดียวกับ Strategy 2 ในจักรวาลหุ้นสี่ตัว คือ AMAT, LRCX, KLAC และ TER</li>
+</ol>
+
+<p>เมื่อเอาไอเดียนี้ไปผ่านสามคำถามของ Part 2 จะเห็นว่าเครื่องมือตอบได้ไม่ครบ:</p>
+
+<div class="tw"><table>
+<thead><tr><th>คำถาม</th><th>ที่ Word2Vec บน 13F ให้ได้</th><th>ที่ยังต้องหาเอง</th></tr></thead>
+<tbody>
+<tr><td><strong>ใครจ่าย</strong></td><td>บอกว่าหุ้นไหนมีเจ้าของกลุ่มเดียวกัน</td><td>กลไกที่ทำให้ราคาเบี่ยงแล้วกลับ สมมติฐานที่มีการ์ดรองรับคือกองทุนที่ถือหุ้นชุดเดียวกันถูกไถ่ถอนพร้อมกัน (การ์ด Anton-Polk) งาน Asset Embeddings ไม่ได้ทดสอบเรื่องนี้ <span class="tg hyp">สมมติฐาน</span></td></tr>
+<tr><td><strong>ทำไมเราเห็น</strong></td><td>ใช้การถือครอง ซึ่งคนส่วนใหญ่ที่ทำ pairs ไม่ได้ใช้</td><td>13F เป็นข้อมูลสาธารณะและโค้ดของคอร์สถือว่าใช้ได้หลังครบ 45 วัน ทุกคนดาวน์โหลดได้เหมือนกัน ข้อได้เปรียบจึงต้องมาจากคำถามที่ถามกับข้อมูล</td></tr>
+<tr><td><strong>ทำไมเราเก็บได้</strong></td><td>ไม่ได้ให้อะไรในข้อนี้</td><td>ต้นทุน ความถี่ และกรอบเวลา ข้อมูลเปลี่ยนไตรมาสละครั้ง รายชื่อคู่จึงเปลี่ยนช้า ส่วนตัวเทรดยังเป็น z-score บนราคาเหมือนท่อเดิม</td></tr>
+</tbody></table></div>
+
+<div class="bx br"><div class="bt">📉 เมื่อเครื่องมือดี แต่ไม่มีที่ให้มันค้นพบ</div>
+<p>โค้ดของคอร์สฝึกโมเดลกับหุ้นราว 3,000 ตัว แต่เทรดในจักรวาลหุ้นเซมิคอนดักเตอร์สี่ตัว ซึ่งจับคู่ได้ทั้งหมดหกคู่ คู่ทั้งหกเป็นคู่ที่ใครก็รู้ว่าเกี่ยวกัน Word2Vec จึงทำได้แค่เลือกบางคู่จากหกคู่นี้ ไม่มีโอกาสเจอคู่ที่คนอื่นมองไม่เห็น</p>
+<p>ผู้เขียนโค้ดบอกเรื่องนี้ไว้เองในบรรทัดต้นไฟล์: "A four-stock portfolio is a classroom experiment, NOT the Quantitativo replication" ผลของ Strategy 3 จึงใช้สอนขั้นตอนได้ แต่ยังบอกไม่ได้ว่าข้อมูลการถือครองมี edge หรือไม่ <span class="tg ok">ตรวจแล้ว · อ่านโค้ด</span></p>
+<p>บทเรียนที่ย้ายไปใช้ที่อื่นได้: เครื่องมือหาความสัมพันธ์มีค่าเมื่อจักรวาลใหญ่พอให้มีความสัมพันธ์ที่มองด้วยตาไม่เห็น</p></div>
+
+<!-- ═══════════════ ช่อง 6 ═══════════════ -->
+<h2>ช่องที่ 6 · สมมติฐานของโจทย์เดิมที่ไม่ตรงกับตลาด</h2>
+
+<p>ช่องนี้ไม่ได้มีไว้ตัดไอเดียทิ้ง ทุกแถวจบด้วยคำถามที่ตอบได้ด้วยการทดสอบ ถ้าทดสอบแล้วไม่เป็นปัญหา ก็ใช้ต่อได้</p>
+
+<div class="tw"><table>
+<thead><tr><th>ในโจทย์เดิม</th><th>ในตลาด</th><th>คำถามตอนทดสอบ</th></tr></thead>
+<tbody>
+<tr><td>ประโยคมีลำดับ และคำที่อยู่ใกล้กันเกี่ยวข้องกันมากกว่า</td><td>พอร์ตไม่มีลำดับ แต่ละงานจึงต้องสร้างลำดับเอง item2vec ทิ้งลำดับและนับทุกคู่ในตะกร้า Asset Embeddings เรียงตามน้ำหนักในพอร์ต โค้ดของคอร์สเรียงตาม active tilt แล้วใช้หน้าต่าง 12 กับหุ้น 160 ตัว</td><td>ถ้าสลับลำดับหุ้นในพอร์ตแบบสุ่ม รายชื่อเพื่อนบ้านเปลี่ยนไปแค่ไหน ถ้าเปลี่ยนมาก แปลว่าโมเดลเรียนรู้จากอันดับ ไม่ได้เรียนรู้จากการอยู่ร่วมพอร์ต</td></tr>
+<tr><td>ข้อความมีมาก งานต้นทางใช้ 1.6 พันล้านคำ</td><td>ตะกร้ามีน้อยกว่ามาก 13F มีผู้จัดการหลักพันรายต่อไตรมาส</td><td>จำนวนตะกร้าพอให้โมเดลชนะการนับไหม ในตัวอย่างแบบพร่า โมเดลแพ้การนับที่ปรับแล้ว <span class="tg sim">จำลอง</span></td></tr>
+<tr><td>คำที่พบบ่อยมาก เช่น "the" ถูกสุ่มทิ้งระหว่างฝึก</td><td>หุ้นขนาดใหญ่อยู่ในเกือบทุกพอร์ต</td><td>ปรับด้วยความนิยมแล้วหรือยัง active tilt ของคอร์สและ active weight ของ Donets คือทางแก้ของเรื่องเดียวกัน</td></tr>
+<tr><td>ความหมายของคำค่อนข้างคงที่</td><td>พอร์ตเปลี่ยนทุกไตรมาส และข้อมูลช้าราว 45 วัน</td><td>รายชื่อเพื่อนบ้านของไตรมาสนี้ซ้ำกับไตรมาสก่อนกี่เปอร์เซ็นต์ และเมื่อข้อมูลมาถึง การถือครองจริงเปลี่ยนไปแล้วเท่าไร</td></tr>
+<tr><td>คำที่ใกล้กันคือคำที่ความหมายใกล้กัน</td><td>หุ้นที่ใกล้กันอาจใกล้เพราะธุรกิจคล้ายกัน เพราะอยู่ในดัชนีเดียวกัน หรือเพราะผู้จัดการสไตล์เดียวกันชอบ แต่ละเหตุผลให้ทิศการเทรดต่างกัน</td><td>เมื่อคู่ที่โมเดลเลือกแยกจากกัน ส่วนต่างกลับหรือไปต่อ และต่างกันไหมระหว่างวันที่กองทุนถูกไถ่ถอนกับวันปกติ</td></tr>
+<tr><td>คำหนึ่งคำได้ vector เดียว</td><td>บริษัทหนึ่งมีหลายธุรกิจ และถูกถือด้วยเหตุผลหลายแบบ ผู้เขียน Asset Embeddings ระบุข้อนี้ไว้เอง</td><td>หุ้นที่อยู่ระหว่างสองกลุ่ม (แบบ C และ D ในภาพ F5-4) ให้คู่ที่ดีกว่าหรือแย่กว่าหุ้นที่อยู่กลางกลุ่ม</td></tr>
+<tr><td>ผลการฝึกขึ้นกับเลขสุ่มตั้งต้น ซึ่งไม่เป็นปัญหาสำหรับงานภาษา</td><td>รายชื่อคู่ที่เปลี่ยนตามเลขสุ่มทำให้การทดสอบย้อนหลังทำซ้ำไม่ได้</td><td>ฝึกซ้ำสิบรอบ แล้วใช้เฉพาะคู่ที่ติดทุกรอบ ผลยังเหลือไหม <span class="tg sim">จำลอง</span></td></tr>
+</tbody></table></div>
+
+<p>แถวแรกสำคัญที่สุดสำหรับคนที่จะใช้โค้ดของคอร์สต่อ งาน item2vec เขียนเตือนไว้ตั้งแต่ปี 2016 ว่า "By moving from sequences to sets, the spatial / time information is lost" และเลือกให้ทุกคู่ในตะกร้าเป็นคู่ที่เกี่ยวข้องกัน ซึ่งเท่ากับใช้หน้าต่างกว้างเท่าตะกร้า ส่วนโค้ดของคอร์สใช้หน้าต่าง 12 กับพอร์ต 160 ตัวที่เรียงตาม tilt หุ้นสองตัวจึงถูกนับว่าใกล้กันเมื่ออันดับ tilt ใกล้กัน ไม่ใช่แค่เมื่ออยู่กองทุนเดียวกัน นี่ไม่ได้แปลว่าผิด เพราะ Asset Embeddings ก็ให้เหตุผลของการเรียงตามน้ำหนักไว้ แต่เป็นทางเลือกที่ควรทดสอบ <span class="tg ok">ตรวจแล้ว · arXiv:1603.04259 หัวข้อ 3 และโค้ดของคอร์ส</span></p>
+
+<!-- ═══════════════ ช่อง 7 ═══════════════ -->
+<h2>ช่องที่ 7 · ต่อที่งานของเรา: wallet เป็นตะกร้า</h2>
+
+<p>ตลาดที่คุณดูบ่อยที่สุดคือ crypto ซึ่งไม่มี 13F แต่มีสิ่งที่โครงสร้างเหมือนกัน คือ wallet หนึ่งใบถือเหรียญหลายตัว และมีคนเลือกว่าจะถืออะไร สายในภาพ F5-3 จึงต่อไปได้อีกหนึ่งขั้นโดยเปลี่ยน "ประโยค" เป็น wallet และ "คำ" เป็นเหรียญ <span class="tg hyp">สมมติฐาน</span></p>
+
+<div class="tw"><table>
+<thead><tr><th>เรื่อง</th><th>13F</th><th>wallet <span class="tg unv">ยังไม่ได้ตรวจ</span></th></tr></thead>
+<tbody>
+<tr><td>ความสด</td><td>รายไตรมาส ช้าราว 45 วัน</td><td>เปลี่ยนได้ทุกบล็อก</td></tr>
+<tr><td>ใครเห็น</td><td>ทุกคน ฟรี</td><td>ทุกคน ฟรี แต่ต้องประมวลผลเอง</td></tr>
+<tr><td>ตะกร้าหนึ่งใบคือใคร</td><td>ผู้จัดการหนึ่งราย มีชื่อ</td><td>ไม่รู้ คนหนึ่งคนมีได้หลาย wallet และ wallet ของ exchange ถือแทนคนจำนวนมาก</td></tr>
+<tr><td>ตัวยอดนิยม</td><td>หุ้นขนาดใหญ่</td><td>เหรียญหลักและ stablecoin ที่เกือบทุก wallet ถือ</td></tr>
+<tr><td>แรงบังคับที่เป็นไปได้</td><td>กองทุนถูกไถ่ถอน</td><td>การบังคับปิดสถานะ และการขายตามตาราง unlock (Part 3)</td></tr>
+</tbody></table></div>
+
+<p><strong>ที่ค้นแล้ว:</strong> มีงานที่เชื่อมเหรียญเข้าด้วยกันผ่านนักลงทุนสถาบันร่วม (Mungo, Bartolucci และ Alessandretti 2023) และผ่านผลข้าม chain (Ma, Bao และ Wen 2026) ทั้งสองงานผมอ่านแค่บทคัดย่อ ค้นสี่รอบแล้วยังไม่เจองานที่ใช้ wallet เป็นตะกร้าแบบ 13F แล้วทดสอบกับผลตอบแทน การค้นไม่เจอยังไม่ได้พิสูจน์ว่าไม่มี ช่องนี้จึงเป็นไอเดียที่รอทดสอบ ไม่ใช่ข้อค้นพบ</p>
+
+<div class="bx bb"><div class="bt">🔧 ถ้าจะเริ่ม ให้เริ่มจากคำทำนายของกลไก</div>
+<p>ไอเดียนี้จดไว้ในสมุดไอเดียเป็นใบ I-078 กลไกที่สมมติคือ เจ้าของกลุ่มเดียวกันถูกบีบให้ขายพร้อมกัน ถ้ากลไกนี้จริง ต้องเห็นสิ่งต่อไปนี้ก่อนจะคิดเรื่องกลยุทธ์:</p>
+<ul>
+<li>เหรียญที่มีเจ้าของกลุ่มเดียวกัน ขยับไปด้วยกันมากกว่าเหรียญที่ขนาดใกล้กันแต่เจ้าของคนละกลุ่ม</li>
+<li>ความต่างนี้ชัดขึ้นในวันที่มีการบังคับปิดสถานะก้อนใหญ่ และจางลงในวันปกติ</li>
+<li>หลังวันแบบนั้น ส่วนที่ขยับเกินจะกลับภายในไม่กี่วัน</li>
+</ul>
+<p>เครื่องมือเริ่มจากตัวที่ง่ายที่สุด คือนับการถือร่วมแล้วปรับด้วยความนิยม ตามที่ตัวอย่างในบทนี้แสดง ยังไม่ต้องใช้ Word2Vec จนกว่าการนับจะบอกว่ามีอะไรให้ดู</p></div>
+
+<!-- ═══════════════ แบบฝึก ═══════════════ -->
+<h2>แบบฝึกของสายนี้</h2>
+<ol>
+<li><strong>ตรวจคำตอบที่ทายไว้</strong> กลับไปดูสามอย่างที่เขียนไว้ก่อนช่องที่ 3 แต่ละอย่างมี "คนเลือก" ชัดเจนไหม และมีอย่างไหนที่คนเลือกอาจถูกบังคับให้ขายพร้อมกัน</li>
+<li><strong>นับด้วยมือ</strong> เลือกเหรียญหกตัวที่คุณรู้จักดี เขียนตะกร้าหกใบที่คุณเคยเห็นว่าถือเหรียญเหล่านี้ (เช่น พอร์ตของกองทุน ตะกร้าของดัชนี หรือรายการถือของ wallet ที่เปิดเผย) แล้วทำตารางแบบขั้นที่ ② ของภาพ F5-4</li>
+<li><strong>เขียนคำถามตอนทดสอบของตัวเอง</strong> จากตารางในช่องที่ 6 เลือกหนึ่งแถวที่คิดว่าสำคัญที่สุดสำหรับ wallet แล้วเขียนว่าจะตอบด้วยข้อมูลอะไร</li>
+</ol>
+
+<!-- ═══════════════ ปิดตอน ═══════════════ -->
+<div class="bx bg"><div class="bt">✓ สรุปสายนำร่อง</div>
+<ul>
+<li>Word2Vec เกิดมาเพื่อทำให้คำที่มีคำข้างเคียงชุดเดียวกันได้ vector ใกล้กัน มันไม่รู้ความหมายของสิ่งที่มันเรียน</li>
+<li>มันย้ายมาสู่ตลาดได้เพราะโครงสร้างเหมือนกัน คือของที่มีชื่อ กับตะกร้าที่มีคนเลือก ทุกขั้นของสายเปลี่ยนแค่คำตอบว่าอะไรคือประโยคและอะไรคือคำ</li>
+<li>เครื่องมือตอบได้ข้อเดียวคือใครใกล้ใคร ทิศของการเทรดและความคุ้มต้องมาจากกลไกและการทดสอบ</li>
+<li>การนับแล้วปรับด้วยความนิยมเป็นจุดเริ่มที่ดีกว่า เพราะตรวจด้วยมือได้ และให้ผลเดิมทุกครั้ง</li>
+<li>ขั้นถัดไปของสายที่ยังไม่เจอใครทำคือ wallet เป็นตะกร้า ซึ่งยังเป็นไอเดียที่รอทดสอบ</li>
+</ul></div>
+
+<div class="pq" style="border-left-color:var(--blue);background:var(--blue-bg)">สายถัดไปใช้คำถามเดียวกันกับวัตถุดิบอีกแบบ: ถ้าไม่ดูว่าใครถือ แต่ดูว่าบริษัทเขียนถึงตัวเองว่าอย่างไร เครื่องอ่านข้อความบอกอะไรได้ที่การถือครองบอกไม่ได้</div>
+
+<div class="bx" style="background:var(--g0);border-left:4px solid var(--g7)"><div class="bt">📚 ต้นฉบับที่ใช้ในบทนี้</div>
+<ul>
+<li>Mikolov, Chen, Corrado, Dean (2013). Efficient Estimation of Word Representations in Vector Space. arXiv:1301.3781 — อ่านบทคัดย่อ หัวข้อ 1.1 และ 3.2</li>
+<li>Mikolov, Sutskever, Chen, Corrado, Dean (2013). Distributed Representations of Words and Phrases and their Compositionality. arXiv:1310.4546 — อ่านบทคัดย่อ หัวข้อ 2, 2.2, 2.3</li>
+<li>Grbovic และคณะ (2015). E-commerce in Your Inbox: Product Recommendations at Scale. KDD 2015, arXiv:1606.07154 — อ่านบทคัดย่อ และหัวข้อ 3.1</li>
+<li>Barkan, Koenigstein (2016). Item2Vec: Neural Item Embedding for Collaborative Filtering. arXiv:1603.04259 — อ่านบทคัดย่อ และหัวข้อ 3</li>
+<li>Dolphin, Smyth, Dong (2022). Stock Embeddings. arXiv:2202.08968 — การ์ด อ่านฉบับเต็ม</li>
+<li>Gabaix, Koijen, Richmond, Yogo (2025). Asset Embeddings. BFI Working Paper 2025-51 — การ์ด อ่านบทนำ หัวข้อ 3.1, 3.3 และเชิงอรรถที่ 3</li>
+<li>Donets (2026). Institutional Co-Holdings Geometries. วิทยานิพนธ์ Harvard College — การ์ด อ่านฉบับเต็ม</li>
+<li>โค้ด Strategy 3 ของคอร์ส PopQuants — อ่านไฟล์ <code>popquants_strategy3_2026_teaching.py</code></li>
+</ul>
+<p>การ์ดของงานเหล่านี้อยู่ใน <code>research/papers/cards/</code> ตัวเลขจำลองรันซ้ำได้ด้วย <code>python3 tools/idea_w2v_toy.py</code></p></div>
+
+<div class="bx bb"><div class="bt">📖 ศัพท์ใหม่ในตอนนี้</div>
+<p><strong>3 คำที่ต้องจำก่อน</strong></p>
+<ul>
+<li><strong>embedding (vector ของคำหรือของสินทรัพย์)</strong> ชุดตัวเลขที่แทนของหนึ่งชิ้น โดยของที่คล้ายกันได้ชุดตัวเลขใกล้กัน</li>
+<li><strong>หน้าต่างบริบท (window)</strong> จำนวนของข้างเคียงที่นับว่าเป็นบริบทของของชิ้นกลาง</li>
+<li><strong>ตะกร้า</strong> กลุ่มของของที่มีคนเลือกมาอยู่ด้วยกัน เช่น ประโยค ใบเสร็จ พอร์ตกองทุน หรือ wallet</li>
+</ul>
+<p><strong>คำอื่น</strong></p>
+<ul>
+<li><strong>skip-gram</strong> โมเดลที่ให้ของชิ้นกลางเดาของข้างเคียง</li>
+<li><strong>negative sampling</strong> วิธีฝึกที่ให้โมเดลแยกของข้างเคียงจริงออกจากของที่สุ่มมา</li>
+<li><strong>PPMI</strong> การนับการอยู่ร่วมกันที่ปรับด้วยความนิยมของแต่ละตัวแล้ว ค่าที่ต่ำกว่าศูนย์ปัดเป็นศูนย์</li>
+<li><strong>active tilt</strong> น้ำหนักของหุ้นในพอร์ตหนึ่ง เทียบกับน้ำหนักของหุ้นตัวนั้นโดยรวม</li>
+<li><strong>13F</strong> รายงานการถือครองรายไตรมาสที่ผู้จัดการเงินลงทุนขนาดใหญ่ในสหรัฐฯ ต้องเปิดเผย</li>
+</ul></div>
+
+<!-- ═══════════════ Thai line-break script — ต้องอยู่ก่อน </body> ทุกไฟล์ (ห้ามแก้) ═══════════════ -->
+<script>
+(function(){if(typeof Intl=='undefined'||typeof Intl.Segmenter!='function')return;if(document.body.getAttribute('data-thwbr')=='1')return;var T=/[฀-๿]/,E=/[฀-๿]$/,S=/^[฀-๿]/,SK={SCRIPT:1,STYLE:1,CODE:1,PRE:1,TEXTAREA:1,NOSCRIPT:1},seg;try{seg=new Intl.Segmenter('th',{granularity:'word'})}catch(e){return}
+function skip(n){for(var el=n.parentNode;el&&el.nodeType==1;el=el.parentNode){if(SK[el.tagName])return 1;if(el.classList&&el.classList.contains('fm'))return 1}return 0}
+function proc(tn){var s=tn.nodeValue;if(!s||s.length<2||!T.test(s))return;var parts=[],prev=null,buf='';for(var it of seg.segment(s)){var w=it.segment;if(prev!==null&&E.test(prev)&&S.test(w)){parts.push(buf);buf=''}buf+=w;prev=w}parts.push(buf);if(parts.length<2)return;var f=document.createDocumentFragment();for(var i=0;i<parts.length;i++){if(i>0)f.appendChild(document.createElement('wbr'));f.appendChild(document.createTextNode(parts[i]))}tn.parentNode.replaceChild(f,tn)}
+function run(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:function(n){return !T.test(n.nodeValue)||skip(n)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}}),t=[],n;while(n=w.nextNode())t.push(n);for(var i=0;i<t.length;i++)proc(t[i]);document.body.setAttribute('data-thwbr','1')}
+if(document.readyState=='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run()})();
+</script>
+</body></html>
