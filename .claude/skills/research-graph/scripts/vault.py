@@ -648,8 +648,8 @@ def q_brief(v: Vault, a):
     rows = [(nid, n) for nid, n in sorted(v.nodes.items())
             if not n.get("missing") and n["type"] != "operator" and (types is None or n["type"] in types)]
     for nid, n in rows:
-        extra = n.get("summary") or n.get("access") or n.get("status") or ""
-        print(f"{nid} · {n['type']} · {str(n.get('title', ''))[:70]}" + (f" · {str(extra)[:110]}" if extra else ""))
+        extra = str(n.get("summary") or "") or str(n.get("access") or n.get("status") or "")[:110]
+        print(f"{nid} · {n['type']} · {str(n.get('title', ''))[:70]}" + (f" · {extra}" if extra else ""))
     print(f"-- {len(rows)} nodes")
 
 

@@ -8,6 +8,12 @@ questions: [Q1, Q4]
 markets: [us-equity]
 mechanisms: []
 carded: 2026-12-09
+summary: >-
+  เรียน embedding ของหุ้นแบบ Word2Vec จากผลตอบแทนล้วน
+  โดยถือว่าหุ้นที่ขยับใกล้กันในวันเดียวกันเป็นบริบทเดียวกัน แล้วทดสอบการจัด sector
+  และการเลือกหุ้นป้องกันความเสี่ยง ใช้ราคารายวันหุ้นสหรัฐฯ 611 ตัวช่วง 2000–2018
+  ผู้เขียนรายงานว่าจัด sector ถูก 60% จาก 11 กลุ่ม และพอร์ตสองตัวที่เลือกคู่จาก embedding
+  ผันผวนต่ำกว่าการเลือกด้วย Pearson correlation
 ---
 # Stock Embeddings: Learning Distributed Representations for Financial Assets
 

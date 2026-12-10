@@ -6,6 +6,11 @@ questions: [Q1, Q3]
 markets: [us-equity]
 mechanisms: []
 carded: 2026-12-09
+summary: >-
+  ทดสอบว่านักลงทุนที่มีความสนใจจำกัดมองข้ามความสัมพันธ์ลูกค้า–ซัพพลายเออร์ที่เปิดเผยต่อสาธารณะหรือไม่
+  จนผลตอบแทนของลูกค้าเดือนนี้ทำนายผลตอบแทนของซัพพลายเออร์เดือนถัดไปได้ (customer momentum)
+  ใช้หุ้นสหรัฐฯ ใน NYSE, AMEX และ NASDAQ ช่วง 1981–2004 ชื่อลูกค้าจาก Compustat segment
+  files ผู้เขียนรายงานว่าพอร์ต long–short ได้ alpha ราว 1.2–1.6% ต่อเดือนก่อนหักต้นทุน
 ---
 # Economic Links and Predictable Returns
 

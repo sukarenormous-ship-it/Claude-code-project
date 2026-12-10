@@ -10,6 +10,12 @@ questions: [Q4, Q1]
 markets: [us-equity]
 mechanisms: []
 carded: 2026-12-09
+summary: >-
+  เสนอตัววัด Lookahead Propensity (LAP) เพื่อแยกว่าพลังทำนายของ LLM
+  มาจากการให้เหตุผลหรือจากการจำผลจริงในข้อมูลฝึก โดยถาม Llama-3.3-70B ด้วยชื่อบริษัท ticker
+  และวันที่ ใช้หุ้นสหรัฐฯ กับหัวข่าว Bloomberg 2012–2024 และ earnings call 2006–2020
+  ผู้เขียนรายงานว่าสัญญาณ LLM ทำนายได้แรงขึ้นเฉพาะในตัวอย่างที่ LAP สูง และผลนี้หายไปหลัง
+  training cutoff
 ---
 # Detecting Lookahead Bias in LLM Forecasts
 

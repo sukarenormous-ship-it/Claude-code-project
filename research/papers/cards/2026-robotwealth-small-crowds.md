@@ -6,6 +6,12 @@ questions: [Q1, Q3, Q2]
 markets: []
 mechanisms: []
 carded: 2026-12-09
+summary: >-
+  บทความต่อยอดกลยุทธ์ triangulated stat arb ของผู้เขียน เสนอว่า consistency
+  ของโหวตจากหลายคู่ต้องดูคู่กับจำนวนโหวต (depth) โดยใช้ consistency × √depth
+  และชี้ว่าสัญญาณแยก flow ออกจากข่าวพื้นฐานไม่ได้ ใช้หุ้นสหรัฐฯ โดยไม่ระบุช่วง backtest
+  ตามที่ผู้เขียนรายงาน backtest หลังต้นทุนได้ Sharpe ราว 2.7 ที่ 80 หุ้น
+  และเทรดจริงราวสิบเดือนได้ Sharpe เกิน 3
 ---
 # The Wisdom of Very Small Crowds
 

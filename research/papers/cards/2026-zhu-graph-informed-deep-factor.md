@@ -8,6 +8,12 @@ questions: [Q4, Q3, Q1]
 markets: [us-equity]
 mechanisms: []
 carded: 2026-12-09
+summary: >-
+  เสนอ factor model ปัจจัยเดียวแบบไม่เชิงเส้นที่ loading ของหุ้นขึ้นกับเพื่อนบ้านในกราฟ FADE
+  ซึ่งสร้างจากสหสัมพันธ์ของผลตอบแทนหลังตัดปัจจัยหลัก เพื่อทำ stat arb รายวันแบบ
+  Avellaneda–Lee ใช้หุ้นที่เคยอยู่ใน S&P 500 จาก CRSP ช่วง 2000–2024 ทดสอบนอกตัวอย่าง
+  2015–2024 ผู้เขียนรายงาน Sharpe 1.78 ก่อนหักต้นทุน สูงกว่าทุก baseline และเหลือ 0.90
+  ที่ต้นทุน 2 bps
 ---
 # Graph-Informed Deep Factor Model for Statistical Arbitrage
 

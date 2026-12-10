@@ -8,6 +8,12 @@ questions: [Q1, Q3, Q4]
 markets: [us-equity]
 mechanisms: []
 carded: 2026-12-09
+summary: >-
+  ใช้ LLM (DeepSeek-Chat)
+  จัดประเภทความสัมพันธ์ของแต่ละเส้นในเครือข่ายหุ้นที่สร้างจากความคล้ายของ embedding ของ 10-K
+  แล้วตัดเส้นที่เป็นคู่แข่งออกก่อนรวมเป็นสัญญาณ mean reversion ใช้หุ้น S&P 500 backtest
+  นอกตัวอย่าง 2011–2019 ผู้เขียนรายงานว่าการกรองเพิ่ม Sharpe ของพอร์ต long-short จาก 0.742
+  เป็น 0.820 และลด maximum drawdown จาก −10.47% เป็น −7.85%
 ---
 # Cross-Stock Predictability via LLM-Augmented Semantic Networks
 

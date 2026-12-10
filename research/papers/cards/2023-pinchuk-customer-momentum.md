@@ -8,6 +8,12 @@ questions: [Q1, Q3]
 markets: [us-equity]
 mechanisms: []
 carded: 2026-12-09
+summary: >-
+  ทดสอบซ้ำ customer momentum ของ Cohen & Frazzini (2008) ด้วยข้อมูลถึงปี 2018
+  เพื่อดูช่วงหลังการค้นพบ และเทียบกับ price momentum และ earnings momentum ใช้หุ้นสหรัฐฯ จาก
+  CRSP และ Compustat Segments ช่วง 1979–2018 ผู้เขียนรายงานว่าผลยืนยันในตัวอย่างเต็ม
+  แต่อ่อนลงและเสียนัยสำคัญหลังปี 2004 และส่วนหนึ่งของผลมาจาก lead-lag
+  ระหว่างหุ้นใหญ่กับหุ้นเล็ก
 ---
 # Customer Momentum
 

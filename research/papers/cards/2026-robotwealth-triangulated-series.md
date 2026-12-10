@@ -6,6 +6,11 @@ questions: [Q3, Q2, Q1]
 markets: [us-equity]
 mechanisms: []
 carded: 2026-12-09
+summary: >-
+  ซีรีส์หกตอนที่เป็นต้นทางของกลยุทธ์ triangulated stat arb ไล่จากแนวคิด stat arb การเลือกคู่
+  การยุบ spread หลายคู่เป็นสัญญาณรายหุ้น (flattening) ถึงตัวกรอง consistency และประกาศงบ
+  ใช้หุ้นสหรัฐฯ หลายพันตัว กราฟช่วงราว 2020–2026 ตามที่ผู้เขียนรายงาน การเลือกคู่คือ 80-90%
+  ของผลลัพธ์ การเทรดพอร์ตหุ้นรายตัวเพิ่มผลรองลงมา ตัวเลขส่วนใหญ่มาจากกราฟที่ไม่หักต้นทุน
 ---
 # Statistical Arbitrage for Independent Traders (ซีรีส์หกตอนเรื่อง Triangulated Stat Arb)
 

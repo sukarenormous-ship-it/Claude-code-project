@@ -8,6 +8,11 @@ questions: [Q4]
 markets: []
 mechanisms: []
 carded: 2026-12-10
+summary: >-
+  แสดงว่า item-based collaborative filtering ทำได้ด้วยโมเดลเดียวกับ Word2Vec (SGNS)
+  โดยมองตะกร้าสินค้าเป็นเซตของคำและตัดข้อมูลลำดับเวลาทิ้ง ใช้ข้อมูลปิดของ Microsoft สองชุด
+  คือข้อมูลการฟังเพลงและคำสั่งซื้อจาก Microsoft Store บทคัดย่อรายงานว่าวิธีนี้แข่งกับ SVD
+  ได้ ส่วนตัวเลขในตารางเปรียบเทียบยังไม่ได้ตรวจ
 ---
 # Item2Vec: Neural Item Embedding for Collaborative Filtering
 

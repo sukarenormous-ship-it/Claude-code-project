@@ -8,6 +8,12 @@ questions: [Q1, Q4, Q3]
 markets: [us-equity]
 mechanisms: []
 carded: 2026-12-09
+summary: >-
+  ทดสอบว่าเนื้อหา MD&A ใน 10-K ที่ส่งต่อตามซัพพลายเชนจากซัพพลายเออร์ไปลูกค้า
+  ทำนายผลตอบแทนหุ้นปลายน้ำได้ดีกว่าข้อความของบริษัทเองหรือไม่ โดยใช้ FinBERT และ PCA ใช้หุ้น
+  S&P 500 จำนวน 255 บริษัทช่วง 2011–2025 กับกราฟซัพพลายเชนทำมือ 48 โหนด ผู้เขียนรายงานว่า
+  net_pc_5 ทำนายได้แรงกว่า pc_5 และพอร์ต long-short ได้ Sharpe 0.86 ก่อนหักต้นทุน และ 0.67
+  หลังหัก
 ---
 # Supply Chain Propagation of Textual Signals: LLM Embeddings and Cross-Sectional Return Predictability
 

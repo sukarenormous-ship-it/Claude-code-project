@@ -8,6 +8,12 @@ questions: [Q1, Q4, Q3]
 markets: [us-equity]
 mechanisms: []
 carded: 2026-12-09
+summary: >-
+  ใช้ feature ภายในของ Llama 3.1 8B ที่ Sparse Autoencoder (SAE)
+  แยกออกจากการอ่านคำอธิบายบริษัทใน 10-K มาจัดกลุ่มบริษัทที่คล้ายกัน ใช้รายงาน 27,888
+  ฉบับของหุ้นสหรัฐฯ ปี 1996–2020 และราคาจาก Yahoo Finance ผู้เขียนรายงานว่ากลุ่มจาก SAE มี
+  correlation ภายในกลุ่มสูงกว่า embedding และรหัส SIC และให้ Sharpe สูงกว่าใน backtest pairs
+  trading ที่ไม่หักต้นทุน
 ---
 # Interpretable Company Similarity with Sparse Autoencoders
 

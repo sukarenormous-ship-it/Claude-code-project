@@ -8,6 +8,12 @@ questions: [Q1, Q4]
 markets: [us-equity]
 mechanisms: []
 carded: 2026-12-09
+summary: >-
+  เทียบว่า embedding จาก language model ที่อ่านคำอธิบายธุรกิจใน 10-K (Item 1)
+  วัดความคล้ายของบริษัทได้ดีกว่า GICS หรือไม่ ใช้ 10-K ปี 2022 ของหุ้นใน Russell 3000
+  เทียบกับผลตอบแทนปี 2019–2023 ผู้เขียนรายงานว่าทาย GICS sector ได้แม่นราว 90%
+  และคู่ที่ใกล้ที่สุดใน embedding มี correlation ของผลตอบแทนสูงกว่าค่าเฉลี่ยใน GICS industry
+  ไม่ได้ทดสอบกลยุทธ์เทรด
 ---
 # Company Similarity using Large Language Models
 

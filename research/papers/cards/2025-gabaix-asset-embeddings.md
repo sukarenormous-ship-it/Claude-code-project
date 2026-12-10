@@ -6,6 +6,12 @@ questions: [Q1, Q4]
 markets: [us-equity]
 mechanisms: []
 carded: 2026-12-09
+summary: >-
+  เสนอแทนบริษัทด้วย embedding ที่เรียนจากข้อมูลการถือครองของนักลงทุนแทนตัวแปรบัญชี โดยทดลอง
+  recommender systems, Word2Vec และ BERT ใช้ holdings รายไตรมาสของกองทุนในหุ้นสหรัฐฯ ช่วง
+  2005–2022 จาก FactSet Ownership และ 13F ผู้เขียนรายงานในบทนำว่า embedding 4
+  มิติอธิบายความแปรผันของมูลค่าเปรียบเทียบได้กว่า 50% เทียบกับ 15% ของลักษณะบริษัทชั้นนำ 4
+  ตัว
 ---
 # Asset Embeddings
 

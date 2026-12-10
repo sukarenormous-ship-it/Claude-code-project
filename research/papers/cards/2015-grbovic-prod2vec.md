@@ -8,6 +8,12 @@ questions: [Q4]
 markets: []
 mechanisms: []
 carded: 2026-12-10
+summary: >-
+  สร้างระบบแนะนำสินค้าให้ผู้ใช้ Yahoo Mail ด้วยโมเดล prod2vec
+  ที่มองลำดับการซื้อเป็นประโยคและสินค้าเป็นคำ แล้วเรียน vector ด้วย skip-gram
+  ใช้ข้อมูลใบเสร็จในอีเมลของผู้ใช้กว่า 29 ล้านคนจาก 172 เว็บ e-commerce (ข้อมูลปิด)
+  ใช้งานจริงปลายปี 2014 บทคัดย่อรายงานว่า click-through rate เพิ่มราว 9%
+  เทียบโฆษณารูปแบบอื่น ส่วนตารางเทียบ baseline ยังไม่ได้ตรวจ
 ---
 # E-commerce in Your Inbox: Product Recommendations at Scale
 

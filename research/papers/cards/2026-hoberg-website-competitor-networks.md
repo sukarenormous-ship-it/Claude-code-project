@@ -6,6 +6,12 @@ questions: [Q1, Q4]
 markets: [us-equity]
 mechanisms: []
 carded: 2026-12-09
+summary: >-
+  สร้างเครือข่ายคู่แข่ง WTNIC จากข้อความบนเว็บไซต์บริษัท
+  ทำให้วางบริษัทจดทะเบียนและบริษัทเอกชนไว้ใน embedding space เดียวกัน
+  ใช้บริษัทจดทะเบียนสหรัฐฯ ราว 5,000 แห่งและบริษัทเอกชนราว 800,000 แห่ง ทดสอบด้วยข้อมูลปี
+  2016 ผู้เขียนรายงานว่า Doc2Vec ที่จูนด้วยคลัสเตอร์จาก 10-K (D2V+C500)
+  หาคู่แข่งได้ใกล้เคียงหรือดีกว่าเครือข่ายจาก 10-K ในหลายการทดสอบ
 ---
 # Using Representation Learning and Website Text to Identify Competitor Networks
 
