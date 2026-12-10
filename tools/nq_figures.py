@@ -163,7 +163,9 @@ def _sample_size_study(edge=0.55, trials=20000):
         for _ in range(trials):
             wins = sum(1 for _ in range(n) if random.random() < true_p)
             # เกณฑ์: ชนะเกินครึ่งอย่างน้อย 2 เท่าของความคลาดเคลื่อนมาตรฐาน
-            if wins / n - 0.5 >= 2 * (0.25 / n) ** 0.5:
+            # (เผื่อ 1e-9 กันทศนิยมคลาด: 0.6 - 0.5 ในคอมพิวเตอร์ได้ 0.0999...
+            #  ทำให้กรณี 60/100 ซึ่งผ่านเกณฑ์พอดีถูกตัดทิ้ง)
+            if wins / n - 0.5 >= 2 * (0.25 / n) ** 0.5 - 1e-9:
                 hit += 1
         return round(100 * hit / trials, 1)
 

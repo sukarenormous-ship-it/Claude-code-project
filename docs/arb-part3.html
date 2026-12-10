@@ -9,13 +9,16 @@
 :root{--green:#16a34a;--green-bg:#f0fdf4;--red:#dc2626;--red-bg:#fef2f2;--blue:#2563eb;--blue-bg:#eff6ff;--amber:#d97706;--amber-bg:#fffbeb;--purple:#7c3aed;--purple-bg:#f5f3ff;--g7:#374151;--g8:#1f2937;--g9:#111827;--g1:#f3f4f6;--g2:#e5e7eb;--g0:#f9fafb}
 *{margin:0;padding:0;box-sizing:border-box}body{font-family:"Sarabun",sans-serif;font-size:16px;line-height:1.8;color:var(--g8);background:#fff;max-width:900px;margin:0 auto;padding:40px 30px}
 h1{font-size:2.2em;font-weight:800;color:var(--g9)}h2{font-size:1.7em;font-weight:700;color:var(--g9);margin-top:2em;margin-bottom:.8em;padding-bottom:.3em;border-bottom:3px solid var(--blue)}h3{font-size:1.3em;font-weight:700;color:var(--g8);margin-top:1.5em;margin-bottom:.6em}
-p{margin-bottom:.8em}ul,ol{margin-bottom:1em;padding-left:1.8em}li{margin-bottom:.4em}strong{color:var(--g9)}
+p{margin-bottom:.8em}ul,ol{margin-bottom:1em;padding-left:1.8em}li{margin-bottom:.4em}ul.mk{list-style:none;padding-left:.3em}strong{color:var(--g9)}
 .cover{text-align:center;padding:50px 20px;border-bottom:3px solid var(--blue);margin-bottom:30px}.cover h1{font-size:2em;line-height:1.3}.cover .sub{font-size:1.2em;color:var(--blue);font-weight:600;margin:8px 0}.cover .desc{color:#64748b;max-width:600px;margin:12px auto}
 .bx{padding:14px 18px;border-radius:0 8px 8px 0;margin:16px 0}.bg{background:var(--green-bg);border-left:4px solid var(--green)}.br{background:var(--red-bg);border-left:4px solid var(--red)}.bb{background:var(--blue-bg);border-left:4px solid var(--blue)}.ba{background:var(--amber-bg);border-left:4px solid var(--amber)}.bp{background:var(--purple-bg);border-left:4px solid var(--purple)}.bt{font-weight:700;margin-bottom:5px}
 .fm{font-family:'Courier New',monospace;background:var(--g1);padding:12px 16px;border-radius:6px;margin:12px 0;overflow-x:auto}
 table{width:100%;border-collapse:collapse;margin:16px 0;font-size:.92em}th{background:var(--blue);color:#fff;padding:8px 12px;text-align:left}td{padding:8px 12px;border-bottom:1px solid var(--g2)}tr:nth-child(even){background:var(--g0)}
 svg.d{display:block;margin:20px auto;max-width:520px;width:100%}
 @media print{body{padding:15px;font-size:14px}h2{page-break-before:always}.cover{page-break-after:always}.bx,table{page-break-inside:avoid}}
+
+/* Thai line-break (house standard) */
+body{word-break:normal;word-break:auto-phrase;overflow-wrap:break-word;line-break:loose;text-wrap:pretty}
 </style>
 </head>
 <body>
@@ -79,8 +82,8 @@ Violation = 106.03 - 105.80 = <strong>฿0.23</strong><br><br>
 
 <div class="bx br">
 <div class="bt">ทำไม PCP Arb หายาก</div>
-<p>Market makers คอย scan PCP violations ตลอด → violations เล็กมาก → หลังหัก bid-ask มักไม่เหลือ<br>
-<strong>ต้องมี edge ด้าน execution</strong> (เร็วกว่า, commission ถูกกว่า) ถึงจะทำได้</p>
+<p>Market makers คอย scan PCP violations ตลอด → violations เล็กมาก → หลังหัก bid-ask มักไม่เหลือ</p>
+<p><strong>ต้องมี edge ด้าน execution</strong> (เร็วกว่า, commission ถูกกว่า) ถึงจะทำได้</p>
 </div>
 
 <!-- ========== CHAPTER 12 ========== -->
@@ -118,17 +121,18 @@ Fair Box Value = PV(110-90) = 20 × e⁻⁰·⁰¹²⁵ = ฿19.75<br><br>
 Market prices: Bull Call Spread = ฿12, Bear Put Spread = ฿6.50<br>
 Box Price = 12 + 6.50 = <strong>฿18.50</strong> ← ถูกกว่า fair ฿19.75!<br>
 → ซื้อ Box ฿18.50, settle ได้ ฿20 ที่ expiry<br>
-→ กำไร = 20 - 18.50 = <strong>฿1.50 risk-free</strong> (ถ้า European + หักค่าธรรมเนียมแล้วเหลือ)</div>
+→ กำไรส่วนเกิน (มูลค่าวันนี้) = 19.75 - 18.50 = <strong>฿1.25 risk-free</strong> (ถ้า European + หักค่าธรรมเนียมแล้วเหลือ)<br>
+(รับ ฿20 ที่ expiry ทั้งที่เงิน ฿18.50 ฝากที่ r ได้แค่ ≈ ฿18.73 → ส่วนเกิน ≈ ฿1.27 ณ expiry)</div>
 
 <h3>12.3 Synthetic Forward vs Actual Forward</h3>
-<p>Synthetic Forward = Long Call(K) + Short Put(K) → ราคาต้อง = Forward Price<br>
-ถ้าไม่เท่า → Arb เหมือน PCP</p>
+<p>Synthetic Forward = Long Call(K) + Short Put(K) → มูลค่า = S - PV(K) = PV(F - K) ซึ่งเป็นศูนย์เมื่อ K เท่ากับ Forward Price (F)</p>
+<p>ถ้าไม่เท่า → Arb เหมือน PCP</p>
 
 <h3>12.4 Dividend Arbitrage</h3>
 <div class="bx ba">
 <div class="bt">เมื่อ Options ไม่ reflect Dividend ถูกต้อง</div>
-<p>ก่อน ex-div: American Call อาจคุ้มที่จะ exercise ก่อนวันนั้น<br>
-ถ้า market ไม่ price early exercise premium → ซื้อ Call ถูก → exercise ก่อน ex-div → ได้ dividend</p>
+<p>ก่อน ex-div: American Call อาจคุ้มที่จะ exercise ก่อนวันนั้น</p>
+<p>ถ้า market ไม่ price early exercise premium → ซื้อ Call ถูก → exercise ก่อน ex-div → ได้ dividend</p>
 </div>
 
 <!-- ========== CHAPTER 13 ========== -->
@@ -136,10 +140,12 @@ Box Price = 12 + 6.50 = <strong>฿18.50</strong> ← ถูกกว่า fair
 
 <div class="bx bb">
 <div class="bt">Greeks Quick Reference (จากเล่มคณิตศาสตร์ บทที่ 7)</div>
-<p><strong>Delta (Δ)</strong> = ราคา Option เปลี่ยนเท่าไร เมื่อราคาหุ้นเปลี่ยน ฿1 (= slope ของ payoff curve)<br>
-<strong>Gamma (Γ)</strong> = Delta เปลี่ยนเท่าไร เมื่อราคาหุ้นเปลี่ยน ฿1 (= ความโค้ง, สูงสุดที่ ATM)<br>
-<strong>Theta (Θ)</strong> = ราคา Option ลดลงเท่าไรต่อวัน (time decay, มักเป็นลบ)<br>
-<strong>Vega (ν)</strong> = ราคา Option เปลี่ยนเท่าไร เมื่อ volatility เปลี่ยน 1%</p>
+<ul>
+<li><strong>Delta (Δ)</strong> = ราคา Option เปลี่ยนเท่าไร เมื่อราคาหุ้นเปลี่ยน ฿1 (= slope ของ payoff curve)</li>
+<li><strong>Gamma (Γ)</strong> = Delta เปลี่ยนเท่าไร เมื่อราคาหุ้นเปลี่ยน ฿1 (= ความโค้ง, สูงสุดที่ ATM)</li>
+<li><strong>Theta (Θ)</strong> = ราคา Option เปลี่ยนเท่าไรเมื่อเวลาผ่านไป 1 วัน (time decay — ฝั่ง long option มักเป็นลบ)</li>
+<li><strong>Vega (ν)</strong> = ราคา Option เปลี่ยนเท่าไร เมื่อ volatility เปลี่ยน 1%</li>
+</ul>
 </div>
 
 <h3>13.1 IV vs RV — ซื้อ/ขาย Volatility</h3>
@@ -170,22 +176,24 @@ Realized Volatility (RV) = vol ที่เกิดขึ้นจริง<br>
 <div class="fm">ซื้อ/ขาย Option + Hedge Delta ด้วย Spot/Futures<br>
 → เหลือเฉพาะ vol exposure (Gamma + Vega)<br><br>
 ถ้า IV = 30% แต่ RV = 20% → ขาย option + hedge delta<br>
-→ เก็บ premium ส่วนเกิน 10% → <strong>กำไรจาก vol spread</strong></div>
+→ เก็บ premium ส่วนเกิน (vol spread 10 vol points) → <strong>กำไรจาก vol spread</strong></div>
 
 <h3>13.3 Gamma Scalping</h3>
-<p>ซื้อ Options (Long Gamma) + Rehedge delta ทุกวัน:<br>
-ถ้า actual price moves > IV implied → กำไรจาก rehedging > time decay ที่จ่าย</p>
+<p>ซื้อ Options (Long Gamma) + Rehedge delta ทุกวัน:</p>
+<p>ถ้า actual price moves > IV implied → กำไรจาก rehedging > time decay ที่จ่าย</p>
 
 <div class="bx bg">
 <div class="bt">Gamma Scalping P&L</div>
-<p><strong>Daily P&L ≈ ½ × Gamma × (ΔS)² - Theta</strong><br>
-ถ้า actual (ΔS)² > implied → positive P&L → <strong>RV > IV = buyer wins</strong></p>
+<p><strong>Daily P&L ≈ ½ × Gamma × (ΔS)² − |Theta|</strong></p>
+<p>ถ้า actual (ΔS)² > implied → positive P&L → <strong>RV > IV = buyer wins</strong></p>
 </div>
 
 <h3>13.4 Vol Surface Arbitrage</h3>
-<p>Vol surface (IV vs Strike vs Expiry) ต้อง <strong>smooth + convex</strong>:<br>
-ถ้า Butterfly < 0 ที่ใด → Arb!<br>
-ถ้า Calendar spread < 0 (near-term IV > far-term IV ผิดปกติ) → investigate</p>
+<p>Vol surface (IV vs Strike vs Expiry) ต้อง <strong>smooth + convex</strong>:</p>
+<ul>
+<li>ถ้า Butterfly < 0 ที่ใด → Arb!</li>
+<li>ถ้า Calendar spread < 0 (near-term IV > far-term IV ผิดปกติ) → investigate</li>
+</ul>
 
 <h3>13.5 Dispersion Trading</h3>
 <div class="fm">Index Vol vs Component Stocks Vol:<br>
@@ -197,69 +205,76 @@ Index Vol ≤ weighted average of Component Vols (เพราะ correlation < 
 <h2 id="ch14">บทที่ 14: Advanced Options — Skew, Term Structure, Pin Risk</h2>
 
 <h3>14.1 Skew Arbitrage</h3>
-<p>ถ้า Put Skew สูงผิดปกติ (OTM Puts แพงมาก):<br>
-→ ขาย OTM Put + ซื้อ ATM structure → เก็บ fear premium</p>
+<p>ถ้า Put Skew สูงผิดปกติ (OTM Puts แพงมาก):</p>
+<p>→ ขาย OTM Put + ซื้อ ATM structure → เก็บ fear premium</p>
 
 <div class="bx br">
 <div class="bt">ระวัง: Skew มีอยู่เพราะมีเหตุผล!</div>
-<p>OTM Puts แพงเพราะ <strong>fat left tail</strong> — crash เกิดน้อยแต่เสียหนัก<br>
-Skew arb ≠ free money — เป็น <strong>Lv.4 Structured [Heuristic]</strong></p>
+<p>OTM Puts แพงเพราะ <strong>fat left tail</strong> — crash เกิดน้อยแต่เสียหนัก</p>
+<p>Skew arb ≠ free money — เป็น <strong>Lv.4 Structured [Heuristic]</strong></p>
 </div>
 
 <h3>14.2 Term Structure Arbitrage</h3>
-<p>ปกติ: IV เพิ่มขึ้นตาม expiry (term structure ขึ้น)<br>
-ถ้ากลับทิศ (near > far) → Calendar Spread opportunity</p>
+<p>ปกติ: IV เพิ่มขึ้นตาม expiry (term structure ขึ้น)</p>
+<p>ถ้ากลับทิศ (near > far) → Calendar Spread opportunity</p>
 
 <h3>14.3 Pin Risk</h3>
-<p>ใกล้ expiry: ถ้าราคาอยู่ใกล้ Strike มาก → ไม่รู้ว่าจะ exercise หรือไม่<br>
-Market Makers ต้อง hedge → สร้าง pressure ที่ทำให้ราคา "pin" ที่ Strike</p>
+<p>ใกล้ expiry: ถ้าราคาอยู่ใกล้ Strike มาก → ไม่รู้ว่าจะ exercise หรือไม่</p>
+<p>Market Makers ต้อง hedge → สร้าง pressure ที่ทำให้ราคา "pin" ที่ Strike</p>
 
 <h3>14.4 กรณีศึกษา: LTCM Equity Vol Trades</h3>
 <div class="bx ba">
 <div class="bt">LTCM (1998)</div>
-<p>ขาย equity index vol (IV สูงหลัง Asian Crisis) → ถูกต้องว่า IV overpriced<br>
-แต่ใช้ leverage สูงเกินไป → Russian default → vol พุ่งอีก → <strong>margin call ก่อน vol converge</strong><br>
-<strong>บทเรียน: ถูกต้องไม่พอ ต้อง survive ให้ถึงวันที่ arb converge</strong></p>
+<p>ขาย equity index vol (IV สูงหลัง Asian Crisis) → ถูกต้องว่า IV overpriced</p>
+<p>แต่ใช้ leverage สูงเกินไป → Russian default → vol พุ่งอีก → <strong>margin call ก่อน vol converge</strong></p>
+<p><strong>บทเรียน: ถูกต้องไม่พอ ต้อง survive ให้ถึงวันที่ arb converge</strong></p>
 </div>
 
 <div class="bx ba">
 </div>
 <div class="bx bp">
 <div class="bt">End-to-End Trade Flow: Earn + Hedge (Lv.3 Near-Arb) ★</div>
-<p>นี่คือตัวอย่าง trade จริง ตั้งแต่ต้นจนจบ ที่คนธรรมดาทำได้:<br><br>
-<strong>Step 1 — Observe:</strong> เห็น Bybit Earn USDT 12% APR (promo, ปกติ 4%)<br>
-<strong>Step 2 — Classify:</strong> Lv.3 Near-Arb, edge source = platform subsidy [Heuristic]<br>
-<strong>Step 3 — Calculate:</strong> ฝาก USDT ฿100,000 × 12% / 365 × 30 วัน = ฿986 ต่อเดือน<br>
-<strong>Step 4 — Risk check:</strong> USDT stable (ไม่ต้อง hedge) แต่ platform risk → size ≤ 10% ของพอร์ต<br>
-<strong>Step 5 — Execute:</strong> ฝากใน Bybit Earn → lock 30 วัน<br>
-<strong>Step 6 — Monitor:</strong> เช็คทุกสัปดาห์ว่า promo ยังอยู่ไหม<br>
-<strong>Step 7 — Exit:</strong> ครบ 30 วัน → ถอน USDT + ดอกเบี้ย ฿986<br>
-<strong>Net P&L:</strong> ฿986 (หลังหัก withdrawal fee ฿2) = <strong>฿984</strong><br><br>
-<strong>ง่ายมาก 1 ขา ไม่ต้อง hedge!</strong> แต่: ไม่ใช่ "arb จริง" (Lv.3) — เสี่ยง platform + ไม่ guaranteed</p>
+<p>นี่คือตัวอย่าง trade จริง ตั้งแต่ต้นจนจบ ที่คนธรรมดาทำได้:</p>
+<ul>
+<li><strong>Step 1 — Observe:</strong> เห็น Bybit Earn USDT 12% APR (promo, ปกติ 4%)</li>
+<li><strong>Step 2 — Classify:</strong> Lv.3 Near-Arb, edge source = platform subsidy [Heuristic]</li>
+<li><strong>Step 3 — Calculate:</strong> ฝาก USDT ฿100,000 × 12% / 365 × 30 วัน = ฿986 ต่อเดือน</li>
+<li><strong>Step 4 — Risk check:</strong> USDT stable (ไม่ต้อง hedge) แต่ platform risk → size ≤ 10% ของพอร์ต</li>
+<li><strong>Step 5 — Execute:</strong> ฝากใน Bybit Earn → lock 30 วัน</li>
+<li><strong>Step 6 — Monitor:</strong> เช็คทุกสัปดาห์ว่า promo ยังอยู่ไหม</li>
+<li><strong>Step 7 — Exit:</strong> ครบ 30 วัน → ถอน USDT + ดอกเบี้ย ฿986</li>
+<li><strong>Net P&L:</strong> ฿986 (หลังหัก withdrawal fee ฿2) = <strong>฿984</strong></li>
+</ul>
+<p><strong>ง่ายมาก 1 ขา ไม่ต้อง hedge!</strong> แต่: ไม่ใช่ "arb จริง" (Lv.3) — เสี่ยง platform + ไม่ guaranteed</p>
 </div>
 
 <div class="bx ba">
 <div class="bt">เรื่องจริง: Box Spread "Free Money" (Reddit 2019)</div>
-<p>User บน Reddit คิดว่า Box Spread คือ "risk-free money" → ทำบน Robinhood ด้วย American Options<br>
-ปัญหา: American Options exercise ก่อนหมดอายุได้ → Box "แตก" → <strong>ขาดทุน $58,000</strong><br>
-<strong>บทเรียน:</strong> Box Spread = PV(width) เฉพาะ <strong>European Options</strong> เท่านั้น [Contract-specific]!</p>
+<p>User บน Reddit คิดว่า Box Spread คือ "risk-free money" → ทำบน Robinhood ด้วย American Options</p>
+<p>ปัญหา: American Options exercise ก่อนหมดอายุได้ → Box "แตก" → <strong>ขาดทุนหลายหมื่นดอลลาร์</strong> (รายงานต่างกันราว $57,000–60,000 จากบัญชีเพียงราว $5,000)</p>
+<p><strong>บทเรียน:</strong> Box Spread = PV(width) เฉพาะ <strong>European Options</strong> เท่านั้น [Contract-specific]!</p>
 </div>
 
 <div class="bx bb">
 <div class="bt">ลองคิดดู (บท 11-14)</div>
-<p>1. IV = 35%, RV ของ 30 วันที่ผ่านมา = 22% → เป็น seller's edge หรือ buyer's edge? จะทำ trade อะไร?<br>
-2. Box Spread K₁=95, K₂=105, ราคา ฿9.50, r=3%, T=0.5 → Fair value = 10×e⁻⁰·⁰¹⁵ = ? มี arb ไหม?<br>
-<em>เฉลย: 1. IV>RV → seller's edge → sell straddle/strangle (delta-neutral) [Lv.4] 2. Fair=9.85 → market 9.50 < fair → ซื้อ Box ได้ ฿10 at expiry กำไร ฿0.35 [Lv.1]</em></p>
+<ol>
+<li>IV = 35%, RV ของ 30 วันที่ผ่านมา = 22% → เป็น seller's edge หรือ buyer's edge? จะทำ trade อะไร?</li>
+<li>Box Spread K₁=95, K₂=105, ราคา ฿9.50, r=3%, T=0.5 → Fair value = 10×e⁻⁰·⁰¹⁵ = ? มี arb ไหม?</li>
+</ol>
+<p><em>เฉลย: 1. IV>RV → seller's edge → sell straddle/strangle (delta-neutral) [Lv.4] 2. Fair=9.85 → market 9.50 < fair → ซื้อ Box ได้ ฿10 at expiry กำไร ฿0.35 [Lv.1]</em></p>
 </div>
 
-<div class="bt">สรุป Part III (บท 11-14) — Part 4/9 ✓</div>
-<p>✓ <strong>PCP Arb</strong>: Conversion/Reversal — Lv.1 แต่หลัง costs มักไม่เหลือ<br>
-✓ <strong>Box Spread</strong> = Bond — ถ้า Box Price ≠ PV(width) → Arb<br>
-✓ <strong>Vol Arb</strong>: IV vs RV gap → delta-neutral → gamma scalping<br>
-✓ <strong>P&L = ½Gamma×(ΔS)² - Theta</strong> → RV>IV = buyer wins<br>
-✓ <strong>Surface Arb</strong>: Butterfly<0 → Arb, Dispersion = Index vs Components<br>
-✓ <strong>Skew/Term Structure</strong>: Lv.4 [Heuristic] ไม่ใช่ free money<br>
-✓ <strong>LTCM lesson</strong>: ถูกต้อง ≠ รอด ต้อง survive ถึง convergence</p>
+<div class="bx ba">
+<div class="bt">สรุป Part III (บท 11-14) — Part 3/9 ✓</div>
+<ul class="mk">
+<li>✓ <strong>PCP Arb</strong>: Conversion/Reversal — Lv.1 แต่หลัง costs มักไม่เหลือ</li>
+<li>✓ <strong>Box Spread</strong> = Bond — ถ้า Box Price ≠ PV(width) → Arb</li>
+<li>✓ <strong>Vol Arb</strong>: IV vs RV gap → delta-neutral → gamma scalping</li>
+<li>✓ <strong>P&L ≈ ½Gamma×(ΔS)² − |Theta|</strong> → RV>IV = buyer wins</li>
+<li>✓ <strong>Surface Arb</strong>: Butterfly<0 → Arb, Dispersion = Index vs Components</li>
+<li>✓ <strong>Skew/Term Structure</strong>: Lv.4 [Heuristic] ไม่ใช่ free money</li>
+<li>✓ <strong>LTCM lesson</strong>: ถูกต้อง ≠ รอด ต้อง survive ถึง convergence</li>
+</ul>
 </div>
 
 <hr style="margin:40px 0;border:none;border-top:3px solid var(--blue)">
@@ -267,5 +282,13 @@ Market Makers ต้อง hedge → สร้าง pressure ที่ทำใ
 <p style="font-size:1.2em;font-weight:700;color:var(--blue)">จบ Part III</p>
 <p>Part IV: Cross-Market Arbitrage → Futures Basis, Forex, ETF, Platform</p>
 </div>
+<!-- ═══════════════ Thai line-break script — ต้องอยู่ก่อน </body> ทุกไฟล์ (ห้ามแก้) ═══════════════ -->
+<script>
+(function(){if(typeof Intl=='undefined'||typeof Intl.Segmenter!='function')return;if(document.body.getAttribute('data-thwbr')=='1')return;var T=/[฀-๿]/,E=/[฀-๿]$/,S=/^[฀-๿]/,SK={SCRIPT:1,STYLE:1,CODE:1,PRE:1,TEXTAREA:1,NOSCRIPT:1},seg;try{seg=new Intl.Segmenter('th',{granularity:'word'})}catch(e){return}
+function skip(n){for(var el=n.parentNode;el&&el.nodeType==1;el=el.parentNode){if(SK[el.tagName])return 1;if(el.classList&&el.classList.contains('fm'))return 1}return 0}
+function proc(tn){var s=tn.nodeValue;if(!s||s.length<2||!T.test(s))return;var parts=[],prev=null,buf='';for(var it of seg.segment(s)){var w=it.segment;if(prev!==null&&E.test(prev)&&S.test(w)){parts.push(buf);buf=''}buf+=w;prev=w}parts.push(buf);if(parts.length<2)return;var f=document.createDocumentFragment();for(var i=0;i<parts.length;i++){if(i>0)f.appendChild(document.createElement('wbr'));f.appendChild(document.createTextNode(parts[i]))}tn.parentNode.replaceChild(f,tn)}
+function run(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:function(n){return !T.test(n.nodeValue)||skip(n)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}}),t=[],n;while(n=w.nextNode())t.push(n);for(var i=0;i<t.length;i++)proc(t[i]);document.body.setAttribute('data-thwbr','1')}
+if(document.readyState=='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run()})();
+</script>
 </body>
 </html>

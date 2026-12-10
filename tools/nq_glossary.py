@@ -32,10 +32,14 @@ def _strip(s):
     return re.sub(r"<[^>]+>", "", s).strip()
 
 
+def _part_no(path):
+    return int(re.search(r"part(\d+)\.html", path).group(1))
+
+
 def collect():
-    """ดึงศัพท์จากทุกบท คืน [(part, tier, คำ, นิยาม)]"""
+    """ดึงศัพท์จากทุกบท คืน [(part, tier, คำ, นิยาม)] — คำเดียวกันอาจมาหลายแถวถ้าหลายบทนิยามซ้ำ"""
     rows = []
-    for path in sorted(glob.glob(os.path.join(DOCS, "nq-part*.html"))):
+    for path in sorted(glob.glob(os.path.join(DOCS, "nq-part*.html")), key=_part_no):
         part = re.search(r"part(\d+)\.html", path).group(1)
         with open(path) as fh:
             html = fh.read()
@@ -59,6 +63,28 @@ def collect():
     return rows
 
 
+def merge(rows):
+    """รวมคำที่ปรากฏในกล่องศัพท์มากกว่าหนึ่งบทให้เหลือแถวเดียว
+
+    คืน [(parts, tier, คำ, นิยาม)] โดย
+      - parts เรียงตามบท ตัวแรกคือบทที่คำนี้ปรากฏครั้งแรก (ใช้เป็นลิงก์หลัก)
+      - tier เป็นชั้นที่สำคัญที่สุดที่บทใดเคยให้ (ถ้ามีบทไหนจัดเป็น "ต้องจำ" ก็ขึ้นชั้น 1)
+      - นิยามมาจากบทที่ปรากฏครั้งแรก ให้ตรงกับบทที่ลิงก์ไป
+    """
+    merged = {}
+    order = []
+    for part, tier, term, desc in rows:
+        if term not in merged:
+            merged[term] = [[part], tier, desc]
+            order.append(term)
+        else:
+            entry = merged[term]
+            if part not in entry[0]:
+                entry[0].append(part)
+            entry[1] = min(entry[1], tier)
+    return [(merged[t][0], merged[t][1], t, merged[t][2]) for t in order]
+
+
 def render(rows):
     source = os.path.join(DOCS, "nq-part1.html")
     with open(source) as fh:
@@ -72,9 +98,14 @@ def render(rows):
 
     def block(items):
         out = []
-        for part, _, term, desc in items:
+        for parts, _, term, desc in items:
+            first, later = parts[0], parts[1:]
+            where = f'<a href="nq-part{first}.html">Part {first}</a>'
+            if later:
+                again = ", ".join(f'<a href="nq-part{p}.html">{p}</a>' for p in later)
+                where += f' <span class="cc">(ทวนใน Part {again})</span>'
             out.append(f'<tr><td class="nw"><strong>{term}</strong></td><td>{desc}</td>'
-                       f'<td class="nw"><a href="nq-part{part}.html">Part {part}</a></td></tr>')
+                       f'<td class="nw">{where}</td></tr>')
         return "\n".join(out)
 
     body = f'''
@@ -108,7 +139,7 @@ def render(rows):
 
 
 if __name__ == "__main__":
-    rows = collect()
+    rows = merge(collect())
     target = os.path.join(DOCS, "nq-appendix-glossary.html")
     with open(target, "w") as fh:
         fh.write(render(rows))
