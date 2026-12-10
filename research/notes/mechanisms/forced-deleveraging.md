@@ -27,5 +27,6 @@ type: mechanism
 - mechanism ← [วัดการบังคับปิดสถานะจากการหายไปของ open interest แทน stream ที่ถูกจำกัด แล้วทดสอบการกลับตัวหลังชั่วโมงที่ขายบังคับมาก](../../ideas/I-098.md)
 - mechanism ← [ตลาดไทย: force sell ของบัญชี margin คือ liquidation engine ของหุ้นไทย หุ้นที่ซื้อด้วย margin ได้ถูกขายต่อเช้าวันถัดไปแล้วฟื้นใน 2–5 วัน](../../ideas/I-099.md)
 - mechanism ← [เข้าเทรดส่วนต่างข้ามตลาดเฉพาะตอนที่ช่องทางโอนกลับมาเปิด: ส่วนต่างของ CeFi ที่หยุดถอนกับตลาดอื่นหลัง cascade](../../ideas/I-100.md)
+- mechanism ← [ρ ร่วมสูงทำนายความผันผวนและหางทั้งสองฝั่ง ไม่ใช่ทิศ: leverage ที่แออัดขยายแรงกระแทกไม่ว่าทิศไหน](../../ideas/I-102.md)
 - mechanism ← [Same Shock, Same Assets, Different Microstructure: A Comparative Analysis of CeFi and DeFi Venue Performance During the October 10, 2025 Cryptocurrency Cascade](../../papers/cards/2026-lim-october-2025-liquidation-cascade.md)
 <!-- backlinks:end -->

@@ -7,7 +7,7 @@
 แบบฟอร์มเต็มของแต่ละไอเดียอยู่ใน `research/ideas/I-xxx.md` หน้านี้สร้างด้วยสคริปต์ทั้งหน้า ให้แก้ที่ไฟล์ของไอเดีย แล้วรัน `ideas_tool.py sync` (สารบัญ) และ `vault.py sync` (ตารางข้อมูล)
 
 <!-- index:start -->
-ทั้งหมด 100 ไอเดีย
+ทั้งหมด 103 ไอเดีย
 
 | ID | ไอเดีย | คำถาม | ตลาด | การ์ดที่มา | สถานะ |
 |---|---|---|---|---|---|
@@ -111,6 +111,9 @@
 | [I-098](ideas/I-098.md) | วัดการบังคับปิดสถานะจากการหายไปของ open interest แทน stream ที่ถูกจำกัด แล้วทดสอบการกลับตัวหลังชั่วโมงที่ขายบังคับมาก | Q5, Q2 | crypto | [2026-lim-october-2025-liquidation-cascade](papers/cards/2026-lim-october-2025-liquidation-cascade.md) | เปิด |
 | [I-099](ideas/I-099.md) | ตลาดไทย: force sell ของบัญชี margin คือ liquidation engine ของหุ้นไทย หุ้นที่ซื้อด้วย margin ได้ถูกขายต่อเช้าวันถัดไปแล้วฟื้นใน 2–5 วัน | Q5, Q2 | thai-equity | [2026-lim-october-2025-liquidation-cascade](papers/cards/2026-lim-october-2025-liquidation-cascade.md) | เปิด |
 | [I-100](ideas/I-100.md) | เข้าเทรดส่วนต่างข้ามตลาดเฉพาะตอนที่ช่องทางโอนกลับมาเปิด: ส่วนต่างของ CeFi ที่หยุดถอนกับตลาดอื่นหลัง cascade | Q5, Q3 | crypto | [2026-lim-october-2025-liquidation-cascade](papers/cards/2026-lim-october-2025-liquidation-cascade.md), [2019-makarov-crypto-arbitrage](papers/cards/2019-makarov-crypto-arbitrage.md) | เปิด |
+| [I-101](ideas/I-101.md) | วัน USDT mint ก้อนใหญ่เป็นสัญญาณความต้องการที่ยังไหลเข้า: ราคา BTC ขึ้นต่อหลายวันเพราะคำสั่งซื้อที่ทยอยเข้า ไม่ใช่เพราะผู้ออกพยุงราคา | Q5, Q2 | crypto | [2020-griffin-tether-bitcoin](papers/cards/2020-griffin-tether-bitcoin.md), [2022-he-perpetual-futures-fundamentals](papers/cards/2022-he-perpetual-futures-fundamentals.md) | เปิด |
+| [I-102](ideas/I-102.md) | ρ ร่วมสูงทำนายความผันผวนและหางทั้งสองฝั่ง ไม่ใช่ทิศ: leverage ที่แออัดขยายแรงกระแทกไม่ว่าทิศไหน | Q5, Q2 | crypto | [2022-he-perpetual-futures-fundamentals](papers/cards/2022-he-perpetual-futures-fundamentals.md), [2026-lim-october-2025-liquidation-cascade](papers/cards/2026-lim-october-2025-liquidation-cascade.md) | เปิด |
+| [I-103](ideas/I-103.md) | ตลาดตั้งราคาการจ่าย funding ครบไหม: premium ของ perpetual กระโดดที่เวลาเก็บเท่ากับ f หรือน้อยกว่า | Q5, Q3 | crypto | [2022-he-perpetual-futures-fundamentals](papers/cards/2022-he-perpetual-futures-fundamentals.md), [2026-kim-quarter-hour-effect](papers/cards/2026-kim-quarter-hour-effect.md) | เปิด |
 <!-- index:end -->
 
 ## งานหาข้อมูล
@@ -124,11 +127,11 @@
 |---|---|---|---|
 | อัตรา supply และ borrow ของ stablecoin บน Aave ย้อนหลัง | ยังต้องหาแหล่ง | [I-087](ideas/I-087.md) | [aave-stablecoin-rates](notes/data/aave-stablecoin-rates.md) |
 | ประวัติรายการเหรียญที่ยืมได้ใน margin ของ Binance | ยังต้องหาแหล่ง | [I-086](ideas/I-086.md) | [binance-margin-borrowable](notes/data/binance-margin-borrowable.md) |
-| Binance bulk data: ราคา funding rate และ metrics ของ futures ย้อนหลัง | ผู้ช่วยดึงได้ (ตรวจแล้ว) | [I-078](ideas/I-078.md), [I-079](ideas/I-079.md), [I-081](ideas/I-081.md), [I-082](ideas/I-082.md), [I-083](ideas/I-083.md), [I-084](ideas/I-084.md), [I-085](ideas/I-085.md), [I-086](ideas/I-086.md), [I-087](ideas/I-087.md), [I-088](ideas/I-088.md), [I-090](ideas/I-090.md), [I-091](ideas/I-091.md), [I-093](ideas/I-093.md), [I-094](ideas/I-094.md), [I-095](ideas/I-095.md), [I-096](ideas/I-096.md), [I-097](ideas/I-097.md), [I-098](ideas/I-098.md), [I-100](ideas/I-100.md) | [binance-vision-bulk](notes/data/binance-vision-bulk.md) |
+| Binance bulk data: ราคา funding rate และ metrics ของ futures ย้อนหลัง | ผู้ช่วยดึงได้ (ตรวจแล้ว) | [I-078](ideas/I-078.md), [I-079](ideas/I-079.md), [I-081](ideas/I-081.md), [I-082](ideas/I-082.md), [I-083](ideas/I-083.md), [I-084](ideas/I-084.md), [I-085](ideas/I-085.md), [I-086](ideas/I-086.md), [I-087](ideas/I-087.md), [I-088](ideas/I-088.md), [I-090](ideas/I-090.md), [I-091](ideas/I-091.md), [I-093](ideas/I-093.md), [I-094](ideas/I-094.md), [I-095](ideas/I-095.md), [I-096](ideas/I-096.md), [I-097](ideas/I-097.md), [I-098](ideas/I-098.md), [I-100](ideas/I-100.md), [I-101](ideas/I-101.md), [I-102](ideas/I-102.md), [I-103](ideas/I-103.md) | [binance-vision-bulk](notes/data/binance-vision-bulk.md) |
 | Coinbase public API: รายการเหรียญที่ซื้อขายได้ (ใช้ดูวันเข้าและออกจากตลาด) | ผู้ช่วยน่าจะดึงได้ (เว็บเข้าได้ ยังไม่ได้เปิดไฟล์) | [I-081](ideas/I-081.md) | [coinbase-public-api](notes/data/coinbase-public-api.md) |
 | เหตุการณ์บังคับปิดสถานะ (liquidation) รายเหรียญ | ยังต้องหาแหล่ง | [I-078](ideas/I-078.md), [I-098](ideas/I-098.md) | [crypto-liquidation-events](notes/data/crypto-liquidation-events.md) |
-| DefiLlama: supply ของ stablecoin รายเหรียญและรายเชน (mint และ burn) | ผู้ช่วยดึงได้ (ตรวจแล้ว) | [I-082](ideas/I-082.md), [I-084](ideas/I-084.md) | [defillama-stablecoins](notes/data/defillama-stablecoins.md) |
-| Deribit public API: futures และ options ของ BTC และ ETH (basis, implied vol, วันหมดอายุ) | ผู้ช่วยดึงได้ (ตรวจแล้ว) | [I-095](ideas/I-095.md) | [deribit-public-api](notes/data/deribit-public-api.md) |
+| DefiLlama: supply ของ stablecoin รายเหรียญและรายเชน (mint และ burn) | ผู้ช่วยดึงได้ (ตรวจแล้ว) | [I-082](ideas/I-082.md), [I-084](ideas/I-084.md), [I-101](ideas/I-101.md) | [defillama-stablecoins](notes/data/defillama-stablecoins.md) |
+| Deribit public API: futures และ options ของ BTC และ ETH (basis, implied vol, วันหมดอายุ) | ผู้ช่วยดึงได้ (ตรวจแล้ว) | [I-095](ideas/I-095.md), [I-102](ideas/I-102.md) | [deribit-public-api](notes/data/deribit-public-api.md) |
 | ราคาและโค้ดที่ Dolphin et al. เปิดให้ | ผู้ช่วยน่าจะดึงได้ (เว็บเข้าได้ ยังไม่ได้เปิดไฟล์) | [I-023](ideas/I-023.md), [I-024](ideas/I-024.md), [I-026](ideas/I-026.md) | [dolphin-prices-code](notes/data/dolphin-prices-code.md) |
 | ตารางเหตุการณ์หยุดและเปิดการถอนเงินของ exchange พร้อมเวลา | ยังต้องหาแหล่ง | [I-100](ideas/I-100.md) | [exchange-withdrawal-events](notes/data/exchange-withdrawal-events.md) |
 | ปัจจัยมาตรฐานและตัวแปรมหภาค (FF, UMD, STR, VIX, ตัวแปรจาก FRED) | ผู้ช่วยดึงได้ (ตรวจแล้ว) | [I-008](ideas/I-008.md), [I-010](ideas/I-010.md), [I-012](ideas/I-012.md), [I-045](ideas/I-045.md), [I-060](ideas/I-060.md), [I-061](ideas/I-061.md), [I-079](ideas/I-079.md), [I-080](ideas/I-080.md), [I-083](ideas/I-083.md), [I-087](ideas/I-087.md) | [factors-macro](notes/data/factors-macro.md) |

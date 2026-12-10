@@ -28,6 +28,7 @@ type: mechanism
 - mechanism ← [เหรียญหลักประกันที่ราคาหลุดบน exchange ที่ใช้ oracle ภายใน: ผู้ถูกบังคับขายอยู่ที่เดียว ราคากลับเมื่อถอนและไถ่ถอนได้](../../ideas/I-096.md)
 - mechanism ← [ความกว้างของแถบที่ arbitrage ไม่ทำงานระหว่างสองตลาด วัดเป็นรายวัน: แถบกว้างบอกว่าทุนของ arbitrageur ตึง และทำนาย ρ ของ perpetual ที่เบี่ยงมากและหดช้า](../../ideas/I-097.md)
 - mechanism ← [เข้าเทรดส่วนต่างข้ามตลาดเฉพาะตอนที่ช่องทางโอนกลับมาเปิด: ส่วนต่างของ CeFi ที่หยุดถอนกับตลาดอื่นหลัง cascade](../../ideas/I-100.md)
+- mechanism ← [ตลาดตั้งราคาการจ่าย funding ครบไหม: premium ของ perpetual กระโดดที่เวลาเก็บเท่ากับ f หรือน้อยกว่า](../../ideas/I-103.md)
 - mechanism ← [Trading and Arbitrage in Cryptocurrency Markets](../../papers/cards/2019-makarov-crypto-arbitrage.md)
 - mechanism ← [Fundamentals of Perpetual Futures](../../papers/cards/2022-he-perpetual-futures-fundamentals.md)
 - mechanism ← [Same Shock, Same Assets, Different Microstructure: A Comparative Analysis of CeFi and DeFi Venue Performance During the October 10, 2025 Cryptocurrency Cascade](../../papers/cards/2026-lim-october-2025-liquidation-cascade.md)
