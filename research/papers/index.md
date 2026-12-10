@@ -4,7 +4,7 @@
 
 ไอเดียต่อยอดจากทุกการ์ดอยู่ใน [สมุดไอเดีย](../ideas.md) ซึ่งจัดการด้วยสกิล idea-lab
 
-สถานะการตรวจ: **เต็ม** = อ่านฉบับเต็มแล้ว · **บทคัดย่อ** = อ่านบทคัดย่อ · **ทุติยภูมิ** = รู้จากแหล่งอื่นที่เล่าถึงงานนั้น
+สถานะการตรวจ: **เต็ม** = อ่านฉบับเต็มแล้ว · **เต็ม (บางส่วน)** = ได้ฉบับเต็มแต่อ่านเฉพาะบางหัวข้อ ระบุหัวข้อไว้ในการ์ด · **บทคัดย่อ** = อ่านบทคัดย่อ · **ทุติยภูมิ** = รู้จากแหล่งอื่นที่เล่าถึงงานนั้น
 
 งานหนึ่งชิ้นอาจอยู่หลายคำถาม งานที่ยังไม่มีการ์ดแต่จดไว้แล้วอยู่ในหัวข้อ "งานที่รอทำการ์ด" ของ [updates/2026-12-09-q1-backfill.md](updates/2026-12-09-q1-backfill.md) และ [updates/2026-12-09-deep-read.md](updates/2026-12-09-deep-read.md)
 
@@ -26,6 +26,16 @@
 | 2023 | Pinchuk — Customer Momentum | ทดสอบซ้ำถึงปี 2018: ผลอ่อนลงหลังปี 2004 และส่วนหนึ่งมาจาก lead-lag จากหุ้นใหญ่ไปหุ้นเล็ก | เต็ม | [การ์ด](cards/2023-pinchuk-customer-momentum.md) |
 | 2026 | Robot Wealth (Longmore) — The Wisdom of Very Small Crowds | ท่อโหวตแบบ triangulated: ความสม่ำเสมอมีความหมายเมื่อมีความลึกพอ (บทความสายปฏิบัติ) | เต็ม | [การ์ด](cards/2026-robotwealth-small-crowds.md) |
 | 2022 | Dolphin, Smyth, Dong — Stock Embeddings | Word2Vec บนหุ้นที่ผลตอบแทนใกล้กัน (ยังมาจากราคา) แต่โครงยกไปใช้กับข้อมูลนอกราคาได้ | เต็ม | [การ์ด](cards/2022-dolphin-stock-embeddings.md) |
+| 1975 | Salton, Wong, Yang — A Vector Space Model for Automatic Indexing | ต้นทางของการแทนเอกสารด้วย vector ของคำ เลือกคำดัชนีให้เอกสารอยู่ห่างกันในพื้นที่ (งานจากสาขาอื่น: information retrieval) | บทคัดย่อ | [การ์ด](cards/1975-salton-vector-space.md) |
+| 1990 | Deerwester et al. — Indexing by Latent Semantic Analysis | ใช้ SVD บีบตารางคำ×เอกสาร ให้เอกสารที่พูดเรื่องเดียวกันด้วยคำต่างกันอยู่ใกล้กัน (งานจากสาขาอื่น) | เต็ม (บางส่วน) | [การ์ด](cards/1990-deerwester-lsa.md) |
+| 2010 | Hoberg & Phillips — Product Market Synergies and Competition in M&A: A Text-Based Analysis | ความคล้ายของคำบรรยายสินค้าใน 10-K ทำนายว่าใครควบรวมกับใคร จุดเริ่มของข้อมูล TNIC | บทคัดย่อ | [การ์ด](cards/2010-hoberg-mergers-text.md) |
+| 2011 | Loughran & McDonald — When Is a Liability Not a Liability? | รายการคำจากสาขาอื่นจัดคำในเอกสารการเงินผิด สร้างรายการคำเฉพาะการเงินจาก 10-K | เต็ม (บางส่วน) | [การ์ด](cards/2011-loughran-liability-dictionary.md) |
+| 2014 | Le & Mikolov — Distributed Representations of Sentences and Documents | Paragraph Vector (ที่คนเรียกกันว่า Doc2Vec): เพิ่ม token ของย่อหน้าเข้าไปใน Word2Vec ได้ vector ของทั้งเอกสาร (งานจากสาขาอื่น) | เต็ม (บางส่วน) | [การ์ด](cards/2014-le-doc2vec.md) |
+| 2016 | Hoberg & Phillips — Text-Based Network Industries and Endogenous Product Differentiation | TNIC: อุตสาหกรรมที่เปลี่ยนตามปี สร้างจาก cosine ของคำนามในคำบรรยายสินค้า 10-K ของทุกคู่บริษัท | บทคัดย่อ | [การ์ด](cards/2016-hoberg-tnic.md) |
+| 2017 | Vaswani et al. — Attention Is All You Need | Transformer: ใช้ attention แทนการอ่านทีละคำ ฐานของ BERT และ LLM (งานจากสาขาอื่น) | เต็ม (บางส่วน) | [การ์ด](cards/2017-vaswani-transformer.md) |
+| 2018 | Devlin et al. — BERT | ฝึก Transformer ให้อ่านสองทิศด้วยการเดาคำที่ถูกปิด แล้วปรับใช้กับงานอื่น (งานจากสาขาอื่น) | เต็ม (บางส่วน) | [การ์ด](cards/2018-devlin-bert.md) |
+| 2019 | Reimers & Gurevych — Sentence-BERT | ฝึก BERT ให้ได้ vector ของประโยคที่เทียบด้วย cosine ได้ทันที แทนการเทียบทีละคู่ที่ช้ามาก (งานจากสาขาอื่น) | เต็ม (บางส่วน) | [การ์ด](cards/2019-reimers-sbert.md) |
+| 2020 | Cohen, Malloy, Nguyen — Lazy Prices | บริษัทที่แก้ 10-K จากปีก่อนมาก ผลตอบแทนต่ำลงในเดือนต่อมา ตลาดไม่ได้สนใจการเปลี่ยนตอนยื่น (อ่านจากฉบับร่าง 2019) | เต็ม (บางส่วน) | [การ์ด](cards/2020-cohen-lazy-prices.md) |
 
 ## Q2 — การเบี่ยงของราคามาจาก flow หรือจากพื้นฐาน
 
