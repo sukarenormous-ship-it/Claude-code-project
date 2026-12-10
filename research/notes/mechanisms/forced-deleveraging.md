@@ -21,5 +21,11 @@ type: mechanism
 - mechanism ← [จำนวนหุ้นที่ผ่านเกณฑ์หลักฐานในแต่ละวัน เป็นมาตรวัดการเทขายบังคับของทั้งตลาดและตัวจับจังหวะ](../../ideas/I-060.md)
 - mechanism ← [ฝั่ง long กับฝั่ง short กลับไม่เท่ากัน: ปฏิทินแรงซื้อขายบังคับของตลาดไทยบอกฝั่งที่ควรเทรด แล้ว hedge ด้วย SET50 futures](../../ideas/I-066.md)
 - mechanism ← [wallet เป็นตะกร้า: เหรียญที่มีเจ้าของกลุ่มเดียวกันถูกขายพร้อมกันในวันที่มีการบังคับปิดสถานะ แล้วส่วนที่ขยับเกินกลับ](../../ideas/I-078.md)
+- mechanism ← [ส่วนร่วมของ ρ ข้ามเหรียญเป็นมาตรวัด leverage ที่แออัด: ρ ร่วมสูงทำนายการบังคับปิดสถานะและผลตอบแทนติดลบ](../../ideas/I-090.md)
+- mechanism ← [ขอบ 15 นาทีที่ตรงกับการบังคับปิดสถานะ: imbalance ตอนเปิดแท่งทำนายการกลับตัว ไม่ใช่การไปต่อ](../../ideas/I-094.md)
+- mechanism ← [เหรียญหลักประกันที่ราคาหลุดบน exchange ที่ใช้ oracle ภายใน: ผู้ถูกบังคับขายอยู่ที่เดียว ราคากลับเมื่อถอนและไถ่ถอนได้](../../ideas/I-096.md)
+- mechanism ← [วัดการบังคับปิดสถานะจากการหายไปของ open interest แทน stream ที่ถูกจำกัด แล้วทดสอบการกลับตัวหลังชั่วโมงที่ขายบังคับมาก](../../ideas/I-098.md)
+- mechanism ← [ตลาดไทย: force sell ของบัญชี margin คือ liquidation engine ของหุ้นไทย หุ้นที่ซื้อด้วย margin ได้ถูกขายต่อเช้าวันถัดไปแล้วฟื้นใน 2–5 วัน](../../ideas/I-099.md)
+- mechanism ← [เข้าเทรดส่วนต่างข้ามตลาดเฉพาะตอนที่ช่องทางโอนกลับมาเปิด: ส่วนต่างของ CeFi ที่หยุดถอนกับตลาดอื่นหลัง cascade](../../ideas/I-100.md)
 - mechanism ← [Same Shock, Same Assets, Different Microstructure: A Comparative Analysis of CeFi and DeFi Venue Performance During the October 10, 2025 Cryptocurrency Cascade](../../papers/cards/2026-lim-october-2025-liquidation-cascade.md)
 <!-- backlinks:end -->

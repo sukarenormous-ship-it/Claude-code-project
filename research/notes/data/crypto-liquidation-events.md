@@ -2,7 +2,7 @@
 type: dataset
 access: unknown
 markets: [crypto]
-ideas: [I-078]
+ideas: [I-078, I-098]
 ---
 # เหตุการณ์บังคับปิดสถานะ (liquidation) รายเหรียญ
 

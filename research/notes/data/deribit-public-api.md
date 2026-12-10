@@ -2,7 +2,7 @@
 type: dataset
 access: here
 markets: [crypto]
-ideas: []
+ideas: [I-095]
 ---
 # Deribit public API: futures และ options ของ BTC และ ETH (basis, implied vol, วันหมดอายุ)
 

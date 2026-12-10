@@ -2,7 +2,7 @@
 type: dataset
 access: here-unverified
 markets: [crypto]
-ideas: []
+ideas: [I-081]
 ---
 # Coinbase public API: รายการเหรียญที่ซื้อขายได้ (ใช้ดูวันเข้าและออกจากตลาด)
 

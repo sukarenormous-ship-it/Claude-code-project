@@ -2,7 +2,7 @@
 type: dataset
 access: unknown
 markets: [thai-equity]
-ideas: [I-018, I-066, I-075, I-077]
+ideas: [I-018, I-066, I-075, I-077, I-089]
 ---
 # SET50 index futures: ราคา open interest วันหมดอายุ และราคาที่ใช้ชำระ
 

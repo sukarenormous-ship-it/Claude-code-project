@@ -52,7 +52,7 @@ ML ถูกใช้อ่านข้อมูลอะไรบ้างท�
 - deep learning statistical arbitrage
 - graph neural network cross-stock predictability
 
-## Q5 — ใครถูกบังคับซื้อขายใน crypto (ร่าง รอผู้ใช้ยืนยัน)
+## Q5 — ใครถูกบังคับซื้อขายใน crypto
 
 ใน crypto ใครต้องซื้อหรือขายโดยไม่สนราคา เพราะกติกาของสัญญา กลไกของ exchange หรือ mandate ของกองทุน และราคากลับหลังแรงนั้นหมดหรือไม่ คำถามนี้เป็นตลาดแรกตามแผน `research/research-graph-plan.md` เพราะข้อมูลราคา funding และ open interest ดึงได้จาก environment นี้
 
@@ -67,7 +67,7 @@ ML ถูกใช้อ่านข้อมูลอะไรบ้างท�
 - cryptocurrency exchange listing announcement returns
 - crypto leverage deleveraging crowding
 
-งานตั้งต้น: ยังไม่มี ให้หาจาก OpenAlex แล้วเลือก 3–5 ชิ้นไล่สายการอ้างอิง
+งานตั้งต้น (รอบแรก 2026-12-10): He, Manela, Ross, von Wachter (2022) · Makarov & Schoar (2020) · Griffin & Shams (2020) · Kim & Hansen (2026) · Lim (2026) งานที่รอทำการ์ดอยู่ใน `research/papers/updates/2026-12-10-q5-backfill.md`
 
 ## แหล่งสายปฏิบัติที่ดูทุกรอบ (ผ่านการค้นเว็บ)
 

@@ -24,6 +24,13 @@ type: mechanism
 - mechanism ← [ฝั่ง long กับฝั่ง short กลับไม่เท่ากัน: ปฏิทินแรงซื้อขายบังคับของตลาดไทยบอกฝั่งที่ควรเทรด แล้ว hedge ด้วย SET50 futures](../../ideas/I-066.md)
 - mechanism ← [SET50 futures กับดัชนี SET50 ช่วง roll: basis ที่เบี่ยงจากค่ายุติธรรมเพราะคนต้องย้ายสัญญาพร้อมกัน](../../ideas/I-075.md)
 - mechanism ← [คู่หุ้นไทยกลุ่มเดียวกัน เข้าเฉพาะวันที่การปรับดัชนี MSCI มีผล แทนการเข้าทุกวันที่ z-score แตะ 2](../../ideas/I-076.md)
+- mechanism ← [ปลายไตรมาสทุนของ arbitrageur ตึง: ส่วนเบี่ยง ρ ของ perpetual กว้างในวันท้ายไตรมาส แล้วหดต้นไตรมาสใหม่](../../ideas/I-083.md)
+- mechanism ← [spot bitcoin ETF คือการพิมพ์แบบใหม่: ผู้สร้างหน่วยซื้อ BTC ในหน้าต่างราคาอ้างอิงก่อนปิดตลาดหุ้นสหรัฐฯ ราคาถูกดันในหน้าต่างนั้นแล้วกลับข้ามคืน](../../ideas/I-085.md)
+- mechanism ← [ก่อนเวลาเก็บ funding: ผู้ถือ perpetual ปิดสถานะเพื่อเลี่ยงการจ่ายแล้วเปิดใหม่ premium ขยับตามเครื่องหมายของ funding แล้วกลับหลังเวลาเก็บ](../../ideas/I-091.md)
+- mechanism ← [หุ้นไทยและหุ้นสหรัฐฯ มีขอบ 15 นาทีไหม: กริดของโปรแกรมกราฟกับ order imbalance ตอนเปิดแท่ง](../../ideas/I-092.md)
+- mechanism ← [ขอบ 15 นาทีที่ตรงกับการบังคับปิดสถานะ: imbalance ตอนเปิดแท่งทำนายการกลับตัว ไม่ใช่การไปต่อ](../../ideas/I-094.md)
+- mechanism ← [หน้าต่างหาราคาชำระของ Deribit ตอนหมดอายุ: แรงปิด hedge ดันราคาในหน้าต่างนั้นแล้วกลับ (ย้ายโครงวันหมดอายุ SET50 มา crypto)](../../ideas/I-095.md)
+- mechanism ← [ตลาดไทย: force sell ของบัญชี margin คือ liquidation engine ของหุ้นไทย หุ้นที่ซื้อด้วย margin ได้ถูกขายต่อเช้าวันถัดไปแล้วฟื้นใน 2–5 วัน](../../ideas/I-099.md)
 - mechanism ← [Is Bitcoin Really Untethered?](../../papers/cards/2020-griffin-tether-bitcoin.md)
 - mechanism ← [The Quarter-Hour Effect: Periodic Algorithmic Trading and Return Predictability in Cryptocurrency Futures](../../papers/cards/2026-kim-quarter-hour-effect.md)
 <!-- backlinks:end -->

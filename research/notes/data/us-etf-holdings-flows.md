@@ -2,7 +2,7 @@
 type: dataset
 access: unknown
 markets: [us-equity]
-ideas: [I-013, I-015, I-016, I-017, I-026, I-032, I-040, I-054, I-058]
+ideas: [I-013, I-015, I-016, I-017, I-026, I-032, I-040, I-054, I-058, I-085]
 ---
 # ETF: holdings จำนวนหน่วย turnover และเงินไหลเข้าออก
 

@@ -2,7 +2,7 @@
 type: dataset
 access: here
 markets: [crypto]
-ideas: [I-078]
+ideas: [I-078, I-079, I-081, I-082, I-083, I-084, I-085, I-086, I-087, I-088, I-090, I-091, I-093, I-094, I-095, I-096, I-097, I-098, I-100]
 ---
 # Binance bulk data: ราคา funding rate และ metrics ของ futures ย้อนหลัง
 

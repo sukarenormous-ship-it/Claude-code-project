@@ -17,5 +17,8 @@ type: mechanism
 สร้างด้วย `vault.py sync` อย่าแก้ส่วนนี้ด้วยมือ
 
 - mechanism ← [ETF หุ้นไทยที่ซื้อขายในสหรัฐฯ: แรงซื้อขายช่วงที่ SET ปิดถูกส่งมาที่ราคาเปิด แล้วกลับตัวระหว่างวัน](../../ideas/I-015.md)
+- mechanism ← [การ mint stablecoin หลังราคาลง: ทดสอบ push กับ pull ของ Griffin & Shams ซ้ำด้วย supply รายวันของ USDT และ USDC ช่วง 2019–2026](../../ideas/I-082.md)
+- mechanism ← [ใต้ตัวเลขกลมหลังวัน mint ก้อนใหญ่: ทดสอบ discontinuity ของ Griffin & Shams ซ้ำกับ BTC ช่วงหลัง 2019](../../ideas/I-084.md)
+- mechanism ← [spot bitcoin ETF คือการพิมพ์แบบใหม่: ผู้สร้างหน่วยซื้อ BTC ในหน้าต่างราคาอ้างอิงก่อนปิดตลาดหุ้นสหรัฐฯ ราคาถูกดันในหน้าต่างนั้นแล้วกลับข้ามคืน](../../ideas/I-085.md)
 - mechanism ← [Is Bitcoin Really Untethered?](../../papers/cards/2020-griffin-tether-bitcoin.md)
 <!-- backlinks:end -->

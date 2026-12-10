@@ -2,7 +2,7 @@
 type: dataset
 access: user
 markets: [us-equity]
-ideas: []
+ideas: [I-080]
 for_market: us-equity   # ใช้กับทุกไอเดียที่ติดป้ายตลาด us-equity
 ---
 # ราคาและผลตอบแทนหุ้นสหรัฐฯ รายวันหรือรายเดือน ที่ปรับ corporate actions มีสมาชิกตามเวลาจริง และรวมหุ้นที่เลิกจดทะเบียน

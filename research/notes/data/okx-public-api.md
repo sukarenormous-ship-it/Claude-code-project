@@ -2,7 +2,7 @@
 type: dataset
 access: here
 markets: [crypto]
-ideas: []
+ideas: [I-088, I-097, I-100]
 ---
 # OKX public API: funding rate history ราคา และ open interest
 
