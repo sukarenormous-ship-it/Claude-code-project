@@ -136,3 +136,59 @@ def test_all_weightings_train():
         kv = embed.train_asset2vec(df, dim=16, epochs=5, workers=1, weighting=w)
         idx, mat = embed.holder_vectors(df, kv, w)
         assert np.isfinite(mat).all() and len(idx) == 240
+
+
+def _zip(sub, cov, info):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("SUBMISSION.tsv", sub)
+        z.writestr("COVERPAGE.tsv", cov)
+        z.writestr("INFOTABLE.tsv", info)
+    buf.seek(0)
+    return buf
+
+
+SUB_HDR = "ACCESSION_NUMBER\tFILING_DATE\tSUBMISSIONTYPE\tCIK\tPERIODOFREPORT\n"
+COV_HDR = "ACCESSION_NUMBER\tFILINGMANAGER_NAME\tAMENDMENTTYPE\n"
+INFO_HDR = "ACCESSION_NUMBER\tNAMEOFISSUER\tCUSIP\tVALUE\tPUTCALL\n"
+
+
+def test_dataset_zip_quotes_and_bad_bytes():
+    sub = SUB_HDR + "A1\t10-FEB-2025\t13F-HR\t1\t31-DEC-2024\n"
+    cov = COV_HDR + "A1\t\"FOO\" PARTNERS\t\n"
+    info = (INFO_HDR + 'A1\t"ALPHA\t222222222\t100\t\nA1\tMSFT\t594918104\t200\t\n'
+            'A1\t"BETA" CO\t333333333\t100\t\nA1\tNA\t444444444\t50\t\n')
+    buf = _zip(sub, cov, info.encode("utf-8") + "A1\tNESTL\xc9\t555555555\t10\t\n".encode("latin-1"))
+    df = parse_dataset_zip(buf)
+    assert sorted(df["asset"]) == ["222222222", "333333333", "444444444", "555555555", "594918104"]
+    assert set(df["holder"]) == {'"FOO" PARTNERS'}
+    assert df.set_index("asset").loc["444444444", "label"] == "NA"
+
+
+def test_dataset_zip_amendments_and_name_collisions():
+    sub = SUB_HDR + ("A1\t10-FEB-2025\t13F-HR\t1\t31-DEC-2024\n"
+                     "A2\t01-MAR-2025\t13F-HR/A\t1\t31-DEC-2024\n"    # restatement: แทนที่ A1
+                     "A3\t02-MAR-2025\t13F-HR/A\t1\t31-DEC-2024\n"    # new holdings: เติมเข้า A2
+                     "B1\t10-FEB-2025\t13F-HR\t2\t2024-12-31\n"       # วันที่คนละรูปแบบ
+                     "C1\t10-FEB-2025\t13F-HR\t3\t31-DEC-2024\n")     # ชื่อซ้ำกับ CIK 2
+    cov = COV_HDR + ("A1\tAlpha\t\nA2\tAlpha\tRESTATEMENT\nA3\tAlpha\tNEW HOLDINGS\n"
+                     "B1\tSame Name\t\nC1\tSame Name\t\n")
+    info = INFO_HDR + ("A1\tOLD\t000000001\t1\t\nA2\tNEW\t000000002\t2\t\nA3\tADD\t000000003\t3\t\n"
+                       "B1\tX\t000000004\t4\t\nC1\tY\t000000005\t5\t\n")
+    df = parse_dataset_zip(_zip(sub, cov, info))
+    got = sorted(zip(df["holder"], df["asset"]))
+    assert got == [("ALPHA", "000000002"), ("ALPHA", "000000003"),
+                   ("SAME NAME [CIK 2]", "000000004"), ("SAME NAME [CIK 3]", "000000005")]
+    assert set(df["period"]) == {"2024-12-31"}
+
+
+def test_small_corpus_still_learns():
+    """ข้อมูลน้อย (60 กองทุน) ต้องยังจับกลุ่มได้ — เดิม sample=1e-4 ทำให้ผลใกล้การสุ่ม"""
+    df = make_demo(n_funds=60, seed=4)
+    kv = embed.train_asset2vec(df, dim=32, epochs=20, min_holders=3, workers=1, seed=4)
+    hits = total = 0
+    for a in kv.index_to_key:
+        for b, _ in kv.most_similar(a, topn=5):
+            hits += a[:-2] == b[:-2]
+            total += 1
+    assert hits / total > 0.6, hits / total

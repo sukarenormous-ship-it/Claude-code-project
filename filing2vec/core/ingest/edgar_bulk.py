@@ -12,6 +12,7 @@ command line:
 from __future__ import annotations
 
 import argparse
+import csv
 import io
 import urllib.request
 import zipfile
@@ -22,38 +23,75 @@ from ..corpus import normalize_holdings
 
 
 def _read(z: zipfile.ZipFile, stem: str, usecols: list[str]) -> pd.DataFrame:
-    name = next(n for n in z.namelist() if n.upper().endswith(f"{stem}.TSV"))
+    """TSV ของ SEC ไม่มีการครอบด้วยเครื่องหมายคำพูด จึงต้องปิด quoting
+    ไม่งั้นชื่อที่ขึ้นต้นด้วย " จะกลืนแถวถัดไปหายไปเงียบ ๆ
+    ไบต์ที่ไม่ใช่ UTF-8 ถูกแทนที่ แทนที่จะทำให้ทั้งไตรมาสนำเข้าไม่ได้"""
+    name = next((n for n in z.namelist() if n.upper().endswith(f"{stem}.TSV")), None)
+    if name is None:
+        raise ValueError(f"ไม่พบไฟล์ {stem}.tsv ใน zip — ต้องเป็นไฟล์จากหน้า Form 13F Data Sets ของ SEC")
     with z.open(name) as f:
-        return pd.read_csv(f, sep="\t", dtype=str, usecols=lambda c: c in usecols, low_memory=False)
+        return pd.read_csv(f, sep="\t", dtype=str, usecols=lambda c: c in usecols, low_memory=False,
+                           quoting=csv.QUOTE_NONE, keep_default_na=False, na_values=[""],
+                           encoding="utf-8", encoding_errors="replace")
 
 
 def _date(s: pd.Series) -> pd.Series:
-    return pd.to_datetime(s, format="%d-%b-%Y", errors="coerce").dt.strftime("%Y-%m-%d")
+    d = pd.to_datetime(s, format="%d-%b-%Y", errors="coerce")
+    rest = d.isna() & s.notna()
+    if rest.any():
+        d[rest] = pd.to_datetime(s[rest], errors="coerce", format="mixed")
+    return d.dt.strftime("%Y-%m-%d")
+
+
+def _holder_names(sub: pd.DataFrame) -> pd.Series:
+    """CIK -> ชื่อที่ใช้เป็นรหัสผู้ถือ  ใช้ชื่อล่าสุดของแต่ละ CIK
+    ถ้าคนละ CIK ใช้ชื่อเดียวกัน ต่อท้ายด้วย [CIK n] ไม่งั้นสองพอร์ตจะถูกรวมเป็นตะกร้าเดียว"""
+    latest = sub.sort_values("filed").groupby("CIK")["FILINGMANAGER_NAME"].last()
+    name = latest.fillna("").str.strip().str.upper()
+    dup = name.duplicated(keep=False) & (name != "")
+    name[dup] = name[dup] + " [CIK " + name[dup].index.astype(str) + "]"
+    name[name == ""] = "CIK " + name[name == ""].index.astype(str)
+    return name
 
 
 def parse_dataset_zip(src, market: str = "us_13f", include_options: bool = False) -> pd.DataFrame:
     """src = path หรือ file-like ของ zip  คืนตารางถือครอง
 
-    ใช้เฉพาะ 13F-HR ฉบับล่าสุดของแต่ละ (ผู้จัดการ, งวด)  ไม่รวมฉบับแก้ไข 13F-HR/A
-    เพราะฉบับแก้ไขบางฉบับเป็นรายการเพิ่มเติม ไม่ใช่พอร์ตทั้งหมด
+    ต่อ (ผู้จัดการ, งวด) ใช้ฉบับล่าสุดที่เป็นพอร์ตทั้งหมด คือ 13F-HR หรือฉบับแก้ไขแบบ RESTATEMENT
+    แล้วเติมรายการจากฉบับแก้ไขแบบ NEW HOLDINGS ที่ยื่นหลังจากนั้น
+    ไม่ใช้ 13F-NT (รายงานแจ้งเท่านั้น ไม่มีรายการถือครอง)
     """
     with zipfile.ZipFile(src) as z:
         sub = _read(z, "SUBMISSION", ["ACCESSION_NUMBER", "FILING_DATE", "SUBMISSIONTYPE", "CIK", "PERIODOFREPORT"])
-        cov = _read(z, "COVERPAGE", ["ACCESSION_NUMBER", "FILINGMANAGER_NAME"])
+        cov = _read(z, "COVERPAGE", ["ACCESSION_NUMBER", "FILINGMANAGER_NAME", "AMENDMENTTYPE"])
         info = _read(z, "INFOTABLE", ["ACCESSION_NUMBER", "NAMEOFISSUER", "CUSIP", "VALUE", "PUTCALL"])
-    sub = sub[sub["SUBMISSIONTYPE"] == "13F-HR"].copy()
+    if "AMENDMENTTYPE" not in cov:
+        cov["AMENDMENTTYPE"] = pd.NA
+    sub = sub[sub["SUBMISSIONTYPE"].isin(["13F-HR", "13F-HR/A"])].merge(cov, on="ACCESSION_NUMBER", how="left")
     sub["period"] = _date(sub["PERIODOFREPORT"])
     sub["filed"] = _date(sub["FILING_DATE"])
-    sub = sub.sort_values("filed").drop_duplicates(["CIK", "period"], keep="last")
-    sub = sub.merge(cov, on="ACCESSION_NUMBER")
+    bad = sub["period"].isna().mean() if len(sub) else 0.0
+    if bad > 0.05:
+        raise ValueError(f"อ่านวันที่งวดรายงานไม่ได้ {bad:.0%} ของรายงาน — รูปแบบไฟล์อาจเปลี่ยน")
+    sub = sub[sub["period"].notna()]
+    sub["filed"] = sub["filed"].fillna("")
+    amend = sub["AMENDMENTTYPE"].fillna("").str.strip().str.upper()
+    full = (sub["SUBMISSIONTYPE"] == "13F-HR") | (amend == "RESTATEMENT")
+    base = (sub[full].sort_values(["filed", "ACCESSION_NUMBER"])
+            .drop_duplicates(["CIK", "period"], keep="last"))
+    adds = sub[(sub["SUBMISSIONTYPE"] == "13F-HR/A") & (amend == "NEW HOLDINGS")]
+    adds = adds.merge(base[["CIK", "period", "filed"]], on=["CIK", "period"], suffixes=("", "_base"))
+    adds = adds[adds["filed"] >= adds["filed_base"]]
+    use = pd.concat([base, adds[base.columns]], ignore_index=True)
+    use["holder"] = use["CIK"].map(_holder_names(sub))
     if not include_options and "PUTCALL" in info:
         info = info[info["PUTCALL"].isna() | (info["PUTCALL"].str.strip() == "")]
-    df = info.merge(sub[["ACCESSION_NUMBER", "FILINGMANAGER_NAME", "period"]], on="ACCESSION_NUMBER")
+    df = info.merge(use[["ACCESSION_NUMBER", "holder", "period"]], on="ACCESSION_NUMBER")
     df = pd.DataFrame({
-        "holder": df["FILINGMANAGER_NAME"].str.strip().str.upper(),
+        "holder": df["holder"],
         "period": df["period"],
-        "asset": df["CUSIP"].str.strip().str.upper(),
-        "label": df["NAMEOFISSUER"].str.strip(),
+        "asset": df["CUSIP"].fillna("").str.strip().str.upper(),
+        "label": df["NAMEOFISSUER"].fillna("").str.strip(),
         "value": df["VALUE"],
     })
     return normalize_holdings(df, market)

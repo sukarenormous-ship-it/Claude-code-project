@@ -52,6 +52,7 @@ def train_asset2vec(
     alpha: float = 0.5,
     weighting: str = "active",
     negative: int = 10,
+    sample: float = 0.0,
     seed: int = 0,
     workers: int = 4,
 ) -> KeyedVectors:
@@ -69,7 +70,7 @@ def train_asset2vec(
         shrink_windows=False,
         min_count=1,
         negative=negative,
-        sample=1e-4,
+        sample=sample,  # ค่าแบบข้อความทั่วไป (1e-4) ทิ้งข้อมูลตะกร้าเกือบหมด ใช้ active tilt คุมความถี่แทน
         seed=seed,
         workers=workers,
     )

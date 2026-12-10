@@ -36,6 +36,9 @@ with tab_pair:
         sim = analyze.nearest_rows(mat[rb], mat[ra[0]], 1)["similarity"].iloc[0]
         m3.metric("ความใกล้ในโมเดล (cosine)", f"{sim:.3f}",
                   help="สูงได้แม้ไม่ถือตัวเดียวกันเลย ถ้าถือสินทรัพย์ที่อยู่ใกล้กันในโมเดล")
+    else:
+        m3.metric("ความใกล้ในโมเดล (cosine)", "—",
+                  help="โมเดลไม่รู้จักสินทรัพย์ใดในพอร์ตนี้ (ฝึกใหม่เพื่อรวมพอร์ตนี้)")
     st.dataframe(t[["label", "asset", "weight_a", "weight_b", "common"]].head(200), hide_index=True,
                  column_config={"label": "ชื่อ", "asset": "รหัส", "weight_a": PCT("น้ำหนัก ก"),
                                 "weight_b": PCT("น้ำหนัก ข"), "common": PCT("ซ้อนทับ")})

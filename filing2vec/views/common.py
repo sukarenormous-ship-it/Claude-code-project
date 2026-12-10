@@ -26,36 +26,68 @@ def market_name(m: str) -> str:
     return MARKET_NAMES.get(m, m)
 
 
-@st.cache_data(show_spinner=False)
-def holdings(market: str, _stamp: float) -> pd.DataFrame:
+def holdings_stamp(market: str) -> int:
+    """เวลาแก้ไขล่าสุดของไฟล์คลัง ใช้เป็นส่วนหนึ่งของ cache key  เปลี่ยนเมื่อมีการอัปโหลดเพิ่ม"""
+    p = store()._hpath(market)
+    return p.stat().st_mtime_ns if p.exists() else 0
+
+
+@st.cache_data(show_spinner=False, max_entries=2)
+def holdings(market: str, stamp: int) -> pd.DataFrame:
     return store().load_holdings(market)
 
 
 def load_holdings(market: str) -> pd.DataFrame:
-    p = store()._hpath(market)
-    return holdings(market, p.stat().st_mtime if p.exists() else 0.0)
+    return holdings(market, holdings_stamp(market))
 
 
-@st.cache_resource(show_spinner=False)
+@st.cache_resource(show_spinner=False, max_entries=4)
 def model(name: str, saved_at: str):
     return store().load_model(name)
 
 
-@st.cache_data(show_spinner="กำลังคำนวณแผนที่…")
+@st.cache_data(show_spinner="กำลังคำนวณแผนที่…", max_entries=4)
+def projection(name: str, saved_at: str):
+    return analyze.project_2d(model(name, saved_at).vectors)
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def clusters(name: str, saved_at: str, k: int):
+    return analyze.cluster(model(name, saved_at).vectors, k) + 1
+
+
+@st.cache_data(show_spinner=False, max_entries=2)
+def asset_info(market: str, stamp: int) -> tuple[pd.Series, pd.Series]:
+    df = holdings(market, stamp)
+    return labels(df), holder_counts(df)
+
+
 def asset_table(name: str, saved_at: str, market: str, k: int) -> pd.DataFrame:
+    """ตารางสินทรัพย์ของโมเดล: ตำแหน่งบนแผนที่, กลุ่ม, ชื่อ, จำนวนผู้ถือ (จากคลังปัจจุบัน)"""
     kv = model(name, saved_at)
-    df = load_holdings(market)
-    xy = analyze.project_2d(kv.vectors)
+    xy = projection(name, saved_at)
+    lab, cnt = asset_info(market, holdings_stamp(market))
     t = pd.DataFrame({"asset": kv.index_to_key, "x": xy[:, 0], "y": xy[:, 1],
-                      "cluster": analyze.cluster(kv.vectors, k) + 1})
-    t["label"] = t["asset"].map(labels(df)).fillna(t["asset"])
-    t["holders"] = t["asset"].map(holder_counts(df)).fillna(0).astype(int)
+                      "cluster": clusters(name, saved_at, k)})
+    t["label"] = t["asset"].map(lab).fillna(t["asset"])
+    t["holders"] = t["asset"].map(cnt).fillna(0).astype(int)
     return t
 
 
-@st.cache_data(show_spinner="กำลังคำนวณเวกเตอร์พอร์ต…")
+@st.cache_data(show_spinner="กำลังคำนวณเวกเตอร์พอร์ต…", max_entries=2)
+def _holder_table(name: str, saved_at: str, market: str, weighting: str, stamp: int):
+    return embed.holder_vectors(holdings(market, stamp), model(name, saved_at), weighting)
+
+
 def holder_table(name: str, saved_at: str, market: str, weighting: str = "active"):
-    return embed.holder_vectors(load_holdings(market), model(name, saved_at), weighting)
+    """เวกเตอร์ของทุกพอร์ตในคลังปัจจุบัน (รวมพอร์ตที่อัปโหลดหลังฝึกโมเดล)"""
+    return _holder_table(name, saved_at, market, weighting, holdings_stamp(market))
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def crowding(market: str, stamp: int, period: str) -> pd.DataFrame:
+    df = holdings(market, stamp)
+    return analyze.crowding(df[df["period"] == period])
 
 
 def pick_model():
@@ -64,8 +96,12 @@ def pick_model():
     if not models:
         st.info("ยังไม่มีโมเดล — ไปที่หน้า \"คลังข้อมูลและโมเดล\" เพื่อเพิ่มข้อมูลและฝึกโมเดลก่อน")
         st.stop()
+    models = sorted(models, key=lambda m: m.get("saved_at", ""))
     names = [m["name"] for m in models]
-    name = st.sidebar.selectbox("โมเดล", names, index=len(names) - 1)
+    # จำโมเดลที่เลือกไว้ข้ามหน้า  ถ้ายังไม่เคยเลือกใช้โมเดลที่ฝึกล่าสุด
+    keep = st.session_state.get("model_name")
+    name = st.sidebar.selectbox("โมเดล", names, index=names.index(keep) if keep in names else len(names) - 1)
+    st.session_state["model_name"] = name
     meta = models[names.index(name)]
     st.sidebar.caption(
         f"{market_name(meta['market'])} · {meta['n_assets']:,} สินทรัพย์ · "

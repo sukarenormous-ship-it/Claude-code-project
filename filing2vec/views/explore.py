@@ -4,8 +4,8 @@ import streamlit as st
 
 from core import analyze
 from core.corpus import add_weights
-from views.common import (BLUE, GREY, ORANGE, asset_table, holder_table, load_holdings, model,
-                          pick_model, style)
+from views.common import (BLUE, GREY, ORANGE, asset_table, crowding, holder_table, holdings_stamp,
+                          load_holdings, model, pick_model, style)
 
 st.title("สำรวจ")
 meta = pick_model()
@@ -102,7 +102,7 @@ with tab_holder:
 with tab_crowd:
     periods = sorted(df["period"].unique())
     p = st.selectbox("งวด", periods, index=len(periods) - 1, key="crowd_period")
-    c = analyze.crowding(df[df["period"] == p])
+    c = crowding(market, holdings_stamp(market), p)
     st.dataframe(c, hide_index=True,
                  column_config={"label": "ชื่อ", "asset": "รหัส", "holders": "ผู้ถือ",
                                 "value": st.column_config.NumberColumn("มูลค่ารวม", format="compact"),
