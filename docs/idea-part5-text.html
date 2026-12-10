@@ -1,0 +1,713 @@
+<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>คำถามก่อนโมเดล — Part 5 สายเครื่องอ่านข้อความ</title><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>:root{--green:#16a34a;--green-bg:#f0fdf4;--red:#dc2626;--red-bg:#fef2f2;--blue:#2563eb;--blue-bg:#eff6ff;--amber:#d97706;--amber-bg:#fffbeb;--purple:#7c3aed;--purple-bg:#f5f3ff;--g7:#374151;--g8:#1f2937;--g9:#111827;--g1:#f3f4f6;--g2:#e5e7eb;--g0:#f9fafb}*{margin:0;padding:0;box-sizing:border-box}body{font-family:"Sarabun",sans-serif;font-size:16px;line-height:1.8;color:var(--g8);background:#fff;max-width:900px;margin:0 auto;padding:40px 30px;word-break:normal;word-break:auto-phrase;overflow-wrap:break-word;line-break:loose;text-wrap:pretty;hanging-punctuation:allow-end}h1{font-size:2.2em;font-weight:800;color:var(--g9)}h2{font-size:1.7em;font-weight:700;color:var(--g9);margin-top:2em;margin-bottom:.8em;padding-bottom:.3em;border-bottom:3px solid var(--blue)}h3{font-size:1.3em;font-weight:700;color:var(--g8);margin-top:1.5em;margin-bottom:.6em}p{margin-bottom:.8em}ul,ol{margin-bottom:1em;padding-left:1.8em}li{margin-bottom:.4em}strong{color:var(--g9)}a{color:var(--blue)}.cover{text-align:center;padding:50px 20px;border-bottom:3px solid var(--blue);margin-bottom:30px}.cover h1{font-size:2em;line-height:1.3}.cover .sub{font-size:1.2em;color:var(--blue);font-weight:600;margin:8px 0}.cover .desc{color:#64748b;max-width:640px;margin:12px auto}
+.bx{padding:14px 18px;border-radius:0 8px 8px 0;margin:16px 0}.bg{background:var(--green-bg);border-left:4px solid var(--green)}.br{background:var(--red-bg);border-left:4px solid var(--red)}.bb{background:var(--blue-bg);border-left:4px solid var(--blue)}.ba{background:var(--amber-bg);border-left:4px solid var(--amber)}.bp{background:var(--purple-bg);border-left:4px solid var(--purple)}.bt{font-weight:700;margin-bottom:5px}.fm{font-family:'Courier New',monospace;background:var(--g1);padding:12px 16px;border-radius:6px;margin:12px 0;overflow-x:auto;font-size:.93em}
+.tw{overflow-x:auto;margin:16px 0}table{width:100%;border-collapse:collapse;font-size:.9em;min-width:520px}th{background:var(--blue);color:#fff;padding:8px 10px;text-align:left}td{padding:7px 10px;border-bottom:1px solid var(--g2);vertical-align:top}tr:nth-child(even){background:var(--g0)}.nw{white-space:nowrap}
+.card{border:1px solid var(--g2);border-radius:10px;padding:6px 22px 18px;margin:24px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}.yr{display:inline-block;background:var(--g9);color:#fff;font-size:.6em;font-weight:700;padding:3px 9px;border-radius:20px;vertical-align:middle;margin-left:8px}.must{color:var(--red);font-weight:700}.lvl{font-size:.85em;letter-spacing:1px;white-space:nowrap}.cc{font-size:.7em;color:#64748b}
+.pq{font-size:1.3em;font-weight:700;color:var(--g9);font-style:italic;border-left:5px solid var(--purple);background:var(--purple-bg);padding:18px 22px;margin:22px 0;border-radius:0 10px 10px 0}
+.ad{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:16px 0;border-radius:8px;overflow:hidden;border:1px solid var(--g2)}.ad>div{padding:12px 16px}.ad .pro{background:var(--green-bg)}.ad .con{background:#fff7ed;border-left:1px solid var(--g2)}.ad .bt{margin-bottom:6px}.ad ul{margin:0;padding-left:1.3em;font-size:.93em}
+.qv{background:#f3effe;border:1px solid #ddd6fe;border-left:5px solid var(--purple);border-radius:0 8px 8px 0;padding:14px 18px;margin:16px 0}.qv .bt{color:var(--purple)}
+.why{background:#fff7ed;border:1px dashed var(--amber);border-radius:8px;padding:12px 18px;margin:14px 0}.why .bt{color:var(--amber)}
+abbr[title]{border-bottom:1px dotted var(--g7);cursor:help;text-decoration:none}
+@media(max-width:640px){.ad{grid-template-columns:1fr}.ad .con{border-left:none;border-top:1px solid var(--g2)}.fm{font-size:.82em}}
+@media print{body{padding:15px;font-size:14px}h2{page-break-before:always}.cover{page-break-after:always}.bx,table,.card,.ad,.qv{page-break-inside:avoid}abbr[title]{border:none}}
+figure{margin:22px 0}figure svg{width:100%;height:auto;display:block;border:1px solid var(--g2);border-radius:10px;background:#fff}figcaption{font-size:.88em;color:#64748b;margin-top:8px}
+.tg{display:inline-block;font-size:.72em;font-weight:700;padding:1px 8px;border-radius:10px;white-space:nowrap;vertical-align:middle}.tg.ok{background:var(--green-bg);color:#15803d;border:1px solid #bbf7d0}.tg.sim{background:var(--blue-bg);color:#1d4ed8;border:1px solid #bfdbfe}.tg.hyp{background:var(--purple-bg);color:#6d28d9;border:1px solid #ddd6fe}.tg.unv{background:var(--amber-bg);color:#92400e;border:1px solid #fde68a}
+code{font-family:'Courier New',monospace;font-size:.9em;background:var(--g1);padding:1px 5px;border-radius:4px}
+@media print{figure{page-break-inside:avoid}}@media (max-width:700px){figure{overflow-x:auto;-webkit-overflow-scrolling:touch}figure svg{min-width:640px}}
+</style></head><body>
+<!-- ═══════════════ COVER ═══════════════ -->
+<div class="cover">
+<h1>คำถามก่อนโมเดล</h1>
+<div class="sub">Part 5 · เครื่องมือที่ยืมมา — สายที่ 2: เครื่องอ่านข้อความ จากเครื่องค้นเอกสาร ถึง 10-K ถึงคำอธิบายเหรียญ</div>
+<div class="desc">โจทย์เดิม · หลักการดั้งเดิมสี่รุ่น · สายงานวิจัยบน 10-K · ตัวหาคู่และตัวเทรด · ลองกับคำอธิบายเหรียญจริง — เครื่องมือที่สร้างมาเพื่อค้นเอกสาร ถูกใช้หาคู่แข่งของบริษัท บทนี้ตามดูว่าอะไรทำให้มันใช้ได้กับ 10-K และทำไมพอย้ายไป crypto มันอ่อนลงทันที</div>
+</div>
+
+<div class="bx ba" style="font-size:.92em"><div class="bt">📝 สถานะของบทนี้</div>
+<p>ร่างฉบับที่ 1 (2026-12-10) เขียนตามแบบของสายนำร่อง Word2Vec ฉบับที่ 3 และบทเรียนจากรีวิวสี่มุมของสายนั้น ยังไม่ผ่านรีวิวของตัวเอง งานทุกชิ้นที่อ้างมีการ์ดสรุปใน <code>research/papers/cards/</code> บทนี้ใช้คำว่า<strong>การ์ด</strong>และ<strong>สมุดไอเดีย</strong>ในความหมายเดียวกับสายนำร่อง คือสรุปงานวิจัยหนึ่งชิ้นที่เราอ่านแล้ว และไฟล์ <code>research/ideas.md</code> ที่จดไอเดียในรูปที่ทดสอบได้</p>
+</div>
+
+<div class="bx bb" style="font-size:.92em"><div class="bt">🧭 เส้นทางอ่าน</div>
+<ul>
+<li><strong>🟢 มือใหม่:</strong> "ก่อนเริ่ม" แล้วช่องที่ 1–3 ตัวอย่างนับด้วยมือในช่องที่ 2 คือหัวใจของบท ทำตามด้วยดินสอได้</li>
+<li><strong>🔵 มีพื้น อ่านเพื่อเอาไปใช้:</strong> ตารางในช่องที่ 4 แล้วช่องที่ 5–7 และตารางคำถามตอนทดสอบ</li>
+<li><strong>ถ้าอ่านสายนำร่อง Word2Vec แล้ว</strong> ข้าม "ก่อนเริ่ม" ส่วนที่ซ้ำได้ คำว่า vector, cosine, embedding และ residual ใช้ความหมายเดิม</li>
+<li>กล่องที่มีป้าย <strong>[รอบสอง]</strong> ข้ามได้ในการอ่านรอบแรก</li>
+</ul>
+<p><strong>ป้ายที่มาของข้ออ้าง:</strong> <span class="tg ok">ตรวจแล้ว</span> อ่านจากต้นฉบับหรือดึงข้อมูลเอง บอกด้วยว่าจากส่วนไหน · <span class="tg sim">จำลอง</span> ผลจากสคริปต์ใน <code>tools/</code> ที่รันซ้ำได้ · <span class="tg hyp">สมมติฐาน</span> ข้อสังเคราะห์ที่ยังไม่ได้ทดสอบ · <span class="tg unv">ยังไม่ได้ตรวจ</span> อ่านแค่บทคัดย่อ อ้างจากแหล่งอื่น หรือจากความจำ</p>
+</div>
+
+<div class="bx" style="background:var(--g0);border-left:4px solid var(--g7);font-size:.95em"><div class="bt">📑 ในบทนี้</div>
+<ol>
+<li><a href="#s0">ก่อนเริ่ม: ห้าคำที่ต้องรู้</a></li>
+<li><a href="#s1">ช่องที่ 1 · โจทย์เดิม: หาเอกสารที่ตอบคำค้น</a></li>
+<li><a href="#s2">ช่องที่ 2 · หลักการดั้งเดิม: สี่รุ่นของการแปลงข้อความเป็นตัวเลข</a></li>
+<li><a href="#s3">ช่องที่ 3 · อะไรทำให้ยืมได้: ข้อความที่กฎหมายบังคับให้เขียน</a></li>
+<li><a href="#s4">ช่องที่ 4 · สายงานวิจัย: จากการควบรวมถึง LLM</a></li>
+<li><a href="#s5">ช่องที่ 5 · เอามาเทรดอย่างไร: ตัวหาคู่ และสัญญาณจากเอกสารที่เปลี่ยน</a></li>
+<li><a href="#s6">ช่องที่ 6 · ข้อสมมติของโจทย์เดิมที่ไม่ตรงกับตลาด</a></li>
+<li><a href="#s7">ช่องที่ 7 · ต่อที่งานของเรา: คำอธิบายเหรียญ</a></li>
+<li><a href="#s8">แบบฝึก สรุป และศัพท์ของสายนี้</a></li>
+</ol></div>
+
+<!-- ═══════════════ เปิดเรื่อง ═══════════════ -->
+<h2>เปิดเรื่อง: ใครคือคู่แข่งของบริษัทนี้</h2>
+
+<p>ลองตอบคำถามหนึ่งข้อ: บริษัทที่ขายทั้งชิปประมวลผล ซอฟต์แวร์ฝึก AI และอุปกรณ์เครือข่ายในศูนย์ข้อมูล ควรถูกเทียบกับใคร รหัสอุตสาหกรรมแบบเดิม เช่น SIC (ระบบรหัสอุตสาหกรรมของสหรัฐฯ) หรือ GICS (ระบบที่ผู้ทำดัชนีใช้) ให้คำตอบเดียวที่ตั้งไว้นานแล้ว และทุกบริษัทในรหัสเดียวกันถือว่าเป็นคู่แข่งกันทั้งหมด</p>
+
+<p>ในปี 2010 Gerard Hoberg กับ Gordon Phillips ลองตอบอีกแบบ คือให้บริษัทบอกเอง บริษัทสหรัฐฯ ที่จดทะเบียนในตลาดต้องยื่นรายงานประจำปีชื่อ 10-K และส่วนแรกของรายงานต้องบรรยายว่าขายอะไร สองคนนี้เอาคำในส่วนนั้นของทุกบริษัทมาเทียบกัน บริษัทที่ใช้คำชุดเดียวกันถือว่าอยู่ใกล้กัน วิธีที่ใช้เทียบไม่ได้คิดขึ้นใหม่ มันมาจากสาขาที่ทำเครื่องค้นเอกสาร ซึ่งมีงานสำคัญตั้งแต่ปี 1975</p>
+
+<p>บทนี้คือสายที่ 2 ของ Part 5 ต่อจากสายนำร่อง Word2Vec สายนำร่องยืมเครื่องมือที่อ่าน "คำที่อยู่ด้วยกันในประโยค" มาอ่าน "หุ้นที่อยู่ด้วยกันในพอร์ต" สายนี้ยืมเครื่องมือที่อ่านข้อความโดยตรง วัตถุดิบจึงไม่ใช่การเลือกของคนถือ แต่เป็นคำที่บริษัทเขียนถึงตัวเอง</p>
+
+<div class="pq">สายนำร่องถามว่าใครเลือกของพวกนี้มาอยู่ด้วยกัน สายนี้ถามว่าใครเขียนข้อความนี้ และเขาถูกบังคับให้เขียนอะไร</div>
+
+<p>เครื่องอ่านข้อความมีสี่รุ่น คือนับคำ (1975), บีบตารางคำด้วย SVD (1990), Paragraph Vector ที่ต่อจาก Word2Vec (2014) และโมเดลภาษาแบบ Transformer (2017 เป็นต้นมา) บทนี้เล่าทั้งสี่รุ่นในช่องที่ 2 แต่ประเด็นหลักของบทอยู่ในช่องที่ 3 คือคุณภาพของเครื่องอ่านสำคัญน้อยกว่าคุณภาพของข้อความที่ป้อนให้มัน ช่องที่ 7 แสดงเรื่องนี้ด้วยข้อมูลจริง: เมื่อเราเอาเครื่องอ่านแบบเดียวกันไปอ่านคำอธิบายของ token 24 ตัวชุดเดียวกับสายนำร่อง เพื่อนบ้านที่ได้อยู่กลุ่มเดียวกันน้อยกว่าเพื่อนบ้านจากผู้ถือรายใหญ่</p>
+
+<p>ช่องที่ 5 ตอบด้วยสามคำถามเดิมของเล่ม (Part 2): <strong>ใครจ่าย</strong> กำไรมาจากใคร, <strong>ทำไมเราเห็น</strong> ข้อมูลหรือมุมไหนทำให้เราเห็นทั้งที่คนอื่นมีข้อมูลเดียวกัน และ <strong>ทำไมเราเก็บได้</strong> หลังหักต้นทุนยังเหลือไหม และทำไมคนที่ใหญ่กว่าไม่เก็บไปก่อน</p>
+
+<figure>
+<svg viewBox="0 0 760 178" font-family="Sarabun" role="img" aria-label="โครงเจ็ดช่องของสายเครื่องมือ">
+<line x1="60" y1="78" x2="700" y2="78" stroke="#cbd5e1" stroke-width="2"/>
+<g font-size="10.5" font-weight="700">
+<rect x="34" y="18" width="160" height="20" rx="10" fill="#f3f4f6"/><text x="114" y="32" text-anchor="middle" fill="#374151">สาขาต้นทาง</text>
+<rect x="247" y="18" width="160" height="20" rx="10" fill="#f5f3ff"/><text x="327" y="32" text-anchor="middle" fill="#6d28d9">สะพานข้ามสาขา</text>
+<rect x="460" y="18" width="266" height="20" rx="10" fill="#eff6ff"/><text x="593" y="32" text-anchor="middle" fill="#1d4ed8">ตลาดของเรา</text>
+</g>
+<g font-size="13" font-weight="700" text-anchor="middle" fill="#fff">
+<circle cx="60" cy="78" r="15" fill="#6b7280"/><text x="60" y="82.5">1</text>
+<circle cx="167" cy="78" r="15" fill="#6b7280"/><text x="167" y="82.5">2</text>
+<circle cx="273" cy="78" r="18" fill="#7c3aed"/><text x="273" y="82.5">3</text>
+<circle cx="380" cy="78" r="15" fill="#7c3aed" fill-opacity=".75"/><text x="380" y="82.5">4</text>
+<circle cx="487" cy="78" r="15" fill="#2563eb"/><text x="487" y="82.5">5</text>
+<circle cx="593" cy="78" r="15" fill="#2563eb"/><text x="593" y="82.5">6</text>
+<circle cx="700" cy="78" r="15" fill="#2563eb"/><text x="700" y="82.5">7</text>
+</g>
+<g font-size="11" text-anchor="middle" fill="#374151">
+<text x="60" y="116" font-weight="700">โจทย์เดิม</text><text x="60" y="131" fill="#6b7280" font-size="10">เครื่องมือเกิดมาแก้อะไร</text>
+<text x="167" y="116" font-weight="700">หลักการดั้งเดิม</text><text x="167" y="131" fill="#6b7280" font-size="10">ทำงานอย่างไรในสาขาเดิม</text>
+<text x="273" y="116" font-weight="700" fill="#6d28d9">อะไรทำให้ยืมได้</text><text x="273" y="131" fill="#6d28d9" font-size="10">โครงสร้างที่เหมือนกัน</text>
+<text x="380" y="116" font-weight="700">สายงานวิจัย</text><text x="380" y="131" fill="#6b7280" font-size="10">ใครต่อยอดใคร ตรวจถึงไหน</text>
+<text x="487" y="116" font-weight="700">เอามาเทรด</text><text x="487" y="131" fill="#6b7280" font-size="10">ตอบด้วยสามคำถาม</text>
+<text x="593" y="116" font-weight="700">ข้อสมมติที่ไม่ตรง</text><text x="593" y="131" fill="#6b7280" font-size="10">เขียนเป็นคำถามตอนทดสอบ</text>
+<text x="700" y="116" font-weight="700">ต่อที่งานของเรา</text><text x="700" y="131" fill="#6b7280" font-size="10">ช่องที่ยังไม่มีใครทำ</text>
+</g>
+<path d="M273,146 L273,158" stroke="#7c3aed" stroke-width="1.25"/>
+<text x="273" y="171" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6d28d9">ช่องที่ผู้อ่านต้องคิดเอง ก่อนเปิดเฉลย</text>
+</svg>
+<figcaption><strong>ภาพ F5-1 โครงเจ็ดช่อง</strong> ใช้เล่าเครื่องมือทุกตัวใน Part นี้ ช่องที่ 1–2 อยู่ในสาขาเดิม ช่องที่ 3–4 คือทางที่เครื่องมือข้ามมา ช่องที่ 5–7 คือสิ่งที่ต้องตอบเมื่อเอามาใช้กับตลาด</figcaption>
+</figure>
+
+<!-- ═══════════════ ก่อนเริ่ม ═══════════════ -->
+<h2 id="s0">ก่อนเริ่ม: ห้าคำที่ต้องรู้</h2>
+
+<p>ส่วนนี้สำหรับคนที่ยังไม่ได้อ่านสายนำร่อง หรืออยากทบทวน คำที่สายนำร่องนิยามไว้แล้วจะเล่าสั้น ๆ คำใหม่ของสายนี้เล่าละเอียดกว่า</p>
+
+<h3>1. 10-K และ Item 1</h3>
+<p><strong>10-K</strong> คือรายงานประจำปีที่บริษัทจดทะเบียนในสหรัฐฯ ต้องยื่นต่อ SEC (หน่วยงานกำกับตลาดทุนของสหรัฐฯ) และเปิดให้ทุกคนอ่านฟรีในระบบชื่อ EDGAR รายงานแบ่งเป็นหัวข้อที่มีเลขกำกับ หัวข้อที่สายนี้ใช้มากที่สุดคือ <strong>Item 1 (Business)</strong> ที่บรรยายธุรกิจและผลิตภัณฑ์ รองลงมาคือ <strong>Item 1A (Risk Factors)</strong> ที่บรรยายความเสี่ยง และ <strong>Item 7 (MD&amp;A)</strong> ที่ฝ่ายจัดการอธิบายผลประกอบการ บริษัทไทยมีเอกสารที่ทำหน้าที่ใกล้กันชื่อ 56-1 One Report</p>
+
+<h3>2. bag of words (ถุงคำ)</h3>
+<p>วิธีแปลงเอกสารเป็นตัวเลขที่ง่ายที่สุด คือนับว่าแต่ละคำปรากฏกี่ครั้ง แล้วทิ้งลำดับของคำ เหมือนเทคำทั้งหมดลงถุงแล้วนับ เอกสาร "bank loans deposits loans" กลายเป็นรายการตัวเลข bank 1, loans 2, deposits 1 รายการแบบนี้คือ <strong>vector</strong> ที่แต่ละช่องคือคำหนึ่งคำ</p>
+
+<h3>3. cosine similarity</h3>
+<p>ตัววัดความใกล้ของ vector สองตัวจากมุมระหว่างกัน ได้ค่า 1 เมื่อชี้ทางเดียวกัน และ 0 เมื่อตั้งฉาก ภาพ F5-2 ในสายนำร่องแสดงวิธีคำนวณด้วยมือ สำหรับข้อความ ค่า cosine บอกว่าสองเอกสาร "ใช้คำชุดเดียวกันในสัดส่วนคล้ายกัน" แค่ไหน ค่าไม่ขึ้นกับความยาวของเอกสาร เพราะวัดแค่ทิศ ไม่วัดขนาด</p>
+
+<h3>4. embedding</h3>
+<p>vector ที่เครื่องเรียนเอาเองจากข้อมูล ไม่ได้นับตรง ๆ ช่องแต่ละช่องจึงไม่ได้หมายถึงคำใดคำหนึ่ง ของที่คล้ายกันได้ vector ใกล้กัน ในสายนี้ embedding ของเอกสารหนึ่งฉบับมักมี 300–768 ช่อง ซึ่งเรียกว่า 300–768 <strong>มิติ</strong></p>
+
+<h3>5. residual และการขยับด้วยกัน</h3>
+<p>เมื่อจะดูว่าหุ้นหรือ token สองตัว "ขยับด้วยกัน" มากกว่าปกติไหม ต้องหักส่วนที่ทุกตัวขยับตามตลาดออกก่อน ส่วนที่เหลือเรียกว่า <strong>residual</strong> ถ้า residual ของสองตัวมี correlation สูง แปลว่ามีอะไรผูกสองตัวนั้นไว้นอกเหนือจากตลาดรวม เกณฑ์นี้คือเกณฑ์ที่งานในช่องที่ 4 ใช้ตรวจว่าเพื่อนบ้านจากข้อความ "จริง" แค่ไหน</p>
+
+<!-- ═══════════════ ช่อง 1 ═══════════════ -->
+<h2 id="s1">ช่องที่ 1 · โจทย์เดิม: หาเอกสารที่ตอบคำค้น</h2>
+
+<p>โจทย์ของสาขา <strong>information retrieval</strong> (การค้นคืนสารสนเทศ) คือ มีเอกสารหลายพันหรือหลายล้านฉบับ ผู้ใช้พิมพ์คำค้นสั้น ๆ เครื่องต้องคืนเอกสารที่เกี่ยวข้องที่สุด โดยไม่มีใครเคยอ่านและติดป้ายเอกสารเหล่านั้นไว้ก่อน</p>
+
+<p>งานที่คนในสาขาอ้างเป็นจุดตั้งต้นของสายนี้คือ <strong>Salton, Wong และ Yang (1975)</strong> "A Vector Space Model for Automatic Indexing" ใน Communications of the ACM เราอ่านได้แค่บทคัดย่อ เพราะฉบับเต็มเข้าไม่ได้จากสภาพแวดล้อมของเรา บทคัดย่อพูดถึงการวางเอกสารเป็นจุดใน "พื้นที่ดัชนี" และพบว่าพื้นที่ที่ดีคือพื้นที่ที่เอกสารแต่ละฉบับอยู่ห่างกันมากที่สุด: <em>"retrieval performance may correlate inversely with space density"</em> แปลว่าประสิทธิภาพของการค้นอาจแปรผกผันกับความหนาแน่นของพื้นที่ <span class="tg ok">ตรวจแล้ว · บทคัดย่อ</span></p>
+
+<p>สิ่งที่หลายคนจำว่าเป็นของงานนี้ คือเอกสารเป็น vector ของน้ำหนักคำ และความใกล้วัดด้วย cosine ไม่ปรากฏในบทคัดย่อ เราจึงยังยืนยันไม่ได้ว่าอยู่ในตัวงาน <span class="tg unv">ยังไม่ได้ตรวจ · จากความจำ</span> ที่ยืนยันได้คือ งานในปี 1990 ที่เราอ่านฉบับเต็มบางส่วน เขียนถึง cosine ระหว่าง vector ว่าเป็นตัววัดความคล้ายตามปกติของแนวทางนี้</p>
+
+<p>งานปี 1990 นั้นคือ <strong>Deerwester, Dumais, Furnas, Landauer และ Harshman</strong> "Indexing by Latent Semantic Analysis" ซึ่งเขียนปัญหาของการจับคู่คำไว้ชัด: <em>"individual words provide unreliable evidence about the conceptual topic or meaning of a document"</em> คือคำแต่ละคำเป็นหลักฐานที่ไม่น่าไว้ใจว่าเอกสารพูดถึงเรื่องอะไร ผู้เขียนอ้างงานก่อนหน้าว่า <em>"two people choose the same main key word for a single well-known object less than 20% of the time"</em> คนสองคนเลือกคำหลักคำเดียวกันเรียกของชิ้นเดียวกันไม่ถึง 20% ของครั้ง <span class="tg ok">ตรวจแล้ว · Deerwester et al. หน้า 391–392</span></p>
+
+<div class="bx bb"><div class="bt">🔑 ปัญหาสองข้อของการจับคู่คำ</div>
+<ul>
+<li><strong>คำพ้องความหมาย:</strong> ผู้เขียนคนหนึ่งเขียน "lender" อีกคนเขียน "bank" สองเอกสารพูดเรื่องเดียวกันแต่ไม่มีคำร่วม เครื่องที่จับคู่คำตรง ๆ บอกว่าไม่เกี่ยวกัน</li>
+<li><strong>คำหลายความหมาย:</strong> "bank" ในเอกสารการเงินกับ "bank" ในเอกสารเรื่องแม่น้ำเป็นคำเดียวกัน เครื่องบอกว่าเกี่ยวกัน</li>
+</ul>
+<p>ทั้งสองข้อตามมาถึงงานการเงินทุกชิ้นในบทนี้ และข้อที่สองกลายเป็นงานทั้งฉบับของ Loughran และ McDonald ในช่องที่ 4</p>
+</div>
+
+<p>สังเกตว่าโจทย์เดิมมีคนสองฝั่ง ฝั่งหนึ่งคือ<strong>ผู้เขียนเอกสาร</strong> ซึ่งเขียนโดยไม่รู้ว่าจะมีใครค้น อีกฝั่งคือ<strong>ผู้ค้น</strong> ซึ่งอยากได้เอกสารที่ตรงเรื่อง ผู้เขียนไม่ได้พยายามหลอกเครื่องค้น ข้อนี้คือข้อสมมติที่ช่องที่ 6 จะกลับมาถาม เพราะในตลาด ผู้เขียน 10-K รู้ว่ามีคนอ่าน</p>
+
+<!-- ═══════════════ ช่อง 2 ═══════════════ -->
+<h2 id="s2">ช่องที่ 2 · หลักการดั้งเดิม: สี่รุ่นของการแปลงข้อความเป็นตัวเลข</h2>
+
+<p>ทุกรุ่นตอบคำถามเดียวกัน คือจะแปลงเอกสารหนึ่งฉบับเป็น vector อย่างไร ให้เอกสารที่พูดเรื่องเดียวกันได้ vector ที่ชี้ทางใกล้กัน แต่ละรุ่นแก้จุดอ่อนของรุ่นก่อน และแต่ละรุ่นแลกกับอะไรบางอย่าง ส่วนนี้ใช้เอกสารสมมติห้าฉบับที่คำนวณด้วยมือได้ เพื่อเห็นทั้งสิ่งที่ได้และสิ่งที่เสีย</p>
+
+<div class="tw"><table>
+<thead><tr><th>เอกสาร</th><th>ข้อความ (แทนคำบรรยายธุรกิจ)</th><th>ธุรกิจจริง</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>bank loans deposits loans</td><td>ธนาคาร เน้นสินเชื่อ</td></tr>
+<tr><td>B</td><td>bank deposits cards</td><td>ธนาคาร มีบัตร</td></tr>
+<tr><td>C</td><td>lender loans credit</td><td>ผู้ให้กู้ที่ไม่ใช่ธนาคาร</td></tr>
+<tr><td>D</td><td>mine gold copper</td><td>เหมือง</td></tr>
+<tr><td>E</td><td>lender credit cards</td><td>บริษัทบัตรเครดิต</td></tr>
+</tbody></table></div>
+
+<p>A, B, C และ E เป็นธุรกิจการเงินทั้งหมด D ไม่เกี่ยว เครื่องอ่านที่ดีควรบอกว่า A–E ใกล้กันมากกว่าใกล้ D โดยเฉพาะ B กับ C ที่ทำธุรกิจใกล้กันแต่<strong>ไม่มีคำร่วมกันเลยสักคำ</strong></p>
+
+<h3>รุ่นที่ 1: นับคำ แล้ววัด cosine</h3>
+
+<div class="bx bb"><div class="bt">🚶 อ่านเป็นภาษาคนก่อน</div>
+<p>ทำตารางที่แถวคือเอกสาร คอลัมน์คือคำ ช่องคือจำนวนครั้งที่คำนั้นปรากฏ แล้วเทียบแถวสองแถวด้วย cosine คำที่สองเอกสารมีร่วมกันดันค่าขึ้น คำที่มีฝ่ายเดียวดึงค่าลง</p>
+</div>
+
+<p>A มี bank 1, loans 2, deposits 1 ส่วน B มี bank 1, deposits 1, cards 1 คำร่วมคือ bank กับ deposits</p>
+
+<div class="fm">cosine(A, B) = (1×1 + 1×1) ÷ ( √(1² + 2² + 1²) × √(1² + 1² + 1²) )<br>             = 2 ÷ (√6 × √3) = 2 ÷ 4.24 = 0.47</div>
+
+<p>A กับ C มีคำร่วมคำเดียวคือ loans ซึ่ง A มีสองครั้ง จึงได้ (2×1) ÷ (√6 × √3) = 0.47 เท่ากับคู่ A–B ส่วน B กับ C ไม่มีคำร่วม ได้ 0 <span class="tg sim">จำลอง · tools/idea_text_toy.py</span></p>
+
+<p>ผลนี้ชี้จุดอ่อนสองข้อ ข้อแรก B กับ C ได้ศูนย์ทั้งที่เป็นธุรกิจการเงินทั้งคู่ นี่คือปัญหาคำพ้องความหมายจากช่องที่ 1 ข้อสอง A–C ได้คะแนนเท่า A–B เพียงเพราะ A เขียน loans ซ้ำสองครั้ง เอกสารที่เขียนคำหนึ่งซ้ำ ๆ จึงถูกดึงเข้าหาเอกสารที่มีคำนั้น</p>
+
+<h3>สองทางแก้ของรุ่นที่ 1: มีหรือไม่มี และ tf-idf</h3>
+
+<p><strong>ทางแรก นับแค่มีหรือไม่มี (0/1):</strong> ทุกคำที่ปรากฏได้ 1 ไม่ว่ากี่ครั้ง A–B จึงได้ 2 ÷ (√3 × √3) = 0.67 และ A–C ได้ 1 ÷ 3 = 0.33 ตอนนี้ A ใกล้ B มากกว่า C ซึ่งตรงกับธุรกิจจริงมากกว่า แบบ 0/1 คือแบบที่ Hoberg และ Phillips ใช้สร้าง TNIC ในช่องที่ 4 ตามสไลด์สอนของผู้เขียน <span class="tg unv">ข้อสรุปจากสไลด์ ยังไม่ได้ตรวจกับตัวงาน</span></p>
+
+<p><strong>ทางที่สอง tf-idf:</strong> ให้น้ำหนักคำสองส่วนคูณกัน ส่วนแรก <strong>tf</strong> (term frequency) โตตามจำนวนครั้งแต่โตช้า ส่วนที่สอง <strong>idf</strong> (inverse document frequency) ต่ำสำหรับคำที่อยู่ในเอกสารเกือบทุกฉบับ เพราะคำแบบนั้นไม่ช่วยแยกเอกสารออกจากกัน</p>
+
+<div class="fm">น้ำหนักของคำ = (1 + log จำนวนครั้ง) × log( จำนวนเอกสารทั้งหมด ÷ จำนวนเอกสารที่มีคำนี้ )</div>
+
+<p>ในห้าเอกสารนี้ คำการเงินทุกคำอยู่ในสองฉบับ จึงได้ idf = log(5/2) = 0.92 ส่วนคำของเหมืองอยู่ฉบับเดียว ได้ log 5 = 1.61 คำ loans ใน A ได้ tf = 1 + log 2 = 1.69 แทนที่จะเป็น 2 เมื่อคำนวณ cosine ใหม่ A–B ได้ 0.52 และ A–C ได้ 0.44 ช่องว่างระหว่างสองคู่กลับมา แต่ไม่กว้างเท่าแบบ 0/1 <span class="tg sim">จำลอง · tools/idea_text_toy.py</span></p>
+
+<p>ตัวอย่างของ Loughran และ McDonald (2011) ทำให้เห็นว่าทำไม idf สำคัญกับ 10-K: คำว่า loss พบ 1.79 ล้านครั้งและอยู่ในกว่า 90% ของ 10-K ที่ศึกษา ผู้เขียนเขียนว่า <em>"It is unlikely that the collective impact of the word loss is more than 179,000 times that of aggravates."</em> คือไม่น่าจะจริงที่ผลรวมของคำ loss มากกว่าคำ aggravates ถึง 179,000 เท่า แค่เพราะถูกใช้บ่อยกว่า <span class="tg ok">ตรวจแล้ว · Loughran &amp; McDonald หน้า 42</span></p>
+
+<div class="bx ba"><div class="bt">⚠️ ข้อที่ทั้งสามแบบยังแก้ไม่ได้</div>
+<p>ทั้งนับจำนวนครั้ง 0/1 และ tf-idf ให้ B–C = 0 เพราะไม่มีคำร่วม ไม่ว่าจะถ่วงน้ำหนักอย่างไร ผลคูณของคำที่ไม่มีร่วมกันเป็นศูนย์เสมอ ต้องเปลี่ยนวิธีคิด ไม่ใช่เปลี่ยนน้ำหนัก</p>
+</div>
+
+<h3>รุ่นที่ 2: LSA บีบตารางคำให้เหลือไม่กี่มิติ (1990)</h3>
+
+<div class="bx bb"><div class="bt">🚶 อ่านเป็นภาษาคนก่อน</div>
+<p>คำที่มักปรากฏในเอกสารชุดเดียวกัน น่าจะพูดถึงเรื่องเดียวกัน ถ้าบีบตารางคำ × เอกสารให้เหลือไม่กี่ "เรื่อง" คำ lender กับ bank จะถูกรวมเข้าเรื่องเดียวกัน เพราะทั้งคู่อยู่กับ loans และ cards เอกสารที่ไม่มีคำร่วมกันก็ใกล้กันได้ ถ้าคำของมันอยู่ในเรื่องเดียวกัน</p>
+</div>
+
+<p>Deerwester และคณะทำแบบนี้ด้วย SVD (singular-value decomposition วิธีบีบตารางตัวเลขใหญ่ให้เหลือไม่กี่มิติโดยเก็บส่วนที่อธิบายข้อมูลได้มากที่สุด ญาติของ PCA) แล้วเก็บไว้ราว 100 มิติ: <em>"a large term by document matrix is decomposed into a set of ca. 100 orthogonal factors"</em> และผู้เขียนตั้งใจทิ้งรายละเอียด: <em>"It is important for the method that the derived k-dimensional factor space not reconstruct the original term space perfectly, because we believe the original term space to be unreliable."</em> คือพื้นที่ที่บีบแล้ว<strong>ต้องไม่</strong>สร้างตารางเดิมกลับได้สมบูรณ์ เพราะตารางเดิมเชื่อไม่ได้ <span class="tg ok">ตรวจแล้ว · Deerwester et al. บทคัดย่อ และหน้า 395</span></p>
+
+<p>เมื่อทำ SVD กับห้าเอกสารของเราแล้วเก็บแค่ 2 มิติ B–C ซึ่งเดิมได้ 0 กลายเป็น 0.60 และ C–E ที่เป็นธุรกิจให้กู้กับบัตรขึ้นเป็น 0.91 <span class="tg sim">จำลอง · tools/idea_text_toy.py</span> ตัวอย่างเดียวกันแสดงราคาที่ต้องจ่ายด้วย: A–B กลายเป็น 0.99 แทบเป็นเอกสารเดียวกัน และ D (เหมือง) ไม่มีพิกัดเลยในสองมิติที่เก็บไว้ เพราะไม่มีคำร่วมกับใคร เรื่องที่ "เล็ก" ในคลังเอกสารถูกบีบทิ้ง</p>
+
+<p>ผลจริงของ LSA ในงานต้นฉบับไม่ได้ดีทุกชุดข้อมูล ในชุด MED ได้ precision เฉลี่ย .51 เทียบกับ .45 ของการจับคู่คำตรง แต่ผู้เขียนเตือนเองว่าชุดนี้ <em>"may have resulted in unrealistically good results"</em> ส่วนชุด CISI ได้ .11 เท่ากัน และผู้เขียนสรุปว่าโครงสร้างแฝง <em>"is no more useful than raw term overlap"</em> ในชุดนั้น <span class="tg ok">ตรวจแล้ว · Deerwester et al. หน้า 400–403</span></p>
+
+<div class="pq">บีบมากไปเสียความต่างที่มีความหมาย บีบน้อยไปไม่ได้แก้คำพ้อง จำนวนมิติคือการตัดสินใจ ไม่ใช่ค่าที่ถูกต้องค่าเดียว</div>
+
+<h3>รุ่นที่ 3: Paragraph Vector (2014) ญาติของ Word2Vec</h3>
+
+<p>Quoc Le กับ Tomas Mikolov (คนเดียวกับที่สร้าง Word2Vec ในสายนำร่อง) เสนอวิธีให้เอกสารหนึ่งฉบับได้ vector ของตัวเอง โดยเพิ่ม "คำพิเศษ" หนึ่งตัวต่อเอกสาร แล้วฝึกให้คำพิเศษนี้ช่วยทายคำในเอกสาร: <em>"The paragraph token can be thought of as another word. It acts as a memory that remembers what is missing from the current context – or the topic of the paragraph."</em> คือคำพิเศษทำหน้าที่เป็นความจำว่าเอกสารนี้พูดเรื่องอะไร <span class="tg ok">ตรวจแล้ว · Le &amp; Mikolov หัวข้อ 2.2</span></p>
+
+<ul>
+<li><strong>ชื่อ:</strong> ผู้เขียนเรียกวิธีนี้ว่า Paragraph Vector มีสองแบบชื่อ PV-DM และ PV-DBOW ชื่อ "Doc2Vec" ที่คนใช้กันไม่ปรากฏในงาน น่าจะมาจากไลบรารีภายหลัง <span class="tg unv">จากความจำ</span></li>
+<li><strong>ได้อะไรเพิ่มจากรุ่นก่อน:</strong> ผู้เขียนบอกว่า bag of words ทำให้ <em>"“powerful,” “strong” and “Paris” are equally distant"</em> คือคำที่ความหมายใกล้กันกับคำที่ไม่เกี่ยวกันเลยห่างเท่ากัน Paragraph Vector รู้ว่า powerful ใกล้ strong เพราะเรียนจากบริบทแบบ Word2Vec</li>
+<li><strong>เสียอะไร:</strong> เอกสารใหม่ต้องฝึกเพิ่มทุกครั้ง และต้องเลือกขนาดหน้าต่างด้วย cross validation ซึ่งผู้เขียนบอกว่าทำให้ error ในชุด IMDB แกว่ง 0.7%</li>
+<li><strong>ผลที่ผู้เขียนรายงาน:</strong> ในงานค้นคืน error 3.82% เทียบกับ bag of words 8.10% <span class="tg ok">ตรวจแล้ว · Table 3</span> และมีงานภายหลังรายงานว่าทำซ้ำผลบางชุดไม่ได้ <span class="tg unv">จากความจำ</span></li>
+</ul>
+
+<p>Paragraph Vector สำคัญกับสายนี้เพราะเป็นตัวที่ Hoberg และคณะใช้ในงานปี 2026 กับข้อความบนเว็บไซต์บริษัท (ช่องที่ 4)</p>
+
+<h3>รุ่นที่ 4: Transformer, BERT และ SBERT (2017–2019) <span style="font-size:.8em;color:var(--g6)">[รอบสอง]</span></h3>
+
+<p>สามรุ่นแรกยังมองข้อความแบบไม่สนลำดับ หรือสนแค่คำข้างเคียงไม่กี่คำ "ธนาคารไม่ได้ปล่อยกู้" กับ "ธนาคารปล่อยกู้" ได้ vector เกือบเหมือนกัน รุ่นที่ 4 แก้ข้อนี้ในสามขั้น:</p>
+
+<ol>
+<li><strong>Transformer (Vaswani และคณะ 2017):</strong> ให้ทุกคำ "ถาม" ทุกคำอื่นในข้อความว่าเกี่ยวกับตัวเองแค่ไหน แล้วรวมข้อมูลของคำเหล่านั้นตามน้ำหนักที่ได้ กลไกนี้ชื่อ attention ทำให้คำว่า "ไม่" ส่งผลถึงคำว่า "ปล่อยกู้" ได้ แม้จะอยู่ห่างกัน ราคาที่ต้องจ่ายคือต้นทุนโตตามกำลังสองของความยาวข้อความ <span class="tg ok">ตรวจแล้ว · Vaswani et al. หัวข้อ 3.2 และ Table 1</span></li>
+<li><strong>BERT (Devlin และคณะ 2018):</strong> ฝึก Transformer ล่วงหน้ากับข้อความจำนวนมาก โดยสุ่มปิดคำ 15% แล้วให้ทายจากทั้งซ้ายและขวา จากนั้นนำไปปรับกับงานเฉพาะได้ BERT รับข้อความได้ไม่เกิน 512 tokens (หน่วยย่อยของคำ) ซึ่งสั้นกว่า Item 1 ของ 10-K ส่วนใหญ่มาก <span class="tg ok">ตรวจแล้ว · Devlin et al. หัวข้อ 3.1 และภาคผนวก A.2</span></li>
+<li><strong>SBERT (Reimers และ Gurevych 2019):</strong> BERT เทียบสองข้อความได้แม่นแต่ต้องป้อนทั้งคู่เข้าโมเดลพร้อมกัน ผู้เขียน SBERT คำนวณว่าการหาคู่ที่ใกล้ที่สุดในคลัง 10,000 ประโยคต้องรันราว 50 ล้านครั้ง หรือราว 65 ชั่วโมง SBERT ฝึกให้แต่ละข้อความได้ vector ของตัวเองที่เทียบด้วย cosine ได้ เวลาลดเหลือราว 5 วินาที <span class="tg ok">ตรวจแล้ว · Reimers &amp; Gurevych บทคัดย่อ และหัวข้อ 1</span></li>
+</ol>
+
+<p>ข้อที่ควรจำจาก SBERT สำหรับงานการเงิน คือความหมายของคำว่า "คล้าย" ถูกกำหนดด้วยข้อมูลที่ใช้ฝึก SBERT ฉบับต้นฉบับฝึกกับคู่ประโยคทั่วไปที่ติดป้ายว่าความหมายสอดคล้องกันหรือขัดกัน ไม่ใช่เอกสารการเงิน และผู้เขียนรายงานเองว่าเมื่อทดสอบกับหัวข้อที่โมเดลไม่เคยเห็น ผลลดลงราว 7 จุด <span class="tg ok">ตรวจแล้ว · หัวข้อ 3.1 และ 4.3</span> งานการเงินในช่องที่ 4 จึงมักปรับโมเดลด้วยป้ายทางการเงิน เช่น ให้คู่ที่อยู่อุตสาหกรรมเดียวกันได้ป้าย 1</p>
+
+<figure>
+<svg viewBox="0 0 760 430" font-family="Sarabun" role="img" aria-label="สายของเครื่องอ่านข้อความ จากปี 1975 ถึงงานของเรา">
+<text x="60" y="30" font-size="12.5" font-weight="700" fill="#7c3aed">วิธีอ่านข้อความ (สาขาค้นเอกสารและภาษา)</text>
+<text x="60" y="360" font-size="12.5" font-weight="700" fill="#2563eb">งานการเงินที่อ่าน 10-K</text>
+<line x1="60" y1="225.0" x2="680" y2="225.0" stroke="#d1d5db" stroke-width="2"/>
+<line x1="680" y1="225.0" x2="730" y2="225.0" stroke="#d1d5db" stroke-width="2" stroke-dasharray="4 4"/>
+<line x1="60.0" y1="221.0" x2="60.0" y2="229.0" stroke="#9ca3af"/>
+<text x="60.0" y="242.0" font-size="9.5" fill="#9ca3af" text-anchor="middle">1975</text>
+<line x1="144.9" y1="221.0" x2="144.9" y2="229.0" stroke="#9ca3af"/>
+<text x="144.9" y="242.0" font-size="9.5" fill="#9ca3af" text-anchor="middle">1990</text>
+<line x1="258.0" y1="221.0" x2="258.0" y2="229.0" stroke="#9ca3af"/>
+<text x="258.0" y="242.0" font-size="9.5" fill="#9ca3af" text-anchor="middle">2010</text>
+<line x1="393.9" y1="221.0" x2="393.9" y2="229.0" stroke="#9ca3af"/>
+<text x="393.9" y="242.0" font-size="9.5" fill="#9ca3af" text-anchor="middle">2015</text>
+<line x1="529.8" y1="221.0" x2="529.8" y2="229.0" stroke="#9ca3af"/>
+<text x="529.8" y="242.0" font-size="9.5" fill="#9ca3af" text-anchor="middle">2020</text>
+<line x1="665.6" y1="221.0" x2="665.6" y2="229.0" stroke="#9ca3af"/>
+<text x="665.6" y="242.0" font-size="9.5" fill="#9ca3af" text-anchor="middle">2025</text>
+<text x="201.4" y="218.0" font-size="9" fill="#9ca3af" text-anchor="middle">(ช่วงนี้ย่อให้สั้น)</text>
+<line x1="60.0" y1="136" x2="60.0" y2="220.0" stroke="#7c3aed" stroke-opacity=".35"/>
+<text x="60.0" y="120" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">Salton</text>
+<text x="60.0" y="133" font-size="10" fill="#6b7280" text-anchor="middle">vector space</text>
+<line x1="144.9" y1="136" x2="144.9" y2="220.0" stroke="#7c3aed" stroke-opacity=".35"/>
+<text x="144.9" y="120" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">LSA</text>
+<text x="144.9" y="133" font-size="10" fill="#6b7280" text-anchor="middle">SVD ~100 มิติ</text>
+<line x1="339.5" y1="92" x2="339.5" y2="220.0" stroke="#7c3aed" stroke-opacity=".35"/>
+<text x="339.5" y="76" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">Word2Vec</text>
+<text x="339.5" y="89" font-size="10" fill="#6b7280" text-anchor="middle">(สายนำร่อง)</text>
+<line x1="366.7" y1="136" x2="366.7" y2="220.0" stroke="#7c3aed" stroke-opacity=".35"/>
+<text x="366.7" y="120" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">Paragraph</text>
+<text x="366.7" y="133" font-size="10" fill="#6b7280" text-anchor="middle">Vector</text>
+<line x1="448.2" y1="48" x2="448.2" y2="220.0" stroke="#7c3aed" stroke-opacity=".35"/>
+<text x="448.2" y="32" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">Transformer</text>
+<text x="448.2" y="45" font-size="10" fill="#6b7280" text-anchor="middle">attention</text>
+<line x1="475.4" y1="136" x2="475.4" y2="220.0" stroke="#7c3aed" stroke-opacity=".35"/>
+<text x="475.4" y="120" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">BERT</text>
+<text x="475.4" y="133" font-size="10" fill="#6b7280" text-anchor="middle">อ่านสองทาง</text>
+<line x1="502.6" y1="92" x2="502.6" y2="220.0" stroke="#7c3aed" stroke-opacity=".35"/>
+<text x="502.6" y="76" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">SBERT</text>
+<text x="502.6" y="89" font-size="10" fill="#6b7280" text-anchor="middle">ค้นด้วย cosine</text>
+<line x1="258.0" y1="230.0" x2="258.0" y2="292" stroke="#2563eb" stroke-opacity=".35"/>
+<text x="258.0" y="304" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">Hoberg &amp; Phillips</text>
+<text x="258.0" y="317" font-size="10" fill="#6b7280" text-anchor="middle">ควบรวม</text>
+<line x1="285.2" y1="230.0" x2="285.2" y2="336" stroke="#2563eb" stroke-opacity=".35"/>
+<text x="285.2" y="348" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">Loughran &amp;</text>
+<text x="285.2" y="361" font-size="10" fill="#6b7280" text-anchor="middle">McDonald</text>
+<line x1="421.1" y1="230.0" x2="421.1" y2="292" stroke="#2563eb" stroke-opacity=".35"/>
+<text x="421.1" y="304" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">TNIC</text>
+<text x="421.1" y="317" font-size="10" fill="#6b7280" text-anchor="middle">คู่แข่งรายปี</text>
+<line x1="529.8" y1="230.0" x2="529.8" y2="336" stroke="#2563eb" stroke-opacity=".35"/>
+<text x="529.8" y="348" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">Lazy Prices</text>
+<text x="529.8" y="361" font-size="10" fill="#6b7280" text-anchor="middle">ปีนี้ vs ปีก่อน</text>
+<line x1="611.3" y1="230.0" x2="611.3" y2="292" stroke="#2563eb" stroke-opacity=".35"/>
+<text x="611.3" y="304" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">Vamvourellis 2023</text>
+<text x="611.3" y="317" font-size="10" fill="#6b7280" text-anchor="middle">Molinari 2024</text>
+<line x1="692.8" y1="230.0" x2="692.8" y2="336" stroke="#2563eb" stroke-opacity=".35"/>
+<text x="692.8" y="348" font-size="11.5" font-weight="700" fill="#374151" text-anchor="middle">Hoberg ฯ / Huang</text>
+<text x="692.8" y="361" font-size="10" fill="#6b7280" text-anchor="middle">Yılkı / Gao</text>
+<circle cx="60.0" cy="225.0" r="5.5" fill="#fff" fill-opacity="1" stroke="#7c3aed" stroke-width="1.6"/>
+<circle cx="144.9" cy="225.0" r="5.5" fill="#7c3aed" fill-opacity=".45" stroke="#7c3aed" stroke-width="1.6"/>
+<circle cx="339.5" cy="225.0" r="5.5" fill="#7c3aed" fill-opacity=".45" stroke="#7c3aed" stroke-width="1.6"/>
+<circle cx="366.7" cy="225.0" r="5.5" fill="#7c3aed" fill-opacity=".45" stroke="#7c3aed" stroke-width="1.6"/>
+<circle cx="448.2" cy="225.0" r="5.5" fill="#7c3aed" fill-opacity=".45" stroke="#7c3aed" stroke-width="1.6"/>
+<circle cx="475.4" cy="225.0" r="5.5" fill="#7c3aed" fill-opacity=".45" stroke="#7c3aed" stroke-width="1.6"/>
+<circle cx="502.6" cy="225.0" r="5.5" fill="#7c3aed" fill-opacity=".45" stroke="#7c3aed" stroke-width="1.6"/>
+<circle cx="258.0" cy="225.0" r="5.5" fill="#fff" fill-opacity="1" stroke="#2563eb" stroke-width="1.6"/>
+<circle cx="285.2" cy="225.0" r="5.5" fill="#2563eb" fill-opacity=".45" stroke="#2563eb" stroke-width="1.6"/>
+<circle cx="421.1" cy="225.0" r="5.5" fill="#fff" fill-opacity="1" stroke="#2563eb" stroke-width="1.6"/>
+<circle cx="529.8" cy="225.0" r="5.5" fill="#2563eb" fill-opacity=".45" stroke="#2563eb" stroke-width="1.6"/>
+<circle cx="611.3" cy="225.0" r="5.5" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="1.6"/>
+<circle cx="692.8" cy="225.0" r="5.5" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="1.6"/>
+<text x="726" y="213.0" font-size="10.5" font-weight="700" fill="#d97706" text-anchor="end">คำอธิบายเหรียญ</text>
+<text x="726" y="256.0" font-size="10" fill="#d97706" text-anchor="end">(ช่องที่ 7)</text>
+<circle cx="66" cy="404" r="5" fill="#374151" stroke="#374151" stroke-width="1.5"/><text x="76" y="408" font-size="10" fill="#6b7280">อ่านฉบับเต็มแล้ว</text>
+<circle cx="186" cy="404" r="5" fill="#374151" fill-opacity=".45" stroke="#374151" stroke-width="1.5"/><text x="196" y="408" font-size="10" fill="#6b7280">อ่านฉบับเต็มบางส่วน</text>
+<circle cx="326" cy="404" r="5" fill="#fff" stroke="#374151" stroke-width="1.5"/><text x="336" y="408" font-size="10" fill="#6b7280">อ่านบทคัดย่อ หรือแหล่งของผู้เขียน</text>
+<text x="730" y="408" font-size="10" fill="#6b7280" text-anchor="end">ที่มา: การ์ดใน research/papers/cards/</text>
+</svg>
+<figcaption><strong>ภาพ F5-11 สายเครื่องอ่านข้อความ</strong> สายบนคือวิธีอ่านที่สาขาค้นเอกสารและสาขาภาษาพัฒนาเอง สายล่างคืองานการเงินที่หยิบวิธีเหล่านั้นไปใช้กับ 10-K จุดบอกว่าเราอ่านงานนั้นถึงระดับไหน เส้นประท้ายสายคือสิ่งที่ช่องที่ 7 ลองทำ</figcaption>
+</figure>
+
+<div class="tw"><table>
+<thead><tr><th>รุ่น</th><th>แก้อะไรของรุ่นก่อน</th><th>แลกกับอะไร</th><th>ตรวจซ้ำได้ด้วยมือไหม</th></tr></thead>
+<tbody>
+<tr><td class="nw">นับคำ / tf-idf</td><td>จุดเริ่ม</td><td>ไม่เห็นคำพ้อง ไม่เห็นลำดับ</td><td>ได้ทุกตัวเลข</td></tr>
+<tr><td class="nw">LSA</td><td>คำพ้องความหมาย</td><td>ต้องเลือกจำนวนมิติ เรื่องเล็กถูกบีบทิ้ง</td><td>ได้ ถ้าเอกสารน้อย</td></tr>
+<tr><td class="nw">Paragraph Vector</td><td>ความหมายของคำจากบริบท</td><td>ผลสุ่มตามการฝึก ต้องฝึกใหม่เมื่อมีเอกสารใหม่</td><td>ไม่ได้ ต้องรันซ้ำ</td></tr>
+<tr><td class="nw">BERT / SBERT</td><td>ลำดับคำ การปฏิเสธ บริบทไกล</td><td>รับข้อความสั้น ความหมายของ "คล้าย" มาจากข้อมูลฝึก และโมเดลอาจจำเหตุการณ์ในอนาคตได้ (ช่องที่ 6)</td><td>ไม่ได้</td></tr>
+</tbody></table></div>
+
+<p>ข้อสุดท้ายในคอลัมน์ขวาสำคัญกับคนที่จะ backtest ยิ่งรุ่นใหม่ ยิ่งตรวจด้วยมือไม่ได้ และยิ่งต้องพึ่งการทดสอบกับราคาเพื่อรู้ว่ามันเห็นอะไร</p>
+
+<!-- ═══════════════ ช่อง 3 ═══════════════ -->
+<h2 id="s3">ช่องที่ 3 · อะไรทำให้ยืมได้: ข้อความที่กฎหมายบังคับให้เขียน</h2>
+
+<p>ในสายนำร่อง สิ่งที่ทำให้ Word2Vec ยืมมาใช้กับพอร์ตกองทุนได้คือ<strong>ตะกร้าที่มีคนเลือก</strong> ผู้จัดการกองทุนเลือกหุ้นมาอยู่ในพอร์ตเดียวกัน เหมือนผู้เขียนเลือกคำมาอยู่ในประโยคเดียวกัน สายนี้ต้องถามคำถามเดียวกัน: อะไรในข้อความ 10-K ที่ทำให้เครื่องค้นเอกสารใช้หาคู่แข่งได้</p>
+
+<p>คำตอบอยู่ใน Readme ของข้อมูล TNIC ที่ Hoberg และ Phillips เขียนเอง: <em>"Item 101 of Regulation S-K legally requires that firms describe the significant products they offer to the market"</em> คือกฎ Item 101 ของ Regulation S-K บังคับให้บริษัทบรรยายผลิตภัณฑ์สำคัญที่ขาย <span class="tg ok">ตรวจแล้ว · Readme ของ TNIC-3</span> ข้อบังคับนี้ทำให้ข้อความมีสามคุณสมบัติที่เครื่องค้นเอกสารต้องการ</p>
+
+<ol>
+<li><strong>ทุกบริษัทมี:</strong> ไม่มีบริษัทไหนเลือกที่จะไม่เขียน ตารางคำ × บริษัทจึงไม่มีแถวว่าง</li>
+<li><strong>พูดเรื่องเดียวกัน:</strong> ทุกบริษัทตอบคำถามเดียวกัน คือขายอะไร ข้อความของสองบริษัทจึงเทียบกันได้ เหมือนเทียบคำตอบของข้อสอบข้อเดียวกัน</li>
+<li><strong>เขียนใหม่ทุกปี:</strong> คู่แข่งของแต่ละบริษัทจึงเปลี่ยนตามเวลาได้ ซึ่งรหัสอุตสาหกรรมทำไม่ได้</li>
+</ol>
+
+<p>ถ้าเทียบกับโครงของสายนำร่อง ข้อความ Item 1 คือ "ตะกร้า" ที่บริษัทเลือกคำใส่เอง และคำคือ "ของในตะกร้า" ความต่างสำคัญคือคนเลือก ในสายนำร่องคนเลือกคือผู้ถือหุ้น ซึ่งถูกบีบได้เมื่อเงินไหลออก ในสายนี้คนเลือกคือตัวบริษัท ซึ่งรู้จักธุรกิจของตัวเองดีที่สุด แต่ก็มีเหตุผลที่จะเลือกคำบางคำ (ช่องที่ 6)</p>
+
+<div class="bx bg"><div class="bt">✅ แบบทดสอบความเข้าใจ: ทายก่อนเฉลย</div>
+<p>ถ้าข้อความหนึ่งไม่มีกฎบังคับให้เขียน ใครจะเขียนก็ได้ ยาวเท่าไรก็ได้ และไม่ต้องตอบคำถามเดียวกัน คุณคาดว่าเครื่องอ่านแบบเดียวกันจะให้เพื่อนบ้านที่ดีขึ้นหรือแย่ลง และคุณสมบัติข้อไหนในสามข้อที่หายไปก่อน</p>
+<p><strong>เฉลยอยู่ในช่องที่ 7</strong> ซึ่งลองกับคำอธิบายเหรียญบน CoinGecko ข้อความแบบนั้นไม่มีกฎบังคับ</p>
+</div>
+
+<div class="pq">เครื่องอ่านที่ดีอ่านข้อความแย่ได้ผลแย่ ส่วนที่ทำให้สายนี้ใช้ได้กับ 10-K ไม่ใช่เครื่องอ่าน แต่เป็นกฎหมายที่บังคับให้ทุกบริษัทตอบคำถามเดียวกัน</div>
+
+<!-- ═══════════════ ช่อง 4 ═══════════════ -->
+<h2 id="s4">ช่องที่ 4 · สายงานวิจัย: จากการควบรวมถึง LLM</h2>
+
+<p>ภาพ F5-11 แสดงว่าสองสายเดินคู่กัน สายบนคือวิธีอ่านข้อความที่สาขาค้นเอกสารและสาขาภาษาพัฒนาเอง สายล่างคืองานการเงินที่หยิบวิธีเหล่านั้นไปใช้กับ 10-K งานการเงินมักใช้วิธีที่ตามหลังสายบนหลายปี TNIC ในปี 2016 ยังใช้การนับคำแบบ 0/1 ทั้งที่ Paragraph Vector มีแล้ว ช่องนี้เล่างานการเงินตามลำดับเวลา แล้วสรุปเป็นตาราง</p>
+
+<h3>2010: Hoberg และ Phillips ถามเรื่องการควบรวม</h3>
+<p>งานแรกในสายล่างไม่ได้ถามเรื่องการเทรด แต่ถามว่าบริษัทควบรวมกับใคร บทคัดย่อของฉบับวารสารเขียนว่า <em>"Firms are more likely to enter mergers with firms whose language describing their assets is similar."</em> บริษัทมีแนวโน้มควบรวมกับบริษัทที่ใช้ภาษาบรรยายสินทรัพย์คล้ายกัน <span class="tg ok">ตรวจแล้ว · บทคัดย่อ</span> เราอ่านได้แค่บทคัดย่อ และพบว่าบทคัดย่อฉบับ working paper ปี 2008 ตีความต่างจากฉบับวารสาร ฉบับ 2008 บอกว่าบริษัทควบรวมมากขึ้นเมื่อภาษาของมันคล้าย<strong>กับบริษัทอื่นทั้งหมด</strong> ส่วนฉบับวารสารบอกว่าคล้าย<strong>กับคู่ควบรวม</strong> <span class="tg ok">ตรวจแล้ว · บทคัดย่อสองฉบับ</span></p>
+
+<h3>2011: Loughran และ McDonald แก้พจนานุกรม</h3>
+<p>งานนี้ไม่ได้หาคู่ แต่วัด "น้ำเสียง" ของ 10-K ด้วยการนับคำลบ คำถามคือพจนานุกรมคำลบที่สร้างมาสำหรับจิตวิทยา (Harvard-IV) ใช้กับเอกสารการเงินได้ไหม คำตอบคือไม่ได้: <em>"almost three-fourths (73.8%) of the negative word counts according to the Harvard list are attributable to words that are typically not negative in a financial context."</em> คำลบเกือบสามในสี่ที่นับได้เป็นคำที่ไม่ลบในบริบทการเงิน เช่น tax, cost, capital, liability <span class="tg ok">ตรวจแล้ว · หน้า 36</span></p>
+<p>ผู้เขียนจึงสร้างรายการคำใหม่จากการอ่านจริง ได้คำลบทางการเงิน 2,337 คำ ผลที่ควรจำคู่กันคือ กลยุทธ์ที่ซื้อหุ้นคำลบน้อยและขายหุ้นคำลบมาก<strong>ไม่มีนัยสำคัญทางสถิติ</strong>: <em>"none of the values are statistically significant"</em> <span class="tg ok">ตรวจแล้ว · หัวข้อ IV.C หน้า 55</span> งานนี้มีคุณค่าเพราะแก้เครื่องมือวัด ไม่ใช่เพราะให้กลยุทธ์</p>
+
+<h3>2016: TNIC เครือข่ายคู่แข่งรายปี</h3>
+<p>Hoberg และ Phillips ขยายงานปี 2010 เป็นการจัดอุตสาหกรรมแบบใหม่ ทุกบริษัทมีกลุ่มคู่แข่งของตัวเอง และเปลี่ยนได้ทุกปี วิธีทำตาม Readme ที่ผู้เขียนเขียนเอง: <span class="tg ok">ตรวจแล้ว · Readme ของ TNIC-3</span></p>
+<ol>
+<li>ใช้ Item 1 ของ 10-K เก็บเฉพาะคำนามและชื่อเฉพาะ ตัดคำบอกสถานที่</li>
+<li>ตัดคำที่เจอบ่อยในทุกบริษัท แล้ววัดความคล้ายทุกคู่ด้วย cosine สไลด์สอนของผู้เขียนบอกว่าใช้ตาราง 0/1 (มีคำหรือไม่มี)</li>
+<li>ตั้งเกณฑ์ให้หยาบเท่า SIC: <em>"the likelihood of two randomly drawn firms being deemed related in their TNIC-3 is also 2.05%"</em> คือโอกาสที่สองบริษัทสุ่มจะเป็นคู่แข่งกันเท่ากับโอกาสที่อยู่ใน SIC 3 หลักเดียวกัน</li>
+<li>ตัดคู่ที่เป็นลูกค้ากับซัพพลายเออร์กันออก โดยใช้ตาราง input-output</li>
+</ol>
+<p>ข้อสังเกตสองข้อที่คนจะใช้ข้อมูลนี้ต้องรู้ ข้อแรก งานปี 2026 ของผู้เขียนกลุ่มเดียวกันเขียนว่า TNIC ใช้ <em>"Jaccard similarity"</em> ซึ่งไม่ตรงกับ Readme ที่บอกว่าใช้ cosine เรายังอ่านฉบับเต็มของงานปี 2016 ไม่ได้ จึงยังบอกไม่ได้ว่าแบบไหนถูก ข้อสอง Readme เขียนว่า <em>"The data contained here is not lagged."</em> ปีในข้อมูลคือปีสิ้นงวดบัญชี ไม่ใช่วันที่ 10-K ออก คนที่ backtest ต้องเลื่อนเวลาเอง ไม่อย่างนั้นจะใช้ข้อความก่อนที่มันจะถูกเผยแพร่ <span class="tg ok">ตรวจแล้ว · Readme Technical Note 3</span></p>
+
+<h3>2020: Lazy Prices เทียบเอกสารปีนี้กับปีก่อน</h3>
+<p>Cohen, Malloy และ Nguyen ใช้เครื่องมือเดียวกันกับคำถามคนละแบบ แทนที่จะเทียบบริษัทกับบริษัท พวกเขาเทียบ 10-K ปีนี้ของบริษัทหนึ่งกับ 10-K ปีก่อนของบริษัทเดียวกัน บริษัทส่วนใหญ่ลอกข้อความปีก่อนมาเกือบทั้งหมด บริษัทที่เปลี่ยนข้อความมาก ผู้เขียนเรียกว่า "changers" ภาพ F5-12 ใช้ประโยคตัวอย่างของผู้เขียนเอง ซึ่งเราคำนวณซ้ำได้ตัวเลขตรงกับในงาน</p>
+
+<figure>
+<svg viewBox="0 0 760 300" font-family="Sarabun" role="img" aria-label="เทียบประโยคปีก่อนกับปีนี้ด้วย cosine">
+<defs><filter id="f12s" x="-5%" y="-5%" width="110%" height="120%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-opacity=".12"/></filter></defs>
+<defs><marker id="f12a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9ca3af"/></marker></defs>
+<rect x="24" y="40" width="210" height="86" rx="8" fill="#fff" stroke="#e5e7eb" filter="url(#f12s)"/>
+<text x="36" y="60" font-size="10" fill="#6b7280">ปีก่อน</text>
+<text x="36" y="92" font-size="12.5" fill="#374151" word-spacing="2">We expect demand to increase.</text>
+<rect x="24" y="170" width="210" height="86" rx="8" fill="#fff" stroke="#e5e7eb" filter="url(#f12s)"/>
+<text x="36" y="190" font-size="10" fill="#6b7280">ปีก่อน</text>
+<text x="36" y="222" font-size="12.5" fill="#374151" word-spacing="2">We expect demand to increase.</text>
+<rect x="286" y="40" width="262" height="86" rx="8" fill="#fff" stroke="#e5e7eb" filter="url(#f12s)"/>
+<text x="298" y="60" font-size="10" fill="#6b7280">ปีนี้ แบบที่ 1</text>
+<text x="298" y="92" font-size="12.5" fill="#374151" word-spacing="2">We expect <tspan fill="#059669" font-weight="700" text-decoration="underline">worldwide</tspan> demand to increase.</text>
+<rect x="286" y="170" width="262" height="86" rx="8" fill="#fff" stroke="#e5e7eb" filter="url(#f12s)"/>
+<text x="298" y="190" font-size="10" fill="#6b7280">ปีนี้ แบบที่ 2</text>
+<text x="298" y="222" font-size="12.5" fill="#374151" word-spacing="2">We expect <tspan fill="#dc2626" font-weight="700" text-decoration="underline">weakness</tspan> <tspan fill="#dc2626" font-weight="700" text-decoration="underline">in</tspan> <tspan fill="#dc2626" font-weight="700" text-decoration="underline">sales.</tspan></text>
+<line x1="240" y1="83" x2="278" y2="83" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#f12a)"/>
+<line x1="240" y1="213" x2="278" y2="213" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#f12a)"/>
+<text x="574" y="66" font-size="11" fill="#6b7280">cosine (นับคำ)</text>
+<text x="574" y="96" font-size="28" font-weight="700" fill="#059669">0.91</text>
+<text x="646" y="96" font-size="11" fill="#6b7280">Jaccard 0.83</text>
+<text x="574" y="118" font-size="11" fill="#374151">เพิ่มคำเดียว เรื่องเดิม</text>
+<text x="574" y="196" font-size="11" fill="#6b7280">cosine (นับคำ)</text>
+<text x="574" y="226" font-size="28" font-weight="700" fill="#dc2626">0.40</text>
+<text x="646" y="226" font-size="11" fill="#6b7280">Jaccard 0.25</text>
+<text x="574" y="248" font-size="11" fill="#374151">เรื่องเปลี่ยน</text>
+<text x="24" y="286" font-size="10" fill="#6b7280">ประโยคตัวอย่างจาก Lazy Prices ฉบับร่าง มี.ค. 2019 หน้า 12–13 · ตัวเลขคำนวณซ้ำด้วย tools/idea_text_toy.py · คำที่เน้นสีคือคำที่ไม่มีในปีก่อน</text>
+</svg>
+<figcaption><strong>ภาพ F5-12 เอกสารปีนี้เทียบปีก่อน</strong> เพิ่มคำเดียวในเรื่องเดิม cosine ยังสูง เปลี่ยนเรื่อง cosine ลดลงมาก Lazy Prices ใช้ความต่างนี้แยกบริษัทที่ลอกข้อความเดิมออกจากบริษัทที่เปลี่ยน</figcaption>
+</figure>
+
+<p>ผลที่ผู้เขียนรายงาน จากฉบับร่างมีนาคม 2019 ซึ่งเป็นฉบับเดียวที่เราอ่านได้: <span class="tg ok">ตรวจแล้ว · ข้อความในฉบับร่าง ไม่ได้ตรวจกับตาราง</span></p>
+<ul>
+<li><strong>ทั้งเอกสาร:</strong> ซื้อกลุ่มที่เปลี่ยนน้อย ขายกลุ่มที่เปลี่ยนมาก ได้ 34–58 basis points (0.34–0.58%) ต่อเดือนแบบถ่วงมูลค่า หรือสูงสุดราว 7% ต่อปี (t = 3.59) และผลไม่กลับทางถึง 18 เดือน</li>
+<li><strong>ไม่มีผลในวันประกาศ:</strong> ราคาไม่ขยับในวันที่ 10-K ออก ผลตอบแทนมาภายหลัง เมื่อข้อมูลเผยออกมาทางข่าว เหตุการณ์ หรืองบ ผู้เขียนตีความว่านักลงทุนไม่ได้สนใจการเปลี่ยนเหล่านี้</li>
+<li><strong>ตัวเลข 188 bp ที่มักถูกอ้าง</strong> เป็นของหมวด Risk Factors เท่านั้น ไม่ใช่ทั้งเอกสาร และผู้เขียนเตือนเองว่าผลรายหมวดเป็น <em>"suggestive but not definitive evidence"</em> คือชี้แนวทางแต่ยังไม่ใช่ข้อสรุป บทคัดย่อฉบับวารสารเขียน 188 bp โดยไม่บอกว่าเป็นหมวดไหน</li>
+<li><strong>ต้นทุน:</strong> ผู้เขียนอ้างว่าผลไม่ได้มาจากต้นทุนการเทรด เพราะ turnover ต่ำและผลอยู่ในแบบถ่วงมูลค่า แต่ข้อความที่เราอ่านไม่ได้รายงานผลหลังหักต้นทุน</li>
+</ul>
+
+<h3>2023: Vamvourellis และคณะ เทียบ embedding กับ GICS</h3>
+<p>นักวิจัยจาก BlackRock ใช้ language model เจ็ดแบบแปลง Item 1 เป็น embedding แล้วถามว่าเพื่อนบ้านที่ใกล้ที่สุดขยับด้วยกันมากกว่าบริษัทในรหัส GICS เดียวกันไหม ผลคือเพื่อนบ้านหนึ่งตัวที่ใกล้ที่สุดมี correlation ของผลตอบแทนรายวัน 0.471 เทียบกับค่าเฉลี่ยใน GICS industry เดียวกัน 0.409 และใน sector เดียวกัน 0.362 <span class="tg ok">ตรวจแล้ว · Table 1</span></p>
+<p>ข้อที่ต้องระวัง: งานใช้ 10-K ปี 2022 ชุดเดียว แต่วัด correlation ปี 2019–2022 ข้อความจึงเขียนหลังช่วงราคาบางส่วน และงานไม่ได้ทดสอบว่าความคล้ายนี้<strong>ทำนาย</strong> correlation ในอนาคตได้ <span class="tg ok">ตรวจแล้ว · หัวข้อ 2.1 และ 3.3</span> ผลนี้จึงบอกว่า embedding "เห็น" ความสัมพันธ์ที่มีอยู่ แต่ยังไม่ได้บอกว่าใช้เทรดได้</p>
+
+<h3>2024: Molinari และคณะ เปิดดูว่าโมเดลเห็นอะไร</h3>
+<p>embedding ตรวจด้วยมือไม่ได้ งานนี้จึงอ่าน Item 1 ด้วย Llama 3.1 8B แล้วใช้ sparse autoencoder (เครื่องมือที่แยกสัญญาณภายในของ LLM เป็นหน่วยย่อยที่ตีความได้) ดึง "feature" ที่โมเดลใช้ออกมาเป็นตัวแทนบริษัท ผู้เขียนรายงานว่ากลุ่มที่ได้มี correlation ภายในกลุ่ม 0.359–0.385 เทียบกับ SIC 0.231 และ feature ที่สำคัญที่สุดตีความได้ราว 80% <span class="tg ok">ตรวจแล้ว · Table 1–2</span> แต่ Sharpe ของ pairs trading ที่รายงาน (9.69–12.18) คำนวณโดยไม่หักต้นทุน PCA ถูก fit บนข้อมูลทั้งช่วงรวมช่วงทดสอบ และแบบที่เลือกพารามิเตอร์แบบเดินหน้าได้ Sharpe ใกล้ SIC ผู้เขียนเตือนเองว่า Sharpe เหล่านี้ <em>"should be interpreted cautiously"</em> <span class="tg ok">ตรวจแล้ว · หัวข้อ 4.4 และภาคผนวก E</span></p>
+
+<h3>2026: สี่งานล่าสุด</h3>
+<ul>
+<li><strong>Hoberg, Knoblock, Phillips, Pujara, Qiu, Raschid (Management Science, forthcoming):</strong> ใช้ Paragraph Vector อ่านข้อความบนเว็บไซต์บริษัทแทน 10-K เพื่อวางบริษัทเอกชนไว้ในพื้นที่เดียวกับบริษัทจดทะเบียน ข้อความเว็บมีหน้ารับสมัครงานและหน้านักลงทุนสัมพันธ์ปน ผู้เขียนจึง "จูน" vector ด้วยกลุ่มอุตสาหกรรม 500 กลุ่มที่ได้จาก 10-K เพื่อให้น้ำหนักกับเนื้อหาเรื่องสินค้า หลังจูน คู่แข่ง 92% อยู่ sector เดียวกัน เทียบกับ 72% ก่อนจูน <span class="tg ok">ตรวจแล้ว · Table 2</span> ข้อนี้ตรงกับช่องที่ 3: ข้อความที่ไม่มีกฎบังคับต้องใช้ข้อความที่มีกฎบังคับช่วยกรอง</li>
+<li><strong>Huang, Fan, Hu, Ye (arXiv 2604.19476):</strong> สร้างเครือข่ายหุ้นจาก cosine ของ embedding ของ 10-K แล้วให้ LLM อ่านข้อความของสองบริษัท (ปิดชื่อเป็น "Firm A" และ "Firm B") เพื่อจัดประเภทเส้นว่าเป็นคู่แข่ง ซัพพลายเชน สินค้าเสริม หรืออื่น ๆ เหตุผลที่ตัดคู่แข่งทิ้ง คือในคู่แข่ง <em>"price divergence more likely reflects structural market-share shifts"</em> ราคาที่แยกกันมักสะท้อนการแย่งส่วนแบ่งตลาดจริง ไม่ใช่ความคลาดชั่วคราว Sharpe ของพอร์ตเพิ่มจาก 0.742 เป็น 0.820 <span class="tg ok">ตรวจแล้ว · Table 1</span> ส่วนวิธีรวมสัญญาณของคู่ทั้งหมดเป็นสัญญาณรายตัว ใกล้กับการรวมโหวตของ triangulated stat arb ในสายนำร่องมาก</li>
+<li><strong>Yılkı (arXiv 2606.29290):</strong> ส่งต่อ embedding ของ MD&amp;A จากซัพพลายเออร์ไปหาลูกค้าตามเครือข่ายซัพพลายเชน แล้วรายงานว่าสัญญาณที่ส่งต่อทำนายผลตอบแทนได้ดีกว่าสัญญาณของบริษัทเอง <span class="tg ok">ตรวจแล้ว · Table 2–3</span> แต่ตัวแปรหลักถูกเลือกจากนัยสำคัญในข้อมูลทั้งช่วง และข้อความในงานขัดกันเองเรื่องทิศของพอร์ต ผลนี้จึงต้องรอการทำซ้ำ</li>
+<li><strong>Gao, Jiang, Yan (arXiv 2512.23847):</strong> ไม่ได้อ่าน 10-K แต่เป็นงานที่ทุกคนที่ใช้ LLM กับข้อมูลย้อนหลังต้องอ่าน ผู้เขียนถาม LLM ด้วยชื่อบริษัทกับวันที่อย่างเดียว ไม่ให้ข่าว แล้ววัดว่าโมเดล "จำได้" แค่ไหนว่าวันนั้นราคาขึ้นหรือลง พบว่าสัญญาณของ LLM ทำนายได้แรงขึ้นในวันที่โมเดลจำได้มาก ตัวอย่างในงาน คือ Kodak วันที่ 29 กรกฎาคม 2020 ที่ราคาขึ้นราว 318% โมเดลตอบว่าขึ้นด้วยความน่าจะเป็นราว 0.9999 จากชื่อและวันที่อย่างเดียว <span class="tg ok">ตรวจแล้ว · หัวข้อ 1 และ 3.3</span></li>
+</ul>
+
+<div class="tw"><table>
+<thead><tr><th>ปี</th><th>งาน</th><th>เครื่องอ่าน</th><th>ข้อความ</th><th>วัดกับราคาอย่างไร</th><th>ตรวจถึงระดับไหน</th></tr></thead>
+<tbody>
+<tr><td>2010</td><td>Hoberg &amp; Phillips</td><td>นับคำ (ตาม Readme)</td><td>Item 1</td><td>ผลตอบแทนของดีลควบรวม</td><td>บทคัดย่อ</td></tr>
+<tr><td>2011</td><td>Loughran &amp; McDonald</td><td>พจนานุกรม + tf-idf</td><td>10-K ทั้งฉบับ</td><td>ผลตอบแทนช่วงยื่น พอร์ต long-short ไม่มีนัยสำคัญ</td><td>ฉบับเต็มบางส่วน</td></tr>
+<tr><td>2016</td><td>Hoberg &amp; Phillips (TNIC)</td><td>นับคำนาม 0/1 + cosine</td><td>Item 1</td><td>ไม่ได้ทดสอบกลยุทธ์</td><td>บทคัดย่อ + Readme ของผู้เขียน</td></tr>
+<tr><td>2020</td><td>Cohen, Malloy, Nguyen</td><td>cosine, Jaccard, edit distance</td><td>10-K และ 10-Q ปีนี้ vs ปีก่อน</td><td>พอร์ต long-short รายเดือน</td><td>ฉบับร่าง 2019 บางส่วน ไม่มีตาราง</td></tr>
+<tr><td>2023</td><td>Vamvourellis และคณะ</td><td>BERT, SBERT, GPT, PaLM</td><td>Item 1</td><td>correlation ในช่วงเดียวกัน</td><td>ฉบับเต็ม</td></tr>
+<tr><td>2024</td><td>Molinari และคณะ</td><td>LLM + sparse autoencoder</td><td>Item 1</td><td>correlation ในกลุ่ม และ pairs trading ไม่หักต้นทุน</td><td>ฉบับเต็ม</td></tr>
+<tr><td>2026</td><td>Hoberg และคณะ</td><td>Paragraph Vector + จูน</td><td>เว็บไซต์บริษัท</td><td>ไม่ได้ทดสอบผลตอบแทน</td><td>ฉบับเต็ม</td></tr>
+<tr><td>2026</td><td>Huang และคณะ</td><td>embedding + LLM จัดประเภท</td><td>Item 1</td><td>พอร์ต mean reversion รายวัน</td><td>ฉบับเต็ม</td></tr>
+<tr><td>2026</td><td>Yılkı</td><td>FinBERT + PCA</td><td>MD&amp;A</td><td>Fama-MacBeth และพอร์ตรายเดือน</td><td>ฉบับเต็ม</td></tr>
+<tr><td>2026</td><td>Gao, Jiang, Yan</td><td>LLM</td><td>หัวข่าว earnings call</td><td>ตรวจว่า LLM จำอนาคตไหม</td><td>ฉบับเต็ม</td></tr>
+</tbody></table></div>
+
+<p>อ่านตารางตามคอลัมน์ "วัดกับราคาอย่างไร" จะเห็นว่างานส่วนใหญ่ในสายนี้ไม่ได้ทดสอบกลยุทธ์เลย งานที่ทดสอบกลยุทธ์ด้วยการหาคู่หรือการให้คะแนนบริษัทมีสี่ชิ้น ชิ้นหนึ่งไม่มีนัยสำคัญ (Loughran &amp; McDonald) สองชิ้นไม่ได้หักต้นทุน (Molinari และ Huang ซึ่ง turnover สูง) และชิ้นหนึ่งยังขัดกันเองในตัวงาน (Yılkı) ผลที่แข็งที่สุดคือ Lazy Prices ซึ่งเป็นการเทียบเอกสารกับตัวเอง ไม่ใช่การหาคู่</p>
+
+<!-- ═══════════════ ช่อง 5 ═══════════════ -->
+<h2 id="s5">ช่องที่ 5 · เอามาเทรดอย่างไร: ตัวหาคู่ และสัญญาณจากเอกสารที่เปลี่ยน</h2>
+
+<p>เครื่องอ่านข้อความใช้ได้สองทางที่ต่างกันมาก ทางแรกเป็น<strong>ตัวหาคู่</strong> ป้อนคู่ให้ตัวเทรดแบบ pairs trading หรือ triangulated stat arb ของสายนำร่อง ทางที่สองเป็น<strong>สัญญาณรายตัว</strong> แบบ Lazy Prices ที่ไม่ต้องมีคู่เลย ส่วนนี้ตอบสามคำถามของเล่มทีละทาง</p>
+
+<h3>ทางที่ 1: ตัวหาคู่</h3>
+
+<p>ในสายนำร่อง ผู้เขียนซีรีส์ triangulated stat arb บอกว่าการหาคู่ที่ดีคือส่วนใหญ่ของผลลัพธ์ และคู่ที่ดีต้อง "make economic sense" คือเกี่ยวกันทางธุรกิจจริง ข้อความ 10-K คือแหล่งตรงที่สุดของความเกี่ยวกันทางธุรกิจ</p>
+
+<ul>
+<li><strong>ใครจ่าย:</strong> คนที่ทำให้ราคาของคู่แยกกันโดยไม่มีเหตุทางธุรกิจ เช่น กองทุนที่ถูกไถ่ถอนแล้วขายหุ้นตัวหนึ่งในคู่ หรือเงินที่ไหลตามหมวดดัชนีโดยไม่ดูว่าธุรกิจจริงอยู่ตรงไหน ข้อนี้ตรงกับหลักของสายนำร่องว่าการเบี่ยงที่ดีคือการเบี่ยงจากแรงซื้อขายที่ไม่เกี่ยงราคา <span class="tg hyp">สมมติฐาน</span></li>
+<li><strong>ทำไมเราเห็น:</strong> คู่จากข้อความต่างจากคู่จากราคา ถ้าหาคู่จาก correlation ของราคา คู่นั้นมีคนเห็นเหมือนเราทุกคน คู่จากข้อความมีต้นทุนในการสร้าง และเปลี่ยนตามปีที่บริษัทเปลี่ยนธุรกิจ ก่อนที่ราคาจะสะท้อน</li>
+<li><strong>ทำไมเราเก็บได้:</strong> ข้อนี้อ่อนที่สุด TNIC แจกฟรีมานานหลายปี และงานของ Huang มี turnover ราว 22 เท่าต่อปีโดยไม่หักต้นทุน เมื่อเปลี่ยนเป็น rebalance รายเดือน Sharpe ลดเหลือ 0.502 และ t = 1.38 ซึ่งไม่มีนัยสำคัญ <span class="tg ok">ตรวจแล้ว · Huang et al. Table 3</span></li>
+</ul>
+
+<div class="bx bb"><div class="bt">🧭 คู่แข่ง ไม่ใช่คู่ที่ดีเสมอไป</div>
+<p>สัญชาตญาณแรกคือบริษัทที่ทำธุรกิจเดียวกันควรเป็นคู่ที่ดีที่สุด งานของ Huang ชี้ทางตรงข้าม: ในคู่แข่ง ราคาที่แยกกันมักเป็นการแย่งส่วนแบ่งตลาดจริง ตัวหนึ่งชนะ อีกตัวแพ้ spread ไม่กลับ เลนส์ความสัมพันธ์สามแหล่งของสมุดไอเดียทำนายแบบเดียวกัน คือธุรกิจคล้ายกันควรบรรจบ<strong>ยกเว้นคู่แข่งที่แย่งตลาดกัน</strong> คำถามที่ต้องถามกับทุกคู่จึงเป็น "ถ้า spread แยก ใครอยู่อีกฝั่ง" ถ้าอีกฝั่งคือลูกค้าที่ย้ายจากบริษัทหนึ่งไปอีกบริษัท ไม่มีอะไรดึงกลับ</p>
+</div>
+
+<h3>ทางที่ 2: สัญญาณจากเอกสารที่เปลี่ยน</h3>
+
+<ul>
+<li><strong>ใครจ่าย:</strong> นักลงทุนที่ไม่ได้อ่าน 10-K ฉบับใหม่ ผู้เขียน Lazy Prices ใช้ log การดาวน์โหลดเอกสารจาก SEC วัดความใส่ใจ และตีความว่าราคาไม่ขยับในวันที่เอกสารออก เพราะไม่มีใครอ่าน ราคาปรับภายหลังเมื่อข่าวร้ายปรากฏในงบหรือในข่าว <span class="tg ok">ตรวจแล้ว · ฉบับร่าง หน้า 5–7</span></li>
+<li><strong>ทำไมเราเห็น:</strong> การเปรียบเทียบนี้ใช้แค่ข้อความสองปีของบริษัทเดียวกัน ไม่ต้องใช้โมเดลภาษา ทำได้ด้วยการนับคำ ซึ่งรายย่อยทำได้เท่ากองทุน</li>
+<li><strong>ทำไมเราเก็บได้:</strong> ผลอยู่ในพอร์ตถ่วงมูลค่า turnover ต่ำ และถือหลายเดือน ต้นทุนต่อปีจึงต่ำกว่าทางแรกมาก แต่งานตีพิมพ์ปี 2020 และผลที่ตีพิมพ์แล้วอาจอ่อนลง ตัวอย่างในการ์ดของเราคือ customer momentum ที่ Pinchuk (2023) ทดสอบซ้ำแล้วพบว่าเสียนัยสำคัญหลังปี 2004 <span class="tg ok">ตรวจแล้ว · การ์ด Pinchuk</span> ช่วงข้อมูลของงานจบปี 2014 ผลหลังจากนั้นยังไม่มีใครในการ์ดของเราตรวจ</li>
+</ul>
+
+<div class="bx ba"><div class="bt">⚠️ ก่อน backtest ด้วย LLM: ตรวจว่าโมเดลจำอนาคตได้ไหม</div>
+<p>ถ้าใช้ LLM หรือ embedding จากโมเดลที่ฝึกหลังช่วงข้อมูล โมเดลอาจเคยอ่านข่าวที่เล่าว่าบริษัทนั้นเป็นอย่างไรต่อ งานของ Gao และคณะให้วิธีตรวจที่ทำเองได้: ถามโมเดลด้วยชื่อบริษัทกับวันที่อย่างเดียว ถ้าโมเดลตอบได้มั่นใจว่าราคาขึ้นหรือลง แปลว่ามันจำได้ ผู้เขียนพบว่าการปิดชื่อบริษัทไม่พอ ข้อนี้ผู้เขียนอ้างจากแบบจำลองและงานอื่น ไม่ได้ทดสอบเองในงานนี้ <span class="tg ok">ตรวจแล้ว · หัวข้อ 2.2</span> ทางที่ปลอดภัยที่สุดคือทดสอบเฉพาะช่วงหลังวันตัดข้อมูลของโมเดล</p>
+</div>
+
+<div class="tw"><table>
+<thead><tr><th>ขั้น</th><th>ตัวหาคู่จากข้อความ</th><th>สัญญาณเอกสารที่เปลี่ยน</th></tr></thead>
+<tbody>
+<tr><td>ข้อความ</td><td>Item 1 ของทุกบริษัท ปีล่าสุดที่ออกแล้ว ณ วันนั้น</td><td>เอกสารชนิดเดียวกันของบริษัทเดียวกัน ปีนี้กับปีก่อน</td></tr>
+<tr><td>เครื่องอ่าน</td><td>นับคำนาม 0/1 เป็นจุดเริ่ม แล้วเทียบกับ embedding</td><td>cosine ของการนับคำ</td></tr>
+<tr><td>ผลลัพธ์</td><td>เพื่อนบ้าน k ตัวของแต่ละบริษัท</td><td>คะแนนความเหมือนเดิมหนึ่งค่าต่อบริษัท</td></tr>
+<tr><td>กรอง</td><td>ตัดคู่แข่งที่แย่งตลาดกัน (Huang)</td><td>แยกการเปลี่ยนทางลบกับทางบวก (ผู้เขียนรายงานว่า 86% เป็นทางลบ)</td></tr>
+<tr><td>เทรด</td><td>ป้อนคู่ให้ตัวเทรด เช่น triangulated stat arb</td><td>ซื้อกลุ่มเปลี่ยนน้อย ขายกลุ่มเปลี่ยนมาก ถือหลายเดือน</td></tr>
+<tr><td>กับดักเวลา</td><td>ข้อมูล TNIC ไม่ได้เลื่อนเวลา ต้องใช้วันที่ยื่นจริง</td><td>เข้าพอร์ตเดือนถัดจากวันที่เอกสารออก</td></tr>
+</tbody></table></div>
+
+<!-- ═══════════════ ช่อง 6 ═══════════════ -->
+<h2 id="s6">ช่องที่ 6 · ข้อสมมติของโจทย์เดิมที่ไม่ตรงกับตลาด</h2>
+
+<p>เครื่องค้นเอกสารถูกสร้างภายใต้ข้อสมมติชุดหนึ่ง เมื่อย้ายมาใช้กับตลาด บางข้อไม่ตรง ตารางนี้เขียนแต่ละข้อเป็นคำถามตอนทดสอบ ไม่ใช่เหตุผลที่จะไม่ลอง</p>
+
+<div class="tw"><table>
+<thead><tr><th>ข้อสมมติของโจทย์เดิม</th><th>ในตลาดเป็นอย่างไร</th><th>คำถามตอนทดสอบ</th></tr></thead>
+<tbody>
+<tr><td>ผู้เขียนไม่รู้ว่าจะมีใครค้น</td><td>ผู้บริหารรู้ว่ามีคนอ่าน Loughran และ McDonald เตือนว่าถ้าผู้บริหารรู้ว่ามีรายการคำที่ทำให้ราคาลง <em>"they will systematically avoid those words"</em> คือจะเลี่ยงคำเหล่านั้นอย่างเป็นระบบ</td><td>หลังรายการคำหรือวิธีวัดถูกเผยแพร่ สัญญาณจากการนับคำอ่อนลงไหม และ embedding ที่จับความหมายได้อ่อนลงช้ากว่าไหม (I-110)</td></tr>
+<tr><td>คำที่เหมือนกัน แปลว่าเรื่องเดียวกัน</td><td>ส่วน Risk Factors ของหลายบริษัทใช้ข้อความมาตรฐานชุดเดียวกัน Huang และคณะเรียกเส้นแบบนี้ว่าเส้นปลอม: สองบริษัทเขียนถึงความเสี่ยงเดียวกันแต่ไม่ได้เกี่ยวกันทางธุรกิจ</td><td>ใช้เฉพาะ Item 1 ให้เพื่อนบ้านต่างจากใช้ทั้งฉบับแค่ไหน และเพื่อนบ้านแบบไหนขยับด้วยกันมากกว่าในช่วงหลังจากนั้น</td></tr>
+<tr><td>ความคล้ายเป็นเรื่องเดียว</td><td>คล้ายกันเพราะแข่งกัน เพราะซื้อขายกัน หรือเพราะเสริมกัน ให้ทิศของราคาต่างกัน</td><td>แยกประเภทของเส้นก่อนเทรด แล้วดูว่าแต่ละประเภทบรรจบหรือแยก (Huang, I-106)</td></tr>
+<tr><td>เอกสารนิ่ง ค้นเมื่อไรก็ได้</td><td>10-K ออกปีละครั้ง และมีวันที่ออกจริง ข้อมูล TNIC ไม่ได้เลื่อนเวลา</td><td>ใช้วันที่ยื่นจริงแล้ว ผลยังเท่าเดิมไหม</td></tr>
+<tr><td>เครื่องอ่านไม่รู้อนาคต</td><td>LLM ที่ฝึกหลังช่วงข้อมูลอาจจำได้ว่าเกิดอะไรขึ้น (Gao และคณะ)</td><td>ถามโมเดลด้วยชื่อกับวันที่อย่างเดียวก่อน ถ้าตอบได้ ให้ทดสอบเฉพาะช่วงหลังวันตัดข้อมูล</td></tr>
+<tr><td>เกี่ยวข้องกับคำค้น แปลว่าดี</td><td>เอกสารที่เกี่ยวข้องกันไม่จำเป็นต้องขยับด้วยกัน งานส่วนใหญ่ในช่องที่ 4 วัด correlation ในช่วงเดียวกัน ไม่ได้วัดว่าทำนายอนาคตได้</td><td>เพื่อนบ้านปีนี้ทำนาย correlation ของ residual ปีหน้าได้ไหม เทียบกับเพื่อนบ้านจาก correlation ของราคาปีนี้</td></tr>
+<tr><td>ทุกเอกสารเขียนในภาษาเดียวกันและตอบคำถามเดียวกัน</td><td>ตลาดอื่นไม่มีกฎแบบ Item 101 หรือมีแต่เขียนคนละภาษา เช่น 56-1 One Report ที่บางบริษัทมีแต่ฉบับภาษาไทย</td><td>ข้อความที่ไม่มีกฎบังคับ ให้เพื่อนบ้านที่ดีพอไหม (ช่องที่ 7 ลองกับ crypto)</td></tr>
+</tbody></table></div>
+
+<!-- ═══════════════ ช่อง 7 ═══════════════ -->
+<h2 id="s7">ช่องที่ 7 · ต่อที่งานของเรา: คำอธิบายเหรียญ</h2>
+
+<p>ช่องนี้ย้ายเครื่องอ่านไปตลาดที่ผู้อ่านดูบ่อยที่สุด คือ crypto เราใช้ token 24 ตัวชุดเดียวกับสายนำร่อง เพื่อเทียบเพื่อนบ้านจากข้อความกับเพื่อนบ้านจากผู้ถือรายใหญ่ได้ตรง ๆ</p>
+
+<div class="bx ba"><div class="bt">⚠️ ส่วนนี้ไม่ใช่การทดสอบกับราคา</div>
+<p>ส่วนนี้ดูแค่ว่าเครื่องอ่านเห็นอะไร ยังไม่ได้วัดว่าเพื่อนบ้านจากข้อความขยับด้วยกันจริงไหม การทดสอบกับราคาต้องเขียนแผนก่อนรันตามสมุดไอเดีย และไอเดียที่จะทดสอบเป็นของผู้ใช้เลือก ไอเดียที่เกี่ยวข้องอยู่ในตารางท้ายช่องนี้</p>
+</div>
+
+<h3>ข้อความที่ใช้</h3>
+<p>CoinGecko ซึ่งเป็นเว็บรวบรวมข้อมูลเหรียญ มีช่องคำอธิบายภาษาอังกฤษของแต่ละเหรียญ และช่อง category ที่ติดป้ายหมวด เช่น "Decentralized Finance (DeFi)" หรือ "Meme" เราดึงทั้งสองช่องผ่าน API ฟรีของ CoinGecko วันที่ 2026-12-10 แล้วเก็บไว้นอก repo เพราะเป็นข้อความของคนอื่น สคริปต์อยู่ที่ <code>tools/idea_text_coins.py</code> ใครรันซ้ำจะได้คำอธิบายของวันที่ตัวเองดึง <span class="tg ok">ตรวจแล้ว · ดึงข้อมูลเอง</span></p>
+
+<p>ขั้นเตรียมข้อความตั้งไว้ก่อนอ่านคำอธิบาย: ตัดแท็ก HTML และลิงก์ เก็บคำภาษาอังกฤษที่ยาวตั้งแต่ 3 ตัวอักษร ตัดคำเชื่อมทั่วไป และตัดคำที่เกือบทุกเหรียญใช้แต่ไม่บอกว่าโปรเจกต์ทำอะไร เช่น token, blockchain, decentralized, ecosystem</p>
+
+<h3>สิ่งแรกที่เห็น: ข้อความไม่ครบ</h3>
+<ul>
+<li><strong>สองตัวไม่มีคำอธิบายเลย:</strong> LDO และ POL ช่องคำอธิบายว่าง</li>
+<li><strong>หลายตัวสั้นมาก:</strong> หลังตัดคำทั่วไป IMX เหลือ 5 คำ DAI เหลือ 8 คำ และ USDe เหลือ 11 คำ ขณะที่ USDT มี 190 คำ และ LINK มี 155 คำ</li>
+<li><strong>ป้าย category บวม:</strong> LINK มี 104 ป้าย USDC มี 43 ป้าย ส่วน stETH และ POL มี 5 ป้าย เหรียญที่อยู่ในหลาย ecosystem ได้ป้ายของทุก ecosystem ที่มันไปอยู่</li>
+</ul>
+<p>นี่คือคำตอบของคำถาม "ทายก่อนเฉลย" ในช่องที่ 3 คุณสมบัติข้อแรกที่หายคือ "ทุกบริษัทมี" ตามด้วย "พูดเรื่องเดียวกัน" คำอธิบายบางตัวเล่าประวัติ บางตัวเล่าชุมชน บางตัวเล่ากลไกของ token ไม่มีใครบังคับให้ตอบคำถามว่าโปรเจกต์ทำอะไร</p>
+
+<h3>เพื่อนบ้านที่ได้</h3>
+<p>ใช้ tf-idf กับ cosine แบบเดียวกับช่องที่ 2 แล้วนับว่าเพื่อนบ้านสามอันดับแรกของแต่ละตัวอยู่กลุ่มเดียวกับที่จัดไว้ล่วงหน้ากี่ช่อง กลุ่มคือหกกลุ่มของสายนำร่อง (stablecoin, ETH และ BTC ที่ห่อไว้, DeFi, meme, โครงสร้างและ AI, token ของ chain อื่น) ซึ่งจัดก่อนดูผลของทั้งสองสาย <span class="tg ok">ตรวจแล้ว · tools/idea_text_coins.py</span></p>
+
+<ul>
+<li><strong>tf-idf:</strong> 18 จาก 65 ช่อง หรือ 28% ช่องมี 65 ไม่ใช่ 72 เพราะสองตัวที่ไม่มีคำอธิบายไม่มีเพื่อนบ้าน และ DAI มีคำร่วมกับตัวอื่นแค่สองตัว เดาสุ่มได้ราว 13% เมื่อสลับป้ายกลุ่มแบบสุ่ม 5,000 ครั้ง ได้เท่าของจริงหรือมากกว่า 26 ครั้ง (p ประมาณ 0.005)</li>
+<li><strong>0/1 แบบ TNIC:</strong> 14 จาก 65 ช่อง หรือ 22% สลับป้ายแล้วได้เท่าหรือมากกว่า 306 ครั้ง (p ประมาณ 0.06) ในตัวอย่างนี้ tf-idf ดีกว่า 0/1 ต่างจาก 10-K ที่ TNIC ใช้ 0/1 <span class="tg hyp">สมมติฐาน: ข้อความสั้นมาก คำที่ซ้ำจึงเป็นหลักฐานที่มีค่า</span></li>
+<li><strong>เทียบกับผู้ถือรายใหญ่:</strong> เพื่อนบ้าน PPMI จากสายนำร่อง (ไม่นับกระเป๋า exchange) อยู่กลุ่มเดียวกัน 47%</li>
+<li><strong>เทียบกับป้าย category:</strong> ถ้าใช้ป้ายที่คนติดไว้ วัดความคล้ายด้วย Jaccard ได้ 67% สูงที่สุด แต่ตัวเลขนี้วนเป็นวงกลม เพราะทั้งป้าย category และกลุ่มที่เราจัดล่วงหน้าเป็นการจัดของคน ตัวเลขนี้บอกแค่ว่าเราจัดคล้ายกับ CoinGecko</li>
+</ul>
+
+<figure>
+<svg viewBox="0 0 760 320" font-family="Sarabun" role="img" aria-label="เพื่อนบ้านจากแหล่งต่าง ๆ อยู่กลุ่มเดียวกับที่จัดไว้ล่วงหน้ากี่เปอร์เซ็นต์">
+<g font-size="9.5" fill="#9ca3af" text-anchor="middle">
+<line x1="210.0" y1="22" x2="210.0" y2="268" stroke="#eef0f3"/><text x="210.0" y="282">0%</text>
+<line x1="317.5" y1="22" x2="317.5" y2="268" stroke="#eef0f3"/><text x="317.5" y="282">25%</text>
+<line x1="425.0" y1="22" x2="425.0" y2="268" stroke="#eef0f3"/><text x="425.0" y="282">50%</text>
+<line x1="532.5" y1="22" x2="532.5" y2="268" stroke="#eef0f3"/><text x="532.5" y="282">75%</text>
+<line x1="640.0" y1="22" x2="640.0" y2="268" stroke="#eef0f3"/><text x="640.0" y="282">100%</text>
+</g>
+<text x="200" y="46" font-size="11.5" font-weight="700" fill="#374151" text-anchor="end">เดาสุ่ม</text>
+<text x="200" y="60" font-size="9.5" fill="#6b7280" text-anchor="end">3 ใน 23 ตัวที่เหลือ</text>
+<rect x="210" y="34" width="55.9" height="24" rx="4" fill="#d1d5db" fill-opacity="1"/>
+<text x="273.9" y="50" font-size="11" fill="#374151">13%</text>
+<text x="200" y="94" font-size="11.5" font-weight="700" fill="#374151" text-anchor="end">ข้อความ แบบ 0/1</text>
+<text x="200" y="108" font-size="9.5" fill="#6b7280" text-anchor="end">คำอธิบายบน CoinGecko</text>
+<rect x="210" y="82" width="92.6" height="24" rx="4" fill="#7c3aed" fill-opacity="0.85"/>
+<text x="310.6" y="98" font-size="11" fill="#374151">22%  (14 จาก 65)</text>
+<text x="200" y="142" font-size="11.5" font-weight="700" fill="#374151" text-anchor="end">ข้อความ แบบ tf-idf</text>
+<text x="200" y="156" font-size="9.5" fill="#6b7280" text-anchor="end">คำอธิบายบน CoinGecko</text>
+<rect x="210" y="130" width="119.1" height="24" rx="4" fill="#7c3aed" fill-opacity="0.85"/>
+<text x="337.1" y="146" font-size="11" fill="#374151">28%  (18 จาก 65)</text>
+<text x="200" y="190" font-size="11.5" font-weight="700" fill="#374151" text-anchor="end">ผู้ถือรายใหญ่ (PPMI)</text>
+<text x="200" y="204" font-size="9.5" fill="#6b7280" text-anchor="end">ไม่นับกระเป๋า exchange</text>
+<rect x="210" y="178" width="203.0" height="24" rx="4" fill="#2563eb" fill-opacity="0.85"/>
+<text x="421.0" y="194" font-size="11" fill="#374151">47%  (34 จาก 72)</text>
+<text x="200" y="238" font-size="11.5" font-weight="700" fill="#374151" text-anchor="end">ป้าย category</text>
+<text x="200" y="252" font-size="9.5" fill="#6b7280" text-anchor="end">ที่คนติดให้ (Jaccard)</text>
+<rect x="210" y="226" width="286.7" height="24" rx="4" fill="#d97706" fill-opacity="0.85"/>
+<text x="504.7" y="242" font-size="11" fill="#374151">67%  (48 จาก 72)</text>
+<text x="12" y="306" font-size="10" fill="#6b7280">สัดส่วนของเพื่อนบ้านสามอันดับแรกที่อยู่กลุ่มเดียวกับที่จัดไว้ก่อนดูผล · token 24 ตัว ข้อมูลวันที่ 2026-12-10 · ข้อความ: สองตัวไม่มีคำอธิบาย จึงนับ 65 ช่อง</text>
+</svg>
+<figcaption><strong>ภาพ F5-17 เพื่อนบ้านจากแหล่งไหนอยู่กลุ่มเดียวกันมากที่สุด</strong> ข้อความจาก CoinGecko ให้เพื่อนบ้านที่ดีกว่าเดาสุ่ม แต่ด้อยกว่าผู้ถือรายใหญ่ ป้าย category ได้สูงสุดเพราะเป็นการจัดของคนเหมือนกลุ่มที่เราจัด ตัวเลขนี้จึงไม่ได้บอกว่าป้ายดีกว่า</figcaption>
+</figure>
+
+<p>ค่า cosine ก็บอกเรื่องเดียวกัน คู่ที่ใกล้ที่สุดคือ stETH กับ wstETH (0.31) ซึ่งเป็นโปรเจกต์เดียวกันและเขียนคำอธิบายด้วยถ้อยคำชุดเดียวกัน คู่ที่ใกล้รองลงมาส่วนใหญ่ได้ไม่ถึง 0.10 เช่น SHIB–FLOKI 0.10, USDT–USDC 0.10, LINK–GRT 0.08 คำที่ดันคู่ LINK–GRT ให้ใกล้กันคือ data, operators และ node ซึ่งตรงกับธุรกิจจริงของทั้งสองตัว ส่วนคำที่ดันคู่ SHIB–FLOKI คือ features, utility และ social ซึ่งเป็นภาษาการตลาด</p>
+
+<h3>ข้อความกับผู้ถือ เห็นคนละความสัมพันธ์</h3>
+<p>เพื่อนบ้านจากข้อความตรงกับเพื่อนบ้านจากผู้ถือรายใหญ่แค่ 13 จาก 72 ช่อง ตรงกันมากที่สุดในกลุ่ม meme (PEPE ตรงสองในสาม) ส่วนกลุ่ม ETH ที่ห่อไว้ แหล่งข้อมูลทั้งสองให้คำตอบต่างกันเกือบทั้งหมด เช่น เพื่อนบ้านจากผู้ถือของ WBTC คือ wstETH, WETH และ stETH ซึ่งเป็นของที่ถูกฝากในสัญญาเดียวกัน แต่เพื่อนบ้านจากข้อความคือ LINK, RENDER และ USDT</p>
+
+<p>ผลนี้ไม่ได้บอกว่าแหล่งไหนถูก เลนส์ความสัมพันธ์สามแหล่งของสมุดไอเดียบอกว่าแหล่งต่างกันควรให้ทิศของราคาต่างกัน ความสัมพันธ์จากคนถือควรดันเกินแล้วกลับ ความสัมพันธ์จากธุรกิจควรทำให้ข่าวเดินช้าแล้วตามกัน ถ้าจริง การที่สองแหล่งเห็นคนละคู่เป็นข้อดี เพราะแยกกลไกออกจากกันได้ ไอเดีย I-096 เขียนการทดสอบแบบนี้ไว้แล้ว <span class="tg hyp">สมมติฐาน · ยังไม่ได้ทดสอบ</span></p>
+
+<div class="bx bb"><div class="bt">🔑 สิ่งที่การลองครั้งนี้สอน</div>
+<ol>
+<li><strong>ดูข้อความก่อนดูโมเดล:</strong> สองในยี่สิบสี่ตัวไม่มีข้อความเลย ถ้าข้ามขั้นนี้ไปใช้ SBERT ทันที เพื่อนบ้านของสองตัวนั้นจะเป็นค่าสุ่มที่ดูเหมือนผล</li>
+<li><strong>ข้อความที่ไม่มีกฎบังคับต้องมีตัวช่วยกรอง:</strong> งานของ Hoberg และคณะปี 2026 ใช้ 10-K จูนข้อความเว็บ ฝั่ง crypto ยังไม่มีเอกสารที่ถูกบังคับให้เขียนแบบ Item 1 ผู้สมัครที่น่าลองคือเอกสารทางเทคนิคใน GitHub หรือหน้า docs ของโปรเจกต์ ซึ่งยาวกว่าและพูดถึงสิ่งที่โค้ดทำ</li>
+<li><strong>ป้ายที่คนติดอาจเป็นตะกร้าในตัวเอง:</strong> ป้าย category ถูกใช้สร้างดัชนีและตะกร้าของเทรดเดอร์ที่ไล่ธีม ถ้าเงินไหลตามป้าย ความต่างระหว่างป้ายกับธุรกิจจริงอาจเป็นจุดที่ราคาถูกลากแล้วกลับ (I-105)</li>
+</ol>
+</div>
+
+<h3>ไอเดียในสมุดที่ใช้ข้อความ</h3>
+<p>ตอนทำการ์ดของสายนี้ เราขยายไอเดียจากส่วนบรรยายของการ์ดสิบใบได้ 38 ข้อ (I-079 ถึง I-116) ทุกข้อมีสถานะ "เปิด" รอผู้ใช้เลือก ตัวอย่างที่ใช้ข้อมูลฟรีและผูกกับบทนี้โดยตรง:</p>
+<div class="tw"><table>
+<thead><tr><th>ไอเดีย</th><th>ข้อความที่ใช้</th><th>คำทำนายที่คำอธิบายอื่นไม่ทำนาย</th></tr></thead>
+<tbody>
+<tr><td class="nw">I-096</td><td>คำอธิบายเหรียญ + ผู้ถือรายใหญ่จากสายนำร่อง</td><td>คู่ที่ถือร่วมแต่ข้อความไกลกลับตัว ส่วนคู่ที่ข้อความใกล้แต่ไม่ถือร่วมขยับตามกัน ทิศตรงข้ามกัน</td></tr>
+<tr><td class="nw">I-105</td><td>docs ของโปรเจกต์ + ป้าย category</td><td>หลังเหตุโจมตีโปรโตคอล เหรียญที่ข้อความใกล้ลงต่อ ส่วนเหรียญที่ป้ายเดียวกันแต่ข้อความไกลฟื้น</td></tr>
+<tr><td class="nw">I-113</td><td>ประวัติการแก้ไขเอกสาร tokenomics บน GitHub</td><td>Lazy Prices ของ crypto: การแก้แบบเงียบทำนายผลตอบแทนติดลบในหลายสัปดาห์ถัดไป</td></tr>
+<tr><td class="nw">I-104</td><td>56-1 One Report ของบริษัทไทย</td><td>หุ้นที่ธุรกิจจริงอยู่คนละกลุ่มกับหมวดของ SET ถูกเงินตามหมวดลากแล้วกลับ</td></tr>
+<tr><td class="nw">I-112</td><td>56-1 One Report ปีนี้กับปีก่อน</td><td>ผลของ Lazy Prices แรงกว่าในบริษัทที่ไม่มีฉบับภาษาอังกฤษ เพราะนักลงทุนต่างชาติอ่านไม่ได้</td></tr>
+</tbody></table></div>
+
+<p>เรายังไม่ได้ค้นงานวิจัยที่ใช้คำอธิบายเหรียญหรือเอกสารของโปรเจกต์ crypto หาเพื่อนบ้าน ข้อนี้อยู่ในรายการงานถัดไปของ paper-watch ยังไม่ควรสรุปว่าไม่มีใครทำ</p>
+
+<!-- ═══════════════ ช่อง 8 ═══════════════ -->
+<h2 id="s8">แบบฝึกของสายนี้</h2>
+
+<ol>
+<li><strong>คำนวณ cosine ด้วยมือ:</strong> ใช้ห้าเอกสารในช่องที่ 2 คำนวณ cosine แบบนับจำนวนครั้งของ C กับ E แล้วคำนวณแบบ 0/1 คำตอบ: C มี lender, loans, credit ส่วน E มี lender, credit, cards คำร่วมสองคำ ทั้งสองแบบได้ 2 ÷ (√3 × √3) = 0.67 เท่ากัน เพราะไม่มีคำไหนซ้ำ ตรวจได้ด้วย <code>tools/idea_text_toy.py</code></li>
+<li><strong>ตรวจตัวเลขในเปเปอร์ด้วยตัวเอง:</strong> ภาพ F5-12 บอกว่าประโยคที่ 1 กับประโยคที่ 3 ได้ cosine 0.40 จงคำนวณ Jaccard ของสองประโยคนี้ คำตอบ: คำร่วม we, expect คือ 2 คำ คำทั้งหมดที่ไม่ซ้ำกันคือ 8 คำ จึงได้ 2/8 = 0.25 Jaccard ต่ำกว่า cosine เพราะหารด้วยคำทั้งหมดของทั้งสองฝั่ง</li>
+<li><strong>ทายก่อนเฉลย เรื่องเวลา:</strong> ข้อมูล TNIC ปี 2015 ของบริษัทที่ปิดงบเดือนธันวาคม มาจาก 10-K ที่ยื่นราวต้นปี 2016 ถ้า backtest ใช้ข้อมูลปี 2015 ตั้งแต่เดือนมกราคม 2015 ใช้ข้อมูลล่วงหน้ากี่เดือน คำตอบ: ราว 13–15 เดือน ถ้า 10-K ยื่นช่วงกุมภาพันธ์ถึงมีนาคม 2016 วันยื่นจริงหาได้จาก EDGAR</li>
+<li><strong>อ่านคำอธิบายด้วยตาก่อนใช้เครื่อง:</strong> เปิดหน้าเหรียญหนึ่งตัวที่คุณถือบน CoinGecko อ่านคำอธิบาย แล้วตอบสามข้อ: ข้อความตอบคำถาม "โปรเจกต์นี้ทำอะไร" ไหม คำนามที่บอกธุรกิจมีกี่คำ และป้าย category ข้อไหนที่ไม่ตรงกับสิ่งที่โปรเจกต์ทำ</li>
+<li><strong>หาเอกสารที่ถูกบังคับให้เขียน:</strong> เลือกตลาดหนึ่งตลาดที่คุณเทรด แล้วหาว่ามีเอกสารอะไรที่กฎบังคับให้ผู้ออกสินทรัพย์ทุกรายตอบคำถามเดียวกัน ตัวอย่างในไทยคือ 56-1 One Report สำหรับหุ้น และหนังสือชี้ชวนสำหรับกองทุน เขียนว่าเอกสารนั้นมีคุณสมบัติกี่ข้อในสามข้อของช่องที่ 3</li>
+<li><strong>กรอกโครงเจ็ดช่องให้เครื่องมือตัวที่สาม:</strong> สายนำร่องกับสายนี้เป็นตัวอย่างสองตัว ลองเลือกเครื่องมือจากสาขาอื่นหนึ่งตัว เช่น PageRank ที่จัดอันดับหน้าเว็บจากลิงก์ แล้วตอบเจ็ดช่อง ช่องที่ 3 ให้ถามว่า "ใครถูกบังคับให้สร้างข้อมูลนี้" เหมือนที่สายนี้ถาม</li>
+</ol>
+
+<h2>สรุป</h2>
+
+<div class="bx bg"><div class="bt">✓ สรุปสายเครื่องอ่านข้อความ</div>
+<ul>
+<li>เครื่องอ่านข้อความมีสี่รุ่น นับคำ, LSA, Paragraph Vector และ Transformer แต่ละรุ่นแก้จุดอ่อนของรุ่นก่อน และแลกกับการตรวจด้วยมือไม่ได้มากขึ้น</li>
+<li>สิ่งที่ทำให้เครื่องค้นเอกสารใช้กับ 10-K ได้คือกฎ Item 101 ที่บังคับให้ทุกบริษัทบรรยายผลิตภัณฑ์ ข้อความจึงครบ เทียบกันได้ และเปลี่ยนทุกปี</li>
+<li>งานในสายนี้ส่วนใหญ่ไม่ได้ทดสอบกลยุทธ์ ผลที่แข็งที่สุดคือ Lazy Prices ซึ่งเทียบเอกสารของบริษัทเดียวกันปีต่อปี ได้ 34–58 bp ต่อเดือนแบบถ่วงมูลค่าทั้งเอกสาร ตัวเลข 188 bp เป็นของหมวด Risk Factors เท่านั้น</li>
+<li>ใช้เป็นตัวหาคู่ได้ แต่ต้องแยกคู่แข่งที่แย่งตลาดกันออก เพราะ spread ของคู่แข่งมักไม่กลับ และต้องระวังต้นทุนเมื่อ turnover สูง</li>
+<li>ข้อมูล TNIC ไม่ได้เลื่อนเวลา และ LLM อาจจำอนาคตได้ ทั้งสองข้อทำให้ backtest ดูดีเกินจริง</li>
+<li>คำอธิบายเหรียญบน CoinGecko ไม่มีกฎบังคับ สองในยี่สิบสี่ตัวไม่มีข้อความ เพื่อนบ้านจาก tf-idf อยู่กลุ่มเดียวกัน 28% เทียบกับ 47% จากผู้ถือรายใหญ่ และสองแหล่งเห็นคู่ตรงกันแค่ 13 จาก 72 ช่อง</li>
+</ul></div>
+
+<div class="bx bb"><div class="bt">🧭 นิสัยคิดที่สายนี้ฝึก</div>
+<ol>
+<li><strong>ใครเขียน และถูกบังคับให้เขียนอะไร</strong> ก่อนเลือกเครื่องอ่าน</li>
+<li><strong>อ่านข้อความด้วยตาก่อน</strong> นับว่าว่างกี่ฉบับ สั้นกี่ฉบับ</li>
+<li><strong>เริ่มจากการนับคำ</strong> เพราะตรวจด้วยมือได้ แล้วค่อยเทียบกับ embedding</li>
+<li><strong>ถามว่าความคล้ายเป็นแบบไหน</strong> แข่งกัน ซื้อขายกัน หรือเสริมกัน เพราะแต่ละแบบให้ทิศของราคาต่างกัน</li>
+<li><strong>ใช้วันที่ข้อความออกจริง</strong> และถามว่าเครื่องอ่านรู้อนาคตไหม</li>
+</ol></div>
+
+<div class="bx bg"><div class="bt">🎯 3 อย่างที่ต้องจำ</div>
+<ol>
+<li>คุณภาพของข้อความสำคัญกว่าคุณภาพของเครื่องอ่าน กฎที่บังคับให้ทุกคนตอบคำถามเดียวกันคือสิ่งที่ทำให้ 10-K ใช้ได้</li>
+<li>ข้อความคล้ายกันไม่ได้แปลว่าราคาจะบรรจบ คู่แข่งที่แย่งตลาดกันแยกแล้วไม่กลับ</li>
+<li>ข้อความกับผู้ถือเห็นคนละความสัมพันธ์ และอาจให้ทิศของราคาต่างกัน</li>
+</ol></div>
+
+<div class="pq" style="border-left-color:var(--blue);background:var(--blue-bg)">สองสายแรกของ Part 5 อ่านความสัมพันธ์จากสองแหล่ง คือคนถือและคำที่บริษัทเขียน แต่ทั้งสองสายยังมองความสัมพันธ์ทีละคู่ สายถัดไปถามว่าถ้ามองทั้งเครือข่ายพร้อมกัน ให้แต่ละบริษัทรับข้อมูลจากเพื่อนบ้าน และเพื่อนบ้านของเพื่อนบ้าน จะเห็นอะไรที่การมองทีละคู่ไม่เห็น งานของ Yılkı ที่ส่ง embedding ไปตามซัพพลายเชนคือตัวอย่างแรกของทางนั้น</div>
+
+<div class="bx" style="background:var(--g0);border-left:4px solid var(--g7)"><div class="bt">📖 อ่านต่อ</div>
+<ul>
+<li>สายนำร่องของ Part 5: <a href="idea-part5-w2v.html">Word2Vec จากประโยค ถึงพอร์ตกองทุน ถึง address บน chain</a> โดยเฉพาะช่องที่ 5 ส่วน triangulated stat arb และช่องที่ 7 ส่วนผู้ถือรายใหญ่</li>
+<li>pairs trading และ mean reversion พื้นฐาน: <a href="arb-part5.html#ch18">Arbitrage Part V บทที่ 18–19</a></li>
+<li>แหล่งความสัมพันธ์สี่แบบ และข้อมูลที่ไม่ใช่ราคาสี่ตระกูล: Part 4 ของเล่มนี้ (ยังไม่ได้เขียน)</li>
+</ul></div>
+
+<div class="bx" style="background:var(--g0);border-left:4px solid var(--g7)"><div class="bt">📚 ต้นฉบับที่ใช้ในบทนี้</div>
+<ul>
+<li>Salton, Wong, Yang (1975). A Vector Space Model for Automatic Indexing. Communications of the ACM 18(11) — มีการ์ดสรุป · อ่านบทคัดย่อ</li>
+<li>Deerwester, Dumais, Furnas, Landauer, Harshman (1990). Indexing by Latent Semantic Analysis. JASIS 41(6) — มีการ์ดสรุป · อ่านฉบับเต็มบางส่วน</li>
+<li>Le, Mikolov (2014). Distributed Representations of Sentences and Documents. ICML 2014, arXiv:1405.4053 — มีการ์ดสรุป · อ่านฉบับเต็มบางส่วน</li>
+<li>Vaswani และคณะ (2017). Attention Is All You Need. NIPS 2017, arXiv:1706.03762 — มีการ์ดสรุป · อ่านฉบับเต็มบางส่วน</li>
+<li>Devlin, Chang, Lee, Toutanova (2019). BERT. NAACL 2019, arXiv:1810.04805 — มีการ์ดสรุป · อ่านฉบับเต็มบางส่วน</li>
+<li>Reimers, Gurevych (2019). Sentence-BERT. EMNLP 2019, arXiv:1908.10084 — มีการ์ดสรุป · อ่านฉบับเต็มบางส่วน</li>
+<li>Hoberg, Phillips (2010). Product Market Synergies and Competition in Mergers and Acquisitions: A Text-Based Analysis. Review of Financial Studies 23(10) — มีการ์ดสรุป · อ่านบทคัดย่อ</li>
+<li>Loughran, McDonald (2011). When Is a Liability Not a Liability? Textual Analysis, Dictionaries, and 10-Ks. Journal of Finance 66(1) — มีการ์ดสรุป · อ่านฉบับเต็มบางส่วน</li>
+<li>Hoberg, Phillips (2016). Text-Based Network Industries and Endogenous Product Differentiation. Journal of Political Economy 124(5) — มีการ์ดสรุป · อ่านบทคัดย่อ และ Readme กับสไลด์ของผู้เขียน</li>
+<li>Cohen, Malloy, Nguyen (2020). Lazy Prices. Journal of Finance 75(3) — มีการ์ดสรุป · อ่านฉบับร่างมีนาคม 2019 บางส่วน ไม่ได้เห็นตาราง</li>
+<li>Vamvourellis และคณะ (2023). Company Similarity using Large Language Models. arXiv:2308.08031 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Molinari และคณะ (2024). Interpretable Company Similarity with Sparse Autoencoders. arXiv:2412.02605 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Hoberg, Knoblock, Phillips, Pujara, Qiu, Raschid (2026). Using Representation Learning and Website Text to Identify Competitor Networks. Management Science (forthcoming) — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Huang, Fan, Hu, Ye (2026). Cross-Stock Predictability via LLM-Augmented Semantic Networks. arXiv:2604.19476 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Yılkı (2026). Supply Chain Propagation of Textual Signals. arXiv:2606.29290 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Gao, Jiang, Yan (2026). Detecting Lookahead Bias in LLM Forecasts. arXiv:2512.23847 — มีการ์ดสรุป · อ่านฉบับเต็ม</li>
+<li>Pinchuk (2023) customer momentum — มีการ์ดสรุป ใช้ในช่องที่ 5 เป็นตัวอย่างผลที่อ่อนลงหลังตีพิมพ์</li>
+<li>คำอธิบายและป้าย category ของ token 24 ตัวจาก CoinGecko ดึงวันที่ 2026-12-10 — ไม่ได้เก็บข้อความไว้ ดึงใหม่ได้ด้วย <code>tools/idea_text_coins.py fetch</code></li>
+</ul>
+<p>ตัวเลขรันซ้ำได้ด้วยคำสั่งเหล่านี้:</p>
+<ul>
+<li><code>python3 tools/idea_text_toy.py</code> ห้าเอกสารในช่องที่ 2 และประโยคของ Lazy Prices</li>
+<li><code>python3 tools/idea_text_coins.py fetch &lt;โฟลเดอร์&gt;</code> แล้ว <code>analyse &lt;โฟลเดอร์&gt; research/data/onchain/holders-ethereum-2026-12-10.csv</code> ช่องที่ 7 (คำอธิบายจะเปลี่ยนตามวันที่ดึง)</li>
+</ul>
+</div>
+
+<h2>ศัพท์ของสายนี้</h2>
+
+<p><strong>3 คำที่ต้องจำก่อน</strong></p>
+<ul>
+<li><strong>tf-idf</strong> การให้น้ำหนักคำ ที่โตตามจำนวนครั้งแต่โตช้า และต่ำสำหรับคำที่อยู่ในเอกสารเกือบทุกฉบับ</li>
+<li><strong>Item 1</strong> ส่วนบรรยายธุรกิจและผลิตภัณฑ์ใน 10-K ที่กฎ Item 101 ของ Regulation S-K บังคับให้เขียน</li>
+<li><strong>changer</strong> ในงาน Lazy Prices คือบริษัทที่ 10-K หรือ 10-Q ฉบับใหม่ต่างจากฉบับเดียวกันของปีก่อนมาก</li>
+</ul>
+<p><strong>คำอื่น</strong></p>
+<ul>
+<li><strong>10-K</strong> รายงานประจำปีที่บริษัทสหรัฐฯ ที่จดทะเบียนในตลาดต้องยื่นต่อ SEC อ่านฟรีใน EDGAR</li>
+<li><strong>10-Q</strong> รายงานรายไตรมาสแบบย่อของ 10-K</li>
+<li><strong>Item 1A (Risk Factors)</strong> ส่วนบรรยายความเสี่ยงใน 10-K</li>
+<li><strong>MD&amp;A</strong> ส่วนที่ฝ่ายจัดการอธิบายผลประกอบการ (Item 7 ใน 10-K)</li>
+<li><strong>56-1 One Report</strong> แบบแสดงรายการข้อมูลประจำปีรวมรายงานประจำปีของบริษัทจดทะเบียนไทย</li>
+<li><strong>information retrieval</strong> สาขาที่ศึกษาการค้นเอกสารที่ตรงกับคำค้นจากคลังขนาดใหญ่</li>
+<li><strong>bag of words (ถุงคำ)</strong> การแทนเอกสารด้วยจำนวนครั้งของแต่ละคำ โดยทิ้งลำดับ</li>
+<li><strong>cosine similarity</strong> ความใกล้ของ vector สองตัวจากมุมระหว่างกัน สำหรับการนับคำได้ค่า 0 ถึง 1</li>
+<li><strong>Jaccard similarity</strong> จำนวนคำที่มีร่วมกัน หารด้วยจำนวนคำทั้งหมดที่ไม่ซ้ำกันของทั้งสองฝั่ง</li>
+<li><strong>LSA (Latent Semantic Analysis)</strong> การบีบตารางคำ × เอกสารด้วย SVD ให้เหลือไม่กี่มิติ เพื่อให้คำพ้องความหมายอยู่ใกล้กัน</li>
+<li><strong>SVD</strong> วิธีบีบตารางตัวเลขใหญ่ให้เหลือไม่กี่มิติ โดยเก็บส่วนที่อธิบายข้อมูลได้มากที่สุด ญาติของ PCA</li>
+<li><strong>Paragraph Vector</strong> วิธีของ Le และ Mikolov ที่ให้เอกสารหนึ่งฉบับได้ vector ของตัวเอง ต่อยอดจาก Word2Vec มักถูกเรียกว่า Doc2Vec</li>
+<li><strong>Transformer</strong> โครงข่ายที่ให้ทุกคำดูทุกคำอื่นในข้อความพร้อมกันผ่านกลไก attention</li>
+<li><strong>attention</strong> การให้น้ำหนักว่าคำอื่นแต่ละคำเกี่ยวกับคำนี้แค่ไหน แล้วรวมข้อมูลตามน้ำหนัก</li>
+<li><strong>BERT</strong> Transformer ที่ฝึกล่วงหน้าด้วยการทายคำที่ถูกปิด อ่านได้ทั้งซ้ายและขวา</li>
+<li><strong>SBERT</strong> BERT ที่ฝึกให้แต่ละข้อความได้ vector ที่เทียบกันด้วย cosine ได้ ทำให้ค้นในคลังใหญ่ได้เร็ว</li>
+<li><strong>token (ในโมเดลภาษา)</strong> หน่วยย่อยของข้อความที่โมเดลอ่าน อาจเป็นคำหรือส่วนของคำ ต่างจาก token ในความหมายของ crypto</li>
+<li><strong>LLM</strong> โมเดลภาษาขนาดใหญ่</li>
+<li><strong>embedding</strong> vector ที่เครื่องเรียนเอาเองจากข้อมูล ของที่คล้ายกันได้ vector ใกล้กัน</li>
+<li><strong>TNIC</strong> การจัดอุตสาหกรรมจากข้อความ 10-K ของ Hoberg และ Phillips ที่แต่ละบริษัทมีกลุ่มคู่แข่งของตัวเอง และเปลี่ยนทุกปี</li>
+<li><strong>SIC และ GICS</strong> ระบบรหัสอุตสาหกรรมแบบเดิม SIC เป็นของรัฐบาลสหรัฐฯ GICS เป็นของผู้ทำดัชนี</li>
+<li><strong>look-ahead bias</strong> การใช้ข้อมูลที่ยังไม่มี ณ วันที่ตัดสินใจใน backtest ทำให้ผลดูดีเกินจริง</li>
+<li><strong>basis point (bp)</strong> หนึ่งในร้อยของหนึ่งเปอร์เซ็นต์ 34 bp คือ 0.34%</li>
+<li><strong>residual</strong> ส่วนของผลตอบแทนที่เหลือหลังหักส่วนที่อธิบายด้วยตลาดรวม</li>
+<li><strong>PPMI</strong> การถือร่วมที่ปรับด้วยความนิยมแล้ว นิยามในสายนำร่อง ช่องที่ 4</li>
+<li><strong>category (CoinGecko)</strong> ป้ายหมวดที่เว็บรวบรวมข้อมูลเหรียญติดให้ เหรียญหนึ่งมีได้หลายป้าย</li>
+</ul>
+
+<!-- ═══════════════ Thai line-break script — ต้องอยู่ก่อน </body> ทุกไฟล์ (ห้ามแก้) ═══════════════ -->
+<script>
+(function(){if(typeof Intl=='undefined'||typeof Intl.Segmenter!='function')return;if(document.body.getAttribute('data-thwbr')=='1')return;var T=/[฀-๿]/,E=/[฀-๿]$/,S=/^[฀-๿]/,SK={SCRIPT:1,STYLE:1,CODE:1,PRE:1,TEXTAREA:1,NOSCRIPT:1},seg;try{seg=new Intl.Segmenter('th',{granularity:'word'})}catch(e){return}
+function skip(n){for(var el=n.parentNode;el&&el.nodeType==1;el=el.parentNode){if(SK[el.tagName])return 1;if(el.classList&&el.classList.contains('fm'))return 1}return 0}
+function proc(tn){var s=tn.nodeValue;if(!s||s.length<2||!T.test(s))return;var parts=[],prev=null,buf='';for(var it of seg.segment(s)){var w=it.segment;if(prev!==null&&E.test(prev)&&S.test(w)){parts.push(buf);buf=''}buf+=w;prev=w}parts.push(buf);if(parts.length<2)return;var f=document.createDocumentFragment();for(var i=0;i<parts.length;i++){if(i>0)f.appendChild(document.createElement('wbr'));f.appendChild(document.createTextNode(parts[i]))}tn.parentNode.replaceChild(f,tn)}
+function run(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:function(n){return !T.test(n.nodeValue)||skip(n)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}}),t=[],n;while(n=w.nextNode())t.push(n);for(var i=0;i<t.length;i++)proc(t[i]);document.body.setAttribute('data-thwbr','1')}
+if(document.readyState=='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run()})();
+</script>
+</body></html>
