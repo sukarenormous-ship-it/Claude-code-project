@@ -1,0 +1,74 @@
+"""ที่เก็บข้อมูลในเครื่อง: ตารางถือครองเป็น parquet, โมเดลเป็นโฟลเดอร์ (เวกเตอร์ + meta.json)"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+from pathlib import Path
+
+import pandas as pd
+from gensim.models import KeyedVectors
+
+from .corpus import HOLDING_COLS
+
+DEFAULT_DIR = Path(__file__).resolve().parent.parent / "data"
+
+
+def _safe(name: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_.-]+", "_", name).strip("_") or "x"
+
+
+class Store:
+    def __init__(self, data_dir: str | os.PathLike | None = None):
+        self.root = Path(data_dir or os.environ.get("F2V_DATA_DIR") or DEFAULT_DIR)
+        (self.root / "holdings").mkdir(parents=True, exist_ok=True)
+        (self.root / "models").mkdir(parents=True, exist_ok=True)
+
+    # ---- holdings -------------------------------------------------------
+    def _hpath(self, market: str) -> Path:
+        return self.root / "holdings" / f"{_safe(market)}.parquet"
+
+    def markets(self) -> list[str]:
+        return sorted(p.stem for p in (self.root / "holdings").glob("*.parquet"))
+
+    def load_holdings(self, market: str) -> pd.DataFrame:
+        p = self._hpath(market)
+        if not p.exists():
+            return pd.DataFrame(columns=HOLDING_COLS)
+        return pd.read_parquet(p)
+
+    def add_holdings(self, df: pd.DataFrame) -> int:
+        """เพิ่มเข้าคลัง ตะกร้า (holder, period) ที่มีอยู่แล้วจะถูกแทนที่ คืนจำนวนตะกร้าที่เพิ่ม"""
+        n = 0
+        for market, part in df.groupby("market"):
+            old = self.load_holdings(market)
+            if len(old):
+                new_keys = part[["holder", "period"]].drop_duplicates()
+                old = old.merge(new_keys, on=["holder", "period"], how="left", indicator=True)
+                old = old[old["_merge"] == "left_only"].drop(columns="_merge")
+            merged = pd.concat([old, part[HOLDING_COLS]], ignore_index=True)
+            merged.to_parquet(self._hpath(market), index=False)
+            n += part[["holder", "period"]].drop_duplicates().shape[0]
+        return n
+
+    def delete_market(self, market: str) -> None:
+        self._hpath(market).unlink(missing_ok=True)
+
+    # ---- models ---------------------------------------------------------
+    def save_model(self, name: str, kv: KeyedVectors, meta: dict) -> Path:
+        d = self.root / "models" / _safe(name)
+        d.mkdir(parents=True, exist_ok=True)
+        kv.save(str(d / "vectors.kv"))
+        meta = {**meta, "name": _safe(name), "saved_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+        (d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        return d
+
+    def list_models(self) -> list[dict]:
+        out = []
+        for m in sorted((self.root / "models").glob("*/meta.json")):
+            out.append(json.loads(m.read_text(encoding="utf-8")))
+        return out
+
+    def load_model(self, name: str) -> KeyedVectors:
+        return KeyedVectors.load(str(self.root / "models" / _safe(name) / "vectors.kv"))
