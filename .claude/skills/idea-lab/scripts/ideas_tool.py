@@ -27,6 +27,8 @@ OPERATORS = [
     "กลับทิศ", "เปลี่ยนกรอบเวลา", "กลไกเดิม ข้อมูลใหม่", "ข้อมูลเดิม กลไกใหม่",
     "ดูเฉพาะจุดที่ไม่เห็นด้วยกับวิธีเดิม", "ข้อจำกัดเป็นไอเดีย", "ข้อขัดแย้งเป็นการทดสอบ",
     "ใครถูกบังคับ ใครรู้ช้า", "สิ่งที่ผู้เขียนวัดแต่ไม่ได้ใช้", "รวมสองงาน",
+    # Steal & Swap axes (the user's framework): keep a known structure, change one axis.
+    "สลับตลาด", "สลับตัวจุดชนวน", "สลับเครื่องมือ",
 ]
 # Phrases that judge an idea before it is tested. Step 2 turns these into test questions.
 JUDGING = [
