@@ -26,7 +26,7 @@ abbr[title]{border-bottom:1px dotted var(--g7);cursor:help;text-decoration:none}
 
 <p>ภายในไม่กี่ปี สูตรนี้กลายเป็นเครื่องมือตั้งราคา <abbr title="CDO = Collateralized Debt Obligation: ตราสารที่รวมหนี้หลายพันก้อนแล้วแบ่งขายเป็นชั้น (tranche)">CDO</abbr> มูลค่าหลายล้านล้านดอลลาร์ทั่วโลก — จนกระทั่งปี 2008 เมื่อสมมติฐานเดียวที่มันตั้งไว้ (ว่า correlation คงที่และไม่มี tail) พังลง ระบบการเงินโลกก็เกือบล่มตาม นิตยสาร Wired เรียกมันว่า <em>"สูตรที่ฆ่า Wall Street"</em></p>
 
-<div class="pq">ในตลาดหุ้น ความเสี่ยงคือ "บริษัทนี้จะแย่ไหม" — ในตลาดเครดิต ความเสี่ยงที่แท้จริงไม่ใช่ "ใครจะเจ๊ง" แต่คือ <em>"ใครจะเจ๊งพร้อมกัน"</em></p>
+<div class="pq">ในตลาดหุ้น ความเสี่ยงคือ "บริษัทนี้จะแย่ไหม" — ในตลาดเครดิต ความเสี่ยงที่แท้จริงไม่ใช่ "ใครจะเจ๊ง" แต่คือ <em>"ใครจะเจ๊งพร้อมกัน"</em></div>
 
 <p style="color:#64748b;font-size:.9em">📖 ต่อจาก Part I (เราจัดการความเสี่ยงดอกเบี้ยของ "คนที่จ่ายแน่นอน" แล้ว) — Part นี้เพิ่มมิติ "ถ้าเขาไม่จ่าย"; copula ที่เจอที่นี่จะโยงไป Part IV (Risk) เรื่องการวัด dependence ของหาง</p>
 
@@ -172,7 +172,7 @@ DD = [ln(100/70) + (0.08 − 0.20²/2)] / (0.20) = [0.357 + 0.06] / 0.20 ≈ <st
 
 <div class="bx" style="background:var(--g0);border-left:4px solid var(--g7)"><div class="bt">📍 ปัจจุบัน + 📚 Papers</div><p>Moody's KMV/EDF ใช้จริงกับบริษัททั่วโลก; capital structure arb ที่ hedge fund · Merton (1974) <em>On the Pricing of Corporate Debt</em>, JF · Black-Cox (1976) first-passage</p></div>
 
-<p style="font-size:.9em;color:#64748b">🔗 <strong>เชื่อม:</strong> Equity = call → ใช้ Black-Scholes ตรง ๆ จาก <code>theory-part4</code>; distance-to-default = N(−d₂) แบบเดียวกับ P(ITM)</p>
+<p style="font-size:.9em;color:#64748b">🔗 <strong>เชื่อม:</strong> Equity = call → ใช้ Black-Scholes ตรง ๆ จาก <code>theory-part4</code>; distance-to-default ≈ d₂ (ใช้ μ แทน r) → PD = N(−d₂) = โอกาสที่ call จบ OTM (คู่กับ N(d₂) = P(ITM))</p>
 </div>
 
 <div class="pq" style="font-size:1.15em">หุ้นของบริษัทที่ใกล้เจ๊ง ไม่ใช่ "หุ้น" อีกต่อไป — มันคือ call option out-of-the-money บนการอยู่รอดของบริษัท และควรตั้งราคาแบบนั้น</div>
@@ -232,10 +232,12 @@ tranche CDO: equity (รับ default แรก ๆ) / mezzanine / senior (ร�
 </ul></div>
 
 <div class="bx bg"><div class="bt">🧮 ตัวอย่าง — ทำไม senior "AAA" ถึงระเบิด</div>
-<p>สมมติตะกร้า 100 ชื่อ แต่ละตัวโอกาสเจ๊ง 2% senior tranche รับ loss เฉพาะเมื่อเจ๊ง &gt; 10 ตัว<br>
-• ρ = 0 (อิสระ): โอกาสเจ๊ง &gt;10 ตัวพร้อมกัน แทบ 0 → senior "ปลอดภัยจริง"<br>
-• ρ = 0.9 (เกาะกลุ่ม): ถ้าเจ๊ง มักเจ๊งกันเป็นกอง → โอกาสเจ๊ง &gt;10 ตัวสูงขึ้นมาก → senior เสี่ยงจริง<br>
-👉 ราคา/ความเสี่ยง senior <em>ทั้งหมด</em>ขึ้นกับ ρ ที่เดาเอง — ปี 2008 ρ จริงใกล้ 0.9 แต่โมเดลใช้ ρ ต่ำ<br>
+<p>สมมติตะกร้า 100 ชื่อ แต่ละตัวโอกาสเจ๊ง 2% senior tranche รับ loss เฉพาะเมื่อเจ๊ง &gt; 10 ตัว</p>
+<ul>
+<li>ρ = 0 (อิสระ): โอกาสเจ๊ง &gt;10 ตัวพร้อมกัน แทบ 0 → senior "ปลอดภัยจริง"</li>
+<li>ρ = 0.9 (เกาะกลุ่ม): ถ้าเจ๊ง มักเจ๊งกันเป็นกอง → โอกาสเจ๊ง &gt;10 ตัวสูงขึ้นมาก → senior เสี่ยงจริง</li>
+</ul>
+<p>👉 ราคา/ความเสี่ยง senior <em>ทั้งหมด</em>ขึ้นกับ ρ ที่เดาเอง — ปี 2008 default ที่เกาะกลุ่มจริงสูงกว่า ρ ที่โมเดลใช้มาก<br>
 <strong>✍️ ลองทำเอง:</strong> equity tranche (รับ default 3 ตัวแรก) ρ สูงขึ้นทำให้มัน<em>ปลอดภัยขึ้น</em>หรือเสี่ยงขึ้น?</p></div>
 
 <div class="bx ba"><div class="bt">🧭 นิสัยคิด (heuristic ระดับโต๊ะ)</div>
