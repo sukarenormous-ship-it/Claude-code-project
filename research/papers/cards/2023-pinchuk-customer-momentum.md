@@ -1,3 +1,14 @@
+---
+type: paper
+kind: working-paper
+check: full
+ids:
+  arxiv: 2301.11394
+questions: [Q1, Q3]
+markets: [us-equity]
+mechanisms: []
+carded: 2026-12-09
+---
 # Customer Momentum
 
 - **ผู้เขียน:** Mykola Pinchuk (Simon Business School, University of Rochester)

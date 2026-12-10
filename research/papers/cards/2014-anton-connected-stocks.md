@@ -1,3 +1,15 @@
+---
+type: paper
+kind: academic
+check: full
+ids:
+  openalex: W2332262482
+  doi: 10.1111/jofi.12149
+questions: [Q1, Q2, Q3]
+markets: [us-equity]
+mechanisms: []
+carded: 2026-12-09
+---
 # Connected Stocks
 
 - **ผู้เขียน:** Miguel Antón (IESE Business School), Christopher Polk (London School of Economics)

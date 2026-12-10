@@ -1,3 +1,16 @@
+---
+type: paper
+kind: working-paper
+check: full
+ids:
+  openalex: W7119526370
+  doi: 10.2139/ssrn.5985277
+  arxiv: 2512.23847
+questions: [Q4, Q1]
+markets: [us-equity]
+mechanisms: []
+carded: 2026-12-09
+---
 # Detecting Lookahead Bias in LLM Forecasts
 
 - **ผู้เขียน:** Zhenyu Gao, Wenxi Jiang, Yutong Yan (Department of Finance, CUHK Business School, The Chinese University of Hong Kong)

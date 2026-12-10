@@ -1,3 +1,14 @@
+---
+type: paper
+kind: working-paper
+check: full
+ids:
+  arxiv: 2604.19476
+questions: [Q1, Q3, Q4]
+markets: [us-equity]
+mechanisms: []
+carded: 2026-12-09
+---
 # Cross-Stock Predictability via LLM-Augmented Semantic Networks
 
 - **ผู้เขียน:** Yikuan Huang, Zheqi Fan (HKUST และ HKUST Guangzhou, ผู้เขียนหลักร่วม), Kaiqi Hu (Rutgers Business School), Yifan Ye (Beijing Normal–Hong Kong Baptist University)

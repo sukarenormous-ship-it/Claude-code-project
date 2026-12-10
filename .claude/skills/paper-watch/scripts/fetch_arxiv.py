@@ -6,13 +6,14 @@
   python3 fetch_arxiv.py --since 2026-11-01 --query "pairs trading" "holdings embeddings"
   python3 fetch_arxiv.py --since 2026-12-01 --seen research/papers/seen.json --json
 
-ผลลัพธ์เรียงจากใหม่ไปเก่า รายการที่อยู่ในไฟล์ --seen แล้วจะไม่แสดง
+ผลลัพธ์เรียงจากใหม่ไปเก่า รายการที่อยู่ในไฟล์ --seen แล้วจะไม่แสดง ทั้งที่รหัสตรงและที่ชื่องานตรง
 สคริปต์นี้อ่านอย่างเดียว ไม่แก้ไฟล์ seen.json
 """
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 import urllib.parse
@@ -57,11 +58,19 @@ def fetch_page(query: str, start: int) -> list[dict]:
     return items
 
 
-def load_seen(path: Path | None) -> set[str]:
+def norm_title(title: str) -> str:
+    """Lower-case letters and digits only, so preprint and journal titles match."""
+    return re.sub(r"[^a-z0-9]+", "", (title or "").lower())
+
+
+def load_seen(path: Path | None) -> tuple[set[str], set[str]]:
+    """Ids and normalised titles already seen. A paper first met through OpenAlex has an
+    openalex: key, so matching by title is what stops it coming back from arXiv."""
     if not path or not path.is_file():
-        return set()
+        return set(), set()
     data = json.loads(path.read_text(encoding="utf-8"))
-    return set(data.get("items", {}) if isinstance(data, dict) else data)
+    items = data.get("items", {}) if isinstance(data, dict) else {k: {} for k in data}
+    return set(items), {norm_title(v.get("title", "")) for v in items.values() if v.get("title")}
 
 
 def main() -> int:
@@ -77,7 +86,7 @@ def main() -> int:
     since = datetime.strptime(a.since, "%Y-%m-%d").date()
     if since > date.today():
         p.error("--since อยู่ในอนาคต")
-    seen = load_seen(a.seen)
+    seen, seen_titles = load_seen(a.seen)
     query = build_query(a.categories, a.query)
     found, start, hit_limit = [], 0, False
     while True:
@@ -94,7 +103,7 @@ def main() -> int:
             break
         time.sleep(3)  # arXiv ขอให้เว้นระยะระหว่างคำขอ
 
-    new = [x for x in found if x["id"] not in seen]
+    new = [x for x in found if x["id"] not in seen and norm_title(x["title"]) not in seen_titles]
     if a.json:
         json.dump(new, sys.stdout, ensure_ascii=False, indent=2)
         print()

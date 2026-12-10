@@ -1,3 +1,14 @@
+---
+type: paper
+kind: working-paper
+check: full
+ids:
+  arxiv: 2611.34209
+questions: [Q4, Q3, Q1]
+markets: [us-equity]
+mechanisms: []
+carded: 2026-12-09
+---
 # Graph-Informed Deep Factor Model for Statistical Arbitrage
 
 - **ผู้เขียน:** Evelyn Zhu, Mucheng Zhu, Brendan Martin, Mihai Cucuringu (UCLA Mathematics; Cucuringu สังกัด Oxford Statistics และ Oxford-Man Institute ด้วย)

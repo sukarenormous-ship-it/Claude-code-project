@@ -1,3 +1,12 @@
+---
+type: paper
+kind: academic
+check: full
+questions: [Q1, Q4]
+markets: [us-equity]
+mechanisms: []
+carded: 2026-12-09
+---
 # Using Representation Learning and Website Text to Identify Competitor Networks
 
 - **ผู้เขียน:** Gerard Hoberg, Craig Knoblock, Gordon Phillips, Jay Pujara, Zhiqiang Qiu, Louiqa Raschid

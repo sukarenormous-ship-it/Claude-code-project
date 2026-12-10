@@ -1,3 +1,12 @@
+---
+type: paper
+kind: practitioner
+check: full
+questions: [Q1, Q3, Q2]
+markets: []
+mechanisms: []
+carded: 2026-12-09
+---
 # The Wisdom of Very Small Crowds
 
 - **ผู้เขียน:** Kris Longmore (Robot Wealth)

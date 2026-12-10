@@ -1,3 +1,12 @@
+---
+type: paper
+kind: academic
+check: full
+questions: [Q1, Q3]
+markets: [us-equity]
+mechanisms: []
+carded: 2026-12-09
+---
 # Economic Links and Predictable Returns
 
 - **ผู้เขียน:** Lauren Cohen, Andrea Frazzini

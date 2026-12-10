@@ -1,3 +1,14 @@
+---
+type: paper
+kind: other-field
+check: full
+ids:
+  arxiv: 2412.02605
+questions: [Q1, Q4, Q3]
+markets: [us-equity]
+mechanisms: []
+carded: 2026-12-09
+---
 # Interpretable Company Similarity with Sparse Autoencoders
 
 - **ผู้เขียน:** Marco Molinari, Victor Shao, Luca Imeneo, Mateusz Mikolajczak, Vladimir Tregubiak, Abhimanyu Pandey, Sebastião Kuznetsov Ryder Torres Pereira (LSE.AI, London School of Economics; Luca Imeneo สังกัด Tower Research Capital)

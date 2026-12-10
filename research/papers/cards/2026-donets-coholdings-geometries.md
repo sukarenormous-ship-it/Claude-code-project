@@ -1,3 +1,13 @@
+---
+type: paper
+check: full
+ids:
+  openalex: W7165987515
+questions: [Q1, Q2]
+markets: [us-equity]
+mechanisms: []
+carded: 2026-12-09
+---
 # Institutional Co-Holdings Geometries
 
 - **ผู้เขียน:** Peter Donets

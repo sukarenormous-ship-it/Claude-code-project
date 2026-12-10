@@ -35,7 +35,7 @@ JUDGING = [
     "น่าจะไม่เวิร์ก", "ไม่น่าเวิร์ก", "ไม่น่าจะเวิร์ก", "ไม่น่าจะได้ผล", "ไม่สมจริง",
     "ไม่คุ้ม", "คงมีคนทำ", "ไม่น่าเชื่อ", "ไม่มีทาง", "ไร้ประโยชน์",
 ]
-REQUIRED = ["title", "mechanism", "predictions", "smallest_test", "data"]
+REQUIRED = ["title", "markets", "mechanism", "predictions", "smallest_test", "data"]
 
 HEADER = f"""# สมุดไอเดีย
 
@@ -63,7 +63,10 @@ def card_title(root, fn):
     p = root / CARDS_REL / fn
     if not p.exists():
         return fn
-    return p.read_text().split("\n", 1)[0].lstrip("#").strip()
+    for line in p.read_text().split("\n"):  # skip the YAML frontmatter read by research-graph
+        if line.startswith("# "):
+            return line[2:].strip()
+    return fn
 
 
 def render(idea_id, d, root):
@@ -78,6 +81,7 @@ def render(idea_id, d, root):
         f"- **ที่มา:** {', '.join(sources) or '–'}\n"
         f"- **ตัวช่วยคิดที่ใช้:** {', '.join(d.get('operators', [])) or '–'}\n"
         f"- **คำถาม:** {', '.join(d.get('questions', [])) or '–'}\n"
+        f"- **ตลาด:** {', '.join(f'[[{m}]]' for m in d.get('markets', [])) or '–'}\n"
         f"- **กลไกที่สมมติ:** {d['mechanism']}\n"
         f"- **ถ้ากลไกนี้จริง ต้องเห็น:**\n{preds}\n"
         f"- **ทดสอบเล็กสุด:** {d['smallest_test']}\n"

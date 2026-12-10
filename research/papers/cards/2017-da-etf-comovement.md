@@ -1,3 +1,14 @@
+---
+type: paper
+kind: academic
+check: full
+ids:
+  doi: 10.1111/eufm.12137
+questions: [Q2, Q1]
+markets: [us-equity]
+mechanisms: []
+carded: 2026-12-09
+---
 # Exchange traded funds and asset return correlations
 
 - **ผู้เขียน:** Zhi Da, Sophie Shive (Mendoza College of Business, University of Notre Dame)

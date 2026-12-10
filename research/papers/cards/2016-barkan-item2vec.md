@@ -1,3 +1,14 @@
+---
+type: paper
+kind: other-field
+check: partial
+ids:
+  arxiv: 1603.04259
+questions: [Q4]
+markets: []
+mechanisms: []
+carded: 2026-12-10
+---
 # Item2Vec: Neural Item Embedding for Collaborative Filtering
 
 - **ผู้เขียน:** Oren Barkan (Tel Aviv University และ Microsoft), Noam Koenigstein (Microsoft)

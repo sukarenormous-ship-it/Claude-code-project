@@ -1,3 +1,14 @@
+---
+type: paper
+kind: working-paper
+check: full
+ids:
+  arxiv: 2606.29290
+questions: [Q1, Q4, Q3]
+markets: [us-equity]
+mechanisms: []
+carded: 2026-12-09
+---
 # Supply Chain Propagation of Textual Signals: LLM Embeddings and Cross-Sectional Return Predictability
 
 - **ผู้เขียน:** Asef Yılkı (Marmara University, Istanbul)

@@ -1,3 +1,12 @@
+---
+type: paper
+kind: academic
+check: full
+questions: [Q1, Q3]
+markets: [us-equity]
+mechanisms: []
+carded: 2026-12-09
+---
 # Shared Analyst Coverage: Unifying Momentum Spillover Effects
 
 - **ผู้เขียน:** Usman Ali (MIG Capital), David Hirshleifer (Merage School of Business, UC Irvine และ NBER)

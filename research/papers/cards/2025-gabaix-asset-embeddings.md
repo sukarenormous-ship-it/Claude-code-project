@@ -1,3 +1,12 @@
+---
+type: paper
+kind: working-paper
+check: full
+questions: [Q1, Q4]
+markets: [us-equity]
+mechanisms: []
+carded: 2026-12-09
+---
 # Asset Embeddings
 
 - **ผู้เขียน:** Xavier Gabaix, Ralph S. J. Koijen, Robert J. Richmond, Motohiro Yogo

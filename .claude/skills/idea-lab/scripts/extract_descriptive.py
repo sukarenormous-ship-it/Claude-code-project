@@ -35,6 +35,8 @@ def main():
     summary = []
     for f in sorted(cards_dir.glob("*.md")):
         text = f.read_text()
+        if text.startswith("---\n"):  # drop YAML frontmatter (research-graph metadata)
+            text = text.split("\n---\n", 1)[1].lstrip("\n")
         title = text.split("\n", 1)[0]
         header = text.split("\n## ", 1)[0].split("\n")
         meta = [l for l in header if l.startswith("- **") and any(k in l for k in META_KEEP)]

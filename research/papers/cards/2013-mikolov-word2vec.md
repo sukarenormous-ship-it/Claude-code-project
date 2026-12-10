@@ -1,3 +1,15 @@
+---
+type: paper
+kind: other-field
+check: partial
+ids:
+  arxiv: 1301.3781
+questions: [Q4]
+markets: []
+mechanisms: []
+same_as: [oa:W1614298861, oa:W2153579005]   # การ์ดนี้รวมสองงานของ Mikolov et al. (2013)
+carded: 2026-12-10
+---
 # Word2Vec (สองงานต้นทาง)
 
 การ์ดนี้รวมสองงานที่ออกในปีเดียวกันและใช้คู่กันเสมอ:

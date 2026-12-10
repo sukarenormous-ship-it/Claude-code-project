@@ -1,3 +1,14 @@
+---
+type: paper
+kind: other-field
+check: full
+ids:
+  arxiv: 2202.08968
+questions: [Q1, Q4]
+markets: [us-equity]
+mechanisms: []
+carded: 2026-12-09
+---
 # Stock Embeddings: Learning Distributed Representations for Financial Assets
 
 - **ผู้เขียน:** Rian Dolphin, Barry Smyth, Ruihai Dong (School of Computer Science, University College Dublin)

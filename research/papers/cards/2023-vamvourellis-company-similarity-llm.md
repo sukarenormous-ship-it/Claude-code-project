@@ -1,3 +1,14 @@
+---
+type: paper
+kind: working-paper
+check: full
+ids:
+  arxiv: 2308.08031
+questions: [Q1, Q4]
+markets: [us-equity]
+mechanisms: []
+carded: 2026-12-09
+---
 # Company Similarity using Large Language Models
 
 - **ผู้เขียน:** Dimitrios Vamvourellis, Máté Tóth, Snigdha Bhagat, Dhruv Desai, Dhagash Mehta, Stefano Pasquali (BlackRock, Inc.)

@@ -1,3 +1,12 @@
+---
+type: paper
+kind: practitioner
+check: full
+questions: [Q3, Q2, Q1]
+markets: [us-equity]
+mechanisms: []
+carded: 2026-12-09
+---
 # Statistical Arbitrage for Independent Traders (ซีรีส์หกตอนเรื่อง Triangulated Stat Arb)
 
 - **ผู้เขียน:** Kris Longmore (Robot Wealth) ตอนที่ 6 กล่าวถึง Euan ว่าเทรดจริงร่วมกัน

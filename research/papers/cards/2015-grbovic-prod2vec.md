@@ -1,3 +1,14 @@
+---
+type: paper
+kind: other-field
+check: partial
+ids:
+  arxiv: 1606.07154
+questions: [Q4]
+markets: []
+mechanisms: []
+carded: 2026-12-10
+---
 # E-commerce in Your Inbox: Product Recommendations at Scale
 
 - **ผู้เขียน:** Mihajlo Grbovic, Vladan Radosavljevic, Nemanja Djuric, Narayan Bhamidipati, Jaikit Savla, Varun Bhagwan, Doug Sharp (Yahoo Labs)
