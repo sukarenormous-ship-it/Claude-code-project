@@ -16,5 +16,6 @@ type: mechanism
 
 สร้างด้วย `vault.py sync` อย่าแก้ส่วนนี้ด้วยมือ
 
+- mechanism ← [ETF หุ้นไทยที่ซื้อขายในสหรัฐฯ: แรงซื้อขายช่วงที่ SET ปิดถูกส่งมาที่ราคาเปิด แล้วกลับตัวระหว่างวัน](../../ideas/I-015.md)
 - mechanism ← [Is Bitcoin Really Untethered?](../../papers/cards/2020-griffin-tether-bitcoin.md)
 <!-- backlinks:end -->

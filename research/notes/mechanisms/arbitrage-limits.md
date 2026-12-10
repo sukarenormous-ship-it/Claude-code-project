@@ -16,6 +16,7 @@ type: mechanism
 
 สร้างด้วย `vault.py sync` อย่าแก้ส่วนนี้ด้วยมือ
 
+- mechanism ← [SET50 futures กับดัชนี SET50 ช่วง roll: basis ที่เบี่ยงจากค่ายุติธรรมเพราะคนต้องย้ายสัญญาพร้อมกัน](../../ideas/I-075.md)
 - mechanism ← [Trading and Arbitrage in Cryptocurrency Markets](../../papers/cards/2019-makarov-crypto-arbitrage.md)
 - mechanism ← [Fundamentals of Perpetual Futures](../../papers/cards/2022-he-perpetual-futures-fundamentals.md)
 - mechanism ← [Same Shock, Same Assets, Different Microstructure: A Comparative Analysis of CeFi and DeFi Venue Performance During the October 10, 2025 Cryptocurrency Cascade](../../papers/cards/2026-lim-october-2025-liquidation-cascade.md)

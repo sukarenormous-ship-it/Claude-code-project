@@ -16,6 +16,14 @@ type: mechanism
 
 สร้างด้วย `vault.py sync` อย่าแก้ส่วนนี้ด้วยมือ
 
+- mechanism ← [เงินกองทุนลดหย่อนภาษีปลายปีของไทย: หุ้นที่กองทุนกลุ่มนี้ถือร่วมกันขึ้นด้วยกันในธันวาคมแล้วกลับในต้นปี](../../ideas/I-011.md)
+- mechanism ← [วันหมดอายุ SET50 Index Futures: หุ้นใน SET50 ถูกดันตอนปิดตลาดด้วยการปิดสถานะ arbitrage แล้วกลับวันถัดไป](../../ideas/I-018.md)
+- mechanism ← [embedding เคลื่อนออกจากกลุ่มเดิม: ทำนายการเปลี่ยนรหัส GICS และแรงซื้อขายของ ETF รายกลุ่มที่ตามมา](../../ideas/I-026.md)
+- mechanism ← [บริษัทที่อยู่ผิดกลุ่ม: ถูก sector ETF ตามป้ายลากไป และการย้ายกลุ่มที่ทายล่วงหน้าได้](../../ideas/I-032.md)
+- mechanism ← [กองทุนลดหย่อนภาษีไทยช่วงปลายปี: แรงซื้อบังคับตามเพื่อนบ้านในพอร์ต](../../ideas/I-042.md)
+- mechanism ← [ฝั่ง long กับฝั่ง short กลับไม่เท่ากัน: ปฏิทินแรงซื้อขายบังคับของตลาดไทยบอกฝั่งที่ควรเทรด แล้ว hedge ด้วย SET50 futures](../../ideas/I-066.md)
+- mechanism ← [SET50 futures กับดัชนี SET50 ช่วง roll: basis ที่เบี่ยงจากค่ายุติธรรมเพราะคนต้องย้ายสัญญาพร้อมกัน](../../ideas/I-075.md)
+- mechanism ← [คู่หุ้นไทยกลุ่มเดียวกัน เข้าเฉพาะวันที่การปรับดัชนี MSCI มีผล แทนการเข้าทุกวันที่ z-score แตะ 2](../../ideas/I-076.md)
 - mechanism ← [Is Bitcoin Really Untethered?](../../papers/cards/2020-griffin-tether-bitcoin.md)
 - mechanism ← [The Quarter-Hour Effect: Periodic Algorithmic Trading and Return Predictability in Cryptocurrency Futures](../../papers/cards/2026-kim-quarter-hour-effect.md)
 <!-- backlinks:end -->

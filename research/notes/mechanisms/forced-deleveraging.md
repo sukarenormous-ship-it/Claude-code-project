@@ -16,5 +16,10 @@ type: mechanism
 
 สร้างด้วย `vault.py sync` อย่าแก้ส่วนนี้ด้วยมือ
 
+- mechanism ← [Holdings รายวันของ ETF เชิงรุก: แยกการขายตามการไถ่ถอนออกจากการขายที่ผู้จัดการเลือกเอง](../../ideas/I-013.md)
+- mechanism ← [ผู้จัดการดาวเด่นลาออก: แรงขายที่รู้ล่วงหน้าในหุ้นที่กองทุนถือกระจุก](../../ideas/I-014.md)
+- mechanism ← [จำนวนหุ้นที่ผ่านเกณฑ์หลักฐานในแต่ละวัน เป็นมาตรวัดการเทขายบังคับของทั้งตลาดและตัวจับจังหวะ](../../ideas/I-060.md)
+- mechanism ← [ฝั่ง long กับฝั่ง short กลับไม่เท่ากัน: ปฏิทินแรงซื้อขายบังคับของตลาดไทยบอกฝั่งที่ควรเทรด แล้ว hedge ด้วย SET50 futures](../../ideas/I-066.md)
+- mechanism ← [wallet เป็นตะกร้า: เหรียญที่มีเจ้าของกลุ่มเดียวกันถูกขายพร้อมกันในวันที่มีการบังคับปิดสถานะ แล้วส่วนที่ขยับเกินกลับ](../../ideas/I-078.md)
 - mechanism ← [Same Shock, Same Assets, Different Microstructure: A Comparative Analysis of CeFi and DeFi Venue Performance During the October 10, 2025 Cryptocurrency Cascade](../../papers/cards/2026-lim-october-2025-liquidation-cascade.md)
 <!-- backlinks:end -->
