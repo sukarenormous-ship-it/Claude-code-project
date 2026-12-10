@@ -40,7 +40,8 @@ export SEC_USER_AGENT="ชื่อของคุณ you@example.com"
 python -m core.sec.bot search "bridgewater associates"   # หา CIK
 python -m core.sec.bot 13f 1350694 --last 4               # 13F-HR 4 ไตรมาสล่าสุด -> คลัง us_13f
 python -m core.sec.bot datasets --fetch latest            # 13F ทั้งตลาดชุดล่าสุด (~100 MB, ~9,000 กองทุน)
-python -m core.sec.bot docs AAPL --form 10-K --last 3     # 10-K เป็น HTML + .txt ใน data/filings/
+python -m core.sec.bot docs AAPL --form 10-K --last 3     # 10-K เป็น HTML + .txt ใน data/filings/ แล้วแยก Item
+python -m core.sec.bot split                              # แยก Item ใหม่ให้ 10-K ที่เก็บไว้ทั้งหมด (ไม่ต่อเน็ต)
 python -m core.sec.bot update watchlist.toml              # ดึงเฉพาะของใหม่ตามรายการเฝ้าดู
 ```
 
@@ -52,6 +53,23 @@ python -m core.sec.bot update watchlist.toml              # ดึงเฉพ�
 - ไฟล์ใต้ /Archives/ ไม่เปลี่ยนหลังยื่น จึง cache ถาวรใน `data/sec_cache/` ดัชนี cache 6 ชั่วโมง
 - 13F รายผู้จัดการไม่รวมฉบับแก้ไข (13F-HR/A) และ option เหมือนกับการถอดชุดข้อมูลทั้งตลาด
 - ชุดข้อมูลทั้งตลาดใช้หน่วยความจำราว 2.5 GB ตอนถอด
+
+## แยก 10-K เป็น Item
+
+10-K ทุกฉบับที่ดึงมาจะถูกแยกเป็น Item 1, 1A, 1B ... 16 อัตโนมัติ เก็บใน `data/filings/items.parquet`
+(หนึ่งแถว = หนึ่ง Item ของหนึ่งฉบับ มีคอลัมน์ `text`) อ่านและเทียบข้ามบริษัทได้ที่หน้า **เอกสาร 10-K**
+
+- ตัดสารบัญทิ้ง (บรรทัด Item ที่เรียงถี่ตั้งแต่ Item 1 ถึง 7 ขึ้นไป) แล้วเลือกหัวข้อที่เรียงตามลำดับมาตรฐาน
+  และชื่อหัวข้อตรงกับ Item นั้น — กันหัวกระดาษซ้ำ ("PART II Item 7" ทุกหน้า) และการอ้างอิงกลางเนื้อหา
+- ลบเลขหน้า, "Table of Contents", หัวกระดาษ และท้ายกระดาษที่มีชื่อบริษัท/10-K + เลขหน้า
+- `ref = True` = ส่วนนั้นสั้นและบอกว่าเนื้อหาอยู่ที่อื่น (เช่น Part III อ้าง proxy statement,
+  Item 8 "see Item 15") ท่อข้อความไม่ควรนับเป็นเนื้อหา
+- สถานะต่อฉบับ: **ok** Item 1, 1A, 7, 8 มีเนื้อหาครบ · **partial** บาง Item หลักเป็นแค่การอ้างอิง ·
+  **none** ไม่มีหัวข้อ Item ในเนื้อหา (บริษัทที่ใช้ cross-reference index เช่น GE, Citi, Intel,
+  McDonald's, Morgan Stanley — เนื้อหาเรียงตามรายงานประจำปีและอ้างเลขหน้าแทน)
+
+ทดสอบกับ 10-K จริง 45 ฉบับจาก 44 บริษัท: ok 31 · partial 9 · none 5
+ทุกฉบับที่เป็น partial/none ตรวจแล้วว่าตรงกับเอกสารจริง ไม่ใช่ตัวแยกพลาด
 
 ## วิธีการโดยย่อ
 
@@ -70,4 +88,5 @@ python -m pytest tests -q
 
 ## ยังไม่ได้ทำ
 
-ท่อข้อความของ 10-K (ดึงและแปลงเป็นข้อความแล้ว แต่ยังไม่แยก Item / ยังไม่ฝึก) และ 56-1 One Report, co-movement จากราคา, แปลง CUSIP เป็น ticker
+ท่อข้อความของ 10-K (แยก Item แล้ว ยังไม่ฝึกโมเดล), ดึงเนื้อหาของ Item ที่เป็น ref จากส่วนที่อ้างถึง
+(เช่น MD&A ที่อยู่ท้ายเล่ม), แยกฉบับ cross-reference index ตามเลขหน้า, 56-1 One Report, co-movement จากราคา, แปลง CUSIP เป็น ticker

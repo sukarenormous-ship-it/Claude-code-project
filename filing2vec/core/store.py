@@ -85,6 +85,31 @@ class Store:
         log = self.fetch_log()
         return set(log.loc[log["kind"] == kind, "accession"]) if len(log) else set()
 
+    # ---- Item ที่แยกจาก 10-K ---------------------------------------------
+    ITEM_COLS = ["cik", "company", "form", "accession", "filed", "period", "item", "title", "chars", "ref", "text"]
+
+    @property
+    def _items_path(self) -> Path:
+        return self.filings_dir / "items.parquet"
+
+    def load_items(self, with_text: bool = True) -> pd.DataFrame:
+        if not self._items_path.exists():
+            return pd.DataFrame(columns=self.ITEM_COLS)
+        cols = None if with_text else [c for c in self.ITEM_COLS if c != "text"]
+        return pd.read_parquet(self._items_path, columns=cols)
+
+    def save_items(self, meta: dict, sections: list[dict]) -> int:
+        """แทนที่ Item ทั้งหมดของ filing (accession) นี้ด้วยชุดใหม่ คืนจำนวน Item"""
+        old = self.load_items()
+        old = old[old["accession"] != meta["accession"]]
+        new = pd.DataFrame([{**{k: meta.get(k, "") for k in ("cik", "company", "form", "accession", "filed", "period")},
+                             **{k: s[k] for k in ("item", "title", "chars", "ref", "text")}} for s in sections],
+                           columns=self.ITEM_COLS)
+        out = pd.concat([old, new], ignore_index=True) if len(old) else new
+        self.filings_dir.mkdir(parents=True, exist_ok=True)
+        out.astype({"cik": "int64", "chars": "int64", "ref": "bool"}).to_parquet(self._items_path, index=False)
+        return len(new)
+
     # ---- models ---------------------------------------------------------
     def save_model(self, name: str, kv: KeyedVectors, meta: dict) -> Path:
         d = self.root / "models" / _safe(name)

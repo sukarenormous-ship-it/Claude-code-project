@@ -1,6 +1,4 @@
 import os
-from pathlib import Path
-
 import pandas as pd
 import streamlit as st
 
@@ -123,27 +121,17 @@ with tab_doc:
                 for r in rows:
                     try:
                         rec = bot.save_document(client, s, r)
-                        st.write(f"✓ {r['form']} {r['period'] or r['filed']} — {rec['chars']:,} ตัวอักษร")
+                        st.write(f"✓ {r['form']} {r['period'] or r['filed']} — {rec['chars']:,} ตัวอักษร{bot._items_note(rec)}")
                     except SecError as e:
                         st.error(f"{r['accession']}: {e}")
 
-    log = s.fetch_log()
-    docs = log[log["kind"] == "document"] if len(log) else log
-    if len(docs):
-        st.subheader("เอกสารในคลัง")
-        d = st.selectbox("เปิดอ่าน", docs.to_dict("records"),
-                         format_func=lambda r: f"{r['company']} · {r['form']} · {r.get('period') or r['filed']}")
-        p = Path(d["path"])
-        if p.exists():
-            text = p.read_text(encoding="utf-8")
-            st.download_button("ดาวน์โหลด .txt", text, file_name=f"{d['accession']}.txt")
-            st.text_area("ข้อความ (20,000 ตัวอักษรแรก)", text[:20000], height=420)
-            st.caption(f"ต้นฉบับ: {d['source']}")
+    st.caption("10-K ที่ดึงมาจะถูกแยกเป็น Item อัตโนมัติ — อ่านและเทียบข้ามบริษัทได้ที่หน้า \"เอกสาร 10-K\"")
 
 with tab_log:
     log = s.fetch_log()
     if len(log):
-        cols = [c for c in ["fetched_at", "kind", "company", "form", "period", "accession", "rows", "chars"] if c in log]
+        cols = [c for c in ["fetched_at", "kind", "company", "form", "period", "accession", "rows", "chars",
+                            "items", "items_status"] if c in log]
         st.dataframe(log[cols].sort_values("fetched_at", ascending=False), hide_index=True)
     else:
         st.caption("ยังไม่ได้ดึงอะไร")

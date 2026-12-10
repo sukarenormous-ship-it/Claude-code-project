@@ -8,7 +8,8 @@
   python -m core.sec.bot 13f 1067983 --last 4             13F-HR 4 ไตรมาสล่าสุดของผู้จัดการรายนี้ -> คลัง us_13f
   python -m core.sec.bot datasets                         รายชื่อชุดข้อมูล 13F ทั้งตลาด
   python -m core.sec.bot datasets --fetch latest          ดึงชุดล่าสุดเข้าคลัง (ไฟล์ ~100 MB)
-  python -m core.sec.bot docs AAPL --form 10-K --last 3   เก็บ 10-K เป็น HTML + ข้อความล้วน
+  python -m core.sec.bot docs AAPL --form 10-K --last 3   เก็บ 10-K เป็น HTML + ข้อความล้วน แล้วแยก Item
+  python -m core.sec.bot split                            แยก Item ใหม่ให้ 10-K ที่เก็บไว้ทั้งหมด
   python -m core.sec.bot update watchlist.toml            ดึงเฉพาะของใหม่ตามรายการเฝ้าดู (ใส่ cron ได้)
 """
 from __future__ import annotations
@@ -22,7 +23,7 @@ import pandas as pd
 
 from ..ingest.edgar_bulk import parse_dataset_zip
 from ..store import Store
-from . import edgar
+from . import edgar, items
 from .client import SecClient, SecError
 
 DOC_FORMS = ["10-K"]
@@ -54,10 +55,35 @@ def save_dataset(client: SecClient, store: Store, ds: dict, market: str = "us_13
     return n, len(df)
 
 
+def split_items(store: Store, rec: dict) -> dict:
+    """แยก Item ของ 10-K ที่เก็บไว้แล้ว บันทึกลงตาราง items คืน rec ที่เติม items/items_status"""
+    if rec["form"].upper() not in items.TENK_FORMS:
+        return rec
+    sections = items.split_10k(Path(rec["path"]).read_text(encoding="utf-8"), rec.get("company", ""))
+    n = store.save_items(rec, sections)
+    return {**rec, "items": n, "items_status": items.status(sections)}
+
+
 def save_document(client: SecClient, store: Store, row: dict) -> dict:
-    rec = edgar.fetch_document(client, row, store.filings_dir)
+    rec = split_items(store, edgar.fetch_document(client, row, store.filings_dir))
     store.log_fetch(rec)
     return rec
+
+
+def resplit_all(store: Store) -> pd.DataFrame:
+    """แยก Item ใหม่ให้ 10-K ทุกฉบับที่เก็บไว้ (ใช้หลังปรับตัวแยก หรือกับไฟล์ที่ดึงก่อนมีตัวแยก)"""
+    log = store.fetch_log()
+    if not len(log):
+        return pd.DataFrame()
+    docs = log[(log["kind"] == "document") & log["form"].str.upper().isin(items.TENK_FORMS)]
+    out = []
+    for rec in docs.to_dict("records"):
+        if not Path(rec["path"]).exists():
+            continue
+        r = split_items(store, rec)
+        store.log_fetch(r)
+        out.append({k: r.get(k, "") for k in ("company", "form", "period", "accession", "items", "items_status")})
+    return pd.DataFrame(out)
 
 
 # ---- รายการเฝ้าดู --------------------------------------------------------------
@@ -92,7 +118,7 @@ def update(client: SecClient, store: Store, watch: dict, echo=print) -> dict:
             try:
                 rec = save_document(client, store, r)
                 counts["documents"] += 1
-                echo(f"  + {r['form']} {r['period'] or r['filed']}  {rec['chars']:,} ตัวอักษร")
+                echo(f"  + {r['form']} {r['period'] or r['filed']}  {rec['chars']:,} ตัวอักษร" + _items_note(rec))
             except SecError as e:
                 counts["errors"] += 1
                 echo(f"  ! {r['accession']}: {e}")
@@ -111,6 +137,12 @@ def update(client: SecClient, store: Store, watch: dict, echo=print) -> dict:
 
 
 # ---- command line -------------------------------------------------------------
+def _items_note(rec: dict) -> str:
+    if "items" not in rec:
+        return ""
+    return f" · {rec['items']} Item ({items.STATUS_TH[rec['items_status']].split(' (')[0]})"
+
+
 def _print_table(df: pd.DataFrame) -> None:
     with pd.option_context("display.max_rows", 200, "display.width", 200, "display.max_colwidth", 60):
         print(df.to_string(index=False) if len(df) else "(ไม่มี)")
@@ -140,11 +172,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("who")
     p.add_argument("--form", action="append")
     p.add_argument("--last", type=int, default=1)
+    p = sp.add_parser("split", help="แยก Item ใหม่ให้ 10-K ทุกฉบับที่เก็บไว้ แล้วสรุปผล")
     p = sp.add_parser("update", help="ดึงของใหม่ตามไฟล์รายการเฝ้าดู (TOML)")
     p.add_argument("watchlist")
     a = ap.parse_args(argv)
 
     store = Store(a.data_dir)
+    if a.cmd == "split":  # ไม่ต้องต่อเน็ต
+        t = resplit_all(store)
+        _print_table(t)
+        if len(t):
+            print("\n" + " · ".join(f"{items.STATUS_TH[k].split(' (')[0]} {v}" for k, v in t["items_status"].value_counts().items()))
+        return 0
     try:
         client = client_for(store, a.user_agent)
         if a.cmd == "search":
@@ -185,10 +224,15 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"+ {ds['name']}: {n:,} ตะกร้า ({rows:,} แถว) เข้าคลัง {a.market}")
         elif a.cmd == "docs":
             who = edgar.resolve(client, a.who)
-            rows = edgar.list_filings(client, who["cik"], a.form or DOC_FORMS, limit=a.last)
+            forms = a.form or DOC_FORMS
+            rows = edgar.list_filings(client, who["cik"], forms, limit=a.last)
+            if rows.empty:
+                print(f"{who['name']} (CIK {who['cik']}) ไม่มี {'/'.join(forms)} — ถ้าเป็นบริษัทที่เพิ่งปรับโครงสร้าง "
+                      "ลองค้นด้วย `search` แล้วใช้ CIK เดิม")
+                return 1
             for r in rows.to_dict("records"):
                 rec = save_document(client, store, r)
-                print(f"+ {r['company']} {r['form']} {r['period'] or r['filed']}  {rec['chars']:,} ตัวอักษร -> {rec['path']}")
+                print(f"+ {r['company']} {r['form']} {r['period'] or r['filed']}  {rec['chars']:,} ตัวอักษร{_items_note(rec)} -> {rec['path']}")
         elif a.cmd == "update":
             watch = tomllib.loads(Path(a.watchlist).read_text(encoding="utf-8"))
             c = update(client, store, watch)
