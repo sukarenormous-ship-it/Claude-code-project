@@ -40,7 +40,7 @@ description: >-
 
 ```bash
 S=.claude/skills/research-graph/scripts/vault.py
-python3 $S sync                 # ตารางข้อมูลใน ideas.md + ลิงก์ย้อนกลับในโน้ต
+python3 $S sync                 # ตารางข้อมูลใน ideas.md + ลิงก์ย้อนกลับในโน้ตและไฟล์ไอเดีย
 python3 $S lint                 # ลิงก์เสีย ค่าที่ไม่อยู่ในรายการ ไอเดียที่ไม่มีโน้ตข้อมูล งานซ้ำใน seen.json
 python3 $S build                # research/graph/graph.json
 python3 $S fetch-refs           # ดึงรายการอ้างอิงของการ์ดใหม่จาก OpenAlex (เก็บใน graph/cache)
@@ -48,7 +48,7 @@ python3 $S query data-cover     # ไอเดียไหนข้อมูล�
 python3 $S query clusters       # ไอเดียที่ใช้ชุดข้อมูลเดียวกัน ดึงครั้งเดียวทดสอบได้ทั้งกลุ่ม
 python3 $S query cocite --min 3 # งานที่การ์ดของเราอ้างร่วมกัน แต่ยังไม่มีการ์ด
 python3 $S query neighbors <node>   # ทุกขอบที่แตะ node หนึ่ง เช่น I-001 หรือ binance-vision-bulk
-python3 $S query show I-001     # ไอเดียหรือโน้ตหนึ่งชิ้นพร้อมขอบ โดยไม่ต้องเปิด ideas.md ทั้งไฟล์
+python3 $S query show I-001     # ไอเดียหรือโน้ตหนึ่งชิ้นพร้อมขอบ
 python3 $S query brief [--type idea]  # หนึ่งบรรทัดต่อ node: id ชื่อ และสรุปสั้น
 python3 $S query gaps           # ตาราง กลไก × ตลาด (ใช้ได้เมื่อมีโน้ตกลไก)
 ```

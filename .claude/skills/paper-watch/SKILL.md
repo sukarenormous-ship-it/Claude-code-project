@@ -40,7 +40,7 @@ description: >-
 | `research/papers/cards/` | การ์ดสรุป ไฟล์ละหนึ่งงาน |
 | `research/papers/updates/` | สรุปของแต่ละรอบ รวมรายการที่ข้าม |
 | `research/papers/seen.json` | รายการที่เคยดูแล้ว กันสรุปซ้ำ |
-| `research/ideas.md` | สมุดไอเดีย จัดการด้วยสกิล idea-lab |
+| `research/ideas/` | สมุดไอเดีย ไอเดียละหนึ่งไฟล์ สารบัญอยู่ที่ `research/ideas.md` จัดการด้วยสกิล idea-lab |
 | `research/notes/` | โน้ตกลไก ชุดข้อมูล และตลาด จัดการด้วยสกิล research-graph |
 
 ## กฎ 5 ข้อที่ห้ามละเมิด

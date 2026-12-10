@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Manage the idea notebook (research/ideas.md) and the "ไอเดียต่อยอด" section of paper cards.
+"""Manage the idea notebook and the "ไอเดียต่อยอด" section of paper cards.
 
-    ideas_tool.py add ideas.json   # append ideas from a JSON list, give them IDs, then sync
-    ideas_tool.py sync             # rebuild the summary table and every card's idea section
+    ideas_tool.py add ideas.json   # write ideas from a JSON list as research/ideas/I-NNN.md, then sync
+    ideas_tool.py sync             # rebuild the index in research/ideas.md and every card's idea section
 
-ideas.md is the single source of truth. Card sections and the summary table are derived
-from it, so edit an idea's form in ideas.md and run `sync` rather than editing cards.
-Standard library only.
+One file per idea in research/ideas/ is the source of truth. Its frontmatter holds what
+scripts read (status, questions, markets, cards, operators); the body holds the form.
+The index in ideas.md and the card sections are derived, so edit the idea file and run
+`sync` rather than editing them. Standard library only.
 """
 import argparse
 import datetime
@@ -16,10 +17,10 @@ import sys
 from pathlib import Path
 
 ROOT_DEFAULT = Path(__file__).resolve().parents[4]
-IDEAS_REL = Path("research/ideas.md")
+IDEAS_REL = Path("research/ideas.md")      # index page, generated
+IDEAS_DIR = Path("research/ideas")          # one file per idea
 CARDS_REL = Path("research/papers/cards")
 IDX_START, IDX_END = "<!-- index:start -->", "<!-- index:end -->"
-IDEAS_HEADING = "## ไอเดีย"
 CARD_HEADING = "## ไอเดียต่อยอด"
 CARD_INSERT_BEFORE = "## ผลและข้อจำกัด"
 
@@ -43,7 +44,7 @@ HEADER = f"""# สมุดไอเดีย
 
 ไอเดียในสมุดนี้เขียนแบบเปิดรับก่อน และยังไม่ได้ตรวจ จะถูกตัดสินหลังการทดสอบเท่านั้น ด้วยกฎบัญชีหน้างานและคำทำนายของไอเดียเอง แบบฟอร์มจึงไม่มีช่องคะแนนหรือความเห็นโดยรวม ลำดับในตารางเป็นลำดับที่จดไว้ ไม่ใช่ลำดับความน่าสนใจ
 
-ตารางสรุปสร้างจาก `ideas_tool.py sync` ให้แก้ที่แบบฟอร์มของแต่ละไอเดีย แล้วรัน sync
+แบบฟอร์มเต็มของแต่ละไอเดียอยู่ใน `research/ideas/I-xxx.md` หน้านี้สร้างด้วยสคริปต์ทั้งหน้า ให้แก้ที่ไฟล์ของไอเดีย แล้วรัน `ideas_tool.py sync` (สารบัญ) และ `vault.py sync` (ตารางข้อมูล)
 
 {IDX_START}
 {IDX_END}
@@ -52,67 +53,74 @@ HEADER = f"""# สมุดไอเดีย
 
 ไอเดียที่ขาดข้อมูลไม่ถูกลดอันดับ ข้อมูลที่ต้องหามาอยู่ที่นี่
 
-| ข้อมูล | ใช้กับไอเดีย | แหล่งที่น่าจะได้ | ใครดึงได้ |
-|---|---|---|---|
-
-{IDEAS_HEADING}
+<!-- data:start -->
+<!-- data:end -->
 """
 
 
-def card_title(root, fn):
-    p = root / CARDS_REL / fn
-    if not p.exists():
-        return fn
-    for line in p.read_text().split("\n"):  # skip the YAML frontmatter read by research-graph
-        if line.startswith("# "):
-            return line[2:].strip()
-    return fn
+def ylist(items):
+    for x in items:
+        if any(c in x for c in ",[]#"):
+            raise ValueError(f"list item may not contain , [ ] or #: {x!r}")
+    return "[" + ", ".join(items) + "]"
 
 
 def render(idea_id, d, root):
-    sources = [f"[{card_title(root, c)}](papers/cards/{c})" for c in d.get("cards", [])]
-    sources += d.get("other_sources", [])
+    """The file research/ideas/<idea_id>.md for one idea given as JSON."""
+    cards = [c[:-3] if c.endswith(".md") else c for c in d.get("cards", [])]
     preds = "\n".join(f"  {i}. {p}" for i, p in enumerate(d["predictions"], 1))
     tq = "\n".join(f"  - {q}" for q in d.get("test_questions", [])) or "  - –"
     day = d.get("date") or datetime.date.today().isoformat()
+    other = ", ".join(d.get("other_sources", []))
     return (
-        f"### {idea_id}\n\n"
-        f"**{d['title']}**\n\n"
-        f"- **ที่มา:** {', '.join(sources) or '–'}\n"
-        f"- **ตัวช่วยคิดที่ใช้:** {', '.join(d.get('operators', [])) or '–'}\n"
-        f"- **คำถาม:** {', '.join(d.get('questions', [])) or '–'}\n"
-        f"- **ตลาด:** {', '.join(f'[[{m}]]' for m in d.get('markets', [])) or '–'}\n"
-        f"- **กลไกที่สมมติ:** {d['mechanism']}\n"
+        "---\ntype: idea\nstatus: เปิด\n"
+        f"questions: {ylist(d.get('questions', []))}\n"
+        f"markets: {ylist(d.get('markets', []))}\n"
+        f"cards: {ylist(cards)}\n"
+        f"operators: {ylist(d.get('operators', []))}\n"
+        "---\n"
+        f"# {d['title']}\n\n"
+        + (f"- **ที่มาอื่น:** {other}\n" if other else "")
+        + f"- **กลไกที่สมมติ:** {d['mechanism']}\n"
         f"- **ถ้ากลไกนี้จริง ต้องเห็น:**\n{preds}\n"
         f"- **ทดสอบเล็กสุด:** {d['smallest_test']}\n"
         f"- **ข้อมูลที่ต้องใช้:** {d['data']}\n"
         f"- **คำถามตอนทดสอบ:**\n{tq}\n"
-        f"- **สถานะ:** เปิด\n"
         f"- **ประวัติ:** {day} {d.get('origin', 'สร้างในขั้นขยาย')}\n"
         f"- **บทเรียนและไอเดียลูก:** –\n"
     )
 
 
-def parse_entries(text):
-    """Return a list of dicts (id, title, cards, operators, questions, status) from ideas.md."""
+def frontmatter(text):
+    """The flat `key: value` and `key: [a, b]` lines this script writes."""
+    if not text.startswith("---\n"):
+        return {}, text
+    raw, _, body = text[4:].partition("\n---\n")
+    data = {}
+    for line in raw.split("\n"):
+        k, _, v = line.partition(":")
+        v = v.split(" #", 1)[0].strip()
+        if v.startswith("[") and v.endswith("]"):
+            data[k.strip()] = [x.strip() for x in v[1:-1].split(",") if x.strip()]
+        elif k.strip():
+            data[k.strip()] = v
+    return data, body
+
+
+def parse_entries(root):
+    """One dict per idea file (id, title, cards, operators, questions, markets, status), in ID order."""
     entries = []
-    marks = list(re.finditer(r"^### (I-\d{3,})\s*$", text, flags=re.M))
-    for i, m in enumerate(marks):
-        end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
-        block = text[m.start():end]
-
-        def field(name):
-            f = re.search(rf"^- \*\*{re.escape(name)}:\*\*\s*(.*)$", block, flags=re.M)
-            return f.group(1).strip() if f else ""
-
-        title = re.search(r"^\*\*(.+)\*\*\s*$", block, flags=re.M)
+    for path in sorted((root / IDEAS_DIR).glob("I-*.md"), key=lambda p: int(p.stem.split("-")[1])):
+        fm, body = frontmatter(path.read_text())
+        title = next((l[2:].strip() for l in body.split("\n") if l.startswith("# ")), "")
         entries.append({
-            "id": m.group(1),
-            "title": title.group(1).strip() if title else "",
-            "cards": re.findall(r"papers/cards/([^)\s]+\.md)", field("ที่มา")),
-            "operators": field("ตัวช่วยคิดที่ใช้"),
-            "questions": field("คำถาม"),
-            "status": field("สถานะ") or "เปิด",
+            "id": path.stem,
+            "title": title,
+            "cards": [c if c.endswith(".md") else c + ".md" for c in fm.get("cards", [])],
+            "operators": ", ".join(fm.get("operators", [])),
+            "questions": ", ".join(fm.get("questions", [])),
+            "markets": fm.get("markets", []),
+            "status": fm.get("status") or "เปิด",
         })
     return entries
 
@@ -143,14 +151,13 @@ def ensure_notebook(path):
 
 
 def cmd_add(args, root):
-    path = root / IDEAS_REL
-    text = ensure_notebook(path)
+    ensure_notebook(root / IDEAS_REL)
     items = json.loads(Path(args.json).read_text())
     if isinstance(items, dict):
         items = [items]
-    existing = [int(e["id"].split("-")[1]) for e in parse_entries(text)]
+    existing = [int(e["id"].split("-")[1]) for e in parse_entries(root)]
     nxt = max(existing, default=0) + 1
-    blocks, failed = [], 0
+    files, failed = [], 0
     for d in items:
         problems, warnings = check(d, root)
         label = d.get("title", "?")[:60]
@@ -161,13 +168,19 @@ def cmd_add(args, root):
             print(f"skipped [{label}]: {'; '.join(problems)}", file=sys.stderr)
             continue
         idea_id = f"I-{nxt:03d}"
-        blocks.append(render(idea_id, d, root))
+        try:
+            files.append((idea_id, render(idea_id, d, root)))
+        except ValueError as exc:
+            failed += 1
+            print(f"skipped [{label}]: {exc}", file=sys.stderr)
+            continue
         print(f"{idea_id}  {d['title']}")
         nxt += 1
     if failed and not args.allow_partial:
         sys.exit(f"{failed} idea(s) incomplete; nothing written (use --allow-partial to write the rest)")
-    if blocks:
-        path.write_text(text.rstrip("\n") + "\n\n" + "\n".join(blocks))
+    (root / IDEAS_DIR).mkdir(parents=True, exist_ok=True)
+    for idea_id, content in files:
+        (root / IDEAS_DIR / f"{idea_id}.md").write_text(content)
     cmd_sync(args, root)
 
 
@@ -178,12 +191,13 @@ def short_card(fn):
 def cmd_sync(args, root):
     path = root / IDEAS_REL
     text = ensure_notebook(path)
-    entries = parse_entries(text)
+    entries = parse_entries(root)
 
-    rows = ["| ID | ไอเดีย | คำถาม | การ์ดที่มา | สถานะ |", "|---|---|---|---|---|"]
+    rows = ["| ID | ไอเดีย | คำถาม | ตลาด | การ์ดที่มา | สถานะ |", "|---|---|---|---|---|---|"]
     for e in entries:
         cards = ", ".join(f"[{short_card(c)}](papers/cards/{c})" for c in e["cards"]) or "–"
-        rows.append(f"| [{e['id']}](#{e['id'].lower()}) | {e['title']} | {e['questions'] or '–'} | {cards} | {e['status']} |")
+        rows.append(f"| [{e['id']}](ideas/{e['id']}.md) | {e['title']} | {e['questions'] or '–'} | "
+                    f"{', '.join(e['markets']) or '–'} | {cards} | {e['status']} |")
     summary = f"ทั้งหมด {len(entries)} ไอเดีย\n\n" + "\n".join(rows)
     text = re.sub(re.escape(IDX_START) + r".*?" + re.escape(IDX_END),
                   lambda _: f"{IDX_START}\n{summary}\n{IDX_END}", text, flags=re.S)
@@ -200,12 +214,12 @@ def cmd_sync(args, root):
         lines = [
             CARD_HEADING, "",
             "ไอเดียที่งานนี้จุดประกาย เขียนแบบเปิดรับและยังไม่ได้ทดสอบ แบบฟอร์มเต็ม "
-            "(กลไก สิ่งที่ต้องเห็นถ้าจริง การทดสอบเล็กสุด) อยู่ใน[สมุดไอเดีย](../../ideas.md)", "",
+            "(กลไก สิ่งที่ต้องเห็นถ้าจริง การทดสอบเล็กสุด) อยู่ในไฟล์ของแต่ละไอเดีย ดูทั้งหมดที่[สมุดไอเดีย](../../ideas.md)", "",
         ]
         if ideas:
             for e in ideas:
                 ops = f" · {e['operators']}" if e["operators"] else ""
-                lines.append(f"- [{e['id']}](../../ideas.md#{e['id'].lower()}) {e['title']}{ops} · สถานะ: {e['status']}")
+                lines.append(f"- [{e['id']}](../../ideas/{e['id']}.md) {e['title']}{ops} · สถานะ: {e['status']}")
         else:
             lines.append("- ยังไม่มีไอเดีย รอขั้นขยาย")
         section = "\n".join(lines) + "\n\n"

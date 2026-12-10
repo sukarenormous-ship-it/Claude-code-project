@@ -8,7 +8,9 @@ Standard library only.
     vault.py build                      write research/graph/graph.json
     vault.py lint                       broken links, bad enums, duplicates
     vault.py sync                       regenerate the data table in ideas.md and
-                                        the backlink section of every note
+                                        the backlink section of every note and idea
+    vault.py query show <node> [--body] one idea's form, or one note's fields, with edges
+    vault.py query brief [--type idea]  one line per node
     vault.py fetch-refs [--force]       cache each card's OpenAlex reference list
     vault.py query data-cover [--access here,here-unverified,user] [--status เปิด]
     vault.py query clusters             ideas that one data pull can test together
@@ -17,7 +19,7 @@ Standard library only.
     vault.py query gaps                 mechanism × market cells with no idea yet
 
 Node ids are vault paths without ".md" (papers/cards/2014-anton-connected-stocks,
-notes/data/13f-holdings), idea blocks are ideas#I-001, watchlist questions are
+notes/data/13f-holdings, ideas/I-001), watchlist questions are
 watchlist#Q1, OpenAlex works are oa:W123. See references/schema.md.
 """
 from __future__ import annotations
@@ -41,13 +43,14 @@ WATCHLIST = Path(".claude/skills/paper-watch/watchlist.md")
 GRAPH_OUT = VAULT / "graph" / "graph.json"
 CACHE = VAULT / "graph" / "cache" / "openalex"
 SEEN = VAULT / "papers" / "seen.json"
-IDEAS = VAULT / "ideas.md"
+IDEAS = VAULT / "ideas.md"          # generated index; each idea is ideas/I-NNN.md
 
 # Frontmatter keys whose values name other nodes. Value = edge type.
 LINK_KEYS = {
     "questions": "answers", "markets": "market", "mechanisms": "mechanism",
     "datasets": "needs_data", "supports": "supports", "contradicts": "contradicts",
     "builds_on": "builds_on", "ideas": "used_by", "sources": "source", "same_as": "same_as",
+    "cards": "derived_from",
 }
 ACCESS = {
     "here": "ผู้ช่วยดึงได้ (ตรวจแล้ว)",
@@ -59,12 +62,11 @@ ACCESS = {
 CHECK = {"full": "อ่านฉบับเต็มแล้ว", "partial": "อ่านฉบับเต็มบางส่วน",
          "abstract": "อ่านบทคัดย่อ", "secondary": "จากแหล่งทุติยภูมิ"}
 NODE_TYPES = {"paper", "community", "idea", "mechanism", "dataset", "market", "source", "question", "concept"}
-# Idea form fields whose [[links]] get a typed edge.
+# Idea form fields whose [[links]] in the body get a typed edge.
 IDEA_FIELDS = {"กลไก": "mechanism", "ตลาด": "market", "ข้อมูลที่ต้องใช้": "needs_data"}
 
 WIKILINK = re.compile(r"\[\[([^\]|#]+)(?:#([^\]|]+))?(?:\|[^\]]*)?\]\]")
 MDLINK = re.compile(r"\]\(([^)\s]+?\.md)(?:#[^)]*)?\)")
-IDEA_HEAD = re.compile(r"^### (I-\d{3,})\s*$", re.M)
 BACK_START, BACK_END = "<!-- backlinks:start -->", "<!-- backlinks:end -->"
 DATA_START, DATA_END = "<!-- data:start -->", "<!-- data:end -->"
 
@@ -163,13 +165,15 @@ class Vault:
     def resolve(self, name: str, src: str) -> str | None:
         name = name.strip().removesuffix(".md")
         if re.fullmatch(r"I-\d{3,}", name):
-            return f"ideas#{name}"
+            return f"ideas/{name}"
         if re.fullmatch(r"Q\d+", name):
             return f"watchlist#{name}"
-        if name.startswith(("oa:", "ideas#", "watchlist#", "operator:")):
+        if name.startswith(("oa:", "watchlist#", "operator:")):
             return name
         base, _, head = name.partition("#")
-        if base in ("ideas", "watchlist") and head:
+        if base == "ideas" and re.fullmatch(r"I-\d{3,}", head):  # old form ideas#I-001
+            return f"ideas/{head}"
+        if base == "watchlist" and head:
             return f"{base}#{head}"
         if base in self.nodes:
             return base
@@ -197,11 +201,16 @@ class Vault:
                 continue
             seen.add(key)
             self.edges.append({"source": src, "target": dst, "type": etype})
+        # a plain mention adds nothing when a typed edge already joins the pair, in either
+        # direction (e.g. a card's generated idea list repeats the idea's derived_from)
+        typed = {frozenset((e["source"], e["target"])) for e in self.edges if e["type"] != "mentions"}
+        self.edges = [e for e in self.edges
+                      if e["type"] != "mentions" or frozenset((e["source"], e["target"])) not in typed]
         for e in self.edges:
             for end in ("source", "target"):
                 n = e[end]
                 if n not in self.nodes:
-                    kind = n.split(":")[0] if ":" in n else n.split("#")[0]
+                    kind = n.split(":")[0] if ":" in n else n.split("#")[0].split("/")[0]
                     self.add_node(n, type={"ideas": "idea", "watchlist": "question", "oa": "paper",
                                            "operator": "operator"}.get(kind, "unknown"), missing=True)
 
@@ -227,7 +236,6 @@ class Vault:
             self.by_name[rel.rsplit("/", 1)[-1]].append(rel)
             docs[rel] = (fm, body)
         self._load_watchlist()
-        self._load_ideas()
         for rel, (fm, body) in docs.items():
             self._links_from(rel, fm, body)
         self._load_refs()
@@ -252,10 +260,18 @@ class Vault:
     def _links_from(self, rel: str, fm: dict, body: str):
         for key, etype in LINK_KEYS.items():
             for v in as_list(fm.get(key)):
-                self.link(rel, link_target(str(v)), etype, rel)
+                v = link_target(str(v))
+                self.link(rel, f"papers/cards/{v}" if key == "cards" and "/" not in v else v, etype, rel)
+        for op in as_list(fm.get("operators")):  # thinking aids used to make an idea
+            self.add_node(f"operator:{op}", type="operator", title=str(op))
+            self.link(rel, f"operator:{op}", "operator", rel)
         body = strip_generated(body)
-        for m in WIKILINK.finditer(body):
-            self.link(rel, m.group(1) + (f"#{m.group(2)}" if m.group(2) else ""), "mentions", rel)
+        is_idea = fm.get("type") == "idea"
+        for line in body.split("\n"):
+            f = re.match(r"^- \*\*([^:*]+):\*\*", line) if is_idea else None
+            etype = next((t for k, t in IDEA_FIELDS.items() if f and f.group(1).strip().startswith(k)), "mentions")
+            for m in WIKILINK.finditer(line):
+                self.link(rel, m.group(1) + (f"#{m.group(2)}" if m.group(2) else ""), etype, rel)
         base = (self.vault / rel).parent
         for m in MDLINK.finditer(body):
             target = (base / m.group(1)).resolve()
@@ -273,34 +289,6 @@ class Vault:
             return
         for m in re.finditer(r"^## (Q\d+) — (.+)$", p.read_text(encoding="utf-8"), re.M):
             self.add_node(f"watchlist#{m.group(1)}", type="question", title=f"{m.group(1)} {m.group(2).strip()}")
-
-    def _load_ideas(self):
-        p = self.root / IDEAS
-        if not p.exists():
-            return
-        text = p.read_text(encoding="utf-8")
-        marks = list(IDEA_HEAD.finditer(text))
-        for i, m in enumerate(marks):
-            block = text[m.start(): marks[i + 1].start() if i + 1 < len(marks) else len(text)]
-            iid = f"ideas#{m.group(1)}"
-            title = re.search(r"^\*\*(.+)\*\*\s*$", block, re.M)
-            fields = dict(re.findall(r"^- \*\*([^:*]+):\*\*\s*(.*)$", block, re.M))
-            self.add_node(iid, type="idea", title=title.group(1).strip() if title else m.group(1),
-                          status=fields.get("สถานะ", "เปิด").strip(), path=f"{IDEAS.as_posix()}#{m.group(1).lower()}")
-            for card in re.findall(r"papers/cards/([^)\s]+?)\.md", fields.get("ที่มา", "")):
-                self.link(iid, f"papers/cards/{card}", "derived_from", iid)
-            for q in re.findall(r"Q\d+", fields.get("คำถาม", "")):
-                self.link(iid, q, "answers", iid)
-            for op in [o.strip() for o in fields.get("ตัวช่วยคิดที่ใช้", "").split(",") if o.strip() not in ("", "–")]:
-                self.add_node(f"operator:{op}", type="operator", title=op)
-                self.link(iid, f"operator:{op}", "operator", iid)
-            for other in re.findall(r"\[(I-\d{3,})\]\(#", block):
-                self.link(iid, other, "mentions", iid)
-            for line in block.split("\n"):
-                f = re.match(r"^- \*\*([^:*]+):\*\*", line)
-                etype = IDEA_FIELDS.get(f.group(1).strip(), "mentions") if f else "mentions"
-                for w in WIKILINK.finditer(line):
-                    self.link(iid, w.group(1) + (f"#{w.group(2)}" if w.group(2) else ""), etype, iid)
 
     def _load_refs(self):
         cache = self.root / CACHE
@@ -387,11 +375,11 @@ def cmd_sync(v: Vault, a):
     users = defaultdict(list)
     for e in v.edges:
         if e["type"] == "used_by" and e["source"] in {d["id"] for d in datasets}:
-            users[e["source"]].append(e["target"].split("#")[1])
+            users[e["source"]].append(short(e["target"]))
     rows = ["| ข้อมูล | การเข้าถึง | ใช้กับไอเดีย | โน้ต |", "|---|---|---|---|"]
     for d in datasets:
         ids = sorted(users[d["id"]])
-        ideas = ", ".join(f"[{i}](#{i.lower()})" for i in ids) or "–"
+        ideas = ", ".join(f"[{i}](ideas/{i}.md)" for i in ids) or "–"
         rows.append(f"| {d['title']} | {ACCESS.get(d.get('access'), '?')} | {ideas} | "
                     f"[{d['id'].rsplit('/', 1)[-1]}]({d['id']}.md) |")
     table = (f"{DATA_START}\nตารางนี้สร้างจากโน้ตใน `research/notes/data/` ด้วย `vault.py sync` "
@@ -406,13 +394,13 @@ def cmd_sync(v: Vault, a):
                       text, count=1, flags=re.S)
     p.write_text(text, encoding="utf-8")
 
-    # 2. backlinks in every note under notes/
+    # 2. backlinks in every note under notes/ and every idea file
     incoming = defaultdict(list)
     for e in v.edges:
         incoming[e["target"]].append(e)
     touched = 0
     for nid, n in v.nodes.items():
-        if not nid.startswith("notes/"):
+        if not nid.startswith(("notes/", "ideas/")) or n.get("missing"):
             continue
         path = v.root / n["path"]
         body = path.read_text(encoding="utf-8")
@@ -431,7 +419,7 @@ def cmd_sync(v: Vault, a):
         if new != body:
             path.write_text(new, encoding="utf-8")
             touched += 1
-    print(f"sync: data table {len(datasets)} rows, backlinks updated in {touched} note(s)")
+    print(f"sync: data table {len(datasets)} rows, backlinks updated in {touched} note(s) or idea(s)")
 
 
 def md_link(node: dict, from_dir: Path, root: Path) -> str:
@@ -520,11 +508,11 @@ def q_data_cover(v: Vault, a):
         have.add(best)
         done |= gain
         print(f"  {step}. {v.nodes[best]['title']} [{v.nodes[best].get('access')}] "
-              f"→ ครบเพิ่ม {len(gain)} ข้อ: {' '.join(sorted(i.split('#')[1] for i in gain))}")
+              f"→ ครบเพิ่ม {len(gain)} ข้อ: {' '.join(sorted(short(i) for i in gain))}")
     if ready and len(ready) < len(need):
         print("\nไอเดียที่ข้อมูลพร้อมตามการเข้าถึงที่เลือก:")
         for i in sorted(ready):
-            print(f"  {i.split('#')[1]}  {v.nodes[i]['title']}")
+            print(f"  {short(i)}  {v.nodes[i]['title']}")
 
 
 def q_clusters(v: Vault, a):
@@ -539,7 +527,7 @@ def q_clusters(v: Vault, a):
         print(f"[{len(ideas)} ข้อ] " + " + ".join(v.nodes[d]["title"][:40] for d in sorted(ds))
               + f"  · การเข้าถึง: {', '.join(sorted(access))}")
         for i in sorted(ideas):
-            print(f"    {i.split('#')[1]}  {v.nodes[i]['title'][:90]}")
+            print(f"    {short(i)}  {v.nodes[i]['title'][:90]}")
 
 
 def q_cocite(v: Vault, a):
@@ -590,15 +578,9 @@ def q_neighbors(v: Vault, a):
             print(f"  ← {e['type']:12s} {e['source']}  {v.nodes[e['source']].get('title', '')[:70]}")
 
 
-def idea_block(v: Vault, iid: str) -> str:
-    """The full form of one idea from ideas.md, without loading the rest of the file into the reply."""
-    text = (v.root / IDEAS).read_text(encoding="utf-8")
-    marks = list(IDEA_HEAD.finditer(text))
-    for i, m in enumerate(marks):
-        if m.group(1) == iid:
-            end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
-            return text[m.start():end].strip()
-    return ""
+def short(nid: str) -> str:
+    """I-001 for ideas/I-001, Q1 for watchlist#Q1, the file name for notes and cards."""
+    return nid.rsplit("/", 1)[-1].split("#")[-1]
 
 
 def edge_lines(v: Vault, nid: str) -> list[str]:
@@ -617,8 +599,7 @@ def edge_lines(v: Vault, nid: str) -> list[str]:
                 carded = [i for i in ids if not v.nodes[i].get("missing")]
                 lines.append(f"{arrow} cites: {len(ids)} works ({len(carded)} with a node)")
                 continue
-            short = ", ".join(i.split("/")[-1].removeprefix("ideas#").removeprefix("watchlist#") for i in sorted(ids))
-            lines.append(f"{arrow} {etype}: {short}")
+            lines.append(f"{arrow} {etype}: {', '.join(short(i) for i in sorted(ids))}")
     return lines
 
 
@@ -627,8 +608,10 @@ def q_show(v: Vault, a):
     if nid not in v.nodes:
         sys.exit(f"no node '{a.node}'")
     n = v.nodes[nid]
-    if n["type"] == "idea":
-        print(idea_block(v, nid.split("#", 1)[1]) or f"{nid} · idea (form not found in ideas.md)")
+    if n["type"] == "idea" and n.get("path"):
+        _, body = split_frontmatter((v.root / n["path"]).read_text(encoding="utf-8"))
+        print(f"{short(nid)} · " + " · ".join(f"{k}: {n[k]}" for k in ("status", "markets") if n.get(k)))
+        print(strip_generated(body).strip())
     else:
         print(f"{nid} · {n['type']} · {n.get('title', '')}")
         skip = {"id", "type", "title", "path", "missing"}

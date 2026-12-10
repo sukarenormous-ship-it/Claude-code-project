@@ -7,7 +7,7 @@ vault คือโฟลเดอร์ `research/` ไฟล์ markdown ทุ
 | ชนิด | รหัส | ที่อยู่ |
 |---|---|---|
 | ไฟล์ทั่วไป | path ใน vault ไม่มี `.md` | `papers/cards/2014-anton-connected-stocks`, `notes/data/binance-vision-bulk` |
-| ไอเดีย | `ideas#I-001` | หัวข้อ `### I-001` ใน `ideas.md` |
+| ไอเดีย | `ideas/I-001` | `ideas/I-001.md` (ไฟล์ทั่วไปที่ `type: idea`) |
 | คำถาม | `watchlist#Q1` | `## Q1 — ...` ใน `.claude/skills/paper-watch/watchlist.md` |
 | งานใน OpenAlex ที่ไม่มีการ์ด | `oa:W123` | มาจากรายการอ้างอิงใน `graph/cache/openalex/` |
 | ตัวช่วยคิด | `operator:<ชื่อ>` | ช่อง "ตัวช่วยคิดที่ใช้" ของไอเดีย |
@@ -18,6 +18,7 @@ vault คือโฟลเดอร์ `research/` ไฟล์ markdown ทุ
 
 | type | โฟลเดอร์ | ช่อง frontmatter ที่ใช้ |
 |---|---|---|
+| `idea` | `ideas/` | `status`, `questions`, `markets`, `cards`, `operators`, `mechanisms` |
 | `paper` | `papers/cards/` | `kind`, `check`, `ids`, `questions`, `markets`, `mechanisms`, `same_as`, `carded`, `summary` |
 | `community` | `papers/cards/` (เฟส 3) | เหมือน `paper` และ `check` เป็น `secondary` เสมอ |
 | `mechanism` | `notes/mechanisms/` | `markets`, `supports`, `contradicts` |
@@ -56,16 +57,18 @@ vault คือโฟลเดอร์ `research/` ไฟล์ markdown ทุ
 | `ideas` (ในโน้ตข้อมูล) | `used_by` | ไอเดียที่ต้องใช้ข้อมูลนี้ |
 | `for_market` (ในโน้ตข้อมูล) | `used_by` | ทุกไอเดียที่ติดป้ายตลาดนั้นต้องใช้ข้อมูลนี้ |
 | `same_as` | `same_as` | งานเดียวกันคนละรหัส เช่น การ์ดที่รวมสองงาน |
+| `cards` (ในไอเดีย) | `derived_from` | การ์ดที่เป็นที่มาของไอเดีย |
+| `operators` (ในไอเดีย) | `operator` | ตัวช่วยคิดที่ใช้ แต่ละชื่อเป็น node `operator:<ชื่อ>` |
 
-ในไอเดีย ช่อง `ที่มา` ให้ขอบ `derived_from` ไปที่การ์ด ช่อง `คำถาม` ให้ `answers` ช่อง `ตัวช่วยคิดที่ใช้` ให้ `operator` ส่วน `[[...]]` ในช่อง `ตลาด` และ `กลไก` ให้ขอบ `market` และ `mechanism` ตามลำดับ
+ในเนื้อไฟล์ไอเดีย `[[...]]` ในช่อง `กลไกที่สมมติ` ให้ขอบ `mechanism` และในช่อง `ข้อมูลที่ต้องใช้` ให้ `needs_data` ส่วนช่องอื่นเป็น `mentions` ขอบ `mentions` ที่ซ้ำกับขอบที่มีชนิดระหว่างคู่เดียวกัน (ทิศใดก็ได้) ถูกตัดทิ้ง
 
 ## ส่วนที่สคริปต์สร้าง
 
 แก้ด้วยมือไม่ได้ เพราะ `sync` เขียนทับ:
 
 - ตารางระหว่าง `<!-- data:start -->` และ `<!-- data:end -->` ใน `ideas.md` สร้างจากโน้ตใน `notes/data/`
-- ส่วน "ลิงก์ย้อนกลับ" ระหว่าง `<!-- backlinks:start -->` และ `<!-- backlinks:end -->` ท้ายโน้ตทุกไฟล์ใน `notes/`
-- ตารางสรุปไอเดียและหัวข้อ "ไอเดียต่อยอด" ในการ์ด ยังเป็นของ `ideas_tool.py sync` ใน idea-lab
+- ส่วน "ลิงก์ย้อนกลับ" ระหว่าง `<!-- backlinks:start -->` และ `<!-- backlinks:end -->` ท้ายโน้ตทุกไฟล์ใน `notes/` และทุกไฟล์ใน `ideas/`
+- สารบัญไอเดียใน `ideas.md` และหัวข้อ "ไอเดียต่อยอด" ในการ์ด เป็นของ `ideas_tool.py sync` ใน idea-lab
 - `graph/graph.json` และ `graph/cache/`
 
 ## frontmatter ที่ parser อ่านได้

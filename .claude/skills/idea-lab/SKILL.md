@@ -8,7 +8,7 @@ description: >-
   measure live, kill fast), records บทเรียน, or starts a message with "Builder:" or
   "Auditor:". Also use when the user wants to ฝึกคิดไอเดีย with the Steal & Swap
   framework, logs a market anomaly, or when a paper card needs its "ไอเดียต่อยอด"
-  section. Keeps the idea notebook research/ideas.md. Not for finding or summarising
+  section. Keeps the idea notebook research/ideas/ (one file per idea). Not for finding or summarising
   papers (paper-watch), or for linking notes and choosing which dataset to pull
   (research-graph).
 ---
@@ -44,7 +44,8 @@ description: >-
 
 | ไฟล์ | หน้าที่ |
 |---|---|
-| `research/ideas.md` | สมุดไอเดีย ตารางสรุปด้านบนสร้างจากสคริปต์ ด้านล่างเป็นแบบฟอร์มเต็มของแต่ละไอเดีย ไฟล์ใหญ่ อย่าอ่านทั้งไฟล์ ใช้ `vault.py query show I-xxx` หรือ grep หาไอเดียที่ต้องการ |
+| `research/ideas/I-xxx.md` | ไอเดียละหนึ่งไฟล์ frontmatter มี `status`, `questions`, `markets`, `cards`, `operators` เนื้อไฟล์เป็นแบบฟอร์ม |
+| `research/ideas.md` | สารบัญไอเดียและตาราง "งานหาข้อมูล" สร้างด้วยสคริปต์ทั้งหน้า ไม่แก้ด้วยมือ |
 | `research/notes/data/` | โน้ตชุดข้อมูล ชุดละหนึ่งไฟล์ ตาราง "งานหาข้อมูล" ใน `ideas.md` สร้างจากโน้ตเหล่านี้ด้วยสกิล research-graph |
 | `research/tests/<ID>/` | สคริปต์ `result.md` และ `live.md` ของแต่ละไอเดีย |
 | `research/anomaly-log.md` | สมุดเหตุการณ์ผิดปกติที่ผู้ใช้จดเอง เป็นวัตถุดิบของขั้น 1 |

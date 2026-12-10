@@ -10,7 +10,7 @@ type: market
 
 สร้างด้วย `vault.py sync` อย่าแก้ส่วนนี้ด้วยมือ
 
-- market ← [wallet เป็นตะกร้า: เหรียญที่มีเจ้าของกลุ่มเดียวกันถูกขายพร้อมกันในวันที่มีการบังคับปิดสถานะ แล้วส่วนที่ขยับเกินกลับ](../../ideas.md#i-078)
+- market ← [wallet เป็นตะกร้า: เหรียญที่มีเจ้าของกลุ่มเดียวกันถูกขายพร้อมกันในวันที่มีการบังคับปิดสถานะ แล้วส่วนที่ขยับเกินกลับ](../../ideas/I-078.md)
 - market ← [Binance bulk data: ราคา funding rate และ metrics ของ futures ย้อนหลัง](../data/binance-vision-bulk.md)
 - market ← [Coinbase public API: รายการเหรียญที่ซื้อขายได้ (ใช้ดูวันเข้าและออกจากตลาด)](../data/coinbase-public-api.md)
 - market ← [เหตุการณ์บังคับปิดสถานะ (liquidation) รายเหรียญ](../data/crypto-liquidation-events.md)
