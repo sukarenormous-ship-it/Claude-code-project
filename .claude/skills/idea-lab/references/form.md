@@ -12,6 +12,7 @@ questions: [Q1, Q2]
 markets: [crypto]                    # ชื่อโน้ตใน research/notes/markets/
 cards: [2014-anton-connected-stocks] # การ์ดที่เป็นที่มา ชื่อไฟล์ไม่มี .md
 operators: [กลับทิศ, ข้อขัดแย้งเป็นการทดสอบ]
+mechanisms: [forced-selling-reversal]  # ชื่อโน้ตใน research/notes/mechanisms/ ไม่บังคับ
 ---
 # ชื่อไอเดียสั้นๆ
 
@@ -49,6 +50,7 @@ python3 .claude/skills/idea-lab/scripts/ideas_tool.py sync    # หลังแ�
   "operators": ["กลับทิศ", "ข้อขัดแย้งเป็นการทดสอบ"],
   "questions": ["Q1", "Q2"],
   "markets": ["crypto"],
+  "mechanisms": ["forced-selling-reversal"],
   "mechanism": "...",
   "predictions": ["...", "..."],
   "smallest_test": "...",

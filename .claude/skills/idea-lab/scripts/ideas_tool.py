@@ -78,7 +78,8 @@ def render(idea_id, d, root):
         f"markets: {ylist(d.get('markets', []))}\n"
         f"cards: {ylist(cards)}\n"
         f"operators: {ylist(d.get('operators', []))}\n"
-        "---\n"
+        + (f"mechanisms: {ylist(d['mechanisms'])}\n" if d.get("mechanisms") else "")
+        + "---\n"
         f"# {d['title']}\n\n"
         + (f"- **ที่มาอื่น:** {other}\n" if other else "")
         + f"- **กลไกที่สมมติ:** {d['mechanism']}\n"
