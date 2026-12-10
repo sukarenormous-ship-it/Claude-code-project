@@ -40,22 +40,6 @@ svg.d{display:block;margin:20px auto;max-width:520px;width:100%}
 ธนาคารขาย ฿105 → <strong>คุณจ่ายแพงเกิน ฿3!</strong><br>
 ถ้าซื้อ Bond + Call เอง = ถูกกว่า ฿3</div>
 
-<svg class="d" viewBox="0 0 520 180">
-<text x="260" y="18" text-anchor="middle" font-family="Sarabun" font-size="12" fill="#2563eb" font-weight="700">Payoff Construction: "ขึ้นไม่เกิน $2,500"</text>
-<line x1="50" y1="120" x2="480" y2="120" stroke="#e5e7eb" stroke-width="1"/>
-<line x1="50" y1="140" x2="480" y2="140" stroke="#374151" stroke-width="1"/>
-<line x1="180" y1="140" x2="180" y2="30" stroke="#e5e7eb" stroke-width="1" stroke-dasharray="3"/>
-<text x="180" y="155" text-anchor="middle" font-family="Sarabun" font-size="9" fill="#374151">$2,000</text>
-<line x1="360" y1="140" x2="360" y2="30" stroke="#e5e7eb" stroke-width="1" stroke-dasharray="3"/>
-<text x="360" y="155" text-anchor="middle" font-family="Sarabun" font-size="9" fill="#374151">$2,500</text>
-<line x1="60" y1="130" x2="180" y2="130" stroke="#dc2626" stroke-width="2.5"/>
-<line x1="180" y1="130" x2="360" y2="50" stroke="#16a34a" stroke-width="2.5"/>
-<line x1="360" y1="50" x2="470" y2="50" stroke="#16a34a" stroke-width="2.5"/>
-<text x="110" y="125" font-family="Sarabun" font-size="9" fill="#dc2626">0 (ไม่เสีย)</text>
-<text x="270" y="80" font-family="Sarabun" font-size="9" fill="#16a34a">slope +1</text>
-<text x="420" y="44" font-family="Sarabun" font-size="9" fill="#16a34a" font-weight="600">+$500 cap</text>
-<text x="260" y="175" text-anchor="middle" font-family="Sarabun" font-size="10" fill="#2563eb">= Call Spread(2000, 2500) → ซื้อ 1 ชุดจบ!</text>
-</svg>
 <div class="bx bg">
 <div class="bt">หลักการ: ถ้าถอดได้ = รู้ราคาจริง</div>
 <p>ทุก product ที่ "ซับซ้อน" สามารถถอดเป็น building blocks ง่ายๆ ได้<br>
@@ -122,7 +106,7 @@ Step 2 — จับคู่:<br>
 &nbsp; = Long Call($2,000) - Long Call($2,500) = <strong>Call Spread(2000,2500)</strong><br><br>
 Step 3 — เลือก:<br>
 &nbsp; วิธี A: ซื้อ Call Spread บน exchange<br>
-&nbsp; วิธี B: ซื้อ PM Above Yes($2,000) + PM Above No($2,500)<br>
+&nbsp; วิธี B: ซื้อ PM Above Yes หลาย strikes ระหว่าง $2,000-$2,500 แบบขั้นบันได (payoff ≈ Call Spread; Above Yes + Above No ไม่ได้ให้เส้นชัน)<br>
 &nbsp; → <strong>เทียบราคา → ซื้อวิธีที่ถูกกว่า!</strong></div>
 
 <svg class="d" viewBox="0 0 520 180">
@@ -151,8 +135,8 @@ Step 3 — เลือก:<br>
 <div class="bx bb">
 <div class="bt">ลองคิดดู (บท 6)</div>
 <p>"อยากได้ +$100 ถ้าราคาอยู่ระหว่าง $80K-$100K ไม่อยากเสียเกิน $20"<br>
-→ เขียน piecewise → จับคู่ → มี 2 วิธี: Options (Butterfly) vs PM (Range Yes) → อันไหนถูกกว่า?<br>
-<em>เฉลย: Piecewise = {-20 นอก range, +100 ใน range} = PM Range Yes($80K-$100K) × N contracts, หรือ = Iron Butterfly centered at $90K → เทียบราคาทั้งสอง!</em></p>
+→ เขียน piecewise → จับคู่ → มี 2 วิธี: Options (Condor ปีกแคบ) vs PM (Range Yes) → อันไหนถูกกว่า?<br>
+<em>เฉลย: Piecewise = {-20 นอก range, +100 ใน range} = PM Range Yes($80K-$100K) × N contracts, หรือ ≈ Condor ปีกแคบ (tight Bull Call Spread ที่ $80K + tight Bear Call Spread ที่ $100K — Butterfly ให้รูปเต็นท์ ไม่ใช่สี่เหลี่ยม) → เทียบราคาทั้งสอง!</em></p>
 </div>
 
 <!-- ===== CHAPTER 7 ===== -->
@@ -164,7 +148,7 @@ Step 3 — เลือก:<br>
 <tr><th>สิ่งที่ต้องการ</th><th>Options</th><th>PM</th><th>Insurance</th><th>Betting</th><th>DeFi</th></tr>
 <tr><td>"จ่ายถ้าเกิน X"</td><td>Call(X)</td><td>Above Yes</td><td>ประกันภัย</td><td>Over X</td><td>Call on DEX</td></tr>
 <tr><td>"จ่ายถ้าต่ำกว่า X"</td><td>Put(X)</td><td>Below Yes (Above No)</td><td>ชดเชย</td><td>Under X</td><td>Liquidation protect</td></tr>
-<tr><td>"จ่ายถ้าอยู่ในช่วง"</td><td>Butterfly</td><td>Range Yes</td><td>—</td><td>Band bet</td><td>Range order</td></tr>
+<tr><td>"จ่ายถ้าอยู่ในช่วง"</td><td>Condor ปีกแคบ (≈ Butterfly)</td><td>Range Yes</td><td>—</td><td>Band bet</td><td>Range order</td></tr>
 <tr><td>"ไม่เสียเกิน X"</td><td>Protective Put</td><td>—</td><td>Deductible</td><td>—</td><td>Stop-loss</td></tr>
 </table>
 
@@ -227,27 +211,6 @@ Implied prob: 47.6% + 30.3% + 28.6% = <strong>106.5%</strong> (ไม่ใช�
 <strong>ผ่านทั้ง 8 ข้อ + ยังราคาต่าง = arb จริง!</strong><br>
 ผ่านไม่ครบ = มี "แต่" ที่อธิบายส่วนต่าง → อาจเป็น near-arb</div>
 
-<svg class="d" viewBox="0 0 520 220">
-<text x="260" y="18" text-anchor="middle" font-family="Sarabun" font-size="12" fill="#2563eb" font-weight="700">"จ่ายถ้าเกิน X" — ชื่อต่างกัน 5 ตลาด</text>
-<circle cx="260" cy="120" r="40" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
-<text x="260" y="115" text-anchor="middle" font-family="Sarabun" font-size="10" fill="#2563eb" font-weight="700">Payoff เดียวกัน</text>
-<text x="260" y="132" text-anchor="middle" font-family="Sarabun" font-size="9" fill="#2563eb">"ถ้า S > X"</text>
-<rect x="10" y="40" width="90" height="35" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
-<text x="55" y="62" text-anchor="middle" font-family="Sarabun" font-size="9" fill="#16a34a" font-weight="600">Call(X)</text>
-<line x1="100" y1="57" x2="220" y2="105" stroke="#16a34a" stroke-width="1" stroke-dasharray="3"/>
-<rect x="420" y="40" width="90" height="35" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
-<text x="465" y="62" text-anchor="middle" font-family="Sarabun" font-size="9" fill="#d97706" font-weight="600">PM Above</text>
-<line x1="420" y1="57" x2="300" y2="105" stroke="#d97706" stroke-width="1" stroke-dasharray="3"/>
-<rect x="10" y="150" width="90" height="35" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
-<text x="55" y="172" text-anchor="middle" font-family="Sarabun" font-size="9" fill="#dc2626" font-weight="600">ประกันภัย</text>
-<line x1="100" y1="167" x2="220" y2="135" stroke="#dc2626" stroke-width="1" stroke-dasharray="3"/>
-<rect x="420" y="150" width="90" height="35" rx="6" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
-<text x="465" y="172" text-anchor="middle" font-family="Sarabun" font-size="9" fill="#7c3aed" font-weight="600">Betting Over</text>
-<line x1="420" y1="167" x2="300" y2="135" stroke="#7c3aed" stroke-width="1" stroke-dasharray="3"/>
-<rect x="200" y="185" width="120" height="30" rx="6" fill="#f9fafb" stroke="#e5e7eb" stroke-width="1"/>
-<text x="260" y="205" text-anchor="middle" font-family="Sarabun" font-size="9" fill="#64748b">DeFi Call on DEX</text>
-<line x1="260" y1="185" x2="260" y2="160" stroke="#64748b" stroke-width="1" stroke-dasharray="3"/>
-</svg>
 <div class="bx bp">
 <div class="bt">เสียงจากสนาม — Market Maker (20 ปี)</div>
 <p><em>"The 'arbs' retail traders find are usually the ones we've decided aren't worth defending. Your weakness: you need us more than we need you."</em><br><br>
@@ -262,27 +225,6 @@ Implied prob: 47.6% + 30.3% + 28.6% = <strong>106.5%</strong> (ไม่ใช�
 กฎ: <strong>ยิ่ง fill ง่าย ยิ่งต้องสงสัย</strong></p>
 </div>
 
-<svg class="d" viewBox="0 0 520 220">
-<text x="260" y="18" text-anchor="middle" font-family="Sarabun" font-size="12" fill="#2563eb" font-weight="700">"จ่ายถ้าเกิน X" — ชื่อต่างกัน 5 ตลาด</text>
-<circle cx="260" cy="120" r="40" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
-<text x="260" y="115" text-anchor="middle" font-family="Sarabun" font-size="10" fill="#2563eb" font-weight="700">Payoff เดียวกัน</text>
-<text x="260" y="132" text-anchor="middle" font-family="Sarabun" font-size="9" fill="#2563eb">"ถ้า S > X"</text>
-<rect x="10" y="40" width="90" height="35" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
-<text x="55" y="62" text-anchor="middle" font-family="Sarabun" font-size="9" fill="#16a34a" font-weight="600">Call(X)</text>
-<line x1="100" y1="57" x2="220" y2="105" stroke="#16a34a" stroke-width="1" stroke-dasharray="3"/>
-<rect x="420" y="40" width="90" height="35" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
-<text x="465" y="62" text-anchor="middle" font-family="Sarabun" font-size="9" fill="#d97706" font-weight="600">PM Above</text>
-<line x1="420" y1="57" x2="300" y2="105" stroke="#d97706" stroke-width="1" stroke-dasharray="3"/>
-<rect x="10" y="150" width="90" height="35" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
-<text x="55" y="172" text-anchor="middle" font-family="Sarabun" font-size="9" fill="#dc2626" font-weight="600">ประกันภัย</text>
-<line x1="100" y1="167" x2="220" y2="135" stroke="#dc2626" stroke-width="1" stroke-dasharray="3"/>
-<rect x="420" y="150" width="90" height="35" rx="6" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
-<text x="465" y="172" text-anchor="middle" font-family="Sarabun" font-size="9" fill="#7c3aed" font-weight="600">Betting Over</text>
-<line x1="420" y1="167" x2="300" y2="135" stroke="#7c3aed" stroke-width="1" stroke-dasharray="3"/>
-<rect x="200" y="185" width="120" height="30" rx="6" fill="#f9fafb" stroke="#e5e7eb" stroke-width="1"/>
-<text x="260" y="205" text-anchor="middle" font-family="Sarabun" font-size="9" fill="#64748b">DeFi Call on DEX</text>
-<line x1="260" y1="185" x2="260" y2="160" stroke="#64748b" stroke-width="1" stroke-dasharray="3"/>
-</svg>
 <div class="bx bp">
 <div class="bt">เสียงจากสนาม — Insurance Actuary (20 ปี)</div>
 <p><em>"In insurance, healthy people don't buy coverage — the sick do. In arb, if you're easily filled on a 'mispricing,' you're the sick person who thinks they're the underwriter."</em></p>
@@ -304,22 +246,6 @@ Implied prob: 47.6% + 30.3% + 28.6% = <strong>106.5%</strong> (ไม่ใช�
 </div>
 
 <!-- ===== PART II SUMMARY ===== -->
-<svg class="d" viewBox="0 0 520 180">
-<text x="260" y="18" text-anchor="middle" font-family="Sarabun" font-size="12" fill="#2563eb" font-weight="700">Payoff Construction: "ขึ้นไม่เกิน $2,500"</text>
-<line x1="50" y1="120" x2="480" y2="120" stroke="#e5e7eb" stroke-width="1"/>
-<line x1="50" y1="140" x2="480" y2="140" stroke="#374151" stroke-width="1"/>
-<line x1="180" y1="140" x2="180" y2="30" stroke="#e5e7eb" stroke-width="1" stroke-dasharray="3"/>
-<text x="180" y="155" text-anchor="middle" font-family="Sarabun" font-size="9" fill="#374151">$2,000</text>
-<line x1="360" y1="140" x2="360" y2="30" stroke="#e5e7eb" stroke-width="1" stroke-dasharray="3"/>
-<text x="360" y="155" text-anchor="middle" font-family="Sarabun" font-size="9" fill="#374151">$2,500</text>
-<line x1="60" y1="130" x2="180" y2="130" stroke="#dc2626" stroke-width="2.5"/>
-<line x1="180" y1="130" x2="360" y2="50" stroke="#16a34a" stroke-width="2.5"/>
-<line x1="360" y1="50" x2="470" y2="50" stroke="#16a34a" stroke-width="2.5"/>
-<text x="110" y="125" font-family="Sarabun" font-size="9" fill="#dc2626">0 (ไม่เสีย)</text>
-<text x="270" y="80" font-family="Sarabun" font-size="9" fill="#16a34a">slope +1</text>
-<text x="420" y="44" font-family="Sarabun" font-size="9" fill="#16a34a" font-weight="600">+$500 cap</text>
-<text x="260" y="175" text-anchor="middle" font-family="Sarabun" font-size="10" fill="#2563eb">= Call Spread(2000, 2500) → ซื้อ 1 ชุดจบ!</text>
-</svg>
 <div class="bx bg">
 <div class="bt">สรุป Part II — คุณมีเครื่องมือมองทะลุแล้ว! (Part 2/5 ✓)</div>
 <p>ตอนนี้คุณ:<br>
