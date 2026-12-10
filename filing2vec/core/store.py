@@ -55,6 +55,36 @@ class Store:
     def delete_market(self, market: str) -> None:
         self._hpath(market).unlink(missing_ok=True)
 
+    # ---- ไฟล์ที่ดึงจาก SEC -----------------------------------------------
+    @property
+    def sec_cache_dir(self) -> Path:
+        return self.root / "sec_cache"
+
+    @property
+    def filings_dir(self) -> Path:
+        return self.root / "filings"
+
+    @property
+    def downloads_dir(self) -> Path:
+        return self.root / "downloads"
+
+    def log_fetch(self, record: dict) -> None:
+        """บันทึกว่าดึงอะไรไปแล้ว (หนึ่งบรรทัด JSON ต่อรายการ) ให้บอตข้ามของที่มีอยู่"""
+        record = {**record, "fetched_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+        with open(self.root / "sec_log.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+    def fetch_log(self) -> pd.DataFrame:
+        p = self.root / "sec_log.jsonl"
+        if not p.exists():
+            return pd.DataFrame(columns=["kind", "accession"])
+        rows = [json.loads(ln) for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        return pd.DataFrame(rows).drop_duplicates(["kind", "accession"], keep="last").reset_index(drop=True)
+
+    def fetched(self, kind: str) -> set[str]:
+        log = self.fetch_log()
+        return set(log.loc[log["kind"] == kind, "accession"]) if len(log) else set()
+
     # ---- models ---------------------------------------------------------
     def save_model(self, name: str, kv: KeyedVectors, meta: dict) -> Path:
         d = self.root / "models" / _safe(name)

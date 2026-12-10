@@ -27,6 +27,32 @@ streamlit run app.py
 python -m core.ingest.edgar_bulk --zip 2025q3_form13f.zip
 ```
 
+## บอตดึงข้อมูลจาก SEC
+
+ดึง 13F, 10-K และเอกสารอื่นจาก EDGAR เข้าคลังโดยตรง ใช้ได้ทั้งหน้า **ดึงจาก SEC** ในแอปและ command line
+SEC บังคับให้ระบุชื่อและอีเมลติดต่อ ตั้งครั้งเดียวด้วยตัวแปรแวดล้อม:
+
+```bash
+export SEC_USER_AGENT="ชื่อของคุณ you@example.com"
+```
+
+```bash
+python -m core.sec.bot search "bridgewater associates"   # หา CIK
+python -m core.sec.bot 13f 1350694 --last 4               # 13F-HR 4 ไตรมาสล่าสุด -> คลัง us_13f
+python -m core.sec.bot datasets --fetch latest            # 13F ทั้งตลาดชุดล่าสุด (~100 MB, ~9,000 กองทุน)
+python -m core.sec.bot docs AAPL --form 10-K --last 3     # 10-K เป็น HTML + .txt ใน data/filings/
+python -m core.sec.bot update watchlist.toml              # ดึงเฉพาะของใหม่ตามรายการเฝ้าดู
+```
+
+ใช้เป็นบอตอัตโนมัติ: คัดลอก `watchlist.example.toml` เป็น `watchlist.toml` แก้รายชื่อ แล้วตั้ง cron เช่น
+รันทุกวันตอน 07:15 (`15 7 * * * cd /path/to/filing2vec && python -m core.sec.bot update watchlist.toml`)
+บอตจำสิ่งที่ดึงแล้วไว้ใน `data/sec_log.jsonl` จึงดึงเฉพาะ filing ใหม่
+
+- จำกัดไม่เกิน 8 request/วินาที (SEC กำหนด 10) ลองใหม่เองเมื่อโดน 429/5xx
+- ไฟล์ใต้ /Archives/ ไม่เปลี่ยนหลังยื่น จึง cache ถาวรใน `data/sec_cache/` ดัชนี cache 6 ชั่วโมง
+- 13F รายผู้จัดการไม่รวมฉบับแก้ไข (13F-HR/A) และ option เหมือนกับการถอดชุดข้อมูลทั้งตลาด
+- ชุดข้อมูลทั้งตลาดใช้หน่วยความจำราว 2.5 GB ตอนถอด
+
 ## วิธีการโดยย่อ
 
 - หนึ่ง "ประโยค" = พอร์ตของผู้ถือหนึ่งรายในหนึ่งงวด หนึ่ง "คำ" = สินทรัพย์ (13F ใช้ CUSIP เป็นรหัส ชื่อผู้ออกเป็นป้าย)
@@ -44,4 +70,4 @@ python -m pytest tests -q
 
 ## ยังไม่ได้ทำ
 
-10-K และ 56-1 One Report (ท่อข้อความ), co-movement จากราคา, แปลง CUSIP เป็น ticker
+ท่อข้อความของ 10-K (ดึงและแปลงเป็นข้อความแล้ว แต่ยังไม่แยก Item / ยังไม่ฝึก) และ 56-1 One Report, co-movement จากราคา, แปลง CUSIP เป็น ticker
