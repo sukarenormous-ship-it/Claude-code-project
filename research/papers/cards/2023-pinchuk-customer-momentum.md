@@ -6,7 +6,7 @@ ids:
   arxiv: 2301.11394
 questions: [Q1, Q3]
 markets: [us-equity]
-mechanisms: []
+mechanisms: [slow-information-diffusion]
 carded: 2026-12-09
 summary: >-
   ทดสอบซ้ำ customer momentum ของ Cohen & Frazzini (2008) ด้วยข้อมูลถึงปี 2018

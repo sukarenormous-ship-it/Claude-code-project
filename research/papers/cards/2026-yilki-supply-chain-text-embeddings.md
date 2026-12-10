@@ -6,7 +6,7 @@ ids:
   arxiv: 2606.29290
 questions: [Q1, Q4, Q3]
 markets: [us-equity]
-mechanisms: []
+mechanisms: [slow-information-diffusion]
 carded: 2026-12-09
 summary: >-
   ทดสอบว่าเนื้อหา MD&A ใน 10-K ที่ส่งต่อตามซัพพลายเชนจากซัพพลายเออร์ไปลูกค้า

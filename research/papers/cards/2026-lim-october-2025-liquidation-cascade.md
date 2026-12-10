@@ -7,7 +7,7 @@ ids:
   openalex: W7158340170
 questions: [Q5]
 markets: [crypto]
-mechanisms: []
+mechanisms: [forced-deleveraging, arbitrage-limits]
 carded: 2026-12-10
 summary: >-
   ใช้เหตุการณ์ liquidation cascade วันที่ 10 ตุลาคม 2025 เป็นการทดลองธรรมชาติ

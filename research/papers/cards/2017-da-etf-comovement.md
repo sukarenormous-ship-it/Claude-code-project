@@ -6,7 +6,7 @@ ids:
   doi: 10.1111/eufm.12137
 questions: [Q2, Q1]
 markets: [us-equity]
-mechanisms: []
+mechanisms: [flow-driven-comovement]
 carded: 2026-12-09
 summary: >-
   ศึกษาว่า ETF ทำให้หุ้นในตะกร้าเดียวกันเคลื่อนไหวร่วมกันเกินกว่าพื้นฐานหรือไม่ ผ่าน

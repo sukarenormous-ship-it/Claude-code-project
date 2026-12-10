@@ -8,7 +8,7 @@ ids:
   openalex: W4312405632
 questions: [Q5, Q2, Q3]
 markets: [crypto]
-mechanisms: []
+mechanisms: [arbitrage-limits]
 carded: 2026-12-10
 summary: >-
   หาราคาที่ไม่มี arbitrage ของ perpetual futures เทียบกับ spot โดยนิยาม random-maturity arbitrage

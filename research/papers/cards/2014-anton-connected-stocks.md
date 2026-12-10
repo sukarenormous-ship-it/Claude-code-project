@@ -7,7 +7,7 @@ ids:
   doi: 10.1111/jofi.12149
 questions: [Q1, Q2, Q3]
 markets: [us-equity]
-mechanisms: []
+mechanisms: [flow-driven-comovement]
 carded: 2026-12-09
 summary: >-
   ศึกษาว่าการที่หุ้นสองตัวมีกองทุนรวมเชิงรุกถือร่วมกัน (วัดด้วย FCAP)

@@ -4,7 +4,7 @@
 
 ไอเดียต่อยอดจากทุกการ์ดอยู่ใน [สมุดไอเดีย](../ideas.md) (ไอเดียละหนึ่งไฟล์ใน `research/ideas/`) ซึ่งจัดการด้วยสกิล idea-lab
 
-สถานะการตรวจ: **เต็ม** = อ่านฉบับเต็มแล้ว · **บทคัดย่อ** = อ่านบทคัดย่อ · **ทุติยภูมิ** = รู้จากแหล่งอื่นที่เล่าถึงงานนั้น
+สถานะการตรวจ: **เต็ม** = อ่านฉบับเต็มแล้ว · **บางส่วน** = อ่านฉบับเต็มบางส่วน หรือคนละฉบับกับที่ตีพิมพ์ · **บทคัดย่อ** = อ่านบทคัดย่อ · **ทุติยภูมิ** = รู้จากแหล่งอื่นที่เล่าถึงงานนั้น
 
 งานหนึ่งชิ้นอาจอยู่หลายคำถาม งานที่ยังไม่มีการ์ดแต่จดไว้แล้วอยู่ในหัวข้อ "งานที่รอทำการ์ด" ของ [updates/2026-12-09-q1-backfill.md](updates/2026-12-09-q1-backfill.md) และ [updates/2026-12-09-deep-read.md](updates/2026-12-09-deep-read.md)
 
@@ -66,3 +66,15 @@
 | 2026 | Hoberg et al. — Website Text Competitor Networks | Doc2Vec บนข้อความเว็บไซต์บริษัท สร้างเครือข่ายคู่แข่งที่รวมบริษัทนอกตลาด | เต็ม | [การ์ด](cards/2026-hoberg-website-competitor-networks.md) |
 | 2022 | Dolphin, Smyth, Dong — Stock Embeddings | Word2Vec บนหุ้นที่ผลตอบแทนใกล้กัน (ยังมาจากราคา) แต่โครงยกไปใช้กับข้อมูลนอกราคาได้ | เต็ม | [การ์ด](cards/2022-dolphin-stock-embeddings.md) |
 | 2026 | Zhu, Zhu, Martin, Cucuringu — Graph-Informed Deep Factor Model | ใช้กราฟจาก residual correlation กำหนด loading ของ deep factor model สำหรับ stat arb รายวัน | เต็ม | [การ์ด](cards/2026-zhu-graph-informed-deep-factor.md) |
+
+## Q5 — ใครถูกบังคับซื้อขายใน crypto
+
+| ปี | งาน | ทำอะไร (หนึ่งบรรทัด) | สถานะ | การ์ด |
+|---|---|---|---|---|
+| 2019 | Makarov & Schoar — Trading and Arbitrage in Cryptocurrency Markets | ราคา bitcoin ต่าง exchange แยกกันได้มากและนานเมื่อข้ามประเทศ เพราะเงินข้ามพรมแดนยาก ส่วน order flow ร่วมอธิบายราคาได้ส่วนใหญ่ | เต็ม | [การ์ด](cards/2019-makarov-crypto-arbitrage.md) |
+| 2020 | Griffin & Shams — Is Bitcoin Really Untethered? | การพิมพ์ Tether ไหลเข้าซื้อ Bitcoin หลังราคาลง และราคาวันก่อนสิ้นเดือนต่ำในเดือนที่มีการพิมพ์ | บางส่วน | [การ์ด](cards/2020-griffin-tether-bitcoin.md) |
+| 2022 | He, Manela, Ross, von Wachter — Fundamentals of Perpetual Futures | ราคาที่ไม่มี arbitrage ของ perpetual futures และการเบี่ยงจากราคานั้นที่แคบลงตามเวลา | เต็ม | [การ์ด](cards/2022-he-perpetual-futures-fundamentals.md) |
+| 2026 | Kim & Hansen — The Quarter-Hour Effect | algorithm ที่ทำงานเป็นรอบทำให้ 10 วินาทีแรกของทุก 15 นาทีบน Binance perpetual มีรูปแบบที่ทำนายได้ | เต็ม | [การ์ด](cards/2026-kim-quarter-hour-effect.md) |
+| 2026 | Lim — CeFi และ DeFi ในการบังคับปิดสถานะ 10 ต.ค. 2025 | ราคาเดียวกันบน Binance กับ Hyperliquid แยกกันถึง 7% ในวินาทีเดียวระหว่างการบังคับปิดสถานะครั้งใหญ่ (preprint) | เต็ม | [การ์ด](cards/2026-lim-october-2025-liquidation-cascade.md) |
+
+งานที่ผ่านการคัดบทคัดย่อแต่ยังไม่มีการ์ด (102 งาน) อยู่ใน [updates/2026-12-10-q5-backfill.md](updates/2026-12-10-q5-backfill.md)

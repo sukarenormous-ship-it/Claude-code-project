@@ -7,7 +7,7 @@ ids:
   openalex: W3124772058
 questions: [Q5]
 markets: [crypto]
-mechanisms: []
+mechanisms: [issuer-flow-pressure, scheduled-mechanical-flow]
 carded: 2026-12-10
 summary: >-
   ทดสอบว่า Tether ถูกพิมพ์ตามความต้องการของนักลงทุนที่ถือดอลลาร์ (pulled) หรือถูกพิมพ์แล้วดันเข้าตลาดเพื่อซื้อ Bitcoin (pushed)

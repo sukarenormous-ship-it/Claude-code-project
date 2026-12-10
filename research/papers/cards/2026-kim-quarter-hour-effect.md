@@ -8,7 +8,7 @@ ids:
   arxiv: 2607.09426
 questions: [Q5]
 markets: [crypto]
-mechanisms: []
+mechanisms: [scheduled-mechanical-flow]
 carded: 2026-12-10
 summary: >-
   ศึกษาการซื้อขายที่กระจุกตัวในช่วง 10 วินาทีแรกของทุก 15 นาที (นาทีที่ 0, 15, 30, 45) ใน

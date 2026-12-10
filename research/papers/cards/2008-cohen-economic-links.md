@@ -4,7 +4,7 @@ kind: academic
 check: full
 questions: [Q1, Q3]
 markets: [us-equity]
-mechanisms: []
+mechanisms: [slow-information-diffusion]
 carded: 2026-12-09
 summary: >-
   ทดสอบว่านักลงทุนที่มีความสนใจจำกัดมองข้ามความสัมพันธ์ลูกค้า–ซัพพลายเออร์ที่เปิดเผยต่อสาธารณะหรือไม่

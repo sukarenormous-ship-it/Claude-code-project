@@ -19,4 +19,9 @@ type: market
 - market ← [OKX public API: funding rate history ราคา และ open interest](../data/okx-public-api.md)
 - market ← [การถือครองของ wallet รายเหรียญ ณ วันหนึ่ง (on-chain)](../data/onchain-wallet-holdings.md)
 - market ← [ตาราง token unlock (vesting) รายเหรียญ](../data/token-unlock-schedules.md)
+- market ← [Trading and Arbitrage in Cryptocurrency Markets](../../papers/cards/2019-makarov-crypto-arbitrage.md)
+- market ← [Is Bitcoin Really Untethered?](../../papers/cards/2020-griffin-tether-bitcoin.md)
+- market ← [Fundamentals of Perpetual Futures](../../papers/cards/2022-he-perpetual-futures-fundamentals.md)
+- market ← [The Quarter-Hour Effect: Periodic Algorithmic Trading and Return Predictability in Cryptocurrency Futures](../../papers/cards/2026-kim-quarter-hour-effect.md)
+- market ← [Same Shock, Same Assets, Different Microstructure: A Comparative Analysis of CeFi and DeFi Venue Performance During the October 10, 2025 Cryptocurrency Cascade](../../papers/cards/2026-lim-october-2025-liquidation-cascade.md)
 <!-- backlinks:end -->

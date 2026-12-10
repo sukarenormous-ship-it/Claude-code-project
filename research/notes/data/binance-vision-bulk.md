@@ -14,5 +14,5 @@ ideas: [I-078]
 
 สร้างด้วย `vault.py sync` อย่าแก้ส่วนนี้ด้วยมือ
 
-- ยังไม่มี
+- mentions ← [Fundamentals of Perpetual Futures](../../papers/cards/2022-he-perpetual-futures-fundamentals.md)
 <!-- backlinks:end -->

@@ -7,7 +7,7 @@ ids:
   doi: 10.1016/j.jfineco.2019.07.001
 questions: [Q5, Q2, Q3]
 markets: [crypto]
-mechanisms: []
+mechanisms: [arbitrage-limits]
 carded: 2026-12-10
 summary: >-
   ศึกษาว่าราคา bitcoin, ethereum และ ripple บน exchange ต่างกันเบี่ยงจากกฎราคาเดียวมากแค่ไหน
