@@ -23,6 +23,7 @@ watchlist#Q1, OpenAlex works are oa:W123. See references/schema.md.
 from __future__ import annotations
 
 import argparse
+import signal
 import json
 import os
 import re
@@ -71,7 +72,8 @@ DATA_START, DATA_END = "<!-- data:start -->", "<!-- data:end -->"
 # ---------------------------------------------------------------- frontmatter
 
 def split_frontmatter(text: str) -> tuple[dict, str]:
-    """Parse the YAML subset we use: scalars, [a, b] lists, '- item' lists, one nested map."""
+    """Parse the YAML subset we use: scalars, [a, b] lists, '- item' lists, one nested map,
+    and folded text (`key: >-` followed by indented lines, joined with spaces)."""
     if not text.startswith("---\n"):
         return {}, text
     end = text.find("\n---", 4)
@@ -79,8 +81,12 @@ def split_frontmatter(text: str) -> tuple[dict, str]:
         return {}, text
     raw, body = text[4:end], text[end + 4:].lstrip("\n")
     data: dict = {}
-    key = None
+    key, folded = None, False
     for line in raw.split("\n"):
+        if folded and line.startswith((" ", "\t")):
+            data[key] = (data[key] + " " + line.strip()).strip()  # text: keep '#' and ':' as written
+            continue
+        folded = False
         line = line.split(" #", 1)[0].rstrip() if not line.lstrip().startswith("#") else ""
         if not line.strip():
             continue
@@ -100,8 +106,8 @@ def split_frontmatter(text: str) -> tuple[dict, str]:
         key, v = k.strip(), v.strip()
         if v.startswith("[") and v.endswith("]"):
             data[key] = [_scalar(x.strip()) for x in v[1:-1].split(",") if x.strip()]
-        elif v == "":
-            data[key] = ""
+        elif v in ("", ">-", ">", "|", "|-"):
+            data[key], folded = "", v != ""
         else:
             data[key] = _scalar(v)
     return data, body
@@ -584,6 +590,69 @@ def q_neighbors(v: Vault, a):
             print(f"  ← {e['type']:12s} {e['source']}  {v.nodes[e['source']].get('title', '')[:70]}")
 
 
+def idea_block(v: Vault, iid: str) -> str:
+    """The full form of one idea from ideas.md, without loading the rest of the file into the reply."""
+    text = (v.root / IDEAS).read_text(encoding="utf-8")
+    marks = list(IDEA_HEAD.finditer(text))
+    for i, m in enumerate(marks):
+        if m.group(1) == iid:
+            end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+            return text[m.start():end].strip()
+    return ""
+
+
+def edge_lines(v: Vault, nid: str) -> list[str]:
+    """Edges of one node, grouped by direction and type; citations to OpenAlex works are only counted."""
+    out, inc = defaultdict(list), defaultdict(list)
+    for e in v.edges:
+        if e["source"] == nid:
+            out[e["type"]].append(e["target"])
+        elif e["target"] == nid:
+            inc[e["type"]].append(e["source"])
+    lines = []
+    for arrow, groups in (("→", out), ("←", inc)):
+        for etype in sorted(groups):
+            ids = groups[etype]
+            if etype == "cites":
+                carded = [i for i in ids if not v.nodes[i].get("missing")]
+                lines.append(f"{arrow} cites: {len(ids)} works ({len(carded)} with a node)")
+                continue
+            short = ", ".join(i.split("/")[-1].removeprefix("ideas#").removeprefix("watchlist#") for i in sorted(ids))
+            lines.append(f"{arrow} {etype}: {short}")
+    return lines
+
+
+def q_show(v: Vault, a):
+    nid = v.resolve(a.node, "query") or a.node
+    if nid not in v.nodes:
+        sys.exit(f"no node '{a.node}'")
+    n = v.nodes[nid]
+    if n["type"] == "idea":
+        print(idea_block(v, nid.split("#", 1)[1]) or f"{nid} · idea (form not found in ideas.md)")
+    else:
+        print(f"{nid} · {n['type']} · {n.get('title', '')}")
+        skip = {"id", "type", "title", "path", "missing"}
+        for k, val in n.items():
+            if k not in skip:
+                print(f"  {k}: {val}")
+        if a.body and n.get("path"):
+            _, body = split_frontmatter((v.root / n["path"]).read_text(encoding="utf-8"))
+            print("\n" + strip_generated(body).strip())
+    print("\n-- edges")
+    for line in edge_lines(v, nid):
+        print("  " + line)
+
+
+def q_brief(v: Vault, a):
+    types = set(a.type.split(",")) if a.type else None
+    rows = [(nid, n) for nid, n in sorted(v.nodes.items())
+            if not n.get("missing") and n["type"] != "operator" and (types is None or n["type"] in types)]
+    for nid, n in rows:
+        extra = n.get("summary") or n.get("access") or n.get("status") or ""
+        print(f"{nid} · {n['type']} · {str(n.get('title', ''))[:70]}" + (f" · {str(extra)[:110]}" if extra else ""))
+    print(f"-- {len(rows)} nodes")
+
+
 def q_gaps(v: Vault, a):
     mech = sorted(nid for nid, n in v.nodes.items() if n["type"] == "mechanism")
     markets = sorted(nid for nid, n in v.nodes.items() if n["type"] == "market")
@@ -638,11 +707,17 @@ def main():
     nb = qs.add_parser("neighbors")
     nb.add_argument("node")
     qs.add_parser("gaps")
+    sh = qs.add_parser("show", help="one idea's full form, or one note's fields, plus its edges")
+    sh.add_argument("node")
+    sh.add_argument("--body", action="store_true", help="also print the note or card body")
+    br = qs.add_parser("brief", help="one line per node")
+    br.add_argument("--type", help="comma-separated node types, e.g. idea,dataset")
     a = ap.parse_args()
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # quiet exit when piped into head
     v = Vault(a.root.resolve()).load()
     if a.cmd == "query":
         {"data-cover": q_data_cover, "clusters": q_clusters, "cocite": q_cocite,
-         "neighbors": q_neighbors, "gaps": q_gaps}[a.q](v, a)
+         "neighbors": q_neighbors, "gaps": q_gaps, "show": q_show, "brief": q_brief}[a.q](v, a)
         return 0
     return {"build": cmd_build, "lint": cmd_lint, "sync": cmd_sync, "fetch-refs": cmd_fetch_refs}[a.cmd](v, a) or 0
 

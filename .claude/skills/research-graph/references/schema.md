@@ -18,7 +18,7 @@ vault คือโฟลเดอร์ `research/` ไฟล์ markdown ทุ
 
 | type | โฟลเดอร์ | ช่อง frontmatter ที่ใช้ |
 |---|---|---|
-| `paper` | `papers/cards/` | `kind`, `check`, `ids`, `questions`, `markets`, `mechanisms`, `same_as`, `carded` |
+| `paper` | `papers/cards/` | `kind`, `check`, `ids`, `questions`, `markets`, `mechanisms`, `same_as`, `carded`, `summary` |
 | `community` | `papers/cards/` (เฟส 3) | เหมือน `paper` และ `check` เป็น `secondary` เสมอ |
 | `mechanism` | `notes/mechanisms/` | `markets`, `supports`, `contradicts` |
 | `dataset` | `notes/data/` | `access`, `markets`, `ideas`, `for_market` |
@@ -84,3 +84,5 @@ mechanisms:                       # หรือรายการหลาย�
   - forced-flow-reversal
 ---
 ```
+
+`summary` ของการ์ดคือสรุป 2–3 ประโยคที่ `query brief` และ `query show` พิมพ์ ใช้แทนการเปิดการ์ดทั้งใบเมื่อต้องการแค่รู้ว่างานนี้คืออะไร

@@ -11,26 +11,44 @@
   references W4409473215
       งานที่งานนี้อ้างถึง (ต่อยอดมาจากใคร)
 
-เพิ่ม --json เพื่อพิมพ์เป็น JSON
+search, cited-by และ references เขียนผลเต็ม (รวมบทคัดย่อ) ลงไฟล์ JSON ใน research/papers/inbox/
+(ไม่เข้า git) หรือที่ --out แล้วพิมพ์แค่หนึ่งบรรทัดต่องาน (ปี รหัส ชื่อ แหล่ง) กับจำนวน
+ใช้ --abstracts เพื่อพิมพ์บทคัดย่อบนหน้าจอแบบเดิม หรือ --json เพื่อพิมพ์ JSON ทั้งหมด
+show พิมพ์ครบเสมอ เพราะเป็นงานชิ้นเดียว
 """
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime
+from pathlib import Path
 
 API = "https://api.openalex.org/works"
 FIELDS = ("id,doi,title,publication_year,publication_date,type,cited_by_count,authorships,"
           "primary_location,best_oa_location,abstract_inverted_index,referenced_works")
+ROOT = Path(__file__).resolve().parents[4]
+INBOX = ROOT / "research/papers/inbox"
+RETRY_WAIT = (5, 20, 60)  # วินาที เมื่อ OpenAlex ตอบ 429 หรือ 503
 
 
 def call(url: str) -> dict:
     request = urllib.request.Request(url, headers={"User-Agent": "paper-watch/1.0"})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return json.load(response)
+    for wait in (*RETRY_WAIT, None):
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (429, 503) or wait is None:
+                raise
+            print(f"OpenAlex ตอบ {exc.code} รอ {wait} วินาทีแล้วลองใหม่", file=sys.stderr)
+            time.sleep(wait)
+    raise AssertionError("unreachable")
 
 
 def abstract_of(work: dict) -> str:
@@ -93,7 +111,9 @@ def main() -> int:
     r = sub.add_parser("references"); r.add_argument("work")
     for parser in (s, sh, c, r):
         parser.add_argument("--limit", type=int, default=25)
-        parser.add_argument("--json", action="store_true")
+        parser.add_argument("--json", action="store_true", help="พิมพ์ JSON ทั้งหมดบนหน้าจอ")
+        parser.add_argument("--abstracts", action="store_true", help="พิมพ์บทคัดย่อบนหน้าจอแบบเดิม")
+        parser.add_argument("--out", type=Path, help="ไฟล์ JSON ปลายทาง (ค่าเริ่มต้นอยู่ใน research/papers/inbox/)")
     a = p.parse_args()
 
     if a.command == "search":
@@ -118,9 +138,17 @@ def main() -> int:
     if a.json:
         json.dump(works, sys.stdout, ensure_ascii=False, indent=2)
         print()
-    else:
+    elif a.command == "show" or a.abstracts:
         for work in works:
             show(work, full=a.command == "show")
+    else:
+        slug = re.sub(r"[^A-Za-z0-9]+", "-", a.query if a.command == "search" else a.work).strip("-")[:40]
+        out = a.out or INBOX / f"openalex-{a.command}-{slug}-{datetime.now():%Y%m%d-%H%M%S}.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(works, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        for w in works:
+            print(f"[{w['year']}] {w['id']} | {w['title']} | {w['venue'] or w['type']}")
+        print(f"ผลเต็มพร้อมบทคัดย่อ: {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}")
     print(f"{len(works)} รายการ", file=sys.stderr)
     return 0
 

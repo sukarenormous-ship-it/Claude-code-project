@@ -8,12 +8,15 @@ description: >-
   whenever the user asks to เชื่อมโยง / ดูภาพรวม / หาความสัมพันธ์ระหว่าง paper ไอเดีย
   กลไก และข้อมูล, asks "ควรทดสอบอะไรก่อน" or "ข้อมูลชุดไหนคุ้มดึง", wants to add or link a
   note (กลไก, ชุดข้อมูล, ตลาด, แหล่ง community), or after paper-watch or idea-lab adds
-  cards or ideas. Works with paper-watch and idea-lab; never ranks papers or ideas.
+  cards or ideas. Not for finding papers (paper-watch) or writing and judging ideas
+  (idea-lab).
 ---
 
 # Research Graph — vault และ graph ของงานวิจัย
 
 `paper-watch` หางาน `idea-lab` คิดและตัดสินไอเดีย สกิลนี้เชื่อมทั้งหมดเป็น graph เดียว เพื่อตอบคำถามที่ต้องตัดสินใจ ไม่ใช่เพื่อให้ดูเชื่อมโยง ผู้ใช้สร้าง vault เองตามหลักของ Obsidian โดยไม่ใช้ตัวโปรแกรม สกิลนี้จึงทำหน้าที่ที่โปรแกรมเคยทำ คือหาเป้าหมายของลิงก์ สร้างลิงก์ย้อนกลับ และวาด graph
+
+**อ่านก่อนเริ่มทุกรอบ:** `.claude/shared/research-rules.md`
 
 แผนและสถานะของแต่ละเฟสอยู่ที่ `research/research-graph-plan.md` อ่านก่อนเริ่มงานใหญ่
 
@@ -45,6 +48,8 @@ python3 $S query data-cover     # ไอเดียไหนข้อมูล�
 python3 $S query clusters       # ไอเดียที่ใช้ชุดข้อมูลเดียวกัน ดึงครั้งเดียวทดสอบได้ทั้งกลุ่ม
 python3 $S query cocite --min 3 # งานที่การ์ดของเราอ้างร่วมกัน แต่ยังไม่มีการ์ด
 python3 $S query neighbors <node>   # ทุกขอบที่แตะ node หนึ่ง เช่น I-001 หรือ binance-vision-bulk
+python3 $S query show I-001     # ไอเดียหรือโน้ตหนึ่งชิ้นพร้อมขอบ โดยไม่ต้องเปิด ideas.md ทั้งไฟล์
+python3 $S query brief [--type idea]  # หนึ่งบรรทัดต่อ node: id ชื่อ และสรุปสั้น
 python3 $S query gaps           # ตาราง กลไก × ตลาด (ใช้ได้เมื่อมีโน้ตกลไก)
 ```
 
@@ -52,19 +57,4 @@ python3 $S query gaps           # ตาราง กลไก × ตลาด (
 
 ## งานที่ทำบ่อย
 
-### หลัง paper-watch เพิ่มการ์ด
-1. ตรวจว่าการ์ดมี frontmatter ครบตามแม่แบบใน paper-watch (`type`, `check`, `ids`, `questions`, `markets`, `mechanisms`)
-2. ผูกการ์ดกับโน้ตกลไกที่มีอยู่ หรือสร้างโน้ตกลไกใหม่ถ้ายังไม่มีบ้าน
-3. `fetch-refs` แล้ว `query cocite` ดูว่ามีงานที่การ์ดหลายใบอ้างร่วมกันแต่ยังไม่มีการ์ดไหม ส่งรายการให้ paper-watch พิจารณาตามคำถามใน watchlist (ไม่ใช่ตามจำนวนครั้งที่ถูกอ้าง)
-4. `sync`, `lint`, `build`
-
-### หลัง idea-lab เพิ่มไอเดีย
-1. ไอเดียใหม่ต้องมีช่อง `ตลาด` (สคริปต์ของ idea-lab บังคับแล้ว) และควรมีช่อง `กลไก` เป็น `[[...]]`
-2. เพิ่มรหัสไอเดียลงช่อง `ideas:` ของโน้ตข้อมูลทุกชุดที่ไอเดียต้องใช้ ถ้ายังไม่มีโน้ตของชุดนั้น ให้สร้าง และทดสอบการเข้าถึงก่อนใส่ `access`
-3. `sync` แล้ว `lint` ซึ่งเตือนถ้าไอเดียยังไม่มีโน้ตข้อมูล
-
-### เมื่อผู้ใช้ถามว่าควรทดสอบอะไรก่อน
-รัน `query data-cover` และ `query clusters` แล้วตอบด้วยสิ่งที่วัดได้: ข้อมูลชุดไหนพร้อม ดึงครั้งเดียวทดสอบได้กี่ไอเดีย และต้นทุนของการดึง การเลือกเป็นของผู้ใช้ (ขั้น 3 ของ idea-lab)
-
-### โน้ตใหม่
-คัดลอกรูปแบบจากโน้ตชนิดเดียวกันใน `research/notes/` ชื่อไฟล์เป็นภาษาอังกฤษตัวเล็กคั่นด้วยขีด เนื้อหาเขียนภาษาไทยตามกฎภาษาของ paper-watch
+ขั้นตอนหลัง paper-watch เพิ่มการ์ด หลัง idea-lab เพิ่มไอเดีย การเพิ่มโน้ตกลไก ชุดข้อมูล หรือแหล่ง community และการตอบ "ควรทดสอบอะไรก่อน" อยู่ใน `references/workflows.md` ชนิดของโน้ต ค่าที่อนุญาต และขอบทั้งหมดอยู่ใน `references/schema.md`
