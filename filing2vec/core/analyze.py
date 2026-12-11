@@ -82,11 +82,19 @@ def neighbor_overlap(kv_a: KeyedVectors, kv_b: KeyedVectors, k: int = 10, max_as
     return pd.DataFrame(rows).sort_values("overlap").reset_index(drop=True)
 
 
-def stability(runs: list[KeyedVectors], k: int = 20) -> pd.DataFrame:
+def stability_k(n_assets: int) -> int:
+    """จำนวนเพื่อนบ้านที่ใช้วัดความเสถียร: 20 แต่ไม่เกินราวหนึ่งในสามของจักรวาล
+    (จักรวาลเล็ก top-20 คือแทบทุกตัว ทุกรอบจึงตรงกันหมดโดยไม่มีความหมาย)"""
+    return max(1, min(20, max(5, (n_assets - 1) // 3), n_assets - 1))
+
+
+def stability(runs: list[KeyedVectors], k: int | None = None) -> pd.DataFrame:
     """เพื่อนบ้าน top-k ของทุกสินทรัพย์ในทุกรอบฝึก (seed ต่างกัน)  คอลัมน์ asset, neighbor, hits, mean_similarity
 
     hits = จำนวนรอบที่ neighbor ติด top-k ของ asset  ค่าเท่าจำนวนรอบ = เพื่อนบ้านที่เสถียร
+    k ไม่ระบุ = stability_k(จำนวนสินทรัพย์)
     """
+    k = k or stability_k(len(runs[0]))
     rows = []
     for kv in runs:
         u = _unit(kv.vectors)

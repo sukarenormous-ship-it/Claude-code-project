@@ -12,7 +12,9 @@ from core.store import Store
 MARKET_NAMES = {
     "us_13f": "สหรัฐฯ — 13F",
     "th_fund": "ไทย — พอร์ตกองทุน/ผู้ถือหุ้น",
-    "crypto": "Crypto — ตะกร้าถือครอง",
+    "crypto": "Crypto",
+    "us_10k": "สหรัฐฯ — 10-K",
+    "th_561": "ไทย — 56-1 One Report",
     "demo": "ตัวอย่างสังเคราะห์",
 }
 

@@ -63,7 +63,7 @@ c3.metric("ถอดไม่ได้", f"{n_err:,}")
 st.caption("แก้ชื่อ งวด และคลังได้ในตาราง · ช่อง \"ตรวจ\" คือค่าที่เดามาจากชื่อไฟล์ ควรตรวจก่อนบันทึก · "
            "คลังของ CSV ตะกร้าและ CSV ราคาตั้งชื่อเองได้ (เช่น th_fund, crypto, set_px)")
 edited = st.data_editor(
-    table, hide_index=True, use_container_width=True, key="editor",
+    table, hide_index=True, width="stretch", key="editor",
     disabled=["i", "ไฟล์", "ชนิด", "ขนาด", "ตรวจ", "หมายเหตุ"],
     column_order=["บันทึก", "ไฟล์", "ชนิด", "คลัง", "ผู้ถือ/บริษัท", "งวด", "ขนาด", "ตรวจ", "หมายเหตุ"],
     column_config={"บันทึก": st.column_config.CheckboxColumn(width="small"),

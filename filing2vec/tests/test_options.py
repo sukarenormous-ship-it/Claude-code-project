@@ -100,3 +100,11 @@ def test_corr_vs_similarity_tracks_comovement():
     assert hi["similarity"].mean() > lo["similarity"].mean() + 0.3
     t2, _ = analyze.corr_vs_similarity(ret, r.kv, max_pairs=50)
     assert len(t2) == 50
+
+
+def test_stability_k_scales_with_universe():
+    assert analyze.stability_k(15) == 5 and analyze.stability_k(150) == 20 and analyze.stability_k(4) == 3
+    df = make_demo(n_funds=80, per_sector=3, seed=8)  # 18 สินทรัพย์
+    r = train.train_basket(df, "d", {"dim": 8, "epochs": 5, "runs": 2, "min_size": 3, "min_holders": 1}, workers=1)
+    per_run = r.extras["stability"].groupby("asset")["hits"].sum()
+    assert (per_run == 2 * analyze.stability_k(len(r.kv))).all()

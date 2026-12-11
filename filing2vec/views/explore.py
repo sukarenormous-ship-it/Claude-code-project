@@ -75,7 +75,8 @@ with tabs["สินทรัพย์"]:
         s = stab[stab["asset"] == pick].sort_values(["hits", "mean_similarity"], ascending=False).head(int(n))
         s = s.assign(label=s["neighbor"].map(lab).fillna(s["neighbor"]))
         full = (stab.groupby("asset")["hits"].apply(lambda h: (h == runs).mean())).mean()
-        st.caption(f"ฝึก {runs} รอบด้วย seed ต่างกัน · แท่งเข้ม = ติดเพื่อนบ้าน top-20 ทุกรอบ · "
+        st.caption(f"ฝึก {runs} รอบด้วย seed ต่างกัน · แท่งเข้ม = ติดเพื่อนบ้าน top-{analyze.stability_k(len(kv))} "
+                   "ทุกรอบ · "
                    f"ทั้งโมเดล {full:.0%} ของคู่เพื่อนบ้านติดทุกรอบ")
         st.plotly_chart(charts.stability_bar(s, runs), key="stab")
     else:

@@ -26,7 +26,7 @@ class TrainResult:
 def _runs(train_once, runs: int, seed: int):
     """ฝึก runs รอบด้วย seed ต่างกัน คืน (โมเดลรอบแรก, ตารางความเสถียรหรือ None)"""
     models = [train_once(seed + i) for i in range(max(1, runs))]
-    stab = analyze.stability(models) if len(models) > 1 else None
+    stab = analyze.stability(models) if len(models) > 1 else None  # k ตามขนาดจักรวาล
     return models[0], stab
 
 
