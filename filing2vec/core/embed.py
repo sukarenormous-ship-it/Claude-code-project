@@ -95,15 +95,22 @@ def train_asset2vec(
 
 
 def joint_vectors(model: Word2Vec) -> KeyedVectors:
-    """เวกเตอร์ของสินทรัพย์ = เวกเตอร์ input + เวกเตอร์ context แล้วลบค่าเฉลี่ยออก
+    """เวกเตอร์ของสินทรัพย์ = ทิศของเวกเตอร์ input + ทิศของเวกเตอร์ context (แต่ละชุดลบค่าเฉลี่ยและปรับให้ยาว 1 ก่อนรวม)
 
     skip-gram ฝึกให้ input ของตัวหนึ่ง คูณ context ของอีกตัว สะท้อนการอยู่ตะกร้าเดียวกัน
     เวกเตอร์ input อย่างเดียวจึงไม่จำเป็นต้องอยู่ใกล้กันแม้สองตัวจะอยู่ด้วยกันบ่อย — เมื่อจำนวนสินทรัพย์น้อย
     หรือสัญญาณอ่อน (ราคา crypto จริง 96 เหรียญ) cosine ของ input ล้วนแทบไม่ต่างจากการสุ่ม
     ผลรวมสองชุดมีพจน์ input x context อยู่ใน cosine จึงสะท้อน "อยู่ด้วยกัน" โดยตรง
-    ค่าเฉลี่ยที่ลบออกคือทิศร่วมของทุกสินทรัพย์ ซึ่งทำให้ cosine ทุกคู่สูงโดยไม่มีความหมาย
+    - ลบค่าเฉลี่ย: ทิศร่วมของทุกสินทรัพย์ทำให้ cosine ทุกคู่สูงโดยไม่มีความหมาย
+    - ปรับให้ยาว 1 ก่อนรวม: ความยาวของเวกเตอร์ context โตตามความนิยมของสินทรัพย์ ถ้ารวมตรง ๆ
+      ตัวที่ถูกถือมากที่สุดจะเป็นเพื่อนบ้านกันเองโดยไม่เกี่ยวกับกลุ่มจริง (เห็นชัดที่ขนาดข้อมูล 13F ทั้งไตรมาส)
     """
-    v = model.wv.vectors.astype(np.float64) + model.syn1neg
+    def direction(m: np.ndarray) -> np.ndarray:
+        m = m.astype(np.float64)
+        m = m - m.mean(axis=0)
+        return m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-12)
+
+    v = direction(model.wv.vectors) + direction(model.syn1neg)
     v -= v.mean(axis=0)
     kv = KeyedVectors(model.vector_size)
     kv.add_vectors(model.wv.index_to_key, v.astype(np.float32))

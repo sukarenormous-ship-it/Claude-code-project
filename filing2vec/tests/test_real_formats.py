@@ -43,6 +43,27 @@ def test_asset_vectors_have_no_common_direction():
     assert abs(float((u @ u.T)[np.triu_indices(len(u), 1)].mean())) < 0.1
 
 
+def test_popular_assets_do_not_dominate_through_context_length():
+    """ที่ขนาด 13F ทั้งไตรมาส (สังเคราะห์ 14,000 สินทรัพย์) ความยาวเวกเตอร์ context โตตามความนิยม
+    รวม input + context ตรง ๆ ทำให้ 100 ตัวที่ถูกถือมากสุดเป็นเพื่อนบ้านกันเอง (ตรงกลุ่มจริง 0.50)
+    ปรับแต่ละชุดให้ยาว 1 ก่อนรวมได้ 0.93 — เทสต์นี้ตรึงคุณสมบัตินั้นไว้โดยไม่ต้องฝึกโมเดลใหญ่"""
+    from types import SimpleNamespace
+    rng = np.random.default_rng(0)
+    n, d = 400, 16
+    w = rng.normal(size=(n, d)).astype(np.float32)
+    c = rng.normal(size=(n, d)).astype(np.float32)
+    c[:20] *= 100                                     # ตัวยอดนิยม: เวกเตอร์ context ยาวกว่าตัวอื่นมาก
+    model = SimpleNamespace(wv=SimpleNamespace(vectors=w, index_to_key=[f"A{i}" for i in range(n)]),
+                            syn1neg=c, vector_size=d)
+    kv = embed.joint_vectors(model)
+    norms = np.linalg.norm(kv.vectors, axis=1)
+    assert norms.max() < 3 and norms[:20].mean() < 1.5 * norms[20:].mean()   # รวมตรง ๆ จะยาวหลายร้อย
+    assert np.abs(kv.vectors.mean(axis=0)).max() < 1e-5
+    u = lambda m: (m - m.mean(0)) / np.linalg.norm(m - m.mean(0), axis=1, keepdims=True)
+    both = u(w.astype(float)) + u(c.astype(float))
+    assert np.allclose(kv.vectors, both - both.mean(0), atol=1e-5)
+
+
 def test_crypto_candidates_keep_real_coins_ending_like_leveraged_tokens():
     tickers = [{"symbol": s + "USDT", "quoteVolume": str(v)} for s, v in
                [("BTC", 900), ("ETH", 800), ("USDC", 700), ("BTCUP", 600), ("ETHDOWN", 500), ("SYRUP", 400),

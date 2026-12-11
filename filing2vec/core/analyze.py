@@ -95,20 +95,31 @@ def stability(runs: list[KeyedVectors], k: int | None = None) -> pd.DataFrame:
     k ไม่ระบุ = stability_k(จำนวนสินทรัพย์)
     """
     k = k or stability_k(len(runs[0]))
-    rows = []
+    parts = []
     for kv in runs:
-        u = _unit(kv.vectors)
-        sim = u @ u.T
-        np.fill_diagonal(sim, -np.inf)
         kk = min(k, len(kv) - 1)
-        top = np.argpartition(-sim, kk, axis=1)[:, :kk] if kk < len(kv) - 1 else np.argsort(-sim, axis=1)[:, :kk]
+        idx, sim = _top_k(_unit(kv.vectors), kk)
         keys = np.asarray(kv.index_to_key)
-        for i in range(len(kv)):
-            for j in top[i]:
-                rows.append((keys[i], keys[j], float(sim[i, j])))
-    t = pd.DataFrame(rows, columns=["asset", "neighbor", "similarity"])
+        parts.append(pd.DataFrame({"asset": np.repeat(keys, kk), "neighbor": keys[idx.ravel()],
+                                   "similarity": sim.ravel().astype(float)}))
+    t = pd.concat(parts, ignore_index=True)
     return (t.groupby(["asset", "neighbor"]).agg(hits=("similarity", "size"), mean_similarity=("similarity", "mean"))
             .reset_index())
+
+
+def _top_k(u: np.ndarray, k: int, chunk: int = 2048) -> tuple[np.ndarray, np.ndarray]:
+    """เพื่อนบ้าน k ตัวที่ cosine สูงสุดของทุกแถว (ไม่นับตัวเอง) ทำทีละช่วงแถว
+    เมทริกซ์ความคล้ายเต็มของสินทรัพย์ 14,000 ตัวกินหน่วยความจำ 1.5 GB ต่อรอบฝึก"""
+    n = len(u)
+    idx = np.empty((n, k), dtype=np.int64)
+    val = np.empty((n, k), dtype=np.float32)
+    for s in range(0, n, chunk):
+        sim = u[s:s + chunk] @ u.T
+        sim[np.arange(len(sim)), np.arange(s, s + len(sim))] = -np.inf
+        top = np.argpartition(-sim, k - 1, axis=1)[:, :k]
+        idx[s:s + chunk] = top
+        val[s:s + chunk] = np.take_along_axis(sim, top, axis=1)
+    return idx, val
 
 
 def crowding(df: pd.DataFrame) -> pd.DataFrame:
