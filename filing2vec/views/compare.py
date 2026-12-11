@@ -2,13 +2,13 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from core import analyze
-from views.common import BLUE, ORANGE, holder_table, load_holdings, pick_model, style
+from views.common import holdings_market, BLUE, ORANGE, holder_table, load_holdings, pick_model, style
 
 st.title("เปรียบเทียบ")
 meta = pick_model()
-name, stamp, market = meta["name"], meta["saved_at"], meta["market"]
+name, stamp, market = meta["name"], meta["saved_at"], holdings_market(meta)
 df = load_holdings(market)
-idx, mat = holder_table(name, stamp, market, meta.get("weighting", "weight"))
+idx, mat = holder_table(meta)
 holders = sorted(df["holder"].unique())
 PCT = lambda title: st.column_config.NumberColumn(title, format="percent")
 

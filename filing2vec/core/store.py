@@ -138,6 +138,12 @@ class Store:
     def load_benchmark(self, name: str) -> pd.Series:
         return pd.read_parquet(self.root / "benchmarks" / f"{_safe(name)}.parquet").set_index("key")["value"]
 
+    def delete_benchmark(self, name: str) -> None:
+        (self.root / "benchmarks" / f"{_safe(name)}.parquet").unlink(missing_ok=True)
+
+    def clear_sectors(self) -> None:
+        (self.root / "ref" / "sectors.parquet").unlink(missing_ok=True)
+
     def save_sectors(self, df: pd.DataFrame) -> None:
         """ตาราง asset -> sector (รวมกับของเดิม ค่าใหม่ทับค่าเดิม)"""
         old = self.load_sectors()

@@ -28,8 +28,21 @@ def market_name(m: str) -> str:
 
 def holdings_stamp(market: str) -> int:
     """เวลาแก้ไขล่าสุดของไฟล์คลัง ใช้เป็นส่วนหนึ่งของ cache key  เปลี่ยนเมื่อมีการอัปโหลดเพิ่ม"""
-    p = store()._hpath(market)
-    return p.stat().st_mtime_ns if p.exists() else 0
+    return store().stamp("holdings", market)
+
+
+def kind_of(meta: dict) -> str:
+    return meta.get("kind", "basket")
+
+
+def holdings_market(meta: dict) -> str:
+    """คลังตะกร้าที่โมเดลใช้  โมเดล co-movement ใช้คลัง <ราคา>_co ที่สร้างตอนฝึก"""
+    return meta.get("holdings_market", meta["market"])
+
+
+def opt(meta: dict, key: str, default=None):
+    """ค่าตัวเลือกที่ใช้ฝึก (รองรับ meta รุ่นเก่าที่เก็บไว้ชั้นบนสุด)"""
+    return meta.get("options", {}).get(key, meta.get(key, default))
 
 
 @st.cache_data(show_spinner=False, max_entries=2)
@@ -76,12 +89,16 @@ def asset_table(name: str, saved_at: str, market: str, k: int) -> pd.DataFrame:
 
 @st.cache_data(show_spinner="กำลังคำนวณเวกเตอร์พอร์ต…", max_entries=2)
 def _holder_table(name: str, saved_at: str, market: str, weighting: str, stamp: int):
-    return embed.holder_vectors(holdings(market, stamp), model(name, saved_at), weighting)
+    # ใช้ฐานเปรียบเทียบเดียวกับตอนฝึก (บันทึกไว้กับโมเดล) ให้ active tilt ตรงกัน
+    return embed.holder_vectors(holdings(market, stamp), model(name, saved_at), weighting,
+                                bench=store().load_bench(name))
 
 
-def holder_table(name: str, saved_at: str, market: str, weighting: str = "active"):
+def holder_table(meta: dict):
     """เวกเตอร์ของทุกพอร์ตในคลังปัจจุบัน (รวมพอร์ตที่อัปโหลดหลังฝึกโมเดล)"""
-    return _holder_table(name, saved_at, market, weighting, holdings_stamp(market))
+    market = holdings_market(meta)
+    return _holder_table(meta["name"], meta["saved_at"], market, opt(meta, "weighting", "weight"),
+                         holdings_stamp(market))
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
@@ -90,11 +107,12 @@ def crowding(market: str, stamp: int, period: str) -> pd.DataFrame:
     return analyze.crowding(df[df["period"] == period])
 
 
-def pick_model():
-    """ตัวเลือกโมเดลในแถบข้าง คืน meta หรือหยุดหน้าเมื่อยังไม่มีโมเดล"""
-    models = store().list_models()
+def pick_model(kinds: tuple = ("basket", "comovement")):
+    """ตัวเลือกโมเดลในแถบข้าง (เฉพาะชนิดที่หน้านั้นใช้ได้) คืน meta หรือหยุดหน้าเมื่อยังไม่มีโมเดล"""
+    models = [m for m in store().list_models() if kind_of(m) in kinds]
     if not models:
-        st.info("ยังไม่มีโมเดล — ไปที่หน้า \"คลังข้อมูลและโมเดล\" เพื่อเพิ่มข้อมูลและฝึกโมเดลก่อน")
+        what = "ข้อความ" if kinds == ("text",) else "ตะกร้า"
+        st.info(f"ยังไม่มีโมเดล{what} — ไปที่หน้า \"คลังข้อมูลและโมเดล\" เพื่อเพิ่มข้อมูลและฝึกโมเดลก่อน")
         st.stop()
     models = sorted(models, key=lambda m: m.get("saved_at", ""))
     names = [m["name"] for m in models]
@@ -103,9 +121,14 @@ def pick_model():
     name = st.sidebar.selectbox("โมเดล", names, index=names.index(keep) if keep in names else len(names) - 1)
     st.session_state["model_name"] = name
     meta = models[names.index(name)]
+    unit = ("คำ", "ฉบับ") if kind_of(meta) == "text" else ("สินทรัพย์", "ตะกร้า")
     st.sidebar.caption(
-        f"{market_name(meta['market'])} · {meta['n_assets']:,} สินทรัพย์ · "
-        f"{meta['n_baskets']:,} ตะกร้า · ฝึกเมื่อ {meta['saved_at']}")
+        f"{market_name(meta['market'])} · {meta['n_assets']:,} {unit[0]} · "
+        f"{meta['n_baskets']:,} {unit[1]} · ฝึกเมื่อ {meta['saved_at']}")
+    if kind_of(meta) != "text" and holdings_market(meta) not in store().markets():
+        st.warning(f"ไม่พบคลัง {holdings_market(meta)} ที่โมเดลนี้ใช้ (อาจถูกลบไปแล้ว) — "
+                   "อัปโหลดข้อมูลกลับเข้ามา หรือเลือกโมเดลอื่น")
+        st.stop()
     return meta
 
 

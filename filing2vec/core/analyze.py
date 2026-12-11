@@ -29,26 +29,78 @@ def nearest_rows(mat: np.ndarray, query: np.ndarray, n: int = 15) -> pd.DataFram
     return pd.DataFrame({"row": order, "similarity": sim[order]})
 
 
-def project_2d(mat: np.ndarray, seed: int = 0) -> np.ndarray:
-    """UMAP (cosine) เมื่อมีจุดพอ ไม่งั้นใช้ PCA"""
+def project_2d(mat: np.ndarray, seed: int = 0, method: str = "auto", n_neighbors: int = 15,
+               min_dist: float = 0.15) -> np.ndarray:
+    """ย่อเหลือ 2 มิติ  method = auto (UMAP เมื่อมีอย่างน้อย 50 จุด ไม่งั้น PCA) / umap / pca"""
     if len(mat) < 3:
         return np.zeros((len(mat), 2))
     x = _unit(mat)
-    if len(mat) >= 50:
+    if method == "umap" or (method == "auto" and len(mat) >= 50):
         import umap
 
-        return umap.UMAP(n_neighbors=min(15, len(mat) - 1), min_dist=0.15, metric="cosine",
+        return umap.UMAP(n_neighbors=max(2, min(n_neighbors, len(mat) - 1)), min_dist=min_dist, metric="cosine",
                          random_state=seed, n_jobs=1, compatibility_layout=True).fit_transform(x)
     from sklearn.decomposition import PCA
 
     return PCA(n_components=2, random_state=seed).fit_transform(x)
 
 
-def cluster(mat: np.ndarray, k: int = 8, seed: int = 0) -> np.ndarray:
+def cluster(mat: np.ndarray, k: int = 8, seed: int = 0, method: str = "kmeans") -> np.ndarray:
+    """แบ่งกลุ่มบนเวกเตอร์หน่วย  method = kmeans / hierarchical (average linkage, cosine)"""
+    k = max(1, min(k, len(mat)))
+    if method == "hierarchical" and len(mat) > 1:
+        from sklearn.cluster import AgglomerativeClustering
+
+        return AgglomerativeClustering(n_clusters=k, metric="cosine", linkage="average").fit_predict(_unit(mat))
     from sklearn.cluster import KMeans
 
-    k = max(1, min(k, len(mat)))
     return KMeans(n_clusters=k, n_init=10, random_state=seed).fit_predict(_unit(mat))
+
+
+def neighbor_overlap(kv_a: KeyedVectors, kv_b: KeyedVectors, k: int = 10, max_assets: int = 3000) -> pd.DataFrame:
+    """เทียบสองโมเดล: ต่อสินทรัพย์ที่มีในทั้งคู่ สัดส่วนเพื่อนบ้าน top-k ที่ตรงกัน (นับเฉพาะเพื่อนบ้านที่มีในทั้งคู่)
+
+    ใช้สินทรัพย์ร่วมไม่เกิน max_assets ตัวแรกตามลำดับความถี่ของโมเดล ก (เมทริกซ์ความคล้ายโต n²)
+    """
+    sb = [a for a in kv_a.index_to_key if a in kv_b.key_to_index][:max_assets]
+    if len(sb) < 3:
+        return pd.DataFrame(columns=["asset", "overlap", "only_a", "only_b"])
+    rows = []
+    ia = [kv_a.key_to_index[a] for a in sb]
+    ib = [kv_b.key_to_index[a] for a in sb]
+    ua, ub = _unit(kv_a.vectors[ia]), _unit(kv_b.vectors[ib])
+    sim_a, sim_b = ua @ ua.T, ub @ ub.T
+    np.fill_diagonal(sim_a, -np.inf)
+    np.fill_diagonal(sim_b, -np.inf)
+    kk = min(k, len(sb) - 1)
+    top_a = np.argsort(-sim_a, axis=1)[:, :kk]
+    top_b = np.argsort(-sim_b, axis=1)[:, :kk]
+    for i, a in enumerate(sb):
+        na, nb = {sb[j] for j in top_a[i]}, {sb[j] for j in top_b[i]}
+        rows.append({"asset": a, "overlap": len(na & nb) / kk,
+                     "only_a": ", ".join(sorted(na - nb)[:5]), "only_b": ", ".join(sorted(nb - na)[:5])})
+    return pd.DataFrame(rows).sort_values("overlap").reset_index(drop=True)
+
+
+def stability(runs: list[KeyedVectors], k: int = 20) -> pd.DataFrame:
+    """เพื่อนบ้าน top-k ของทุกสินทรัพย์ในทุกรอบฝึก (seed ต่างกัน)  คอลัมน์ asset, neighbor, hits, mean_similarity
+
+    hits = จำนวนรอบที่ neighbor ติด top-k ของ asset  ค่าเท่าจำนวนรอบ = เพื่อนบ้านที่เสถียร
+    """
+    rows = []
+    for kv in runs:
+        u = _unit(kv.vectors)
+        sim = u @ u.T
+        np.fill_diagonal(sim, -np.inf)
+        kk = min(k, len(kv) - 1)
+        top = np.argpartition(-sim, kk, axis=1)[:, :kk] if kk < len(kv) - 1 else np.argsort(-sim, axis=1)[:, :kk]
+        keys = np.asarray(kv.index_to_key)
+        for i in range(len(kv)):
+            for j in top[i]:
+                rows.append((keys[i], keys[j], float(sim[i, j])))
+    t = pd.DataFrame(rows, columns=["asset", "neighbor", "similarity"])
+    return (t.groupby(["asset", "neighbor"]).agg(hits=("similarity", "size"), mean_similarity=("similarity", "mean"))
+            .reset_index())
 
 
 def crowding(df: pd.DataFrame) -> pd.DataFrame:

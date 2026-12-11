@@ -4,12 +4,12 @@ import streamlit as st
 
 from core import analyze
 from core.corpus import add_weights
-from views.common import (BLUE, GREY, ORANGE, asset_table, crowding, holder_table, holdings_stamp,
+from views.common import (holdings_market, BLUE, GREY, ORANGE, asset_table, crowding, holder_table, holdings_stamp,
                           load_holdings, model, pick_model, style)
 
 st.title("สำรวจ")
 meta = pick_model()
-name, stamp, market = meta["name"], meta["saved_at"], meta["market"]
+name, stamp, market = meta["name"], meta["saved_at"], holdings_market(meta)
 kv = model(name, stamp)
 df = load_holdings(market)
 k = st.sidebar.slider("จำนวนกลุ่ม", 2, 20, 8)
@@ -57,7 +57,7 @@ with tab_asset:
                      column_config={"label": "ชื่อ", "asset": "รหัส", "holders": "ผู้ถือ"})
 
 with tab_holder:
-    idx, mat = holder_table(name, stamp, market, meta.get("weighting", "weight"))
+    idx, mat = holder_table(meta)
     if idx.empty:
         st.info("ไม่มีพอร์ตใดที่โมเดลรู้จักสินทรัพย์")
         st.stop()
