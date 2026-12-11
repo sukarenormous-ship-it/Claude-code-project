@@ -43,8 +43,9 @@ with tabs["สินทรัพย์"]:
         st.markdown(f"**อยู่ใกล้ {lab[pick]} มากที่สุด**")
         cols = ["label", "asset", "similarity", "holders", "cluster"] + (["sector"] if has_sector else [])
         st.dataframe(nb[cols], hide_index=True, height=470,
-                     column_config={"label": "ชื่อ", "asset": "รหัส", "holders": "ผู้ถือ", "cluster": "กลุ่ม",
-                                    "similarity": PROG("ความใกล้ (cosine)")})
+                     column_config={"label": st.column_config.TextColumn("ชื่อ", width="small"),   # ชื่อยาวดันคอลัมน์อื่นตกขอบ
+                                    "asset": st.column_config.TextColumn("รหัส", width="small"),
+                                    "holders": "ผู้ถือ", "cluster": "กลุ่ม", "similarity": PROG("ความใกล้ (cosine)")})
         download(nb[cols], f"neighbors_{pick}.csv")
     with right:
         hide = st.slider("ซ่อนจุดที่ผู้ถือน้อยกว่า", 0, int(max(assets["holders"].max(), 1)), 0,
