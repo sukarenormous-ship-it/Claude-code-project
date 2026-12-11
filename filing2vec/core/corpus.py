@@ -54,7 +54,12 @@ def holder_counts(df: pd.DataFrame) -> pd.Series:
 
 WEIGHTINGS = ("active", "weight", "equal")
 BENCHMARKS = ("all", "exclude_large", "equal")
-EQUITY_PATTERN = r"^(?:COM|COMMON|CL [A-Z]|CLASS [A-Z]|SHS|ORD|ORDINARY|SH BEN INT|UNIT|ADR|SPONSORED ADR|ADS)\b"
+# ชนิดหลักทรัพย์ (TITLEOFCLASS ของ 13F) ที่นับเป็นหุ้นสามัญ/หุ้นทุน  ผู้ยื่นพิมพ์เองจึงมีหลายรูป
+# เช่น Alphabet = "CAP STK CL A", ASML = "N Y REGISTRY SHS", Alibaba = "SPONSORED ADS"
+# ยังไม่ได้เทียบกับค่าที่พบบ่อยในไฟล์จริงทั้งไตรมาส — ถ้าหุ้นใหญ่หายจากโมเดล ให้ดูที่นี่ก่อน
+EQUITY_PATTERN = (r"^(?:COM|COMMON|CL [A-Z]|CLASS [A-Z]|SHS|SHARES|ORD|ORDINARY|SH BEN INT|UNIT|ADR|ADS"
+                  r"|SPON(?:S|SORED)? AD[RS]|AMERICAN DEP|CAP STK|CAPITAL STOCK|STOCK|REG SHS|REGISTERED SHS"
+                  r"|N ?Y REG(?:ISTRY)? SHS?|NAMEN AKT|SUB(?:ORD)? VTG|LTD VTG|MULT VTG|RESTRICTED VTG|VTG SHS)\b")
 
 
 def filter_baskets(df: pd.DataFrame, min_size: int = 1, max_size: int | None = None,

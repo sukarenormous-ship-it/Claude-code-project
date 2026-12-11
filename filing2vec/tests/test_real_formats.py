@@ -131,3 +131,78 @@ def test_13f_single_filing_value_units():
     old = to_holdings({**meta, "holder": "X", "period": "2021-06-30"}, df)
     new = to_holdings({**meta, "holder": "X", "period": "2024-06-30"}, df)
     assert old["value"].tolist() == [1_500_000] and new["value"].tolist() == [1500]
+
+
+# ---------- ตัวดาวน์โหลด EDGAR (ไม่แตะเครือข่าย) ----------
+
+def test_edgar_fetch_helpers():
+    from core.ingest import edgar_fetch as ef
+    table = {"0": {"cik_str": 320193, "ticker": "AAPL", "title": "Apple Inc."},
+             "1": {"cik_str": 789019, "ticker": "MSFT", "title": "MICROSOFT CORP"}}
+    assert ef.resolve_tickers(table, ["aapl", " msft ", "NOPE", ""]) == ({"AAPL": 320193, "MSFT": 789019}, ["NOPE"])
+    sub = {"filings": {"recent": {
+        "form": ["8-K", "10-K", "10-Q", "10-K/A", "10-K", "10-K", "10-K"],
+        "accessionNumber": ["a-0", "0000320193-24-000123", "a-2", "a-3", "a-4", "a-5", "a-6"],
+        "primaryDocument": ["x.htm", "aapl-20240928.htm", "q.htm", "ka.htm", "aapl-20230930.htm", "k22.htm", "k21.htm"],
+        "reportDate": ["2024-10-31", "2024-09-28", "2024-06-29", "2023-09-30", "2023-09-30", "2022-09-24", "2021-09-25"],
+        "filingDate": ["2024-11-01", "2024-11-01", "2024-08-02", "2024-01-10", "2023-11-03", "2022-10-28", "2021-10-29"]}}}
+    got = ef.pick_filings(sub, ("10-K", "10-K/A"), 3)
+    assert [(f["form"], f["period"]) for f in got] == [("10-K", "2024-09-28"), ("10-K/A", "2023-09-30"),
+                                                       ("10-K", "2023-09-30"), ("10-K", "2022-09-24")]
+    assert ef.pick_filings({}, ("10-K",), 3) == []
+    assert ef.document_url(320193, "0000320193-24-000123", "aapl-20240928.htm") == \
+        "https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm"
+    assert ef.document_url(320193, "0000320193-24-000123").endswith("/000032019324000123/0000320193-24-000123.txt")
+    html = ('<a href="/files/structured-data/data/form-13f-data-sets/01jun2025-31aug2025_form13f.zip">x</a>'
+            "<a href='https://www.sec.gov/files/2024q4_form13f.zip'>y</a><a href=\"/files/other.zip\">z</a>"
+            '<a href="/files/structured-data/data/form-13f-data-sets/01jun2025-31aug2025_form13f.zip">dup</a>')
+    assert ef.dataset_links(html, 5) == [
+        "https://www.sec.gov/files/structured-data/data/form-13f-data-sets/01jun2025-31aug2025_form13f.zip",
+        "https://www.sec.gov/files/2024q4_form13f.zip"]
+    assert len(ef.dataset_links(html, 1)) == 1
+
+
+def test_edgar_fetch_needs_contact_and_saves_once(monkeypatch, tmp_path):
+    import io
+    import json
+    import pytest
+    from core.ingest import edgar_fetch as ef
+    monkeypatch.delenv("SEC_USER_AGENT", raising=False)
+    with pytest.raises(SystemExit):
+        ef.user_agent("")
+    monkeypatch.setenv("SEC_USER_AGENT", "Example Person person@example.com")
+    assert ef.user_agent("") == "Example Person person@example.com" and ef.user_agent("Other x@example.com").startswith("Other")
+    calls = []
+
+    def fake(url, ua, timeout=300):
+        calls.append((url, ua))
+        if url == ef.TICKERS_URL:
+            return io.BytesIO(json.dumps({"0": {"cik_str": 1, "ticker": "AAA", "title": "A"}}).encode())
+        if "submissions" in url:
+            return io.BytesIO(json.dumps({"filings": {"recent": {
+                "form": ["10-K", "10-K"], "accessionNumber": ["0000000001-25-000001", "0000000001-24-000001"],
+                "primaryDocument": ["aaa-20241231.htm", "aaa-20231231.htm"], "reportDate": ["2024-12-31", "2023-12-31"],
+                "filingDate": ["2025-02-01", "2024-02-01"]}}}).encode())
+        return io.BytesIO(b"<html>10-K</html>")
+
+    monkeypatch.setattr(ef, "download", fake)
+    f = ef.Fetcher(ef.user_agent(""), pause=0)
+    saved = ef.fetch_10k(f, ["AAA", "ZZZ"], 1, tmp_path, log=lambda *_: None)
+    assert [p.relative_to(tmp_path).as_posix() for p in saved] == ["AAA/aaa-20241231.htm"]
+    assert all(ua == "Example Person person@example.com" for _, ua in calls)
+    n = len(calls)
+    ef.fetch_10k(f, ["AAA"], 1, tmp_path, log=lambda *_: None)
+    assert len(calls) == n + 2          # ดัชนีสองคำขอ แต่ไม่โหลดเอกสารที่มีอยู่แล้วซ้ำ
+
+
+def test_equity_filter_keeps_share_classes_seen_in_13f():
+    from core.corpus import filter_baskets
+    keep = ["COM", "COM NEW", "CL A", "COM CL A", "CAP STK CL A", "CAP STK CL C", "SHS", "SHS CLASS A", "SPONSORED ADS",
+            "SPONSORED ADR", "SPON ADR", "N Y REGISTRY SHS", "NAMEN AKT", "ORD SHS", "COMMON STOCK", "SUB VTG SHS",
+            "COM UNIT", "SH BEN INT", "CL B NEW", ""]
+    drop = ["NOTE 1.000% 5/1", "*W EXP 01/01/2030", "PFD SER A", "DBCV 0.250% 3/1", "RIGHT 99/99/9999", "CALL", "PUT",
+            "CONV PFD"]
+    df = pd.DataFrame({"holder": "H", "period": "2025-12-31", "asset": [f"A{i}" for i in range(len(keep + drop))],
+                       "value": 1.0, "asset_class": keep + drop})
+    got = set(filter_baskets(df, equity_only=True)["asset_class"])
+    assert got == set(keep)
