@@ -38,7 +38,7 @@ def project_2d(mat: np.ndarray, seed: int = 0) -> np.ndarray:
         import umap
 
         return umap.UMAP(n_neighbors=min(15, len(mat) - 1), min_dist=0.15, metric="cosine",
-                         random_state=seed).fit_transform(x)
+                         random_state=seed, n_jobs=1, compatibility_layout=True).fit_transform(x)
     from sklearn.decomposition import PCA
 
     return PCA(n_components=2, random_state=seed).fit_transform(x)

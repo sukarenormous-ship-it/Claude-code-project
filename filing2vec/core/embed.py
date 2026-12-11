@@ -1,9 +1,10 @@
 """asset2vec: ฝึก word2vec (skip-gram) บนตะกร้าถือครอง
 
 ตะกร้าไม่มีลำดับ จึงสุ่มลำดับใหม่ทุก epoch และใช้ window ครอบทั้งประโยค
-ตะกร้าใหญ่ (เช่น กองทุนดัชนีถือ 3,000 ตัว) ถูกสุ่มเหลือ max_len ตัวต่อ epoch
-โดยโอกาสถูกเลือกแปรตาม sw**alpha  (sw ดู corpus.add_sampling_weights; alpha=1 ตามน้ำหนักเต็ม)
-ลำดับในพอร์ตจึงไม่มีผล สิ่งที่มีผลคือสินทรัพย์ใดถูกสุ่มเข้าประโยคบ่อย
+ทุก epoch แต่ละตะกร้าถูกสุ่มแบบใส่คืน max_len ครั้ง โอกาสแปรตาม sw**alpha แล้วตัดตัวซ้ำ
+(sw ดู corpus.add_sampling_weights; alpha=0 ทุกตัวเท่ากัน, 1 ตามน้ำหนักเต็ม)
+ตัวน้ำหนักสูงจึงอยู่ในประโยคเกือบทุกรอบ ตัวน้ำหนักต่ำโผล่บางรอบ — มีผลทั้งตะกร้าเล็กและใหญ่
+ลำดับในพอร์ตไม่มีผล สิ่งที่มีผลคือสินทรัพย์ใดถูกสุ่มเข้าประโยคบ่อย
 """
 from __future__ import annotations
 
@@ -12,16 +13,16 @@ import pandas as pd
 from gensim.models import KeyedVectors, Word2Vec
 from scipy import sparse
 
-from .corpus import add_sampling_weights, holder_counts
+from .corpus import TOL, add_sampling_weights, holder_counts
 
 
 class BasketSentences:
     """iterable ที่ให้ประโยคชุดใหม่ (สุ่มใหม่) ทุกครั้งที่ gensim วนอ่าน"""
 
     def __init__(self, df: pd.DataFrame, max_len: int = 40, alpha: float = 0.5, seed: int = 0,
-                 weighting: str = "active"):
-        df = add_sampling_weights(df, weighting)
-        df = df[df["sw"] > 0]
+                 weighting: str = "active", bench: pd.Series | None = None):
+        df = add_sampling_weights(df, weighting, bench)
+        df = df[df["sw"] > TOL]
         self.baskets = [
             (g["asset"].to_numpy(), g["sw"].to_numpy() ** alpha)
             for _, g in df.groupby(["holder", "period"], sort=True)
@@ -38,9 +39,17 @@ class BasketSentences:
         rng = np.random.default_rng(self.seed + self._pass)
         self._pass += 1
         for assets, w in self.baskets:
-            k = min(len(assets), self.max_len)
-            idx = rng.choice(len(assets), size=k, replace=False, p=w / w.sum())
-            yield assets[idx].tolist()
+            draw = rng.choice(len(assets), size=self.max_len, replace=True, p=w / w.sum())
+            _, first = np.unique(draw, return_index=True)
+            yield assets[draw[np.sort(first)]].tolist()  # ตัดตัวซ้ำ คงลำดับที่สุ่มได้
+
+    def vocab(self) -> dict:
+        """asset -> จำนวนตะกร้าที่มีสินทรัพย์นั้น  ใช้สร้างคำศัพท์จากข้อมูลทั้งหมด ไม่ใช่จากการสุ่มรอบเดียว"""
+        out: dict = {}
+        for assets, _ in self.baskets:
+            for a in assets:
+                out[a] = out.get(a, 0) + 1
+        return out
 
 
 def train_asset2vec(
@@ -53,20 +62,26 @@ def train_asset2vec(
     weighting: str = "active",
     negative: int = 10,
     sample: float = 0.0,
+    window: int | None = None,
+    bench: pd.Series | None = None,
     seed: int = 0,
     workers: int = 4,
 ) -> KeyedVectors:
-    """df = ตารางถือครอง (HOLDING_COLS) ของตลาดเดียว คืนเวกเตอร์ของสินทรัพย์"""
+    """df = ตารางถือครอง (HOLDING_COLS) ของตลาดเดียว คืนเวกเตอร์ของสินทรัพย์
+
+    window=None ครอบทั้งตะกร้า (ค่าที่ถูกสำหรับเซตที่ไม่มีลำดับ)
+    bench = น้ำหนักตลาดสำหรับ active tilt (corpus.market_weights) — ควรบันทึกไว้กับโมเดลแล้วส่งให้ holder_vectors ด้วย
+    """
     counts = holder_counts(df)
     keep = counts[counts >= min_holders].index
     df = df[df["asset"].isin(keep)]
-    sentences = BasketSentences(df, max_len=max_len, alpha=alpha, seed=seed, weighting=weighting)
+    sentences = BasketSentences(df, max_len=max_len, alpha=alpha, seed=seed, weighting=weighting, bench=bench)
     if len(sentences) < 2:
         raise ValueError("ตะกร้าไม่พอสำหรับฝึกโมเดล (ลองลด min_holders หรือเพิ่มข้อมูล)")
     model = Word2Vec(
         vector_size=dim,
         sg=1,
-        window=max_len,
+        window=window or max_len,
         shrink_windows=False,
         min_count=1,
         negative=negative,
@@ -74,27 +89,27 @@ def train_asset2vec(
         seed=seed,
         workers=workers,
     )
-    model.build_vocab(sentences)
+    model.build_vocab_from_freq(sentences.vocab(), corpus_count=len(sentences))
     model.train(sentences, total_examples=len(sentences), epochs=epochs)
     return model.wv
 
 
-def holder_vectors(df: pd.DataFrame, kv: KeyedVectors,
-                   weighting: str = "active") -> tuple[pd.DataFrame, np.ndarray]:
+def holder_vectors(df: pd.DataFrame, kv: KeyedVectors, weighting: str = "active",
+                   bench: pd.Series | None = None) -> tuple[pd.DataFrame, np.ndarray]:
     """เวกเตอร์ของแต่ละตะกร้า = ค่าเฉลี่ยถ่วงน้ำหนักของเวกเตอร์หน่วยของสินทรัพย์ที่ถือ
 
     คืน (index, matrix); index มีคอลัมน์ holder, period, n_assets, coverage
     น้ำหนักที่ใช้เฉลี่ยเป็นไปตาม weighting (ค่าเริ่มต้น active = ส่วนที่ถือเกินตลาด)
     coverage = สัดส่วนมูลค่าพอร์ตที่โมเดลรู้จัก  ตะกร้าที่ coverage = 0 ถูกตัดออก
     """
-    df = add_sampling_weights(df, weighting)
+    df = add_sampling_weights(df, weighting, bench)
     idx = df[["holder", "period"]].drop_duplicates().reset_index(drop=True)
     idx["row"] = np.arange(len(idx))
     df = df.merge(idx, on=["holder", "period"])
     n_assets = df.groupby("row")["asset"].size()
     known = df[df["asset"].isin(kv.key_to_index)]
     known = known.copy()
-    none = known.groupby("row")["sw"].transform("sum") <= 0
+    none = known.groupby("row")["sw"].transform("sum") <= TOL
     known.loc[none, "sw"] = known.loc[none, "weight"]
     cols = known["asset"].map(kv.key_to_index).to_numpy()
     rows = known["row"].to_numpy()
@@ -108,6 +123,6 @@ def holder_vectors(df: pd.DataFrame, kv: KeyedVectors,
     mat = m @ v
     idx["n_assets"] = n_assets.reindex(idx["row"]).to_numpy()
     idx["coverage"] = coverage
-    ok = coverage > 0
+    ok = (coverage > 0) & (total > TOL)
     mat = mat[ok] / total[ok, None]
     return idx[ok].drop(columns="row").reset_index(drop=True), np.asarray(mat)

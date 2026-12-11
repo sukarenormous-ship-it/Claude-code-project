@@ -20,6 +20,7 @@ import zipfile
 import pandas as pd
 
 from ..corpus import normalize_holdings
+from .sec_13f import canon_cusip
 
 
 def _read(z: zipfile.ZipFile, stem: str, usecols: list[str]) -> pd.DataFrame:
@@ -64,7 +65,8 @@ def parse_dataset_zip(src, market: str = "us_13f", include_options: bool = False
     with zipfile.ZipFile(src) as z:
         sub = _read(z, "SUBMISSION", ["ACCESSION_NUMBER", "FILING_DATE", "SUBMISSIONTYPE", "CIK", "PERIODOFREPORT"])
         cov = _read(z, "COVERPAGE", ["ACCESSION_NUMBER", "FILINGMANAGER_NAME", "AMENDMENTTYPE"])
-        info = _read(z, "INFOTABLE", ["ACCESSION_NUMBER", "NAMEOFISSUER", "CUSIP", "VALUE", "PUTCALL"])
+        info = _read(z, "INFOTABLE", ["ACCESSION_NUMBER", "NAMEOFISSUER", "CUSIP", "VALUE", "PUTCALL",
+                                         "TITLEOFCLASS"])
     if "AMENDMENTTYPE" not in cov:
         cov["AMENDMENTTYPE"] = pd.NA
     sub = sub[sub["SUBMISSIONTYPE"].isin(["13F-HR", "13F-HR/A"])].merge(cov, on="ACCESSION_NUMBER", how="left")
@@ -90,9 +92,10 @@ def parse_dataset_zip(src, market: str = "us_13f", include_options: bool = False
     df = pd.DataFrame({
         "holder": df["holder"],
         "period": df["period"],
-        "asset": df["CUSIP"].fillna("").str.strip().str.upper(),
+        "asset": canon_cusip(df["CUSIP"]),
         "label": df["NAMEOFISSUER"].fillna("").str.strip(),
         "value": df["VALUE"],
+        "asset_class": df["TITLEOFCLASS"] if "TITLEOFCLASS" in df else "",
     })
     return normalize_holdings(df, market)
 

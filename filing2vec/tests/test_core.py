@@ -3,9 +3,10 @@ import zipfile
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from core import analyze, embed
-from core.corpus import add_sampling_weights, add_weights, labels
+from core.corpus import add_sampling_weights, add_weights, filter_baskets, labels, market_weights
 from core.demo import make_demo
 from core.ingest.baskets_csv import parse_baskets_csv
 from core.ingest.edgar_bulk import parse_dataset_zip
@@ -28,7 +29,7 @@ PRIMARY = """<edgarSubmission xmlns="http://www.sec.gov/edgar/thirteenffiler"><h
 
 def test_13f_info_table_only():
     meta, df = parse_13f(INFO.encode())
-    assert meta == {"holder": "", "period": ""}
+    assert (meta["holder"], meta["period"]) == ("", "")
     assert len(df) == 3  # ตัด put ออก
     h = to_holdings({"holder": "X", "period": "2024-12-31"}, df)
     assert len(h) == 2  # รวม Apple สองแถว
@@ -38,7 +39,7 @@ def test_13f_info_table_only():
 def test_13f_full_submission():
     txt = f"<SEC-DOCUMENT>\n<DOCUMENT>\n<XML>\n{PRIMARY}\n</XML>\n</DOCUMENT>\n<DOCUMENT>\n<XML>\n{INFO}\n</XML>\n</DOCUMENT>"
     meta, df = parse_13f(txt)
-    assert meta == {"holder": "Example Capital LP", "period": "2024-12-31"}
+    assert (meta["holder"], meta["period"]) == ("Example Capital LP", "2024-12-31")
     assert len(parse_13f(txt, include_options=True)[1]) == 4
 
 
@@ -192,3 +193,114 @@ def test_small_corpus_still_learns():
             hits += a[:-2] == b[:-2]
             total += 1
     assert hits / total > 0.6, hits / total
+
+
+# ---------------------------------------------------------------- ผลรีวิวรอบ 2
+
+def test_vocab_covers_every_eligible_asset():
+    """เดิมคำศัพท์มาจากการสุ่มรอบแรก ตัวที่ไม่ถูกสุ่มรอบนั้นไม่มีเวกเตอร์"""
+    rows = []
+    for h in range(30):
+        rows.append({"holder": f"h{h}", "asset": "BIG", "value": 1000.0})
+        for a in range(60):
+            rows.append({"holder": f"h{h}", "asset": f"S{a}", "value": 1.0})
+    df = parse_baskets_csv(pd.DataFrame(rows).to_csv(index=False), "m")
+    kv = embed.train_asset2vec(df, dim=8, epochs=1, max_len=5, alpha=1, weighting="weight", min_holders=1, workers=1)
+    assert len(kv) == 61
+
+
+def test_active_tilt_comparable_across_periods():
+    """พอร์ตที่ไม่เปลี่ยนต้องได้เวกเตอร์เดิม แม้จำนวนผู้ถือในแต่ละงวดต่างกัน"""
+    df = make_demo(n_funds=120, seed=3, periods=("2025-06-30",))
+    same = df[df["holder"] == "DEMO FUND 000"].assign(period="2025-09-30")
+    other = df[df["holder"].isin(["DEMO FUND 001", "DEMO FUND 002"])].assign(period="2025-09-30")
+    df2 = pd.concat([df, same, other], ignore_index=True)
+    kv = embed.train_asset2vec(df, dim=16, epochs=5, workers=1)
+    bench = market_weights(df2)
+    idx, mat = embed.holder_vectors(df2, kv, "active", bench)
+    a = idx.index[(idx.holder == "DEMO FUND 000")].to_numpy()
+    u = mat[a] / np.linalg.norm(mat[a], axis=1, keepdims=True)
+    assert float(u[0] @ u[1]) > 0.999
+
+
+def test_market_proportional_basket_falls_back_despite_float_noise():
+    """สองพอร์ตที่สัดส่วนเท่าตลาดพอดี: tilt จริงเป็นศูนย์ แต่การลบทศนิยมเหลือเศษราว 1e-16
+    เดิมเศษนี้ทำให้ไม่ถอยไปใช้น้ำหนักพอร์ต และกลายเป็นน้ำหนักสุ่มที่ไม่มีความหมาย"""
+    base = np.array([26.97867137638703, 4.0973523936194685, 1.6527635528529094, 81.32702392002724,
+                     91.27555772777217, 60.663577576717984, 72.94965609839984])
+    df = pd.DataFrame({"market": "m", "holder": ["a"] * 7 + ["b"] * 7, "period": "p",
+                       "asset": [f"A{i}" for i in range(7)] * 2, "label": "",
+                       "value": np.r_[base, base * 5.5362499146542286]})
+    t = add_sampling_weights(df, "active")
+    assert abs(t.groupby("holder")["sw"].sum() - 1).max() < 1e-9
+
+
+def test_weights_matter_for_small_baskets():
+    df = parse_baskets_csv("holder,asset,value\nh,A,98\nh,B,1\nh,C,1\n", "m")
+    s = embed.BasketSentences(df, max_len=3, alpha=1, weighting="weight")
+    counts = {"A": 0, "B": 0}
+    for _ in range(200):
+        for sent in s:
+            for a in sent:
+                if a in counts:
+                    counts[a] += 1
+    assert counts["A"] == 200 and counts["B"] < 60
+
+
+def test_demo_small_universe():
+    assert len(make_demo(n_funds=5, per_sector=2)) > 0
+
+
+def test_csv_thai_excel_encodings_and_separators():
+    body = "กองทุน;หุ้น;สัดส่วน;งวด\nกองทุนเอ;ptt;5.5%;31/12/2567\nกองทุนเอ;NA;1,234;31/12/2567\n"
+    for enc in ("cp874", "utf-16", "utf-8-sig"):
+        df = parse_baskets_csv(body.encode(enc), "th_fund")
+        assert sorted(df["asset"]) == ["NA", "PTT"], enc
+        assert set(df["period"]) == {"2024-12-31"}
+        assert df.set_index("asset").loc["NA", "value"] == 1234
+
+
+def test_csv_reports_dropped_rows():
+    df = parse_baskets_csv("holder,asset,value\nh,A,1\nh,B,abc\n,C,1\n", "m")
+    assert list(df["asset"]) == ["A"] and df.attrs["dropped"] == 2
+
+
+def test_cusip_canonical():
+    from core.ingest.sec_13f import canon_cusip
+    got = canon_cusip(pd.Series(["37833100", "037833 100", "g5960l103", "000000000", "12"])).tolist()
+    assert got == ["037833100", "037833100", "G5960L103", "", ""]
+
+
+def test_13f_new_holdings_amendment_merges(tmp_path):
+    from core.ingest.sec_13f import is_addition
+    primary = PRIMARY.replace("<periodOfReport>", "<submissionType>13F-HR/A</submissionType><amendmentType>NEW HOLDINGS"
+                              "</amendmentType><periodOfReport>")
+    txt = f"<XML>{primary}</XML><XML>{INFO}</XML>"
+    meta, raw = parse_13f(txt)
+    assert is_addition(meta) and set(raw["asset_class"]) >= {"COM"}
+    s = Store(tmp_path)
+    s.add_holdings(parse_baskets_csv("holder,asset,value,period\nEXAMPLE CAPITAL LP,X,5,2024-12-31\n", "us_13f"))
+    meta["holder"] = meta["holder"].upper()
+    s.add_holdings(to_holdings(meta, raw), mode="merge")
+    assert sorted(s.load_holdings("us_13f")["asset"]) == ["037833100", "594918104", "X"]
+
+
+def test_store_unicode_model_names(tmp_path):
+    s = Store(tmp_path)
+    df = make_demo(n_funds=40)
+    kv = embed.train_asset2vec(df, dim=8, epochs=1, workers=1)
+    s.save_model("โมเดลไทย", kv, {"market": "demo"}, {"bench": market_weights(df)})
+    s.save_model("โมเดลอื่น", kv, {"market": "demo"})
+    assert sorted(m["name"] for m in s.list_models()) == ["โมเดลอื่น", "โมเดลไทย"]
+    assert s.model_exists("โมเดลไทย") and abs(s.load_bench("โมเดลไทย").sum() - 1) < 1e-9
+    with pytest.raises(ValueError):
+        s.save_model("///", kv, {})
+
+
+def test_filter_baskets():
+    df = parse_baskets_csv("holder,asset,value\na,X,1\na,Y,1\nb,X,1\nc,X,100\nc,Y,1\nc,Z,1\n", "m")
+    assert set(filter_baskets(df, min_size=2)["holder"]) == {"a", "c"}
+    assert set(filter_baskets(df, max_size=2)["holder"]) == {"a", "b"}
+    assert set(filter_baskets(df, min_value=50)["holder"]) == {"c"}
+    eq = df.assign(asset_class=["COM", "PUT", "COM", "CL A", "NOTE 2.5% 2030", ""])
+    assert len(filter_baskets(eq, equity_only=True)) == 4

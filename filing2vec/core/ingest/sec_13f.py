@@ -30,6 +30,14 @@ def _period(s: str) -> str:
     return s
 
 
+def canon_cusip(s: pd.Series) -> pd.Series:
+    """CUSIP รูปแบบเดียว: ตัวพิมพ์ใหญ่ ไม่มีช่องว่าง/ขีด เติม 0 นำหน้าเมื่อยาว 6-8 (Excel มักตัดทิ้ง)
+    ค่าที่ยาวผิดหรือเป็นศูนย์ล้วนกลายเป็นค่าว่าง (แถวนั้นถูกตัดตอน normalize)"""
+    s = s.fillna("").astype(str).str.upper().str.replace(r"[^0-9A-Z]", "", regex=True)
+    s = s.where(~s.str.len().between(6, 8), s.str.zfill(9))
+    return s.where((s.str.len() == 9) & ~s.str.fullmatch(r"0+"), "")
+
+
 def _blocks(text: str) -> list[str]:
     found = _XML_BLOCK.findall(text)
     return found or [text]
@@ -37,7 +45,7 @@ def _blocks(text: str) -> list[str]:
 
 def parse_13f(data: bytes | str, include_options: bool = False) -> tuple[dict, pd.DataFrame]:
     text = data.decode("utf-8", errors="replace") if isinstance(data, bytes) else data
-    meta: dict = {"holder": "", "period": ""}
+    meta: dict = {"holder": "", "period": "", "form": "", "amendment": ""}
     rows = []
     parser = etree.XMLParser(recover=True, huge_tree=True)
     for block in _blocks(text):
@@ -57,17 +65,28 @@ def parse_13f(data: bytes | str, include_options: bool = False) -> tuple[dict, p
                         break
             elif name in ("periodOfReport", "reportCalendarOrQuarter") and not meta["period"]:
                 meta["period"] = _period(el.text or "")
+            elif name == "submissionType" and not meta["form"]:
+                meta["form"] = (el.text or "").strip().upper()
+            elif name == "amendmentType" and not meta["amendment"]:
+                meta["amendment"] = (el.text or "").strip().upper()  # RESTATEMENT / NEW HOLDINGS
             elif name == "infoTable":
                 f = {_local(c): (c.text or "").strip() for c in el.iter() if c is not el}
                 if f.get("putCall") and not include_options:
                     continue
                 rows.append({
-                    "asset": f.get("cusip", "").upper(),
+                    "asset": f.get("cusip", ""),
                     "label": f.get("nameOfIssuer", ""),
                     "value": f.get("value", "").replace(",", ""),
+                    "asset_class": f.get("titleOfClass", ""),
                 })
-    df = pd.DataFrame(rows, columns=["asset", "label", "value"])
+    df = pd.DataFrame(rows, columns=["asset", "label", "value", "asset_class"])
+    df["asset"] = canon_cusip(df["asset"])
     return meta, df
+
+
+def is_addition(meta: dict) -> bool:
+    """ฉบับแก้ไขที่ "เพิ่มรายการ" ต้องเติมเข้าพอร์ตเดิม ไม่ใช่แทนที่"""
+    return meta.get("amendment", "") == "NEW HOLDINGS"
 
 
 def to_holdings(meta: dict, df: pd.DataFrame, market: str = "us_13f") -> pd.DataFrame:

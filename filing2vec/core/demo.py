@@ -27,7 +27,7 @@ def make_demo(n_funds: int = 400, per_sector: int = 25, periods=("2025-09-30", "
         for p in periods:
             tilt_p = tilt * rng.lognormal(0, 0.15, len(SECTORS))
             w = size * tilt_p[sector_of] * rng.lognormal(0, 0.4, len(assets))
-            k = int(rng.integers(15, 60))
+            k = min(int(rng.integers(15, 60)), len(assets))
             pick = rng.choice(len(assets), size=k, replace=False, p=w / w.sum())
             for a in pick:
                 rows.append({"holder": f"DEMO FUND {f:03d}", "period": p, "asset": assets[a],
