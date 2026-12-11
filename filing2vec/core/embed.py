@@ -91,7 +91,23 @@ def train_asset2vec(
     )
     model.build_vocab_from_freq(sentences.vocab(), corpus_count=len(sentences))
     model.train(sentences, total_examples=len(sentences), epochs=epochs)
-    return model.wv
+    return joint_vectors(model)
+
+
+def joint_vectors(model: Word2Vec) -> KeyedVectors:
+    """เวกเตอร์ของสินทรัพย์ = เวกเตอร์ input + เวกเตอร์ context แล้วลบค่าเฉลี่ยออก
+
+    skip-gram ฝึกให้ input ของตัวหนึ่ง คูณ context ของอีกตัว สะท้อนการอยู่ตะกร้าเดียวกัน
+    เวกเตอร์ input อย่างเดียวจึงไม่จำเป็นต้องอยู่ใกล้กันแม้สองตัวจะอยู่ด้วยกันบ่อย — เมื่อจำนวนสินทรัพย์น้อย
+    หรือสัญญาณอ่อน (ราคา crypto จริง 96 เหรียญ) cosine ของ input ล้วนแทบไม่ต่างจากการสุ่ม
+    ผลรวมสองชุดมีพจน์ input x context อยู่ใน cosine จึงสะท้อน "อยู่ด้วยกัน" โดยตรง
+    ค่าเฉลี่ยที่ลบออกคือทิศร่วมของทุกสินทรัพย์ ซึ่งทำให้ cosine ทุกคู่สูงโดยไม่มีความหมาย
+    """
+    v = model.wv.vectors.astype(np.float64) + model.syn1neg
+    v -= v.mean(axis=0)
+    kv = KeyedVectors(model.vector_size)
+    kv.add_vectors(model.wv.index_to_key, v.astype(np.float32))
+    return kv
 
 
 def holder_vectors(df: pd.DataFrame, kv: KeyedVectors, weighting: str = "active",
@@ -118,6 +134,7 @@ def holder_vectors(df: pd.DataFrame, kv: KeyedVectors, weighting: str = "active"
     m = sparse.csr_matrix((known["sw"].to_numpy(), (rows, cols)), shape=shape)
     total = np.asarray(m.sum(axis=1)).ravel()
     # ลบเวกเตอร์เฉลี่ยของสินทรัพย์ออกก่อน ไม่งั้นทุกพอร์ตจะมีทิศร่วมกันและ cosine ใกล้ 1 หมด
+    # (โมเดลใหม่ลบมาแล้วใน joint_vectors แต่โมเดลที่บันทึกไว้ก่อนหน้านั้นยังไม่ได้ลบ)
     v = kv.vectors - kv.vectors.mean(axis=0)
     v = v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-12)
     mat = m @ v
