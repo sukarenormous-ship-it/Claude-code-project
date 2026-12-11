@@ -26,8 +26,8 @@ def _safe(name: str) -> str:
 class Store:
     def __init__(self, data_dir: str | os.PathLike | None = None):
         self.root = Path(data_dir or os.environ.get("F2V_DATA_DIR") or DEFAULT_DIR)
-        (self.root / "holdings").mkdir(parents=True, exist_ok=True)
-        (self.root / "models").mkdir(parents=True, exist_ok=True)
+        for d in ("holdings", "models", "docs", "prices", "benchmarks", "ref"):
+            (self.root / d).mkdir(parents=True, exist_ok=True)
 
     # ---- holdings -------------------------------------------------------
     def _hpath(self, market: str) -> Path:
@@ -69,6 +69,98 @@ class Store:
 
     def delete_market(self, market: str) -> None:
         self._hpath(market).unlink(missing_ok=True)
+
+    # ---- documents (10-K, 56-1) -----------------------------------------
+    def _dpath(self, market: str) -> Path:
+        return self.root / "docs" / f"{_safe(market)}.parquet"
+
+    def doc_markets(self) -> list[str]:
+        return sorted(p.stem for p in (self.root / "docs").glob("*.parquet"))
+
+    def load_docs(self, market: str) -> pd.DataFrame:
+        from .text import DOC_COLS
+
+        p = self._dpath(market)
+        return pd.read_parquet(p) if p.exists() else pd.DataFrame(columns=DOC_COLS)
+
+    def add_docs(self, df: pd.DataFrame) -> int:
+        """เพิ่มเอกสาร (entity, period, section) ที่มีอยู่แล้วถูกแทนที่ คืนจำนวนฉบับ (entity x period) ที่เพิ่ม"""
+        from .text import DOC_COLS
+
+        n = 0
+        for market, part in df.groupby("market"):
+            old = self.load_docs(market)
+            merged = pd.concat([old, part[DOC_COLS]], ignore_index=True)
+            merged = merged.drop_duplicates(["entity", "period", "section"], keep="last")
+            merged.to_parquet(self._dpath(market), index=False)
+            n += part[["entity", "period"]].drop_duplicates().shape[0]
+        return n
+
+    def delete_docs(self, market: str) -> None:
+        self._dpath(market).unlink(missing_ok=True)
+
+    # ---- prices (ใช้สร้างตะกร้า co-movement ตอนฝึก) -----------------------
+    def _ppath(self, market: str) -> Path:
+        return self.root / "prices" / f"{_safe(market)}.parquet"
+
+    def price_markets(self) -> list[str]:
+        return sorted(p.stem for p in (self.root / "prices").glob("*.parquet"))
+
+    def load_prices(self, market: str) -> pd.DataFrame:
+        p = self._ppath(market)
+        return pd.read_parquet(p) if p.exists() else pd.DataFrame(columns=["date", "asset", "close"])
+
+    def add_prices(self, market: str, df: pd.DataFrame) -> int:
+        """รวมราคาใหม่เข้ากับของเดิม (วัน, สินทรัพย์) ซ้ำใช้ค่าใหม่ คืนจำนวนสินทรัพย์ในไฟล์ใหม่"""
+        old = self.load_prices(market)
+        merged = pd.concat([old, df[["date", "asset", "close"]]], ignore_index=True)
+        merged = merged.drop_duplicates(["date", "asset"], keep="last").sort_values(["date", "asset"])
+        merged.to_parquet(self._ppath(market), index=False)
+        return df["asset"].nunique()
+
+    def delete_prices(self, market: str) -> None:
+        self._ppath(market).unlink(missing_ok=True)
+
+    def stamp(self, kind: str, market: str) -> int:
+        """เวลาแก้ไขล่าสุดของไฟล์คลัง (ns) ใช้เป็น cache key  kind = holdings / docs / prices"""
+        p = {"holdings": self._hpath, "docs": self._dpath, "prices": self._ppath}[kind](market)
+        return p.stat().st_mtime_ns if p.exists() else 0
+
+    # ---- benchmarks / sector table / presets ------------------------------
+    def save_benchmark(self, name: str, weights: pd.Series) -> None:
+        w = weights[weights > 0]
+        (w / w.sum()).rename("value").rename_axis("key").reset_index().to_parquet(
+            self.root / "benchmarks" / f"{_safe(name)}.parquet", index=False)
+
+    def benchmarks(self) -> list[str]:
+        return sorted(p.stem for p in (self.root / "benchmarks").glob("*.parquet"))
+
+    def load_benchmark(self, name: str) -> pd.Series:
+        return pd.read_parquet(self.root / "benchmarks" / f"{_safe(name)}.parquet").set_index("key")["value"]
+
+    def save_sectors(self, df: pd.DataFrame) -> None:
+        """ตาราง asset -> sector (รวมกับของเดิม ค่าใหม่ทับค่าเดิม)"""
+        old = self.load_sectors()
+        t = pd.concat([old, df[["asset", "sector"]]]).drop_duplicates("asset", keep="last")
+        t.to_parquet(self.root / "ref" / "sectors.parquet", index=False)
+
+    def load_sectors(self) -> pd.DataFrame:
+        p = self.root / "ref" / "sectors.parquet"
+        return pd.read_parquet(p) if p.exists() else pd.DataFrame(columns=["asset", "sector"])
+
+    def load_presets(self) -> dict:
+        p = self.root / "presets.json"
+        return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+    def save_preset(self, name: str, options: dict) -> None:
+        presets = self.load_presets()
+        presets[name] = options
+        (self.root / "presets.json").write_text(json.dumps(presets, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def delete_preset(self, name: str) -> None:
+        presets = self.load_presets()
+        presets.pop(name, None)
+        (self.root / "presets.json").write_text(json.dumps(presets, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # ---- models ---------------------------------------------------------
     def model_exists(self, name: str) -> bool:

@@ -1,4 +1,4 @@
-"""ท่อข้อความ (ภาษาอังกฤษ): ตารางเอกสาร -> ประโยค -> word2vec -> เวกเตอร์เอกสาร การเปลี่ยนข้ามปี และแนวคิด (concept)
+"""ท่อข้อความ (อังกฤษและไทย): ตารางเอกสาร -> ประโยค -> word2vec -> เวกเตอร์เอกสาร การเปลี่ยนข้ามปี และแนวคิด (concept)
 
 หนึ่งแถวของตารางเอกสาร = หัวข้อหนึ่งของเอกสารหนึ่งฉบับ (เช่น Item 1A ของบริษัทหนึ่งในปีหนึ่ง)
 ขนานกับ HOLDING_COLS ใน corpus.py: entity เทียบได้กับ holder, period คือวันสิ้นงวด, text คือเนื้อหา
@@ -50,18 +50,32 @@ def normalize_docs(df: pd.DataFrame, market: str | None = None) -> pd.DataFrame:
 
 
 # ---- ตัดคำ --------------------------------------------------------------
-def sentences(text: str, min_len: int = 2) -> list[list[str]]:
-    """ข้อความอังกฤษ -> รายการประโยค แต่ละประโยคเป็นรายการคำตัวพิมพ์เล็ก
+def sentences(text: str, min_len: int = 2, stopwords: bool = False) -> list[list[str]]:
+    """ข้อความ -> รายการประโยค แต่ละประโยคเป็นรายการคำ
 
-    เก็บคำที่มีตัวอักษรและคำที่มีขีดกลาง (long-term, covid-19, 10-k) ตัดตัวเลขล้วน คำยาว 1 ตัวอักษร และ 's
-    ประโยคที่เหลือคำน้อยกว่า min_len ถูกทิ้ง  การแบ่งประโยคเป็นแบบหยาบ (จุด/ขึ้นบรรทัด ตามด้วยตัวพิมพ์ใหญ่)
+    ข้อความไทย (อักษรไทยเกิน 20% ของตัวอักษร) ส่งไป tokenize_th (pythainlp newmm)
+    ข้อความอังกฤษ: ตัวพิมพ์เล็ก เก็บคำที่มีตัวอักษรและคำที่มีขีดกลาง (long-term, covid-19, 10-k)
+    ตัดตัวเลขล้วน คำยาว 1 ตัวอักษร และ 's  การแบ่งประโยคเป็นแบบหยาบ (จุด/ขึ้นบรรทัด ตามด้วยตัวพิมพ์ใหญ่)
+    stopwords=True ตัดคำทั่วไป (the, and / และ, ที่) ออก   ประโยคที่เหลือคำน้อยกว่า min_len ถูกทิ้ง
     """
+    from .tokenize_th import thai_ratio, tokenize_th
+
+    if thai_ratio(text[:5000]) > 0.2:
+        return tokenize_th(text, stopwords=stopwords, min_len=min_len)
+    stop = _en_stopwords() if stopwords else frozenset()
     out = []
     for part in _SENT_SPLIT.split(_POSSESSIVE.sub("", text)):
-        toks = [t for t in _TOKEN.findall(part.lower()) if len(t) > 1 and _HAS_LETTER.search(t)]
+        toks = [t for t in _TOKEN.findall(part.lower())
+                if len(t) > 1 and _HAS_LETTER.search(t) and t not in stop]
         if len(toks) >= min_len:
             out.append(toks)
     return out
+
+
+def _en_stopwords() -> frozenset[str]:
+    from gensim.parsing.preprocessing import STOPWORDS
+
+    return frozenset(STOPWORDS)
 
 
 def _bigrams(words) -> set[str]:
@@ -101,7 +115,7 @@ def _size_warning(filings: int, n_tokens: int) -> str:
     )
 
 
-def corpus_stats(docs: pd.DataFrame, min_count: int = 5) -> dict:
+def corpus_stats(docs: pd.DataFrame, min_count: int = 5, stopwords: bool = False) -> dict:
     """ขนาดคลังก่อนฝึก: docs, filings (entity x period), entities, sentences, tokens, vocab, vocab_kept
 
     ok = False เมื่อ filings < WARN_MIN_FILINGS หรือ tokens < WARN_MIN_TOKENS และ warning อธิบายเหตุผล
@@ -110,7 +124,7 @@ def corpus_stats(docs: pd.DataFrame, min_count: int = 5) -> dict:
     counts: Counter = Counter()
     n_sent = 0
     for text in docs["text"]:
-        for s in sentences(text):
+        for s in sentences(text, stopwords=stopwords):
             counts.update(s)
             n_sent += 1
     stats = {
@@ -140,16 +154,19 @@ def train_text2vec(
     phrase_threshold: float = 0.6,
     negative: int = 10,
     sample: float = 1e-3,
+    stopwords: bool = False,
     seed: int = 0,
     workers: int = 4,
 ) -> KeyedVectors:
     """docs = ตารางเอกสาร (DOC_COLS) คืนเวกเตอร์ของคำ (skip-gram)
 
+    stopwords=True ตัดคำทั่วไปออกก่อนฝึก (ไม่มีเวกเตอร์ของคำเหล่านั้น)
+
     phrases=True รวมคำคู่ที่พบร่วมกันบ่อยเป็นคำเดียว (a_b) ก่อนฝึก วลีอยู่ในคำศัพท์ของโมเดล
     ฟังก์ชันอื่นจึงตัดคำให้ตรงกันได้จาก KeyedVectors อย่างเดียว
     ฟังก์ชันนี้ไม่ปฏิเสธคลังเล็ก แต่จะออก UserWarning (ข้อความเดียวกับ corpus_stats) — ฝึกได้ไม่ได้แปลว่าผลมีความหมาย
     """
-    sents = [s for text in docs["text"] for s in sentences(text)]
+    sents = [s for text in docs["text"] for s in sentences(text, stopwords=stopwords)]
     if warning := _size_warning(docs[["entity", "period"]].drop_duplicates().shape[0], sum(map(len, sents))):
         warnings.warn(warning, UserWarning, stacklevel=2)
     if phrases and sents:
@@ -165,8 +182,9 @@ def train_text2vec(
     return model.wv
 
 
-def doc_vectors(docs: pd.DataFrame, kv: KeyedVectors) -> tuple[pd.DataFrame, np.ndarray]:
+def doc_vectors(docs: pd.DataFrame, kv: KeyedVectors, weighting: str = "tfidf") -> tuple[pd.DataFrame, np.ndarray]:
     """เวกเตอร์ของแต่ละเอกสาร = ค่าเฉลี่ยถ่วงน้ำหนัก TF-IDF ของเวกเตอร์หน่วยของคำ (หลังลบเวกเตอร์เฉลี่ยของคำทั้งหมดออก)
+    weighting="mean" ใช้ความถี่ของคำอย่างเดียว (ไม่มี IDF)
 
     คืน (index, matrix); index มีคอลัมน์ entity, period, section, n_tokens, coverage
     coverage = สัดส่วนคำในเอกสารที่โมเดลรู้จัก  เอกสารที่ coverage = 0 ถูกตัดออก
@@ -188,7 +206,7 @@ def doc_vectors(docs: pd.DataFrame, kv: KeyedVectors) -> tuple[pd.DataFrame, np.
     tf = sparse.csr_matrix((np.asarray(vals, dtype=float), (rows, cols)), shape=(len(docs), len(kv)))
     known = np.asarray(tf.sum(axis=1)).ravel()
     df = np.asarray((tf > 0).sum(axis=0)).ravel()
-    m = tf.multiply(np.log((1 + len(docs)) / (1 + df))).tocsr()
+    m = tf.multiply(np.log((1 + len(docs)) / (1 + df))).tocsr() if weighting == "tfidf" else tf.copy()
     total = np.asarray(m.sum(axis=1)).ravel()
     flat = total <= 0
     if flat.any():
