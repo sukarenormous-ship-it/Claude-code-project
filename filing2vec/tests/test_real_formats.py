@@ -76,3 +76,58 @@ def test_fetch_prices_reports_failures(monkeypatch):
     monkeypatch.setattr(crypto_fetch, "_get", fake)
     df, failed = crypto_fetch.fetch_prices(["btc", "GONE"], days=3)
     assert failed == ["GONE"] and set(df["asset"]) == {"BTC"} and len(df) == 3
+
+
+# ---------- 13F: หน่วยของมูลค่า (พันดอลลาร์ก่อน 3 ม.ค. 2023 ดอลลาร์หลังจากนั้น) ----------
+
+def _zip13f(sub: str, cov: str, info: str):
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("SUBMISSION.tsv", "ACCESSION_NUMBER\tFILING_DATE\tSUBMISSIONTYPE\tCIK\tPERIODOFREPORT\n" + sub)
+        z.writestr("COVERPAGE.tsv", "ACCESSION_NUMBER\tFILINGMANAGER_NAME\tAMENDMENTTYPE\n" + cov)
+        z.writestr("INFOTABLE.tsv", "ACCESSION_NUMBER\tNAMEOFISSUER\tCUSIP\tVALUE\tPUTCALL\n" + info)
+    buf.seek(0)
+    return buf
+
+
+def test_13f_zip_values_are_dollars_on_both_sides_of_2023_change():
+    from core.ingest.edgar_bulk import parse_dataset_zip
+    sub = ("OLD\t14-NOV-2022\t13F-HR\t1\t30-SEP-2022\n"      # ยื่นก่อนวันเปลี่ยน: พันดอลลาร์
+           "NEW\t14-FEB-2023\t13F-HR\t1\t31-DEC-2022\n"      # ยื่นหลังวันเปลี่ยน: ดอลลาร์
+           "LATE\t10-MAR-2023\t13F-HR/A\t2\t30-SEP-2022\n"   # แก้งวดเก่าแต่ยื่นหลังวันเปลี่ยน: ดอลลาร์
+           "NODATE\t\t13F-HR\t3\t30-JUN-2022\n")             # ไม่มีวันยื่น: เดาจากงวด
+    cov = "OLD\tAlpha\t\nNEW\tAlpha\t\nLATE\tBeta\tRESTATEMENT\nNODATE\tGamma\t\n"
+    info = ("OLD\tAPPLE\t037833100\t150\t\nNEW\tAPPLE\t037833100\t150000\t\n"
+            "LATE\tAPPLE\t037833100\t70000\t\nNODATE\tAPPLE\t037833100\t\"2,5\"\t\n".replace('"2,5"', "25"))
+    df = parse_dataset_zip(_zip13f(sub, cov, info)).set_index(["holder", "period"])["value"]
+    assert df[("ALPHA", "2022-09-30")] == 150_000 and df[("ALPHA", "2022-12-31")] == 150_000
+    assert df[("BETA", "2022-09-30")] == 70_000 and df[("GAMMA", "2022-06-30")] == 25_000
+
+
+def test_13f_single_filing_value_units():
+    from core.ingest.sec_13f import parse_13f, to_holdings, value_scale
+    info = ('<informationTable xmlns="http://www.sec.gov/edgar/document/thirteenf/informationtable">'
+            "<infoTable><nameOfIssuer>APPLE INC</nameOfIssuer><cusip>037833100</cusip><value>1,500</value></infoTable>"
+            "</informationTable>")
+    primary = ('<edgarSubmission xmlns="http://www.sec.gov/edgar/thirteenffiler"><headerData><filerInfo>'
+               "<periodOfReport>{p}</periodOfReport></filerInfo></headerData><formData><coverPage><filingManager>"
+               "<name>Example LP</name></filingManager></coverPage><signatureBlock><signatureDate>{s}</signatureDate>"
+               "</signatureBlock></formData></edgarSubmission>")
+    full = "<SEC-HEADER>\nFILED AS OF DATE:\t\t{f}\n</SEC-HEADER>\n<XML>\n{a}\n</XML>\n<XML>\n" + info + "\n</XML>"
+    meta, df = parse_13f(full.format(f="20221114", a=primary.format(p="09-30-2022", s="11-10-2022")))
+    assert meta["filed"] == "2022-11-14" and meta["value_scale"] == 1000 and df["value"].tolist() == [1_500_000]
+    meta, df = parse_13f(full.format(f="20230214", a=primary.format(p="12-31-2022", s="02-13-2023")))
+    assert meta["value_scale"] == 1 and df["value"].tolist() == [1500]
+    # ไม่มีส่วนหัวของ SEC: ใช้วันลงนาม
+    meta, df = parse_13f("<XML>" + primary.format(p="06-30-2021", s="08-12-2021") + "</XML><XML>" + info + "</XML>")
+    assert meta["filed"] == "2021-08-12" and df["value"].tolist() == [1_500_000]
+    # information table อย่างเดียว ไม่รู้ทั้งวันยื่นและงวด: ไม่แปลง
+    meta, df = parse_13f(info)
+    assert meta["value_scale"] == 1 and df["value"].tolist() == [1500]
+    assert (value_scale("", "2022-09-30"), value_scale("", "2022-12-31"), value_scale("2023-01-03")) == (1000, 1, 1)
+    # ผู้ใช้กรอกงวดเองภายหลัง: งวดเก่าต้องกลายเป็นดอลลาร์ งวดใหม่คงเดิม
+    old = to_holdings({**meta, "holder": "X", "period": "2021-06-30"}, df)
+    new = to_holdings({**meta, "holder": "X", "period": "2024-06-30"}, df)
+    assert old["value"].tolist() == [1_500_000] and new["value"].tolist() == [1500]

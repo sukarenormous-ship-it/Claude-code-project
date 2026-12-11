@@ -14,6 +14,18 @@ from lxml import etree
 from ..corpus import normalize_holdings
 
 _XML_BLOCK = re.compile(r"<XML>\s*(.*?)\s*</XML>", re.S | re.I)
+_FILED = re.compile(r"FILED AS OF DATE:\s*(\d{8})")
+# SEC เปลี่ยนแบบฟอร์ม: ฉบับที่ยื่นตั้งแต่ 3 ม.ค. 2023 รายงานมูลค่าเป็นดอลลาร์ ก่อนนั้นเป็นพันดอลลาร์
+DOLLARS_FROM = "2023-01-03"
+LAST_PERIOD_IN_THOUSANDS = "2022-09-30"
+
+
+def value_scale(filed: str, period: str = "") -> int:
+    """ตัวคูณที่ทำให้มูลค่าเป็นดอลลาร์  filed/period เป็น yyyy-mm-dd หรือค่าว่าง
+    ไม่รู้วันยื่น: เดาจากงวด (งวดถึงไตรมาส 3 ปี 2022 ยื่นตามกำหนดก่อนวันเปลี่ยน)  ไม่รู้ทั้งคู่: ไม่แปลง"""
+    if filed:
+        return 1000 if filed < DOLLARS_FROM else 1
+    return 1000 if period and period <= LAST_PERIOD_IN_THOUSANDS else 1
 
 
 def _local(el) -> str:
@@ -45,7 +57,10 @@ def _blocks(text: str) -> list[str]:
 
 def parse_13f(data: bytes | str, include_options: bool = False) -> tuple[dict, pd.DataFrame]:
     text = data.decode("utf-8", errors="replace") if isinstance(data, bytes) else data
-    meta: dict = {"holder": "", "period": "", "form": "", "amendment": ""}
+    meta: dict = {"holder": "", "period": "", "form": "", "amendment": "", "filed": ""}
+    m = _FILED.search(text[:20000])
+    if m:
+        meta["filed"] = _period(m.group(1))
     rows = []
     parser = etree.XMLParser(recover=True, huge_tree=True)
     for block in _blocks(text):
@@ -67,6 +82,9 @@ def parse_13f(data: bytes | str, include_options: bool = False) -> tuple[dict, p
                 meta["period"] = _period(el.text or "")
             elif name == "submissionType" and not meta["form"]:
                 meta["form"] = (el.text or "").strip().upper()
+            elif name == "signatureDate" and not meta["filed"]:   # ไม่มีส่วนหัวของ SEC: ใช้วันลงนามแทนวันยื่น
+                d = _period(el.text or "")
+                meta["filed"] = d if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) else ""
             elif name == "amendmentType" and not meta["amendment"]:
                 meta["amendment"] = (el.text or "").strip().upper()  # RESTATEMENT / NEW HOLDINGS
             elif name == "infoTable":
@@ -81,6 +99,8 @@ def parse_13f(data: bytes | str, include_options: bool = False) -> tuple[dict, p
                 })
     df = pd.DataFrame(rows, columns=["asset", "label", "value", "asset_class"])
     df["asset"] = canon_cusip(df["asset"])
+    meta["value_scale"] = value_scale(meta["filed"], meta["period"])
+    df["value"] = pd.to_numeric(df["value"], errors="coerce") * meta["value_scale"]
     return meta, df
 
 
@@ -93,4 +113,8 @@ def to_holdings(meta: dict, df: pd.DataFrame, market: str = "us_13f") -> pd.Data
     df = df.copy()
     df["holder"] = meta["holder"]
     df["period"] = meta["period"]
+    # งวดอาจเพิ่งรู้ตอนนี้ (ผู้ใช้กรอกเองเมื่ออัปโหลด information table อย่างเดียว) จึงคิดหน่วยมูลค่าใหม่
+    want, have = value_scale(meta.get("filed", ""), meta["period"]), meta.get("value_scale", 1)
+    if want != have:
+        df["value"] = pd.to_numeric(df["value"], errors="coerce") * want / have
     return normalize_holdings(df, market)

@@ -20,7 +20,7 @@ import zipfile
 import pandas as pd
 
 from ..corpus import normalize_holdings
-from .sec_13f import canon_cusip
+from .sec_13f import DOLLARS_FROM, LAST_PERIOD_IN_THOUSANDS, canon_cusip
 
 
 def _read(z: zipfile.ZipFile, stem: str, usecols: list[str]) -> pd.DataFrame:
@@ -61,6 +61,7 @@ def parse_dataset_zip(src, market: str = "us_13f", include_options: bool = False
     ต่อ (ผู้จัดการ, งวด) ใช้ฉบับล่าสุดที่เป็นพอร์ตทั้งหมด คือ 13F-HR หรือฉบับแก้ไขแบบ RESTATEMENT
     แล้วเติมรายการจากฉบับแก้ไขแบบ NEW HOLDINGS ที่ยื่นหลังจากนั้น
     ไม่ใช้ 13F-NT (รายงานแจ้งเท่านั้น ไม่มีรายการถือครอง)
+    มูลค่าคืนเป็นดอลลาร์เสมอ: ฉบับที่ยื่นก่อน 3 ม.ค. 2023 รายงานเป็นพันดอลลาร์ จึงคูณ 1000
     """
     with zipfile.ZipFile(src) as z:
         sub = _read(z, "SUBMISSION", ["ACCESSION_NUMBER", "FILING_DATE", "SUBMISSIONTYPE", "CIK", "PERIODOFREPORT"])
@@ -88,13 +89,16 @@ def parse_dataset_zip(src, market: str = "us_13f", include_options: bool = False
     use["holder"] = use["CIK"].map(_holder_names(sub))
     if not include_options and "PUTCALL" in info:
         info = info[info["PUTCALL"].isna() | (info["PUTCALL"].str.strip() == "")]
-    df = info.merge(use[["ACCESSION_NUMBER", "holder", "period"]], on="ACCESSION_NUMBER")
+    thousands = (use["filed"] < DOLLARS_FROM) & (use["filed"] != "") | \
+                (use["filed"] == "") & (use["period"] <= LAST_PERIOD_IN_THOUSANDS)
+    use["scale"] = thousands.map({True: 1000, False: 1})
+    df = info.merge(use[["ACCESSION_NUMBER", "holder", "period", "scale"]], on="ACCESSION_NUMBER")
     df = pd.DataFrame({
         "holder": df["holder"],
         "period": df["period"],
         "asset": canon_cusip(df["CUSIP"]),
         "label": df["NAMEOFISSUER"].fillna("").str.strip(),
-        "value": df["VALUE"],
+        "value": pd.to_numeric(df["VALUE"].str.replace(",", ""), errors="coerce") * df["scale"],
         "asset_class": df["TITLEOFCLASS"] if "TITLEOFCLASS" in df else "",
     })
     return normalize_holdings(df, market)
