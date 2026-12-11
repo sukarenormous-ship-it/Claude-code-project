@@ -84,3 +84,19 @@ def test_neighbor_overlap_and_cluster_methods():
     assert len(ov) == len(a) and ov["overlap"].between(0, 1).all() and ov["overlap"].mean() > 0.3
     assert len(set(analyze.cluster(a.vectors, 6, method="hierarchical"))) == 6
     assert analyze.project_2d(a.vectors, method="pca").shape == (len(a), 2)
+
+
+def test_corr_vs_similarity_tracks_comovement():
+    from core.ingest.prices_csv import excess_returns
+
+    prices, _ = _simulate(seed=4)
+    r, _ = train.train_comovement(prices, "cc", {"top_frac": 0.2, "min_assets": 10, "dim": 16, "epochs": 10},
+                                  workers=1)
+    ret = excess_returns(prices)
+    t, rho = analyze.corr_vs_similarity(ret, r.kv)
+    n = len(r.kv)
+    assert len(t) == n * (n - 1) // 2 and rho > 0.3
+    hi, lo = t[t["corr"] > t["corr"].quantile(0.9)], t[t["corr"] < t["corr"].quantile(0.5)]
+    assert hi["similarity"].mean() > lo["similarity"].mean() + 0.3
+    t2, _ = analyze.corr_vs_similarity(ret, r.kv, max_pairs=50)
+    assert len(t2) == 50

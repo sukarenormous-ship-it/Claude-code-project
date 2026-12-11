@@ -20,9 +20,14 @@ GRID = "rgba(128,128,128,0.15)"
 
 
 def style(fig: go.Figure, height: int = 420, title: str | None = None) -> go.Figure:
-    fig.update_layout(height=height, margin=dict(l=10, r=10, t=48 if title else 20, b=10),
+    # มีหัวเรื่อง: หัวเรื่องชิดขอบบน คำอธิบายสีอยู่ใต้หัวเรื่อง (เผื่อสองแถว) ไม่ทับกัน
+    shown = [t.showlegend for t in fig.data]
+    legend_on = True in shown or sum(x is None for x in shown) > 1   # plotly ซ่อนคำอธิบายสีเมื่อมี trace เดียว
+    top = (84 if legend_on else 48) if title else 20
+    fig.update_layout(height=height + (top - 20), margin=dict(l=10, r=10, t=top, b=10),
                       plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
-                      title=dict(text=title, font_size=15) if title else None,
+                      title=dict(text=title, font_size=15, yref="container", y=1, yanchor="top",
+                                 pad=dict(t=10)) if title else None,
                       legend=dict(orientation="h", y=1.0, x=0, yanchor="bottom"),
                       hoverlabel=dict(font_size=13))
     fig.update_xaxes(gridcolor=GRID, zeroline=False)
@@ -163,14 +168,15 @@ def ego_network(center: str, nb: pd.DataFrame, vectors: np.ndarray, label: dict,
         colors = [cmap.get(group.get(k), GREY) for k in keys]
     else:
         colors = BLUE
-    fig.add_scatter(x=x, y=y, mode="markers+text", text=[s[:18] for s in names],
+    fig.add_scatter(x=x, y=y, mode="markers+text", text=[s if len(s) <= 20 else s[:19] + "…" for s in names],
                     textposition="top center", textfont=dict(size=11), showlegend=False,
                     marker=dict(size=8 + 14 * (sim - lo) / (hi - lo if hi > lo else 1), color=colors,
                                 line=dict(width=2, color="white")),
                     customdata=np.stack([names, keys, sim], axis=1),
                     hovertemplate="<b>%{customdata[0]}</b><br>%{customdata[1]}<br>"
                                   "ความคล้าย %{customdata[2]:.3f}<extra></extra>")
-    fig.add_scatter(x=[0], y=[0], mode="markers+text", text=[label.get(center, center)[:22]],
+    fig.add_scatter(x=[0], y=[0], mode="markers+text", text=[label.get(center, center) if len(label.get(center, center)) <= 24
+                                          else label.get(center, center)[:23] + "…"],
                     textposition="bottom center", textfont=dict(size=13), showlegend=False,
                     marker=dict(size=22, color=ORANGE, line=dict(width=2, color="white")),
                     hovertemplate=f"<b>{label.get(center, center)}</b><extra></extra>")

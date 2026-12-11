@@ -35,7 +35,7 @@ def project_2d(mat: np.ndarray, seed: int = 0, method: str = "auto", n_neighbors
     if len(mat) < 3:
         return np.zeros((len(mat), 2))
     x = _unit(mat)
-    if method == "umap" or (method == "auto" and len(mat) >= 50):
+    if (method == "umap" and len(mat) >= 10) or (method == "auto" and len(mat) >= 50):  # UMAP ใช้ไม่ได้กับจุดน้อยมาก
         import umap
 
         return umap.UMAP(n_neighbors=max(2, min(n_neighbors, len(mat) - 1)), min_dist=min_dist, metric="cosine",
@@ -142,3 +142,34 @@ def drift(idx: pd.DataFrame, mat: np.ndarray, holder: str) -> pd.DataFrame:
             "similarity": float(u[i] @ u[i - 1]),
         })
     return pd.DataFrame(rows, columns=["from", "to", "similarity"])
+
+
+def corr_vs_similarity(returns: pd.DataFrame, kv: KeyedVectors, max_pairs: int = 20000,
+                       min_overlap: int = 30, seed: int = 0) -> tuple[pd.DataFrame, float]:
+    """ทุกคู่สินทรัพย์ที่มีในโมเดล: correlation ของผลตอบแทน (ตาราง วัน x สินทรัพย์) เทียบ cosine ในโมเดล
+
+    คืน (ตารางคอลัมน์ a, b, corr, similarity, n_obs, Spearman rank correlation ของสองค่า)
+    คู่ที่มีวันร่วมกันน้อยกว่า min_overlap ถูกตัด  คู่เกิน max_pairs สุ่มเลือก (กราฟจุดไม่ช้า)
+    """
+    from scipy.stats import spearmanr
+
+    cols = [a for a in returns.columns if a in kv.key_to_index]
+    empty = pd.DataFrame(columns=["a", "b", "corr", "similarity", "n_obs"])
+    if len(cols) < 3:
+        return empty, float("nan")
+    r = returns[cols]
+    corr = r.corr(min_periods=min_overlap).to_numpy()
+    valid = r.notna().astype(float).to_numpy()
+    n_obs = valid.T @ valid
+    u = _unit(kv.vectors[[kv.key_to_index[a] for a in cols]])
+    sim = u @ u.T
+    i, j = np.triu_indices(len(cols), 1)
+    keep = ~np.isnan(corr[i, j]) & (n_obs[i, j] >= min_overlap)
+    i, j = i[keep], j[keep]
+    if len(i) > max_pairs:
+        pick = np.random.default_rng(seed).choice(len(i), max_pairs, replace=False)
+        i, j = i[pick], j[pick]
+    t = pd.DataFrame({"a": np.asarray(cols)[i], "b": np.asarray(cols)[j], "corr": corr[i, j],
+                      "similarity": sim[i, j], "n_obs": n_obs[i, j].astype(int)})
+    rho = float(spearmanr(t["corr"], t["similarity"]).statistic) if len(t) > 2 else float("nan")
+    return t, rho

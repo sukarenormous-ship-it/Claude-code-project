@@ -8,7 +8,6 @@ from core import analyze, embed
 from core.corpus import holder_counts, labels
 from core.store import Store
 
-BLUE, ORANGE, GREY = "#257de0", "#f47230", "#b5b5b5"
 
 MARKET_NAMES = {
     "us_13f": "สหรัฐฯ — 13F",
@@ -59,14 +58,15 @@ def model(name: str, saved_at: str):
     return store().load_model(name)
 
 
-@st.cache_data(show_spinner="กำลังคำนวณแผนที่…", max_entries=4)
-def projection(name: str, saved_at: str):
-    return analyze.project_2d(model(name, saved_at).vectors)
+@st.cache_data(show_spinner="กำลังคำนวณแผนที่…", max_entries=6)
+def projection(name: str, saved_at: str, method: str = "auto", n_neighbors: int = 15, min_dist: float = 0.15):
+    return analyze.project_2d(model(name, saved_at).vectors, method=method, n_neighbors=n_neighbors,
+                              min_dist=min_dist)
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
-def clusters(name: str, saved_at: str, k: int):
-    return analyze.cluster(model(name, saved_at).vectors, k) + 1
+def clusters(name: str, saved_at: str, k: int, method: str = "kmeans"):
+    return analyze.cluster(model(name, saved_at).vectors, k, method=method) + 1
 
 
 @st.cache_data(show_spinner=False, max_entries=2)
@@ -75,16 +75,62 @@ def asset_info(market: str, stamp: int) -> tuple[pd.Series, pd.Series]:
     return labels(df), holder_counts(df)
 
 
-def asset_table(name: str, saved_at: str, market: str, k: int) -> pd.DataFrame:
-    """ตารางสินทรัพย์ของโมเดล: ตำแหน่งบนแผนที่, กลุ่ม, ชื่อ, จำนวนผู้ถือ (จากคลังปัจจุบัน)"""
+def sectors_stamp() -> int:
+    p = store().root / "ref" / "sectors.parquet"
+    return p.stat().st_mtime_ns if p.exists() else 0
+
+
+@st.cache_data(show_spinner=False, max_entries=2)
+def _sectors(stamp: int) -> pd.Series:
+    t = store().load_sectors()
+    return t.set_index("asset")["sector"]
+
+
+def sectors() -> pd.Series:
+    """asset -> sector จากตารางที่อัปโหลด (ว่างถ้ายังไม่มี)"""
+    return _sectors(sectors_stamp())
+
+
+def display_options(units: str = "สินทรัพย์") -> dict:
+    """ตัวเลือกการแสดงผลในแถบข้าง (จำข้ามหน้า)"""
+    with st.sidebar.expander("การแสดงผล", expanded=False):
+        o = {}
+        o["k"] = st.slider("จำนวนกลุ่ม", 2, 30, 8, key="disp_k")
+        o["cluster"] = st.radio("วิธีจัดกลุ่ม", ["kmeans", "hierarchical"], key="disp_cluster", horizontal=True,
+                                format_func={"kmeans": "k-means", "hierarchical": "ลำดับชั้น"}.get,
+                                help="ลำดับชั้น (average linkage บน cosine) ให้กลุ่มขนาดต่างกันมากได้ · k-means ให้กลุ่มขนาดใกล้กัน")
+        o["method"] = st.radio("วิธีย่อเหลือ 2 มิติ", ["umap", "pca"], key="disp_method", horizontal=True,
+                               format_func={"umap": "UMAP", "pca": "PCA"}.get,
+                               help="UMAP เก็บกลุ่มเล็ก ๆ ได้ดีกว่า · PCA เร็วและระยะห่างระหว่างกลุ่มตีความได้ตรงกว่า")
+        o["n_neighbors"], o["min_dist"] = 15, 0.15
+        if o["method"] == "umap":
+            o["n_neighbors"] = st.slider("UMAP n_neighbors", 5, 100, 15, key="disp_nn",
+                                         help="น้อย = เน้นโครงสร้างใกล้ตัว · มาก = เน้นภาพรวม")
+            o["min_dist"] = st.slider("UMAP min_dist", 0.0, 0.99, 0.15, 0.05, key="disp_md",
+                                      help="น้อย = จุดในกลุ่มเกาะกันแน่น")
+        o["label"] = st.radio("ป้ายชื่อ", ["name", "code"], key="disp_label", horizontal=True,
+                              format_func={"name": "ชื่อ", "code": "รหัส"}.get)
+    return o
+
+
+def asset_table(meta: dict, disp: dict) -> pd.DataFrame:
+    """ตารางสินทรัพย์ของโมเดล: ตำแหน่งบนแผนที่, กลุ่ม, ชื่อ, sector, จำนวนผู้ถือ (จากคลังปัจจุบัน)"""
+    name, saved_at, market = meta["name"], meta["saved_at"], holdings_market(meta)
     kv = model(name, saved_at)
-    xy = projection(name, saved_at)
+    xy = projection(name, saved_at, disp["method"], disp["n_neighbors"], disp["min_dist"])
     lab, cnt = asset_info(market, holdings_stamp(market))
     t = pd.DataFrame({"asset": kv.index_to_key, "x": xy[:, 0], "y": xy[:, 1],
-                      "cluster": clusters(name, saved_at, k)})
-    t["label"] = t["asset"].map(lab).fillna(t["asset"])
+                      "cluster": clusters(name, saved_at, disp["k"], disp["cluster"])})
+    t["label"] = t["asset"].map(lab).fillna(t["asset"]) if disp.get("label", "name") == "name" else t["asset"]
     t["holders"] = t["asset"].map(cnt).fillna(0).astype(int)
+    sec = sectors()
+    t["sector"] = t["asset"].map(sec) if len(sec) else None
     return t
+
+
+def download(df: pd.DataFrame, filename: str, label: str = "ดาวน์โหลด CSV", key: str | None = None):
+    st.download_button(label, df.to_csv(index=False).encode("utf-8-sig"), filename, "text/csv",
+                       key=key or f"dl_{filename}")
 
 
 @st.cache_data(show_spinner="กำลังคำนวณเวกเตอร์พอร์ต…", max_entries=2)
@@ -99,6 +145,19 @@ def holder_table(meta: dict):
     market = holdings_market(meta)
     return _holder_table(meta["name"], meta["saved_at"], market, opt(meta, "weighting", "weight"),
                          holdings_stamp(market))
+
+
+@st.cache_data(show_spinner="กำลังคำนวณแผนที่พอร์ต…", max_entries=2)
+def _holder_projection(name, saved_at, market, weighting, stamp, method, n_neighbors, min_dist):
+    _, mat = _holder_table(name, saved_at, market, weighting, stamp)
+    return analyze.project_2d(mat, method=method, n_neighbors=n_neighbors, min_dist=min_dist)
+
+
+def holder_projection(meta: dict, disp: dict):
+    """ตำแหน่งบนแผนที่ของทุกพอร์ตทุกงวด (ย่อพร้อมกัน เส้นทางข้ามงวดจึงเทียบกันได้)"""
+    market = holdings_market(meta)
+    return _holder_projection(meta["name"], meta["saved_at"], market, opt(meta, "weighting", "weight"),
+                              holdings_stamp(market), disp["method"], disp["n_neighbors"], disp["min_dist"])
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
@@ -131,11 +190,3 @@ def pick_model(kinds: tuple = ("basket", "comovement")):
         st.stop()
     return meta
 
-
-def style(fig, height: int = 420):
-    fig.update_layout(height=height, margin=dict(l=10, r=10, t=40, b=10),
-                      plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
-                      title_font_size=15, legend=dict(orientation="h", y=1.02, x=0, yanchor="bottom"))
-    fig.update_xaxes(gridcolor="rgba(128,128,128,0.15)", zeroline=False)
-    fig.update_yaxes(gridcolor="rgba(128,128,128,0.15)", zeroline=False)
-    return fig
