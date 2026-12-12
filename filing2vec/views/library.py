@@ -14,6 +14,8 @@ s = store()
 
 # ---------------------------------------------------------------- คลัง
 st.subheader("ข้อมูลในคลัง")
+st.caption("โมเดลตะกร้าและโมเดลราคาที่ฝึกใหม่เก็บสำเนาข้อมูลฝึกไว้กับโมเดล "
+           "การลบคลังต้นทางจะไม่ลบสำเนา หากต้องการลบสำเนาให้ลบโมเดลด้วย")
 
 
 def delete_ui(items: list, fmt, on_delete, key: str, what: str):
@@ -109,6 +111,7 @@ SOURCES = {"basket": s.markets(), "comovement": s.price_markets(), "text": s.doc
 kinds = [k for k in KINDS if SOURCES[k]]
 if not kinds:
     st.info("คลังยังว่าง — อัปโหลดไฟล์ที่หน้า \"อัปโหลด\" หรือกดสร้างข้อมูลตัวอย่างด้านบน")
+    delete_ui([m["name"] for m in s.list_models()], str, s.delete_model, "m", "โมเดล")
     st.stop()
 
 c1, c2 = st.columns(2)
@@ -302,8 +305,7 @@ if st.button("ฝึกโมเดล", type="primary", disabled=not (ready and
                 custom = s.load_benchmark(b[6:]) if str(b).startswith("index:") and b[6:] in s.benchmarks() else None
                 r = train.train_basket(source, market, options, custom_bench=custom, periods=periods)
             elif kind == "comovement":
-                r, baskets = train.train_comovement(source, market, options)
-                s.add_holdings(baskets)  # คลังตะกร้า <market>_co ใช้ในหน้าสำรวจ
+                r, _ = train.train_comovement(source, market, options)
             else:
                 r = train.train_text(source, market, options, periods)
             s.save_model(name, r.kv, r.meta, r.extras)

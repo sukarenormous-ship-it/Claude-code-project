@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
-import time
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -183,7 +183,7 @@ class Store:
         for key, t in (extras or {}).items():
             t = t.rename("value").rename_axis("key").reset_index() if isinstance(t, pd.Series) else t
             t.to_parquet(d / f"{_safe(key)}.parquet", index=False)
-        meta = {**meta, "name": _safe(name), "saved_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+        meta = {**meta, "name": _safe(name), "saved_at": datetime.now().isoformat(sep=" ", timespec="microseconds")}
         (d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
         return d
 

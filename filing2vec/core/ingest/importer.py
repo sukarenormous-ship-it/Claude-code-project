@@ -224,10 +224,20 @@ def finalize(it: Item) -> pd.DataFrame | pd.Series:
     return it.raw
 
 
+def _amendment_order(it: Item) -> tuple:
+    """บันทึกต้นฉบับก่อน แล้วใช้ฉบับแก้ไขตามลำดับการยื่น ไม่อิงลำดับการอัปโหลด"""
+    if it.kind != "13f_single" or not it.ready:
+        return ()
+    meta, _ = it.raw
+    if not meta["amendment"] and meta["form"] != "13F-HR/A":
+        return ()
+    return meta["filed"], meta.get("amendment_no", 0), meta.get("accepted", "")
+
+
 def save_items(items: list[Item], store) -> list[str]:
     """บันทึกทุกรายการที่พร้อม คืนข้อความสรุปทีละรายการ"""
     log = []
-    for it in items:
+    for it in sorted(items, key=_amendment_order):
         if not it.ready:
             log.append(f"ข้าม {it.name}: {it.error or 'ต้องกรอก ' + ', '.join(it.needs)}")
             continue
@@ -270,6 +280,7 @@ def main(argv=None) -> int:
     files = list(iter_files(Path(a.path)))
     store = None if a.dry_run else Store(a.data_dir)
     skipped = []
+    amendments = []
     for i, p in enumerate(files, 1):
         for it in parse_any(p.name, p.read_bytes()):
             if it.kind == "baskets_csv":
@@ -282,7 +293,13 @@ def main(argv=None) -> int:
             if not it.ready:
                 skipped.append(f"{p}: {it.error or 'หา ' + ', '.join(it.needs) + ' ไม่เจอ'}")
             elif store is not None:
-                save_items([it], store)
+                # เก็บรอเฉพาะฉบับแก้ไข ต้นฉบับอาจอยู่ในไฟล์ถัดไป
+                if _amendment_order(it):
+                    amendments.append(it)
+                else:
+                    save_items([it], store)
+    if amendments:
+        save_items(amendments, store)
     print(f"\nเสร็จ {len(files):,} ไฟล์ · ข้าม {len(skipped):,}")
     for s in skipped:
         print("  ข้าม", s)

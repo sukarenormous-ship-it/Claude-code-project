@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+from collections.abc import Collection
+
 import pandas as pd
 
 HOLDING_COLS = ["market", "holder", "period", "asset", "label", "value"]
@@ -107,7 +109,8 @@ def market_weights(df: pd.DataFrame, benchmark: str = "all", large: int | None =
 
 
 def add_sampling_weights(df: pd.DataFrame, weighting: str = "active",
-                         bench: pd.Series | None = None) -> pd.DataFrame:
+                         bench: pd.Series | None = None, *,
+                         eligible_assets: Collection[str] | None = None) -> pd.DataFrame:
     """เพิ่มคอลัมน์ weight และ sw (น้ำหนักที่ใช้สุ่ม/เฉลี่ย) ตามวิธีที่เลือก
 
     active  ส่วนที่ถือ "เกินตลาด" = max(weight - น้ำหนักตลาดของสินทรัพย์นั้น, 0)
@@ -116,18 +119,21 @@ def add_sampling_weights(df: pd.DataFrame, weighting: str = "active",
             ตัดผลของหุ้นใหญ่ที่ทุกคนถือ และทำให้กองทุนดัชนีแทบไม่มีเสียง
     weight  น้ำหนักในพอร์ตตรง ๆ
     equal   ทุกตัวเท่ากัน
-    ตะกร้าที่ active เป็นศูนย์ทั้งหมด (ถือเท่าตลาดพอดี) จะถอยไปใช้ weight
+    ถ้าระบุ eligible_assets จะคืนเฉพาะสินทรัพย์ที่ผ่านเกณฑ์ โดยยังคิด weight และฐานตลาดจากพอร์ตเต็ม
+    ถ้าสินทรัพย์ที่เหลือไม่มีส่วนเกินตลาดเลย ให้ใช้ weight ของสินทรัพย์เหล่านั้นแทน
     """
     if weighting not in WEIGHTINGS:
         raise ValueError(f"weighting ต้องเป็นหนึ่งใน {WEIGHTINGS}")
     df = add_weights(df)
+    if weighting == "active" and bench is None:
+        bench = market_weights(df)
+    if eligible_assets is not None:
+        df = df[df["asset"].isin(eligible_assets)].copy()
     if weighting == "weight":
         df["sw"] = df["weight"]
     elif weighting == "equal":
         df["sw"] = 1.0
     else:
-        if bench is None:
-            bench = market_weights(df)
         sw = df["weight"] - df["asset"].map(bench).fillna(0.0)
         df["sw"] = sw.where(sw > TOL, 0.0)
         none = df.groupby(["holder", "period"])["sw"].transform("sum") <= TOL

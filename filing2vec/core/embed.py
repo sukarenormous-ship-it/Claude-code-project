@@ -8,6 +8,8 @@
 """
 from __future__ import annotations
 
+from collections.abc import Collection
+
 import numpy as np
 import pandas as pd
 from gensim.models import KeyedVectors, Word2Vec
@@ -20,8 +22,9 @@ class BasketSentences:
     """iterable ที่ให้ประโยคชุดใหม่ (สุ่มใหม่) ทุกครั้งที่ gensim วนอ่าน"""
 
     def __init__(self, df: pd.DataFrame, max_len: int = 40, alpha: float = 0.5, seed: int = 0,
-                 weighting: str = "active", bench: pd.Series | None = None):
-        df = add_sampling_weights(df, weighting, bench)
+                 weighting: str = "active", bench: pd.Series | None = None, *,
+                 eligible_assets: Collection[str] | None = None):
+        df = add_sampling_weights(df, weighting, bench, eligible_assets=eligible_assets)
         df = df[df["sw"] > TOL]
         self.baskets = [
             (g["asset"].to_numpy(), g["sw"].to_numpy() ** alpha)
@@ -74,8 +77,8 @@ def train_asset2vec(
     """
     counts = holder_counts(df)
     keep = counts[counts >= min_holders].index
-    df = df[df["asset"].isin(keep)]
-    sentences = BasketSentences(df, max_len=max_len, alpha=alpha, seed=seed, weighting=weighting, bench=bench)
+    sentences = BasketSentences(df, max_len=max_len, alpha=alpha, seed=seed, weighting=weighting, bench=bench,
+                                eligible_assets=keep)
     if len(sentences) < 2:
         raise ValueError("ตะกร้าไม่พอสำหรับฝึกโมเดล (ลองลด min_holders หรือเพิ่มข้อมูล)")
     model = Word2Vec(
@@ -125,15 +128,11 @@ def holder_vectors(df: pd.DataFrame, kv: KeyedVectors, weighting: str = "active"
     น้ำหนักที่ใช้เฉลี่ยเป็นไปตาม weighting (ค่าเริ่มต้น active = ส่วนที่ถือเกินตลาด)
     coverage = สัดส่วนมูลค่าพอร์ตที่โมเดลรู้จัก  ตะกร้าที่ coverage = 0 ถูกตัดออก
     """
-    df = add_sampling_weights(df, weighting, bench)
-    idx = df[["holder", "period"]].drop_duplicates().reset_index(drop=True)
+    keys = ["holder", "period"]
+    idx = df.groupby(keys, sort=False, observed=True).size().reset_index(name="n_assets")
     idx["row"] = np.arange(len(idx))
-    df = df.merge(idx, on=["holder", "period"])
-    n_assets = df.groupby("row")["asset"].size()
-    known = df[df["asset"].isin(kv.key_to_index)]
-    known = known.copy()
-    none = known.groupby("row")["sw"].transform("sum") <= TOL
-    known.loc[none, "sw"] = known.loc[none, "weight"]
+    known = add_sampling_weights(df, weighting, bench, eligible_assets=kv.key_to_index)
+    known = known.merge(idx[keys + ["row"]], on=keys)
     cols = known["asset"].map(kv.key_to_index).to_numpy()
     rows = known["row"].to_numpy()
     shape = (len(idx), len(kv))
@@ -145,7 +144,6 @@ def holder_vectors(df: pd.DataFrame, kv: KeyedVectors, weighting: str = "active"
     v = kv.vectors - kv.vectors.mean(axis=0)
     v = v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-12)
     mat = m @ v
-    idx["n_assets"] = n_assets.reindex(idx["row"]).to_numpy()
     idx["coverage"] = coverage
     ok = (coverage > 0) & (total > TOL)
     mat = mat[ok] / total[ok, None]

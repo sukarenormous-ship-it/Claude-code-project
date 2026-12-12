@@ -3,6 +3,8 @@
 train_basket / train_comovement / train_text คืน TrainResult (kv, meta, extras) ที่ส่งให้ Store.save_model ได้ตรง ๆ
 extras:  bench      น้ำหนักตลาดที่ใช้กับ active tilt (ใช้ซ้ำตอนคำนวณเวกเตอร์พอร์ต)
          stability  เพื่อนบ้าน top-20 ที่นับข้ามรอบฝึก (เมื่อ runs > 1)
+         baskets    ตะกร้าตอนฝึก ก่อนกรองจำนวนผู้ถือ สำหรับเทียบวิธีและสำรวจโมเดลราคา
+         prices     ราคาตอนฝึก สำหรับเทียบ correlation ของโมเดลราคา
 """
 from __future__ import annotations
 
@@ -63,10 +65,24 @@ def train_basket(df: pd.DataFrame, market: str, options: dict | None = None, cus
     kv, stab = _runs(lambda s: _fit(df, o, bench, s, workers), int(o["runs"]), int(o["seed"]))
     meta = {"kind": "basket", "market": market, "holdings_market": market, "periods": sorted(df["period"].unique().tolist()),
             "n_baskets": int(df[["holder", "period"]].drop_duplicates().shape[0]), "n_assets": len(kv),
-            "options": o, "benchmark_name": o["benchmark"] if custom_bench is None or str(o["benchmark"]).startswith("index:")
+            "training_snapshot": True, "options": o,
+            "benchmark_name": o["benchmark"] if custom_bench is None or str(o["benchmark"]).startswith("index:")
             else "custom"}
     extras = {k: v for k, v in (("bench", bench), ("stability", stab)) if v is not None}
+    extras["baskets"] = df
     return TrainResult(kv, meta, extras)
+
+
+def _return_options(o: dict) -> dict:
+    return dict(horizon=int(o["horizon"]), demean=bool(o["demean"]), beta_adjust=bool(o["beta_adjust"]),
+                vol_scale=bool(o["vol_scale"]), winsor=float(o["winsor"]) or None, min_obs=int(o["min_obs"]))
+
+
+def model_returns(prices: pd.DataFrame, options: dict | None = None) -> pd.DataFrame:
+    """ผลตอบแทนสำหรับเทียบ correlation โดยใช้ตัวเลือกเดียวกับที่สร้างตะกร้า"""
+    from .ingest.prices_csv import excess_returns
+
+    return excess_returns(prices, **_return_options(resolve("comovement", options)))
 
 
 def build_comovement(prices: pd.DataFrame, market: str, options: dict | None = None) -> pd.DataFrame:
@@ -74,21 +90,21 @@ def build_comovement(prices: pd.DataFrame, market: str, options: dict | None = N
 
     o = resolve("comovement", options)
     return comovement_baskets(prices, market, top_frac=float(o["top_frac"]), min_assets=int(o["min_assets"]),
-                              horizon=int(o["horizon"]), demean=bool(o["demean"]), beta_adjust=bool(o["beta_adjust"]),
-                              vol_scale=bool(o["vol_scale"]), winsor=float(o["winsor"]) or None,
-                              min_obs=int(o["min_obs"]), period=o["period"])
+                              period=o["period"], **_return_options(o))
 
 
 def train_comovement(prices: pd.DataFrame, market: str, options: dict | None = None,
                      workers: int = 4) -> tuple[TrainResult, pd.DataFrame]:
-    """คืน (ผลการฝึก, ตะกร้าที่สร้าง)  ตะกร้าควรบันทึกเป็นคลังถือครองชื่อ <market>_co เพื่อใช้หน้าสำรวจ"""
+    """คืน (ผลการฝึก, ตะกร้าที่สร้าง) โดยเก็บทั้งตะกร้าและราคาแยกตามโมเดลใน extras"""
     o = resolve("comovement", options)
     baskets = build_comovement(prices, market, o).assign(market=f"{market}_co")
     kv, stab = _runs(lambda s: _fit(baskets, o, None, s, workers), int(o["runs"]), int(o["seed"]))
     meta = {"kind": "comovement", "market": market, "price_market": market, "holdings_market": f"{market}_co",
-            "periods": sorted(baskets["period"].unique().tolist()),
+            "training_snapshot": True, "periods": sorted(baskets["period"].unique().tolist()),
             "n_baskets": int(baskets["holder"].nunique()), "n_assets": len(kv), "options": o}
-    extras = {"stability": stab} if stab is not None else {}
+    extras = {"baskets": baskets, "prices": prices[["date", "asset", "close"]]}
+    if stab is not None:
+        extras["stability"] = stab
     return TrainResult(kv, meta, extras), baskets
 
 

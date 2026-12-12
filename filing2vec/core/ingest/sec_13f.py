@@ -15,6 +15,7 @@ from ..corpus import normalize_holdings
 
 _XML_BLOCK = re.compile(r"<XML>\s*(.*?)\s*</XML>", re.S | re.I)
 _FILED = re.compile(r"FILED AS OF DATE:\s*(\d{8})")
+_ACCEPTED = re.compile(r"<ACCEPTANCE-DATETIME>\s*(\d{14})", re.I)
 # SEC เปลี่ยนแบบฟอร์ม: ฉบับที่ยื่นตั้งแต่ 3 ม.ค. 2023 รายงานมูลค่าเป็นดอลลาร์ ก่อนนั้นเป็นพันดอลลาร์
 DOLLARS_FROM = "2023-01-03"
 LAST_PERIOD_IN_THOUSANDS = "2022-09-30"
@@ -61,6 +62,11 @@ def parse_13f(data: bytes | str, include_options: bool = False) -> tuple[dict, p
     m = _FILED.search(text[:20000])
     if m:
         meta["filed"] = _period(m.group(1))
+    accepted = _ACCEPTED.search(text[:20000])
+    if accepted:
+        meta["accepted"] = accepted.group(1)
+        if not meta["filed"]:
+            meta["filed"] = _period(meta["accepted"][:8])
     rows = []
     parser = etree.XMLParser(recover=True, huge_tree=True)
     for block in _blocks(text):
@@ -87,6 +93,10 @@ def parse_13f(data: bytes | str, include_options: bool = False) -> tuple[dict, p
                 meta["filed"] = d if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) else ""
             elif name == "amendmentType" and not meta["amendment"]:
                 meta["amendment"] = (el.text or "").strip().upper()  # RESTATEMENT / NEW HOLDINGS
+            elif name == "amendmentNo":
+                number = (el.text or "").strip()
+                if number.isdecimal():
+                    meta["amendment_no"] = int(number)
             elif name == "infoTable":
                 f = {_local(c): (c.text or "").strip() for c in el.iter() if c is not el}
                 if f.get("putCall") and not include_options:

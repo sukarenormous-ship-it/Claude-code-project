@@ -1,27 +1,32 @@
 """สำรวจโมเดลตะกร้า/co-movement: สินทรัพย์, ผู้ถือ, ความแออัด, (co-movement) ราคาเทียบโมเดล"""
+from __future__ import annotations
+
 import pandas as pd
 import streamlit as st
 
-from core import analyze
+from core import analyze, train
 from core.corpus import add_weights
 from views import charts
 from views.common import (asset_table, crowding, display_options, download, holder_projection, holder_table,
-                          holdings_market, holdings_stamp, kind_of, load_holdings, model, opt, pick_model, store)
+                          holdings_market, holdings_stamp, kind_of, load_holdings, model, opt, pick_model, store,
+                          training_table)
 
 st.title("สำรวจ")
 meta = pick_model()
 name, stamp, market = meta["name"], meta["saved_at"], holdings_market(meta)
 is_co = kind_of(meta) == "comovement"
 kv = model(name, stamp)
-df = load_holdings(market)
+if not is_co:
+    df = load_holdings(market)
 disp = display_options()
 assets = asset_table(meta, disp)
 by_asset = assets.set_index("asset")
 lab = by_asset["label"].to_dict()
 has_sector = assets["sector"].notna().any()
 
+count_label = "วันที่ติดตะกร้า" if is_co else "ผู้ถือ"
 COLOR_BY = {"focus": "เน้นตัวที่เลือก", "cluster": "กลุ่มของโมเดล", "sector": "sector (ตารางที่อัปโหลด)",
-            "holders": "จำนวนผู้ถือ" if not is_co else "จำนวนวันที่ติดตะกร้า"}
+            "holders": f"จำนวน{count_label}"}
 color_opts = [c for c in COLOR_BY if c != "sector" or has_sector]
 PROG = lambda title, fmt="%.2f": st.column_config.ProgressColumn(title, min_value=0, max_value=1, format=fmt)  # noqa
 
@@ -45,16 +50,17 @@ with tabs["สินทรัพย์"]:
         st.dataframe(nb[cols], hide_index=True, height=470,
                      column_config={"label": st.column_config.TextColumn("ชื่อ", width="small"),   # ชื่อยาวดันคอลัมน์อื่นตกขอบ
                                     "asset": st.column_config.TextColumn("รหัส", width="small"),
-                                    "holders": "ผู้ถือ", "cluster": "กลุ่ม", "similarity": PROG("ความใกล้ (cosine)")})
+                                    "holders": count_label, "cluster": "กลุ่ม", "similarity": PROG("ความใกล้ (cosine)")})
         download(nb[cols], f"neighbors_{pick}.csv")
     with right:
-        hide = st.slider("ซ่อนจุดที่ผู้ถือน้อยกว่า", 0, int(max(assets["holders"].max(), 1)), 0,
+        hide = st.slider("ซ่อนจุดที่ติดตะกร้าน้อยกว่า (วัน)" if is_co else "ซ่อนจุดที่ผู้ถือน้อยกว่า",
+                         0, int(max(assets["holders"].max(), 1)), 0,
                          help="ลดจุดรกบนแผนที่ (ตัวที่เลือกและเพื่อนบ้านแสดงเสมอ)")
         t = assets[(assets["holders"] >= hide) | assets["asset"].isin(nb["asset"]) | (assets["asset"] == pick)]
-        t = t.assign(**{"ผู้ถือ": t["holders"], "กลุ่ม": t["cluster"]})
-        col = {"cluster": "กลุ่ม", "holders": "ผู้ถือ"}.get(color_by, color_by)
+        t = t.assign(**{count_label: t["holders"], "กลุ่ม": t["cluster"]})
+        col = {"cluster": "กลุ่ม", "holders": count_label}.get(color_by, color_by)
         st.plotly_chart(charts.point_map(t, color_by=col, focus=nb["asset"].tolist(), selected=pick,
-                                         hover=["ผู้ถือ", "กลุ่ม"], title="แผนที่สินทรัพย์ (ย่อเหลือ 2 มิติ)",
+                                         hover=[count_label, "กลุ่ม"], title="แผนที่สินทรัพย์ (ย่อเหลือ 2 มิติ)",
                                          height=470), key="asset_map")
         st.caption("จุดใกล้กัน = มักอยู่ในตะกร้าเดียวกัน · ตำแหน่งบนแผนที่เป็นการย่อมิติ "
                    "ระยะที่เชื่อได้คือค่า cosine ในตาราง · คลิกคำอธิบายสีเพื่อซ่อน/แสดงกลุ่ม")
@@ -88,7 +94,7 @@ with tabs["สินทรัพย์"]:
         g = st.selectbox("กลุ่ม", gs, index=gs.index(by_asset.at[pick, "cluster"]))
         members = assets[assets["cluster"] == g].sort_values("holders", ascending=False)
         st.dataframe(members[["label", "asset", "holders"] + (["sector"] if has_sector else [])], hide_index=True,
-                     column_config={"label": "ชื่อ", "asset": "รหัส", "holders": "ผู้ถือ"})
+                     column_config={"label": "ชื่อ", "asset": "รหัส", "holders": count_label})
         download(assets.drop(columns=["x", "y"]), f"clusters_{name}.csv", "ดาวน์โหลดทุกกลุ่ม (CSV)")
         if has_sector:
             from sklearn.metrics import adjusted_rand_score
@@ -117,6 +123,8 @@ if "ผู้ถือ" in tabs:
             m1, m2 = st.columns(2)
             m1.metric("จำนวนสินทรัพย์ที่ถือ", f"{idx.at[row, 'n_assets']:,}")
             m2.metric("สัดส่วนพอร์ตที่โมเดลรู้จัก", f"{cov:.0%}")
+            if opt(meta, "equity_only", False) and "asset_class" in df:
+                st.caption("จำนวนสินทรัพย์ สัดส่วนที่โมเดลรู้จัก และเวกเตอร์พอร์ตคิดหลังกรองหุ้นสามัญตามตัวเลือกตอนฝึก")
             if cov < 0.5:
                 st.warning("โมเดลรู้จักไม่ถึงครึ่งของพอร์ตนี้ ตำแหน่งที่ได้จึงสะท้อนเพียงบางส่วนของพอร์ต")
 
@@ -199,21 +207,17 @@ if "ความแออัด" in tabs:
 if "ราคาเทียบโมเดล" in tabs:
     with tabs["ราคาเทียบโมเดล"]:
         @st.cache_data(show_spinner="กำลังคำนวณ correlation…", max_entries=2)
-        def _corr(name: str, saved_at: str, price_market: str, pstamp: int):
-            from core.ingest.prices_csv import excess_returns
-
-            m = meta
-            ret = excess_returns(store().load_prices(price_market), horizon=int(opt(m, "horizon", 1)),
-                                 demean=bool(opt(m, "demean", True)), beta_adjust=bool(opt(m, "beta_adjust", True)),
-                                 vol_scale=bool(opt(m, "vol_scale", True)),
-                                 winsor=float(opt(m, "winsor", 5.0)) or None, min_obs=int(opt(m, "min_obs", 60)))
+        def _corr(name: str, saved_at: str, price_market: str, pstamp: int | None, options: dict):
+            prices = training_table(name, "prices") if pstamp is None else store().load_prices(price_market)
+            ret = train.model_returns(prices, options)
             return analyze.corr_vs_similarity(ret, model(name, saved_at))
 
         pm = meta.get("price_market", meta["market"])
-        if pm not in store().price_markets():
+        snapshot = meta.get("training_snapshot", False)
+        if not snapshot and pm not in store().price_markets():
             st.warning(f"ไม่พบคลังราคา {pm} ที่ใช้ฝึกโมเดลนี้")
         else:
-            t, rho = _corr(name, stamp, pm, store().stamp("prices", pm))
+            t, rho = _corr(name, stamp, pm, None if snapshot else store().stamp("prices", pm), meta.get("options", meta))
             if t.empty:
                 st.info("สินทรัพย์ร่วมกันไม่พอจะคำนวณ")
             else:
@@ -235,4 +239,5 @@ if "ราคาเทียบโมเดล" in tabs:
                                                 help="ต่างของ percentile: +0.5 = cosine อยู่สูงกว่าอันดับของ "
                                                      "correlation ครึ่งหนึ่งของทุกคู่")})
                 download(t, f"corr_vs_similarity_{name}.csv")
-        st.caption(f"ตะกร้าของโมเดลนี้ (วัน UP/DOWN) เก็บในคลัง {market}")
+        st.caption("ใช้ตะกร้า UP/DOWN และราคาที่บันทึกไว้กับโมเดลตอนฝึก" if snapshot else
+                   f"ใช้ตะกร้า UP/DOWN จากคลัง {market} และราคาปัจจุบันจากคลัง {pm}")

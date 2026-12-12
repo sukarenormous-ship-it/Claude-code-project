@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from core import analyze, embed
-from core.corpus import holder_counts, labels
+from core.corpus import filter_baskets, holder_counts, labels
 from core.store import Store
 
 
@@ -37,7 +37,7 @@ def kind_of(meta: dict) -> str:
 
 
 def holdings_market(meta: dict) -> str:
-    """คลังตะกร้าที่โมเดลใช้  โมเดล co-movement ใช้คลัง <ราคา>_co ที่สร้างตอนฝึก"""
+    """รหัสคลังตะกร้า โมเดลราคาเก่าอ่านจากคลัง <ราคา>_co ส่วนรุ่นใหม่อ่านจากสำเนาตอนฝึก"""
     return meta.get("holdings_market", meta["market"])
 
 
@@ -71,9 +71,18 @@ def clusters(name: str, saved_at: str, k: int, method: str = "kmeans"):
     return analyze.cluster(model(name, saved_at).vectors, k, method=method) + 1
 
 
+def training_table(name: str, key: str) -> pd.DataFrame:
+    """เมื่อสำเนาหาย ห้ามนำข้อมูลจากโมเดลอื่นหรือคลังปัจจุบันมาใช้แทน"""
+    data = store().load_extra(name, key)
+    if data is None:
+        st.warning(f"ไม่พบข้อมูลฝึก {key} ของโมเดล {name} กรุณาฝึกโมเดลใหม่")
+        st.stop()
+    return data
+
+
 @st.cache_data(show_spinner=False, max_entries=2)
-def asset_info(market: str, stamp: int) -> tuple[pd.Series, pd.Series]:
-    df = holdings(market, stamp)
+def asset_info(market: str, stamp: int | str, snapshot: str | None = None) -> tuple[pd.Series, pd.Series]:
+    df = training_table(snapshot, "baskets") if snapshot else holdings(market, stamp)
     return labels(df), holder_counts(df)
 
 
@@ -116,11 +125,14 @@ def display_options(units: str = "สินทรัพย์") -> dict:
 
 
 def asset_table(meta: dict, disp: dict) -> pd.DataFrame:
-    """ตารางสินทรัพย์ของโมเดล: ตำแหน่งบนแผนที่, กลุ่ม, ชื่อ, sector, จำนวนผู้ถือ (จากคลังปัจจุบัน)"""
+    """จำนวนผู้ถือมาจากคลังปัจจุบัน เว้นแต่โมเดลราคาซึ่งนับวันที่ติดตะกร้าตอนฝึก"""
     name, saved_at, market = meta["name"], meta["saved_at"], holdings_market(meta)
     kv = model(name, saved_at)
     xy = projection(name, saved_at, disp["method"], disp["n_neighbors"], disp["min_dist"])
-    lab, cnt = asset_info(market, holdings_stamp(market))
+    if kind_of(meta) == "comovement" and meta.get("training_snapshot"):
+        lab, cnt = asset_info(market, saved_at, snapshot=name)
+    else:
+        lab, cnt = asset_info(market, holdings_stamp(market))
     t = pd.DataFrame({"asset": kv.index_to_key, "x": xy[:, 0], "y": xy[:, 1],
                       "cluster": clusters(name, saved_at, disp["k"], disp["cluster"])})
     t["label"] = t["asset"].map(lab).fillna(t["asset"]) if disp.get("label", "name") == "name" else t["asset"]
@@ -136,22 +148,24 @@ def download(df: pd.DataFrame, filename: str, label: str = "ดาวน์โ�
 
 
 @st.cache_data(show_spinner="กำลังคำนวณเวกเตอร์พอร์ต…", max_entries=2)
-def _holder_table(name: str, saved_at: str, market: str, weighting: str, stamp: int):
+def _holder_table(name: str, saved_at: str, market: str, weighting: str, stamp: int, equity_only: bool):
     # ใช้ฐานเปรียบเทียบเดียวกับตอนฝึก (บันทึกไว้กับโมเดล) ให้ active tilt ตรงกัน
-    return embed.holder_vectors(holdings(market, stamp), model(name, saved_at), weighting,
-                                bench=store().load_bench(name))
+    df = holdings(market, stamp)
+    if equity_only and "asset_class" in df:
+        df = filter_baskets(df, equity_only=True)
+    return embed.holder_vectors(df, model(name, saved_at), weighting, bench=store().load_bench(name))
 
 
 def holder_table(meta: dict):
     """เวกเตอร์ของทุกพอร์ตในคลังปัจจุบัน (รวมพอร์ตที่อัปโหลดหลังฝึกโมเดล)"""
     market = holdings_market(meta)
     return _holder_table(meta["name"], meta["saved_at"], market, opt(meta, "weighting", "weight"),
-                         holdings_stamp(market))
+                         holdings_stamp(market), opt(meta, "equity_only", False))
 
 
 @st.cache_data(show_spinner="กำลังคำนวณแผนที่พอร์ต…", max_entries=2)
-def _holder_projection(name, saved_at, market, weighting, stamp, method, n_neighbors, min_dist):
-    _, mat = _holder_table(name, saved_at, market, weighting, stamp)
+def _holder_projection(name, saved_at, market, weighting, stamp, equity_only, method, n_neighbors, min_dist):
+    _, mat = _holder_table(name, saved_at, market, weighting, stamp, equity_only)
     return analyze.project_2d(mat, method=method, n_neighbors=n_neighbors, min_dist=min_dist)
 
 
@@ -159,7 +173,8 @@ def holder_projection(meta: dict, disp: dict):
     """ตำแหน่งบนแผนที่ของทุกพอร์ตทุกงวด (ย่อพร้อมกัน เส้นทางข้ามงวดจึงเทียบกันได้)"""
     market = holdings_market(meta)
     return _holder_projection(meta["name"], meta["saved_at"], market, opt(meta, "weighting", "weight"),
-                              holdings_stamp(market), disp["method"], disp["n_neighbors"], disp["min_dist"])
+                              holdings_stamp(market), opt(meta, "equity_only", False),
+                              disp["method"], disp["n_neighbors"], disp["min_dist"])
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
@@ -168,7 +183,7 @@ def crowding(market: str, stamp: int, period: str) -> pd.DataFrame:
     return analyze.crowding(df[df["period"] == period])
 
 
-def pick_model(kinds: tuple = ("basket", "comovement")):
+def pick_model(kinds: tuple = ("basket", "comovement"), *, require_market: bool = True):
     """ตัวเลือกโมเดลในแถบข้าง (เฉพาะชนิดที่หน้านั้นใช้ได้) คืน meta หรือหยุดหน้าเมื่อยังไม่มีโมเดล"""
     models = [m for m in store().list_models() if kind_of(m) in kinds]
     if not models:
@@ -186,7 +201,14 @@ def pick_model(kinds: tuple = ("basket", "comovement")):
     st.sidebar.caption(
         f"{market_name(meta['market'])} · {meta['n_assets']:,} {unit[0]} · "
         f"{meta['n_baskets']:,} {unit[1]} · ฝึกเมื่อ {meta['saved_at']}")
-    if kind_of(meta) != "text" and holdings_market(meta) not in store().markets():
+    if not require_market or kind_of(meta) == "text":
+        return meta
+    if kind_of(meta) == "comovement":
+        if meta.get("training_snapshot"):
+            return meta
+        st.warning("โมเดลราคานี้ยังใช้คลังตะกร้าและราคาร่วมกัน ข้อมูลอาจเปลี่ยนไปหลังฝึก "
+                   "กรุณาฝึกใหม่เพื่อเก็บสำเนาแยกตามโมเดล")
+    if holdings_market(meta) not in store().markets():
         st.warning(f"ไม่พบคลัง {holdings_market(meta)} ที่โมเดลนี้ใช้ (อาจถูกลบไปแล้ว) — "
                    "อัปโหลดข้อมูลกลับเข้ามา หรือเลือกโมเดลอื่น")
         st.stop()

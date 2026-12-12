@@ -48,14 +48,16 @@ def resolve_tickers(table: dict, tickers: list[str]) -> tuple[dict[str, int], li
 def pick_filings(sub: dict, forms: tuple[str, ...], last: int) -> list[dict]:
     """sub = เนื้อหา submissions/CIK##########.json  คืนฉบับล่าสุด last ฉบับของแบบฟอร์มที่ระบุ
 
-    ต่อหนึ่งงวดรายงานเก็บฉบับเดียว ยกเว้นฉบับแก้ไข (ลงท้าย /A) ซึ่งเก็บแยกจากฉบับแรก
+    13F เลือก last งวดล่าสุดแล้วเก็บทุก accession ในงวดนั้น เพราะฉบับแก้ไขอาจเพิ่มรายการคนละชุด
+    แบบฟอร์มอื่นเก็บฉบับเดียวต่อแบบฟอร์มและงวด โดยนับฉบับแก้ไขแยกจากฉบับแรก
     """
     r = sub.get("filings", {}).get("recent", {})
     out, seen = [], set()
     for i, form in enumerate(r.get("form", [])):
         if form not in forms:
             continue
-        key = (form, r["reportDate"][i])
+        is_13f = form in ("13F-HR", "13F-HR/A")
+        key = (form, r["accessionNumber"][i] if is_13f else r["reportDate"][i])
         if key in seen:
             continue
         seen.add(key)
@@ -63,11 +65,16 @@ def pick_filings(sub: dict, forms: tuple[str, ...], last: int) -> list[dict]:
                     "period": r["reportDate"][i], "filed": r["filingDate"][i]})
     out.sort(key=lambda f: (f["period"], f["filed"]), reverse=True)
     kept, per_form = [], {}
+    periods_13f = set()
     for f in out:
-        base = f["form"].removesuffix("/A")
-        n = per_form.get((base, f["form"]), 0)
+        if f["form"] in ("13F-HR", "13F-HR/A"):
+            if f["period"] and (f["period"] in periods_13f or len(periods_13f) < last):
+                periods_13f.add(f["period"])
+                kept.append(f)
+            continue
+        n = per_form.get(f["form"], 0)
         if n < last:
-            per_form[(base, f["form"])] = n + 1
+            per_form[f["form"]] = n + 1
             kept.append(f)
     return kept
 
