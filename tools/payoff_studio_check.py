@@ -570,7 +570,8 @@ def report_market(paths=100_000, seed=1):
     print("=" * 72)
     for r in (0.0, RATE):
         m = market_estimates(r)
-        print(f"\nดอกเบี้ยในแบบจำลอง r = {r:.2%}")
+        print(f"\nดอกเบี้ยในแบบจำลอง r = {r:.2%} (ถอด IV จาก Spot ในเล่ม — Deribit จริงใช้ราคาฟิวเจอร์ส"
+              " IV จึงต่ำกว่านี้ ดูข้อมูลจริงที่ payoff_studio_live.py ep1)")
         print("  IV ที่ถอดได้: " + "  ".join(f"{K:,}: {v:.1%}" for K, v in m["ivs"].items()))
         print(f"  Q(ปิด > 8,000 ที่วันชำระ)  BS ไม่ปรับ smile {m['digital_flat']:.3f}"
               f" | ปรับ smile {m['digital_smile']:.3f} | (C7500−C8000)/500 = {m['spread_digital']:.3f}")
