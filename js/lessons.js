@@ -760,7 +760,7 @@ const LESSONS = [
     title: 'Payoff ก่อน vs หลังหมดอายุ',
     chartType: 'timeCurve',
     strategy: null,
-    defaultParams: { strike: 100, premium: 5, type: 'call', position: 'long', sigma: 0.25 },
+    defaultParams: { strike: 100, premium: 5, type: 'call', position: 'long', sigma: 25 },
     showLegs: false,
     legLabels: [],
     controls: [
@@ -800,7 +800,7 @@ const LESSONS = [
     title: 'Delta (Δ)',
     chartType: 'greeks',
     strategy: null,
-    defaultParams: { strike: 100, premium: 5, daysToExpiry: 30, sigma: 0.25 },
+    defaultParams: { strike: 100, premium: 5, daysToExpiry: 30, sigma: 25 },
     showLegs: false,
     legLabels: [],
     controls: [
@@ -843,7 +843,7 @@ const LESSONS = [
     title: 'Gamma (Γ)',
     chartType: 'greeks',
     strategy: null,
-    defaultParams: { strike: 100, premium: 5, daysToExpiry: 30, sigma: 0.25 },
+    defaultParams: { strike: 100, premium: 5, daysToExpiry: 30, sigma: 25 },
     showLegs: false,
     legLabels: [],
     controls: [
@@ -885,7 +885,7 @@ const LESSONS = [
     title: 'Theta (Θ)',
     chartType: 'greeks',
     strategy: null,
-    defaultParams: { strike: 100, premium: 5, daysToExpiry: 30, sigma: 0.25 },
+    defaultParams: { strike: 100, premium: 5, daysToExpiry: 30, sigma: 25 },
     showLegs: false,
     legLabels: [],
     controls: [
@@ -929,7 +929,7 @@ const LESSONS = [
     title: 'Vega (ν)',
     chartType: 'greeks',
     strategy: null,
-    defaultParams: { strike: 100, premium: 5, daysToExpiry: 30, sigma: 0.25 },
+    defaultParams: { strike: 100, premium: 5, daysToExpiry: 30, sigma: 25 },
     showLegs: false,
     legLabels: [],
     controls: [
@@ -1067,7 +1067,7 @@ const LESSONS = [
     title: 'Calendar Spread',
     chartType: 'timeCurve',
     strategy: null,
-    defaultParams: { strike: 100, daysNear: 30, daysFar: 90, sigma: 0.25 },
+    defaultParams: { strike: 100, daysNear: 30, daysFar: 90, sigma: 25 },
     showLegs: false,
     legLabels: [],
     controls: [
@@ -1108,12 +1108,12 @@ const LESSONS = [
     title: 'Diagonal Spread',
     chartType: 'timeCurve',
     strategy: null,
-    defaultParams: { strike1: 95, strike2: 105, daysNear: 30, daysFar: 90, sigma: 0.25 },
+    defaultParams: { strike1: 105, strike2: 95, daysNear: 30, daysFar: 90, sigma: 25 },
     showLegs: false,
     legLabels: [],
     controls: [
-      { type: 'range', key: 'strike1', label: 'Strike K₁ (Near)', min: 50, max: 200, step: 1, default: 95 },
-      { type: 'range', key: 'strike2', label: 'Strike K₂ (Far)', min: 50, max: 200, step: 1, default: 105 },
+      { type: 'range', key: 'strike1', label: 'Strike K₁ (Near)', min: 50, max: 200, step: 1, default: 105 },
+      { type: 'range', key: 'strike2', label: 'Strike K₂ (Far)', min: 50, max: 200, step: 1, default: 95 },
       { type: 'range', key: 'daysNear', label: 'วันหมดอายุ (Near)', min: 1, max: 90, step: 1, default: 30 },
       { type: 'range', key: 'daysFar', label: 'วันหมดอายุ (Far)', min: 30, max: 365, step: 1, default: 90 },
       { type: 'range', key: 'sigma', label: 'ความผันผวน (σ) %', min: 5, max: 80, step: 1, default: 25 }
@@ -1132,10 +1132,10 @@ const LESSONS = [
         </ul>
       </div>
 
-      <p>Diagonal Spread ให้ความยืดหยุ่นมากที่สุด — คุณสามารถปรับ "ทิศเอียง" ของกำไรสูงสุดได้ ถ้า K₂ &gt; K₁ (Long Call ที่ Strike สูงกว่า) = เอียงขาขึ้น ถ้า K₂ &lt; K₁ = เอียงขาลง</p>
+      <p>Diagonal Spread ให้ความยืดหยุ่นมากที่สุด — คุณสามารถปรับ "ทิศเอียง" ของกำไรสูงสุดได้ ถ้า K₂ &lt; K₁ (Long Call ขา Far ที่ Strike ต่ำกว่า) = เอียงขาขึ้น — กำไรสูงสุดเมื่อราคาขึ้นไปถึง K₁ ตอนขา Near หมดอายุ ถ้า K₂ &gt; K₁ = เอียงขาลง — ขา Short อยู่ต่ำกว่า ถ้าราคาขึ้นแรงจะขาดทุน</p>
 
       <div class="key-insight">
-        <strong>Diagonal Spread เหมาะเมื่อ:</strong> คุณมีมุมมองทั้งทิศทาง (ราคาจะขยับไปทางไหน) และเวลา (จะขยับเมื่อไหร่) ตัวอย่าง: คุณคิดว่าราคาจะค่อยๆ ขึ้นในอีก 2-3 เดือน → ใช้ Diagonal Call Spread ที่ Strike Long สูงกว่า Short
+        <strong>Diagonal Spread เหมาะเมื่อ:</strong> คุณมีมุมมองทั้งทิศทาง (ราคาจะขยับไปทางไหน) และเวลา (จะขยับเมื่อไหร่) ตัวอย่าง: คุณคิดว่าราคาจะค่อยๆ ขึ้นในอีก 2-3 เดือน → ใช้ Diagonal Call Spread ที่ Strike Long ต่ำกว่า Short (เช่น Long Far K₂ = 95, Short Near K₁ = 105 แบบค่าเริ่มต้นของกราฟ)
       </div>
 
       <div class="warning-box">
