@@ -564,17 +564,9 @@ def _drawdown_table(levels=(10, 20, 30, 50, 70, 90)):
 
 
 # ── Part 8: การค้นหาสร้างผลงานปลอมได้เท่าไร ─────────────────────────────────
-def _ema_series(vals, n):
-    k = 2 / (n + 1)
-    out = [vals[0]]
-    for v in vals[1:]:
-        out.append(v * k + out[-1] * (1 - k))
-    return out
-
-
 def _run_crossover(px, fast, slow, fee=0.001):
-    """เดินตามสัญญาณ EMA ตัดกันหนึ่งชุดพารามิเตอร์ คืนผลตอบแทนรวม"""
-    ef, es = _ema_series(px, fast), _ema_series(px, slow)
+    """เดินตามสัญญาณ EMA ตัดกันหนึ่งชุดพารามิเตอร์ คืนผลตอบแทนรวม (EMA ตัวเดียวกับ Part 2-3)"""
+    ef, es = _ema(px, fast), _ema(px, slow)
     cash, units = 1.0, 0.0
     for i in range(slow, len(px)):
         up = ef[i - 1] <= es[i - 1] and ef[i] > es[i]
