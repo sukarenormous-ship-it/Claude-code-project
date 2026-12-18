@@ -1,21 +1,27 @@
 ---
 name: graph-review
 description: >-
-  ตรวจหนังสือ HTML ใน docs/ ด้วยทฤษฎีกราฟ: อ้างอิงลอย (ลิงก์หรือ <code>ชื่อบท</code> ที่ไม่มีไฟล์),
-  หน้าที่หน้าแรกเดินไปไม่ถึง, ศัพท์ที่ใช้ก่อนบทที่นิยาม, ศัพท์นิยามซ้ำ (Write Once), ศัพท์ในกล่อง
-  📖 ที่เนื้อบทไม่ได้ใช้, ลำดับอ่านที่ขาด และ "แก้บทนี้แล้วต้องกลับไปตรวจบทไหน". Use when the user
-  asks to ตรวจหนังสือ/ตรวจความสอดคล้องข้ามบท/หาลิงก์เสีย/อ้างอิงลอย/ศัพท์ใช้ก่อนนิยาม/นิยามซ้ำ/
-  แก้บทนี้กระทบอะไร, asks for a graph or consistency check of the books, or before the expert-panel
-  review step of knowledge-book. Not for writing chapters (use knowledge-book) and not for judging
-  whether the content itself is correct.
+  ตรวจความสัมพันธ์ในคลังด้วยทฤษฎีกราฟ สองส่วน (1) หนังสือ HTML ใน docs/: อ้างอิงลอย, หน้าที่หน้าแรก
+  เดินไปไม่ถึง, ศัพท์ใช้ก่อนบทที่นิยาม, นิยามซ้ำ, กล่อง 📖 ที่เนื้อบทไม่ใช้, ลำดับอ่านขาด
+  (2) โค้ด Python/JS และสายผลิตไฟล์: import วน, โค้ดที่ไม่มีใครเรียก, ฟังก์ชันซับซ้อนเกิน, โค้ดซ้ำ,
+  JS เรียกของที่ไม่ได้ export หรือยังไม่โหลด, ไฟล์ตัวเลข/หน้าที่เก่ากว่าสคริปต์ต้นทาง, ลำดับรันสคริปต์
+  และ "แก้ตรงนี้กระทบอะไร/ต้องรันเทสต์ไหน". Use when the user asks to ตรวจหนังสือ/ตรวจโค้ด/
+  ตรวจความสอดคล้อง/หาลิงก์เสีย/ศัพท์ใช้ก่อนนิยาม/โค้ดตาย/โค้ดซ้ำ/import วน/ไฟล์ figures ค้าง/
+  ต้องรันสคริปต์ไหนก่อน/แก้ไฟล์นี้กระทบอะไร, asks for a dependency or consistency graph, or before
+  the expert-panel review step of knowledge-book. Not for writing chapters (use knowledge-book), not
+  for judging whether content or numbers are correct, and not a linter for style or type errors.
 ---
 
-# Graph Review — ตรวจหนังสือด้วยกราฟ
+# Graph Review — ตรวจความสัมพันธ์ด้วยกราฟ
 
-สคริปต์สร้างกราฟจาก `docs/*.html` (หน้า · ศัพท์ในกล่อง 📖 · ลิงก์ · `<code>อ้างบท</code>` · การใช้ศัพท์ในเนื้อ) แล้วรันการตรวจที่คำนวณได้แน่นอน
+สองชุดตรวจ ใช้ config เดียวกัน (`tools/graph-review.json`):
+- **หนังสือ** — `analyze.py`: กราฟของหน้า · ศัพท์ในกล่อง 📖 · ลิงก์ · `<code>อ้างบท</code>` · การใช้ศัพท์
+- **โค้ด** — `analyze_code.py`: กราฟของฟังก์ชัน · import · การเรียก · สคริปต์ ↔ ไฟล์ที่อ่าน/เขียน ↔ หน้าที่ใช้ตัวเลข
+
 **Claude ไม่คำนวณกราฟเอง** — หน้าที่ของ Claude คือคัดกรองผลโดยอ่านบริบทจริง แล้วอธิบายและเสนอวิธีแก้
+ผู้ใช้ขอแค่ส่วนไหนให้รันส่วนนั้น ถ้าไม่ระบุให้ถาม หรือรันทั้งสองเมื่อขอ "ตรวจทั้งคลัง"
 
-## คำสั่ง
+## คำสั่ง — หนังสือ
 
 ```bash
 S=.claude/skills/graph-review/scripts
@@ -27,10 +33,20 @@ python3 $S/analyze.py --only B1,B3                      # เฉพาะบา�
 python3 -m unittest discover -s .claude/skills/graph-review/tests   # หลังแก้สคริปต์หรือ config
 ```
 
-config อยู่ที่ `tools/graph-review.json`: เล่มและลำดับอ่าน, เล่มภายนอก, ส่วนที่ไม่นับเป็นการใช้ศัพท์, ข้อยกเว้น
+## คำสั่ง — โค้ด
+
+```bash
+python3 $S/analyze_code.py                              # รายงาน C1–C6, P1–P4 (--all ดู info, --keys ดู key)
+python3 $S/analyze_code.py --changed tools/nq_figures.py:236-241   # แก้ช่วงนี้: ผู้เรียก · เทสต์ที่ต้องรัน · ไฟล์/หน้าที่ต้องผลิตใหม่
+python3 $S/analyze_code.py --diff main                  # เหมือนข้างบน แต่เอาช่วงที่แก้จาก git diff (รวมไฟล์ใหม่)
+python3 $S/analyze_code.py --order                      # ลำดับรันสคริปต์ (ต้นน้ำก่อน) พร้อมอ่าน/เขียนอะไร
+python3 $S/analyze_code.py --root src --html index.html # repo อื่นที่ไม่มี config
+```
+
+config: ส่วน `books`/`mentions`/`ignore` เป็นของหนังสือ · ส่วน `code` เป็นของโค้ด (roots, html_entries, เกณฑ์, pipeline.feeds/declare, ignore ของตัวเอง)
 ออกด้วยรหัส 1 เมื่อมีผลระดับ error ที่ไม่ได้ยกเว้น · ใช้ stdlib ล้วน ไม่ต้องติดตั้งอะไร
 
-## การตรวจ
+## การตรวจหนังสือ
 
 | รหัส | ตรวจอะไร | ระดับ |
 |---|---|---|
@@ -45,9 +61,26 @@ config อยู่ที่ `tools/graph-review.json`: เล่มและล
 
 นิยามทางกราฟ วิธีจับ และผลผิดที่รู้แล้วของแต่ละข้อ: `references/checks-book.md`
 
+## การตรวจโค้ด
+
+| รหัส | ตรวจอะไร | ระดับ |
+|---|---|---|
+| C1 | import วนกัน (SCC) | warn · ทุกเส้นเป็น import ในฟังก์ชัน → info |
+| C2 | โค้ดที่เดินจากราก (main, เทสต์, โค้ดระดับไฟล์, หน้า HTML) ไปไม่ถึง | warn · เมธอด/ชื่อในสตริง/JS export/มีแต่เทสต์เรียก → info |
+| C3 | cyclomatic complexity (Python) | info ≥ 11 · warn ≥ 21 |
+| C4 | ฟังก์ชันซ้ำ ต่างกันแค่ชื่อตัวแปร (hash ของ AST ที่เปลี่ยนชื่อแล้ว) | warn |
+| C5 | ชื่อ global ของ JS ชนกันข้ามไฟล์ที่โหลดในหน้าเดียวกัน | warn |
+| C6 | JS เรียก `Mod.x` ที่ไม่ได้ export · ใช้ของจากไฟล์ที่โหลดทีหลังหรือไม่ได้โหลด | error · warn |
+| P1 | สคริปต์ผลิตไฟล์ให้กันเป็นวง | error |
+| P2 | สคริปต์อ่านไฟล์ที่ไม่มีและไม่มีใครผลิต | warn |
+| P3 | ไฟล์ผลลัพธ์/หน้าเก่ากว่าสคริปต์หรือข้อมูลต้นทาง (เวลาจาก git) | warn · ค้างตามต้นน้ำ → info |
+| P4 | ไฟล์ข้อมูลที่ผลิตแล้วไม่มีใครอ่านและไม่ได้ผูก feeds | info |
+
+นิยาม ราก วิธีจับ และจุดบอดของแต่ละข้อ: `references/checks-code.md`
+
 ## ขั้นตอน (ทำทุกครั้ง)
 
-1. รัน `analyze.py --keys --json <scratchpad>/findings.json`
+1. รัน `analyze.py` หรือ `analyze_code.py` ด้วย `--keys --json <scratchpad>/findings.json`
 2. คัดกรอง **ทุก** ผลระดับ error และ warn ตาม `references/triage.md`
    - เปิดไฟล์ที่บรรทัดนั้นแล้วอ่านบริบทจริงก่อนตัดสิน ห้ามตัดสินจากข้อความในรายงานอย่างเดียว
    - แยกเป็นสามกอง:
@@ -59,7 +92,10 @@ config อยู่ที่ `tools/graph-review.json`: เล่มและล
    - ปัญหาจริง เรียงตามความรุนแรง แต่ละข้อบอก ไฟล์:บรรทัด · เกิดอะไร · ทำไมสำคัญ · แก้ยังไง
    - ข้อยกเว้นที่เสนอ พร้อมเหตุผล
    - คำถามถึงผู้เขียน
-4. แก้หนังสือเฉพาะเมื่อผู้ใช้สั่ง โดยทำตามกฎของ skill `knowledge-book` แล้วรันซ้ำให้ผลนั้นหายไป
+4. แก้หนังสือหรือโค้ดเฉพาะเมื่อผู้ใช้สั่ง
+   - หนังสือ → ทำตามกฎของ skill `knowledge-book`
+   - โค้ด → รัน `--changed` ก่อนแก้ เพื่อรู้ผู้เรียกและเทสต์ที่ต้องรัน
+   - แก้แล้วรันซ้ำให้ผลนั้นหายไป
 5. ถ้าแก้ config หรือสคริปต์ ให้รันเทสต์ก่อน commit
 
 ## กฎ
@@ -67,18 +103,22 @@ config อยู่ที่ `tools/graph-review.json`: เล่มและล
 - **ห้ามแก้สคริปต์เพื่อให้ผลเงียบ**
   - ผลผิดเฉพาะจุด → ใช้ `ignore`
   - ผลผิดที่เป็นแบบแผน (คำกว้างอย่าง "spread") → ใช้ `ignore_terms`
-  - แก้สคริปต์เฉพาะเมื่อเป็นบั๊กจริง และเพิ่มกรณีนั้นลงใน `tests/fixtures/book` ทุกครั้ง
+  - แก้สคริปต์เฉพาะเมื่อเป็นบั๊กจริง และเพิ่มกรณีนั้นลงใน `tests/fixtures/book` หรือ `tests/fixtures/code` ทุกครั้ง
 - ทุกข้อยกเว้นต้องมี `reason` ที่บอกว่าทำไมจึงไม่ใช่ปัญหา ข้อยกเว้นที่ไม่ตรงกับผลใดแล้ว รายงานจะบอก ให้ลบทิ้ง
 - กราฟจับได้เฉพาะสิ่งที่กราฟแทนได้ ไม่ได้ตรวจความถูกต้องของเนื้อหา สูตร หรือสำนวน จึงยังต้องมีคณะผู้เชี่ยวชาญของ knowledge-book
 - เมื่อเพิ่มเล่มใหม่ ให้เพิ่มลงใน `books` ของ config (regex ของ chapters + `order_from` หน้าสารบัญ)
 - ถ้ามีบทนำที่ตั้งใจเล่าล่วงหน้าทั้งเล่ม ให้ใส่ไว้ใน `preview` แทนการยกเว้นทีละคำ
+- เมื่อเพิ่มสคริปต์ที่ผลิตตัวเลขให้หน้าใหม่ ให้เพิ่มคู่ `ไฟล์ตัวเลข → หน้า` ใน `code.pipeline.feeds` ไม่อย่างนั้น P3 ตรวจความสดของหน้าไม่ได้
+- ผลของการตรวจโค้ดเป็น heuristic: ไม่รู้ชนิดตัวแปร และ JS อ่านแบบไม่ parse เต็ม จึงห้ามลบโค้ดตามผล C2 โดยไม่ค้นชื่อนั้นทั้ง repo ก่อน
 
 ## ไฟล์ใน skill นี้
 
 - `scripts/graphcore.py` — อัลกอริทึมกราฟ: BFS, SCC (Tarjan), topological sort, longest path, articulation point
 - `scripts/extract_book.py` — HTML → กราฟ (`--out graph.json` ใช้ดูกราฟดิบ)
 - `scripts/analyze.py` — การตรวจ B1–B8 + รายงาน + `--where`
+- `scripts/extract_code.py` — Python (ast) + JS (ตัวตัดคำแบบเบา) + ไฟล์ที่สคริปต์อ่าน/เขียน → กราฟ
+- `scripts/analyze_code.py` — การตรวจ C1–C6, P1–P4 + ผลกระทบ + ลำดับรัน
 - `references/schema.md` — รูปแบบ config · graph.json · findings.json
-- `references/checks-book.md` — รายละเอียดแต่ละการตรวจ
+- `references/checks-book.md` · `references/checks-code.md` — รายละเอียดแต่ละการตรวจ
 - `references/triage.md` — วิธีคัดกรอง พร้อมตัวอย่างจากการรันกับคลังจริง
-- `tests/` — unit test ของอัลกอริทึม และหนังสือจำลองที่ฝังข้อผิดไว้ทีละแบบ
+- `tests/` — unit test ของอัลกอริทึม · หนังสือจำลองและ repo จำลองที่ฝังข้อผิดไว้ทีละแบบ

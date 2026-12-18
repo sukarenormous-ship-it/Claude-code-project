@@ -91,25 +91,13 @@ class Analyzer:
             if e["dst"].startswith("page:") and e["dst"] != e["src"]:
                 adj[e["src"]].append(e["dst"])
         roots = ["page:" + r.removesuffix(".html") for r in self.g.cfg["roots"]]
-        for r in roots:
-            if r not in adj:
-                raise SystemExit(f"config: roots มี {stem_of(r)} ซึ่งไม่มีอยู่ใน docs")
+        missing = [stem_of(r) for r in roots if r not in adj]
+        if missing:
+            raise SystemExit(f"config: roots มี {', '.join(missing)} ซึ่งไม่มีอยู่ใน docs")
         lost = set(adj) - gc.reachable(adj, roots)
-        if not lost:
-            return
-        # รายงานเฉพาะ "ทางเข้า": SCC ของหน้าที่หลงที่ไม่มีหน้าหลงอื่นลิงก์เข้ามา — ลิงก์หน้าเดียวก็เปิดทั้งกลุ่ม
-        sub = {u: [v for v in adj[u] if v in lost] for u in lost}
-        comps = gc.strongly_connected_components(sub)
-        comp_of = {n: i for i, c in enumerate(comps) for n in c}
-        has_in = {comp_of[v] for u in sub for v in sub[u] if comp_of[u] != comp_of[v]}
         roots_txt = ", ".join(self.g.cfg["roots"])
         by_book = {}
-        for i, comp in enumerate(comps):
-            if i in has_in:
-                continue
-            entry = sorted(comp, key=lambda n: eb.natural_key(stem_of(n)))[0]
-            opened = sorted((stem_of(n) for n in gc.reachable(sub, [entry]) if n != entry), key=eb.natural_key)
-            stem = stem_of(entry)
+        for stem, opened in self._lost_entrances(adj, lost):
             book = self.pages[stem].book
             if book and not opened:
                 by_book.setdefault(book, []).append(stem)  # บทเดี่ยวของเล่มเดียวกัน — รวมเป็นผลเดียว
@@ -125,6 +113,21 @@ class Analyzer:
             msg = (f"[{book}] {len(stems)} จาก {total} บทไม่มีเส้นทางลิงก์จาก {roots_txt} "
                    f"และไม่ลิงก์ถึงกันเอง: {', '.join(stems)} — ควรมีหน้าสารบัญของเล่มที่หน้าแรกลิงก์ไป")
             self.add("B2", "warn", f"B2|book:{book}", stems[0], 1, msg, pages=stems)
+
+    @staticmethod
+    def _lost_entrances(adj, lost):
+        """ทางเข้าของหน้าที่หลง: SCC ที่ไม่มีหน้าหลงอื่นลิงก์เข้ามา — ลิงก์หน้าเดียวก็เปิดทั้งกลุ่ม
+        คืน (หน้าทางเข้า, [หน้าที่จะเปิดตามไปด้วย])"""
+        sub = {u: [v for v in adj[u] if v in lost] for u in lost}
+        comps = gc.strongly_connected_components(sub)
+        comp_of = {n: i for i, c in enumerate(comps) for n in c}
+        has_in = {comp_of[v] for u in sub for v in sub[u] if comp_of[u] != comp_of[v]}
+        for i, comp in enumerate(comps):
+            if i in has_in:
+                continue
+            entry = sorted(comp, key=lambda n: eb.natural_key(stem_of(n)))[0]
+            opened = sorted((stem_of(n) for n in gc.reachable(sub, [entry]) if n != entry), key=eb.natural_key)
+            yield stem_of(entry), opened
 
     # ── B3 ──
     def b3_forward_use(self):

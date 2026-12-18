@@ -62,3 +62,69 @@ path ทั้งหมดนับจากโฟลเดอร์ที่ไ
 | B5 | `B5\|<บท>\|<ชื่อศัพท์>` |
 | B6 | `B6\|<บท>\|<บทถัดไป>` หรือ `B6\|book:<id>` หรือ `B6\|toc\|<บท>` |
 | B7 | `B7\|<บท>` |
+
+---
+
+## config ส่วน `code` — ใช้โดย `analyze_code.py`
+
+| คีย์ | ความหมาย |
+|---|---|
+| `roots` | โฟลเดอร์/ไฟล์โค้ดที่อ่าน (`.py`, `.js`, `.mjs`) |
+| `repo_root` | รากที่ใช้ทำ path สัมพัทธ์ · ไม่ใส่ = รากของ git ที่ config อยู่ |
+| `exclude` | ชื่อโฟลเดอร์ที่ข้าม (ค่าตั้งต้นรวม `fixtures`, `node_modules`, `__pycache__`) |
+| `html_entries` | หน้าที่โหลด JS ด้วย `<script src>` — ให้ลำดับโหลดแก่ C5/C6 และ inline handler แก่ C2 |
+| `entrypoints` | glob ของ `ไฟล์::ชื่อ` ที่ถือเป็นราก (ถูกเรียกจากนอกกราฟ) |
+| `complexity` | `{"info": 11, "warn": 21}` |
+| `duplicate_min_nodes` | ขนาด AST ขั้นต่ำของ C4 (ค่าตั้งต้น 40) |
+| `pipeline.feeds` | `{"ไฟล์ตัวเลข": ["หน้า (glob ได้)"]}` — หน้าที่พิมพ์ตัวเลขจากไฟล์นั้น |
+| `pipeline.declare[]` | `{"script", "writes": [glob], "reads": [glob]}` — การอ่าน/เขียนที่ path คำนวณตอนรัน |
+| `pipeline.data_ext` | นามสกุลที่ P4 นับเป็นไฟล์ข้อมูล |
+| `ignore[]` | `key` (glob ได้) + `reason` — แยกจาก `ignore` ของหนังสือ |
+
+`--root DIR … [--html PAGE …]` ใช้แทน config ได้ทั้งหมด (ไม่มี feeds/ignore)
+
+## graph.json ของโค้ด — `analyze_code.py --graph` หรือ `extract_code.py --out`
+
+```json
+{
+  "meta": {"repo": "/abs/path", "roots": ["tools"], "js_order": {"index.html": ["mod:js/a.js"]},
+           "parse_errors": ["x.py:12 invalid syntax"]},
+  "nodes": [
+    {"id": "mod:tools/a.py", "kind": "module", "lang": "py|js|html", "file": "tools/a.py", "is_test": false},
+    {"id": "sym:tools/a.py::C.run", "kind": "function|method|class|module|value", "lang": "py",
+     "file": "tools/a.py", "line": 10, "end": 30, "name": "run", "cls": "sym:tools/a.py::C",
+     "decorated": false, "is_test": false, "exported": false},
+    {"id": "file:docs/x.json", "kind": "file", "file": "docs/x.json", "glob": false},
+    {"id": "ext:env:NQ_DATA_DIR", "kind": "external", "name": "$NQ_DATA_DIR"}
+  ],
+  "edges": [
+    {"src": "mod:a", "dst": "mod:b", "kind": "imports", "line": 3, "lazy": false},
+    {"src": "sym:a::f", "dst": "sym:b::g", "kind": "uses", "line": 12, "load": false},
+    {"src": "sym:a::f", "dst": "missing:Mod.x", "kind": "uses", "line": 12, "missing": true},
+    {"src": "sym:a::C", "dst": "sym:a::C.run", "kind": "member", "reason": "dunder|override|attr"},
+    {"src": "mod:a", "dst": "file:docs/x.json", "kind": "writes", "line": 40},
+    {"src": "file:docs/x.json", "dst": "mod:b", "kind": "reads", "line": 8},
+    {"src": "mod:index.html", "dst": "mod:js/a.js", "kind": "loads", "line": 63}
+  ],
+  "complexity": [{"sym": "sym:a::f", "value": 7, "line": 10}]
+}
+```
+
+ชนิด `module` ที่ id ขึ้นต้นด้วย `sym:` คือโมดูล IIFE ของ JS (`const App = (() => {…})()`)
+
+`--json` ของรายงาน = `{"findings": [...], "skipped": [...]}` (รูปแบบ finding เดียวกับของหนังสือ)
+`--json` คู่กับ `--changed`/`--diff` = list ของ `{file, ranges, symbols, callers, transitive, tests, entry, twins, outputs, downstream, pages}`
+
+**รูปแบบ key ของโค้ด:**
+
+| การตรวจ | รูปแบบ key |
+|---|---|
+| C1 | `C1\|<ไฟล์>,<ไฟล์>…` (เรียงตามตัวอักษร) |
+| C2 · C3 | `C2\|<ไฟล์>::<ชื่อ>` เช่น `C3\|tools/nq_qa.py::main` |
+| C4 | `C4\|<ไฟล์>::<ชื่อ>,<ไฟล์>::<ชื่อ>…` |
+| C5 | `C5\|<ชื่อ global>` |
+| C6 | `C6\|<ไฟล์>::<ผู้เรียก>\|<Mod.x>` หรือ `C6\|<หน้า>\|<ผู้ใช้>\|<ของที่ถูกใช้>` |
+| P1 | `P1\|<สคริปต์>,<สคริปต์>…` |
+| P2 | `P2\|<สคริปต์>\|<path หรือ glob>` |
+| P3 | `P3\|<ไฟล์ผลลัพธ์>` หรือ `P3\|<หน้า>\|<ไฟล์ตัวเลข>` |
+| P4 | `P4\|<ไฟล์>` |

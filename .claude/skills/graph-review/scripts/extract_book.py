@@ -449,6 +449,30 @@ class Matcher:
 
 # ───────────────────────── สร้างกราฟ ─────────────────────────
 
+def group_by_shared_keys(key_sets):
+    """union-find: รายการที่มี key ร่วมกันแม้แค่ตัวเดียวอยู่กลุ่มเดียวกัน (ต่อกันเป็นทอด ๆ ได้)
+    คืน list ของกลุ่ม แต่ละกลุ่มเป็น index เรียงตามลำดับเดิม"""
+    parent = list(range(len(key_sets)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    owner = {}
+    for i, keys in enumerate(key_sets):
+        for k in keys:
+            if k in owner:
+                parent[find(i)] = find(owner[k])
+            else:
+                owner[k] = i
+    groups = {}
+    for i in range(len(key_sets)):
+        groups.setdefault(find(i), []).append(i)
+    return list(groups.values())
+
+
 class BookGraph:
     def __init__(self, cfg):
         self.cfg = cfg
@@ -514,27 +538,10 @@ class BookGraph:
                 raw.append((stem, term, split_aliases(term, from_strong), line, tier))
 
         # รวมศัพท์ที่มีชื่อเรียกร่วมกัน (union-find) → นิยามซ้ำจะเห็นเป็นโหนดเดียวที่มีหลายจุดนิยาม
-        parent = list(range(len(raw)))
-
-        def find(i):
-            while parent[i] != i:
-                parent[i] = parent[parent[i]]
-                i = parent[i]
-            return i
-
-        owner = {}
-        for i, (_, term, aliases, _, _) in enumerate(raw):
-            keys = {norm(term, ci=True)} | {norm(a, ci=True) for a in aliases if is_matchable(a, self.cfg)}
-            for k in keys:
-                if k in owner:
-                    parent[find(i)] = find(owner[k])
-                else:
-                    owner[k] = i
-
-        groups = {}
-        for i in range(len(raw)):
-            groups.setdefault(find(i), []).append(i)
-        for members in groups.values():
+        groups = group_by_shared_keys(
+            [{norm(term, ci=True)} | {norm(a, ci=True) for a in aliases if is_matchable(a, self.cfg)}
+             for _, term, aliases, _, _ in raw])
+        for members in groups:
             first = raw[members[0]]
             tid = "term:" + norm(first[1])
             aliases = []
