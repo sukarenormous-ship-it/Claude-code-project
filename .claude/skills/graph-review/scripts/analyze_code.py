@@ -13,6 +13,7 @@ JS เรียกของที่ยังไม่โหลด · ไฟล�
 """
 
 import argparse
+import ast
 import fnmatch
 import glob
 import json
@@ -60,37 +61,94 @@ def short(nid):
 
 # ───────────────────────── เวลาของไฟล์ ─────────────────────────
 
-class GitClock:
-    """เวลาแก้ล่าสุดของไฟล์: commit ล่าสุดที่แตะไฟล์ · ถ้ามีการแก้ที่ยังไม่ commit ใช้ mtime"""
+def normalize(rel, data):
+    """เนื้อหาที่ใช้เทียบว่า "เปลี่ยนจริง" — Python เทียบ AST ที่ตัด docstring (comment/การจัดบรรทัดไม่นับ)"""
+    if rel.endswith(".py"):
+        try:
+            tree = ast.parse(data)
+        except (SyntaxError, ValueError):
+            return data
+        for n in ast.walk(tree):
+            body = getattr(n, "body", None)
+            if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and body \
+                    and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) \
+                    and isinstance(body[0].value.value, str):
+                n.body = body[1:] or [ast.Pass()]
+        return ast.dump(tree)
+    return data
+
+
+class TimeHistory:
+    """ประวัติไฟล์จากเวลาอย่างเดียว (ใช้เมื่อไม่ใช่ git repo และในเทสต์)
+    times: rel → เวลา หรือ None · blobs: rel → hash ของเนื้อหาปัจจุบัน (สำหรับตรายืนยัน)"""
+
+    def __init__(self, times, blobs=None):
+        self.times = times
+        self.blobs = blobs or {}
+
+    def time(self, rel):
+        return self.times(rel)
+
+    def blob(self, rel):
+        return self.blobs.get(rel)
+
+    def changed_since(self, inp, out):
+        """inp เปลี่ยนหลังจาก out ถูกผลิตครั้งล่าสุดไหม"""
+        ti, to = self.time(inp), self.time(out)
+        return ti is not None and to is not None and ti > to
+
+
+class GitHistory(TimeHistory):
+    """เวลา = commit ล่าสุดที่แตะไฟล์ (แก้ค้างไม่ commit ใช้ mtime)
+    "เปลี่ยน" = เนื้อหาตอนนี้ต่างจากตอน commit ล่าสุดของผลลัพธ์ — Python เทียบ AST จึงไม่นับการแก้ comment"""
 
     def __init__(self, repo):
+        super().__init__(self._time)
         self.repo = repo
         self.cache = {}
-        try:
-            top = subprocess.run(["git", "-C", repo, "rev-parse", "--show-toplevel"],
-                                 capture_output=True, text=True, check=True).stdout.strip()
-            out = subprocess.run(["git", "-C", repo, "status", "--porcelain", "-uall"],
-                                 capture_output=True, text=True, check=True).stdout
-            # porcelain ให้ path เทียบรากของ git เสมอ → แปลงให้เทียบ repo ของ config
-            self.dirty = {os.path.relpath(os.path.join(top, line[3:].split(" -> ")[-1].strip('"')), repo)
-                          for line in out.splitlines()}
-        except (OSError, subprocess.CalledProcessError):
-            self.dirty = None  # ไม่ใช่ git repo → ใช้ mtime ล้วน
+        self.top = ec.git_toplevel(repo)
+        out = self._git("status", "--porcelain", "-uall")
+        # porcelain ให้ path เทียบรากของ git เสมอ → แปลงให้เทียบ repo ของ config
+        self.dirty = None if out is None else {
+            os.path.relpath(os.path.join(self.top, line[3:].split(" -> ")[-1].strip('"')), repo)
+            for line in out.decode().splitlines()}
 
-    def __call__(self, rel):
-        if rel in self.cache:
-            return self.cache[rel]
-        full = os.path.join(self.repo, rel)
-        t = None
-        if os.path.exists(full):
-            if self.dirty is None or rel in self.dirty:
-                t = os.path.getmtime(full)
-            else:
-                out = subprocess.run(["git", "-C", self.repo, "log", "-1", "--format=%ct", "--", rel],
-                                     capture_output=True, text=True).stdout.strip()
-                t = float(out) if out else os.path.getmtime(full)
-        self.cache[rel] = t
-        return t
+    def _git(self, *args):
+        try:
+            r = subprocess.run(["git", "-C", self.repo, *args], capture_output=True)
+        except OSError:
+            return None
+        return r.stdout if r.returncode == 0 else None
+
+    def _time(self, rel):
+        if rel not in self.cache:
+            full = os.path.join(self.repo, rel)
+            t = None
+            if os.path.exists(full):
+                out = None if self.dirty is None or rel in self.dirty else self._git("log", "-1", "--format=%ct", "--", rel)
+                t = float(out) if out and out.strip() else os.path.getmtime(full)
+            self.cache[rel] = t
+        return self.cache[rel]
+
+    def blob(self, rel):
+        out = self._git("hash-object", "--", rel)
+        return out.decode().strip() if out else None
+
+    def changed_since(self, inp, out):
+        if not super().changed_since(inp, out):
+            return False
+        if self.dirty is None or out in self.dirty:
+            return True  # ไม่มีภาพของอินพุตตอนผลิตผลลัพธ์ให้เทียบ — เชื่อเวลา
+        commit = self._git("log", "-1", "--format=%H", "--", out)
+        if not commit:
+            return True
+        then = self._git("show", f"{commit.decode().strip()}:{os.path.relpath(os.path.join(self.repo, inp), self.top)}")
+        try:
+            with open(os.path.join(self.repo, inp), "rb") as fh:
+                now = fh.read()
+        except OSError:
+            return True
+        return then is None or normalize(inp, then) != normalize(inp, now)
 
 
 def invert(mapping):
@@ -109,12 +167,14 @@ def fmt_time(t):
 # ───────────────────────── ตัวตรวจ ─────────────────────────
 
 class CodeAnalyzer:
-    def __init__(self, graph, cfg, clock=None):
+    def __init__(self, graph, cfg, history=None):
         self.g = graph
         self.cfg = cfg
         self.nodes = graph.nodes
         self.findings = []
-        self.clock = clock or GitClock(graph.repo)
+        if history is not None and not hasattr(history, "changed_since"):
+            history = TimeHistory(history)  # ส่งแค่ฟังก์ชันเวลามาก็ได้
+        self.history = history or GitHistory(graph.repo)
         self.adj = {}
         self.radj = {}
         for e in graph.edges:
@@ -403,41 +463,70 @@ class CodeAnalyzer:
                      f"{script} อ่าน {pat} แต่ไม่มีไฟล์นี้ และไม่มีสคริปต์ไหนในกราฟผลิต")
 
     def p3_stale(self):
-        t = self.clock
-        stale = {}  # ไฟล์ → เหตุผล
-        order = self._order_even_with_cycles()
-        for s in order:
+        """ผลลัพธ์ที่อินพุต (รวมตัวสคริปต์) เปลี่ยนหลังผลิต — รายงานที่ต้นเหตุ พร้อมปลายน้ำที่ต้องทำตาม"""
+        h = self.history
+        stamps = self.cfg["pipeline"].get("verified", [])
+        used = set()
+        stale = set()
+        for s in self._order_even_with_cycles():
             inputs = [s] + sorted(self.reads.get(s, {}))
             for out in sorted(self.writes.get(s, {})):
-                t_out = t(out)
-                if t_out is None:
+                if h.time(out) is None:
                     continue
-                newer = [i for i in inputs if (t(i) or 0) > t_out]
-                upstream = [i for i in inputs if i in stale]
+                newer = []
+                for i in inputs:
+                    if not h.changed_since(i, out):
+                        continue
+                    k = self._stamp_for(stamps, out, i)
+                    if k is None:
+                        newer.append(i)
+                    else:
+                        used.add(k)
                 if newer:
-                    stale[out] = "direct"
-                    what = ", ".join(f"{i} ({fmt_time(t(i))})" for i in newer)
-                    self.add("P3", "warn", f"P3|{out}", out, 1,
-                             f"{out} ({fmt_time(t_out)}) เก่ากว่า {what} — รัน {s} ใหม่"
-                             + (f" (หรือ {s} --check เพื่อดูว่าผลเปลี่ยนจริงไหม)" if self._has_check(s) else ""),
-                             script=s, newer=newer)
-                elif upstream:
-                    stale[out] = "upstream"
-                    self.add("P3", "info", f"P3|{out}", out, 1,
-                             f"{out} ยังไม่เก่ากว่าอินพุต แต่อินพุต {', '.join(upstream)} เองก็ยังไม่สด "
-                             f"— รัน {s} ใหม่หลังต้นน้ำ", script=s, upstream=upstream)
+                    stale.add(out)
+                    stale.update(self._p3_report(s, out, newer, stamps))
+        self._p3_feeds(stale)
+        for k, st in enumerate(stamps):
+            if k not in used:
+                self.add("P3", "info", f"P3|verified|{st['output']}|{st['input']}", st["output"], 1,
+                         f"ตรายืนยันใน pipeline.verified ของ {st['output']} ← {st['input']} ไม่ได้ใช้แล้ว "
+                         "(อินพุตเปลี่ยนอีก หรือผลลัพธ์ถูกผลิตใหม่) — ลบออกจาก config ได้")
+
+    def _stamp_for(self, stamps, out, inp):
+        """ตรายืนยันว่า "อินพุตเวอร์ชันนี้ (blob) ให้ผลเดิม" — ใช้ได้เฉพาะเมื่อ blob ยังตรงกับไฟล์ตอนนี้"""
+        for k, st in enumerate(stamps):
+            if st["output"] == out and st["input"] == inp and st.get("blob") and st["blob"] == self.history.blob(inp):
+                return k
+        return None
+
+    def _p3_report(self, script, out, newer, stamps):
+        h = self.history
+        what = ", ".join(f"{i} ({fmt_time(h.time(i))})" for i in newer)
+        msg = f"{out} ({fmt_time(h.time(out))}) ผลิตก่อนที่ {what} จะเปลี่ยน — รัน {script} ใหม่"
+        if self._has_check(script):
+            msg += f" หรือ {script} --check ถ้าผลเหมือนเดิมให้บันทึกตราด้วย --stamp {out}"
+        if any(st["output"] == out and st["input"] in newer for st in stamps):
+            msg += " (ตราใน pipeline.verified เป็นของอินพุตเวอร์ชันก่อน)"
+        down = self._file_impact(out)
+        if down["downstream"]:
+            msg += f" · แล้วรันต่อ: {', '.join(down['downstream'])}"
+        if down["pages"]:
+            pages = down["pages"]
+            msg += f" · หน้าที่ใช้ตัวเลขชุดนี้ {len(pages)} หน้า: {', '.join(pages[:4])}" + (" …" if len(pages) > 4 else "")
+        self.add("P3", "warn", f"P3|{out}", out, 1, msg, script=script, newer=newer, **down)
+        return down["outputs"]  # ปลายน้ำทั้งหมดค้างตาม — หน้าที่รับตัวเลขจากพวกนี้ไม่ต้องรายงานซ้ำ
+
+    def _p3_feeds(self, stale):
+        """หน้าที่ข้อมูลต้นทางเปลี่ยนหลังหน้าแก้ครั้งล่าสุด (ถ้าต้นทางค้างหรืออยู่ปลายน้ำของของที่ค้าง รายงานรวมไว้ที่ต้นเหตุแล้ว)"""
+        h = self.history
         for src, pages in sorted(self.feeds.items()):
+            if src in stale:
+                continue
             for p in pages:
-                tp, ts = t(p), t(src)
-                if tp is None or ts is None:
-                    continue
-                if ts > tp:
+                if h.time(p) is not None and h.changed_since(src, p):
                     self.add("P3", "warn", f"P3|{p}|{src}", p, 1,
-                             f"หน้า {p} ({fmt_time(tp)}) เก่ากว่าตัวเลขต้นทาง {src} ({fmt_time(ts)}) "
-                             "— ตัวเลขในหน้าอาจยังเป็นชุดเก่า", source=src)
-                elif src in stale:
-                    self.add("P3", "info", f"P3|{p}|{src}", p, 1,
-                             f"หน้า {p} ใช้ตัวเลขจาก {src} ซึ่งเองก็ยังไม่สด (ดูรายการ P3 ของไฟล์นั้น)", source=src)
+                             f"หน้า {p} ({fmt_time(h.time(p))}) แก้ล่าสุดก่อนที่ตัวเลขต้นทาง {src} "
+                             f"({fmt_time(h.time(src))}) จะเปลี่ยน — ตัวเลขในหน้าอาจยังเป็นชุดเก่า", source=src)
 
     def _has_check(self, script):
         try:
@@ -620,7 +709,8 @@ def print_report(an, findings, skipped, stale, show_all, show_keys):
             if show_keys:
                 print(f"      key: {f['key']}")
     for r in stale:
-        print(f"\nℹ️ ข้อยกเว้นที่ไม่ตรงกับผลใดแล้ว (ลบออกจาก config ได้): {r['key']}")
+        print(f"\nℹ️ ข้อยกเว้นที่ไม่ตรงกับผลใดแล้ว: {r['key']}\n   เหตุผลเดิม: {r.get('reason', '')}\n"
+              "   → ถ้าเหตุผลนั้นหมดไปแล้ว ลบออกจาก config · ถ้าเป็นข้อยกเว้นแบบ \"ต้องเหมือนกัน\" แปลว่าสองที่เริ่มต่างกัน ให้ตรวจ")
     if not findings:
         print("\nผ่านทุกการตรวจ ✓")
 
@@ -682,6 +772,24 @@ def print_order(an):
     return 0
 
 
+def print_stamp(an, out):
+    """ตรายืนยันสำหรับวางใน code.pipeline.verified — ใช้หลังพิสูจน์แล้วว่าการแก้ไม่เปลี่ยนผล
+    (เช่น --check ผ่าน หรือ refactor ที่พิสูจน์ได้) · ตราผูกกับ blob ของอินพุต แก้อีกครั้งตราหมดอายุเอง"""
+    scripts = sorted(an.producers.get(out, ()))
+    if not scripts:
+        print(f"ไม่มีสคริปต์ไหนในกราฟผลิต {out}")
+        return 1
+    rows = [{"output": out, "input": i, "blob": an.history.blob(i), "reason": "<ยืนยันด้วยวิธีไหน เช่น --check ผ่าน>"}
+            for s in scripts for i in [s] + sorted(an.reads.get(s, {})) if an.history.changed_since(i, out)]
+    if not rows:
+        print(f"{out} ไม่ได้ค้าง — ไม่ต้องมีตรา")
+        return 0
+    print("เพิ่มใน code.pipeline.verified ของ config (แก้ reason ให้บอกวิธียืนยัน):")
+    for r in rows:
+        print("  " + json.dumps(r, ensure_ascii=False) + ",")
+    return 0
+
+
 def main(argv=None):
     signal.signal(signal.SIGPIPE, signal.SIG_DFL) if hasattr(signal, "SIGPIPE") else None
     ap = argparse.ArgumentParser(description="ตรวจโค้ดและสายผลิตไฟล์ด้วยกราฟ")
@@ -694,6 +802,7 @@ def main(argv=None):
     ap.add_argument("--changed", nargs="+", metavar="FILE[:A-B]", help="แก้ไฟล์/ช่วงบรรทัดนี้ กระทบอะไร")
     ap.add_argument("--diff", metavar="BASE", help="ใช้ git diff BASE เป็นรายการที่แก้")
     ap.add_argument("--order", action="store_true", help="ลำดับรันสคริปต์ในสายผลิตไฟล์")
+    ap.add_argument("--stamp", metavar="OUTPUT", help="พิมพ์ตรายืนยันของไฟล์ผลลัพธ์นี้ (หลังยืนยันว่าผลไม่เปลี่ยน)")
     ap.add_argument("--json", help="เขียน findings เป็น JSON")
     ap.add_argument("--graph", help="เขียนกราฟเป็น JSON")
     args = ap.parse_args(argv)
@@ -705,6 +814,8 @@ def main(argv=None):
         write_json(args.graph, graph.to_json())
     if args.order:
         return print_order(an)
+    if args.stamp:
+        return print_stamp(an, os.path.relpath(os.path.abspath(args.stamp), graph.repo))
     if args.changed or args.diff:
         changes = {}
         if args.diff:
@@ -721,8 +832,8 @@ def main(argv=None):
         print_impact(an, report)
         return 0
 
-    findings = an.run(set(args.only.split(",")) if args.only else None)
-    findings, skipped, stale = apply_ignores(findings, cfg)
+    only = set(args.only.upper().split(",")) if args.only else None
+    findings, skipped, stale = apply_ignores(an.run(only), cfg, ran=only)
     write_json(args.json, {"findings": findings, "skipped": skipped})
     print_report(an, findings, skipped, stale, args.all, args.keys)
     return 1 if any(f["severity"] == "error" for f in findings) else 0

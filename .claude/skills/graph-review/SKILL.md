@@ -40,10 +40,11 @@ python3 $S/analyze_code.py                              # รายงาน C1�
 python3 $S/analyze_code.py --changed tools/nq_figures.py:236-241   # แก้ช่วงนี้: ผู้เรียก · เทสต์ที่ต้องรัน · ไฟล์/หน้าที่ต้องผลิตใหม่
 python3 $S/analyze_code.py --diff main                  # เหมือนข้างบน แต่เอาช่วงที่แก้จาก git diff (รวมไฟล์ใหม่)
 python3 $S/analyze_code.py --order                      # ลำดับรันสคริปต์ (ต้นน้ำก่อน) พร้อมอ่าน/เขียนอะไร
+python3 $S/analyze_code.py --stamp docs/nq-figures.json   # ตรายืนยันสำหรับ P3 หลังพิสูจน์แล้วว่าการแก้ไม่เปลี่ยนผล
 python3 $S/analyze_code.py --root src --html index.html # repo อื่นที่ไม่มี config
 ```
 
-config: ส่วน `books`/`mentions`/`ignore` เป็นของหนังสือ · ส่วน `code` เป็นของโค้ด (roots, html_entries, เกณฑ์, pipeline.feeds/declare, ignore ของตัวเอง)
+config: ส่วน `books`/`mentions`/`ignore` เป็นของหนังสือ · ส่วน `code` เป็นของโค้ด (roots, html_entries, เกณฑ์, pipeline.feeds/declare/verified, ignore ของตัวเอง)
 ออกด้วยรหัส 1 เมื่อมีผลระดับ error ที่ไม่ได้ยกเว้น · ใช้ stdlib ล้วน ไม่ต้องติดตั้งอะไร
 
 ## การตรวจหนังสือ
@@ -73,7 +74,7 @@ config: ส่วน `books`/`mentions`/`ignore` เป็นของหนั�
 | C6 | JS เรียก `Mod.x` ที่ไม่ได้ export · ใช้ของจากไฟล์ที่โหลดทีหลังหรือไม่ได้โหลด | error · warn |
 | P1 | สคริปต์ผลิตไฟล์ให้กันเป็นวง | error |
 | P2 | สคริปต์อ่านไฟล์ที่ไม่มีและไม่มีใครผลิต | warn |
-| P3 | ไฟล์ผลลัพธ์/หน้าเก่ากว่าสคริปต์หรือข้อมูลต้นทาง (เวลาจาก git) | warn · ค้างตามต้นน้ำ → info |
+| P3 | ไฟล์ผลลัพธ์/หน้าผลิตก่อนที่สคริปต์หรือข้อมูลต้นทางจะเปลี่ยนจริง (git · Python เทียบ AST จึงไม่นับ comment) — รายงานที่ต้นเหตุพร้อมปลายน้ำ | warn |
 | P4 | ไฟล์ข้อมูลที่ผลิตแล้วไม่มีใครอ่านและไม่ได้ผูก feeds | info |
 
 นิยาม ราก วิธีจับ และจุดบอดของแต่ละข้อ: `references/checks-code.md`
@@ -109,6 +110,7 @@ config: ส่วน `books`/`mentions`/`ignore` เป็นของหนั�
 - เมื่อเพิ่มเล่มใหม่ ให้เพิ่มลงใน `books` ของ config (regex ของ chapters + `order_from` หน้าสารบัญ)
 - ถ้ามีบทนำที่ตั้งใจเล่าล่วงหน้าทั้งเล่ม ให้ใส่ไว้ใน `preview` แทนการยกเว้นทีละคำ
 - เมื่อเพิ่มสคริปต์ที่ผลิตตัวเลขให้หน้าใหม่ ให้เพิ่มคู่ `ไฟล์ตัวเลข → หน้า` ใน `code.pipeline.feeds` ไม่อย่างนั้น P3 ตรวจความสดของหน้าไม่ได้
+- ตราใน `code.pipeline.verified` (P3) ใส่ได้เฉพาะเมื่อพิสูจน์แล้วว่าผลไม่เปลี่ยน (`--check` ผ่าน หรือพิสูจน์เทียบเท่า) และ `reason` ต้องบอกว่ายืนยันด้วยวิธีไหน ยังขาดอะไร
 - ผลของการตรวจโค้ดเป็น heuristic: ไม่รู้ชนิดตัวแปร และ JS อ่านแบบไม่ parse เต็ม จึงห้ามลบโค้ดตามผล C2 โดยไม่ค้นชื่อนั้นทั้ง repo ก่อน
 
 ## ไฟล์ใน skill นี้

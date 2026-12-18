@@ -56,9 +56,22 @@
       "declare": [
         {"script": "tools/nq_charts.py", "writes": ["docs/nq-part[13456789].html"],
          "_why": "วนเขียนกราฟลงทุกหน้า nq- ที่มีตัวคั่น <!--CHART:…--> (ชื่อไฟล์มาจาก os.listdir)"}
+      ],
+      "_verified": "ตรายืนยันว่าอินพุตเวอร์ชันนี้ (blob จาก git hash-object) ให้ผลลัพธ์เดิม — ได้จาก --stamp หลังยืนยันแล้ว · แก้อินพุตอีกครั้งตราหมดอายุเอง",
+      "verified": [
+        {"output": "docs/nq-figures.json", "input": "tools/nq_figures.py", "blob": "d2354274cfd60c7f6b87286bb9b685a7912eff5f",
+         "reason": "รวม _ema_series เข้ากับ _ema ที่ตัวเหมือนกันทุกบรรทัด (C4) — พิสูจน์ว่า AST ของไฟล์ใหม่ = ไฟล์เดิมที่ลบ _ema_series แล้วเปลี่ยนชื่อที่เรียก และรัน _indicator_study/_search_study ทั้งสองเวอร์ชันบนข้อมูลสังเคราะห์ 3 ชุดได้ผลเท่ากันทุกตัว · ยังไม่ได้รัน --check กับข้อมูลจริง (ตอนแก้ไม่มี $NQ_DATA_DIR)"}
       ]
     },
     "ignore": [
+      {"key": "C4|tools/blending_figures.py::_ll_gaussian,tools/copula_figures.py::ll_gaussian",
+       "reason": "ตั้งใจ: สคริปต์ใน tools/ ไม่ import กันเอง (รันเดี่ยวได้) และบท signal blending ต้องใช้สูตรเดียวกับบท copula · ข้อยกเว้นนี้คือสัญญาว่าสองสำเนาต้องเหมือนกัน — ถ้าขึ้นว่า 'ไม่ตรงกับผลใดแล้ว' แปลว่ามีที่หนึ่งถูกแก้ ให้แก้อีกที่ตาม"},
+      {"key": "C2|js/greeks.js::Greeks.rho",
+       "reason": "ครบชุด Greeks ของโมดูลคำนวณ (สูตร Black-Scholes ถูกต้อง) — ยังไม่มีบทเรียนที่แสดง rho เก็บไว้ได้โดยไม่มีต้นทุน"},
+      {"key": "C2|js/charts.js::ChartManager.update",
+       "reason": "API อัปเดตข้อมูลกราฟโดยไม่สร้างใหม่ — app ตอนนี้สร้างกราฟใหม่ทุกครั้ง เก็บไว้เผื่อทำกราฟขยับลื่นตอนเลื่อน slider"},
+      {"key": "C2|.claude/skills/graph-review/scripts/graphcore.py::*",
+       "reason": "longest_path_lengths / articulation_points / reverse เตรียมไว้ให้เฟส 2 (ความลึกของสิ่งที่ต้องรู้ก่อน, แนวคิดคอขวด) — มีเทสต์ครบแล้ว"},
       {"key": "C3|.claude/skills/graph-review/scripts/extract_code.py::js_blank",
        "reason": "ตัวตัดคำ JS แบบ state machine — แต่ละทางแยกคือ token หนึ่งชนิด (comment/สตริง/regex/template) แยกฟังก์ชันแล้วต้องส่ง state ข้ามกันจนอ่านยากกว่าเดิม · มีเทสต์ใน test_code.JavaScript"},
       {"key": "C3|.claude/skills/graph-review/scripts/graphcore.py::articulation_points",

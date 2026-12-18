@@ -5,7 +5,9 @@
 
 import ast
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -16,11 +18,13 @@ import extract_code as ec  # noqa: E402
 
 FIXTURE = os.path.join(HERE, "fixtures", "code")
 
-# เวลาแก้ไฟล์ปลอม (แทน git) — make_data.py แก้หลัง data.json → data.json ค้าง → report.json และหน้าที่ใช้ค้างตาม
+# เวลาแก้ไฟล์ปลอม (แทน git) — make_data.py แก้หลัง data.json → data.json ค้าง (รายงานที่ต้นเหตุ
+# พร้อมปลายน้ำ report.py และหน้า data.html) · static.json แก้มือหลังหน้า static.html → หน้าค้าง
 CLOCK = {
     "scripts/make_data.py": 200, "out/data.json": 100,
     "scripts/report.py": 50, "out/report.json": 150,
     "pages/data.html": 90,
+    "out/static.json": 120, "pages/static.html": 110,
 }
 
 EXPECTED = {
@@ -42,8 +46,7 @@ EXPECTED = {
     "P1|scripts/loop_a.py,scripts/loop_b.py": "error",
     "P2|scripts/make_data.py|raw/input.csv": "warn",
     "P3|out/data.json": "warn",
-    "P3|out/report.json": "info",
-    "P3|pages/data.html|out/data.json": "warn",
+    "P3|pages/static.html|out/static.json": "warn",
     "P4|out/report.json": "info",
 }
 
@@ -51,7 +54,7 @@ EXPECTED = {
 def load_fixture():
     cfg = ec.load_code_config(os.path.join(FIXTURE, "graph-review.json"))
     graph = ec.build(cfg)
-    return cfg, graph, ac.CodeAnalyzer(graph, cfg, clock=CLOCK.get)
+    return cfg, graph, ac.CodeAnalyzer(graph, cfg, history=CLOCK.get)
 
 
 class PlantedFaults(unittest.TestCase):
@@ -92,10 +95,73 @@ class PlantedFaults(unittest.TestCase):
         g.node("file:o.json", kind="file", file="o.json", glob=False)
         g.edge("mod:s.py", "file:o.json", "writes", line=9)
         g.edge("file:o.json", "mod:s.py", "reads", line=5)
-        an = ac.CodeAnalyzer(g, self.cfg, clock={"s.py": 1, "o.json": 2}.get)
+        an = ac.CodeAnalyzer(g, self.cfg, history={"s.py": 1, "o.json": 2}.get)
         self.assertEqual(an.updates, {"s.py": ["o.json"]})
         self.assertEqual(an.script_graph, {"s.py": set()})
         self.assertEqual([f["key"] for f in an.run({"P1", "P3"})], [])
+
+
+class Staleness(unittest.TestCase):
+    """P3: รายงานที่ต้นเหตุ · ตรายืนยัน · เทียบเนื้อหาแบบไม่นับ comment"""
+
+    def run_p3(self, verified=None, blobs=None):
+        cfg = ec.load_code_config(os.path.join(FIXTURE, "graph-review.json"))
+        cfg["pipeline"] = dict(cfg["pipeline"], verified=verified or [])
+        an = ac.CodeAnalyzer(ec.build(cfg), cfg, history=ac.TimeHistory(CLOCK.get, blobs or {}))
+        return {f["key"]: f for f in an.run({"P3"})}
+
+    def test_root_cause_carries_downstream(self):
+        got = self.run_p3()
+        root = got["P3|out/data.json"]["evidence"]
+        self.assertEqual(root["downstream"], ["scripts/report.py"])
+        self.assertEqual(root["outputs"], ["out/report.json"])
+        self.assertEqual(root["pages"], ["pages/data.html"])
+        self.assertNotIn("P3|out/report.json", got, "ปลายน้ำรวมไว้ที่ต้นเหตุ ไม่แตกเป็นผลแยก")
+
+    def test_stamp_with_matching_blob_clears(self):
+        stamp = [{"output": "out/data.json", "input": "scripts/make_data.py", "blob": "b1", "reason": "--check ผ่าน"}]
+        got = self.run_p3(stamp, {"scripts/make_data.py": "b1"})
+        self.assertNotIn("P3|out/data.json", got)
+        self.assertNotIn("P3|verified|out/data.json|scripts/make_data.py", got)
+
+    def test_stamp_expires_when_input_changes_again(self):
+        stamp = [{"output": "out/data.json", "input": "scripts/make_data.py", "blob": "b1", "reason": "--check ผ่าน"}]
+        got = self.run_p3(stamp, {"scripts/make_data.py": "b2"})
+        self.assertIn("เวอร์ชันก่อน", got["P3|out/data.json"]["message"])
+        self.assertEqual(got["P3|verified|out/data.json|scripts/make_data.py"]["severity"], "info")
+
+    def test_normalize_ignores_comments_and_docstrings(self):
+        a = b'def f(x):\n    """doc"""\n    return x + 1  # c\n'
+        b = b'# header\ndef f(x):\n    return x + 1\n'
+        c = b'def f(x):\n    return x + 2\n'
+        self.assertEqual(ac.normalize("a.py", a), ac.normalize("a.py", b))
+        self.assertNotEqual(ac.normalize("a.py", b), ac.normalize("a.py", c))
+        self.assertNotEqual(ac.normalize("a.json", b"{}"), ac.normalize("a.json", b"{ }"))
+
+    def test_git_history_compares_content(self):
+        with tempfile.TemporaryDirectory() as repo:
+            def git(*args):
+                subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                               check=True, capture_output=True)
+
+            def write(rel, text):
+                with open(os.path.join(repo, rel), "w") as fh:
+                    fh.write(text)
+
+            git("init", "-q")
+            write("gen.py", "def main():\n    return 1\n")
+            write("out.json", "1")
+            git("add", ".")
+            git("commit", "-q", "-m", "a")
+            os.utime(os.path.join(repo, "gen.py"), (2e9, 2e9))  # ให้ไฟล์ใหม่กว่า commit แน่ ๆ
+            write("gen.py", "# แก้แค่ comment\ndef main():\n    return 1\n")
+            os.utime(os.path.join(repo, "gen.py"), (2e9, 2e9))
+            self.assertFalse(ac.GitHistory(repo).changed_since("gen.py", "out.json"))
+            write("gen.py", "def main():\n    return 2\n")
+            os.utime(os.path.join(repo, "gen.py"), (2e9, 2e9))
+            h = ac.GitHistory(repo)
+            self.assertTrue(h.changed_since("gen.py", "out.json"))
+            self.assertTrue(h.blob("gen.py"))
 
 
 class Impact(unittest.TestCase):

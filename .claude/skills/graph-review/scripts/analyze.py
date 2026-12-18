@@ -255,7 +255,8 @@ class Analyzer:
 
 # ───────────────────────── ข้อยกเว้นและรายงาน ─────────────────────────
 
-def apply_ignores(findings, cfg):
+def apply_ignores(findings, cfg, ran=None):
+    """แยกผลที่ตรงข้อยกเว้นออก · ข้อยกเว้นที่ไม่ตรงผลใด (stale) นับเฉพาะของการตรวจที่รันจริง (ran)"""
     rules = cfg.get("ignore", [])
     used = [0] * len(rules)
     kept, skipped = [], []
@@ -271,7 +272,7 @@ def apply_ignores(findings, cfg):
             used[hit] += 1
             f["ignored_because"] = rules[hit].get("reason", "")
             skipped.append(f)
-    stale = [r for r, n in zip(rules, used) if n == 0]
+    stale = [r for r, n in zip(rules, used) if n == 0 and (ran is None or r["key"].split("|")[0] in ran)]
     return kept, skipped, stale
 
 
@@ -318,7 +319,7 @@ def print_report(graph, findings, skipped, stale, show_all, show_keys):
             if show_keys:
                 print(f"      key: {f['key']}")
     for r in stale:
-        print(f"\nℹ️ ข้อยกเว้นที่ไม่ตรงกับผลใดแล้ว (ลบออกจาก config ได้): {r['key']}")
+        print(f"\nℹ️ ข้อยกเว้นที่ไม่ตรงกับผลใดแล้ว (ลบออกจาก config ได้): {r['key']}\n   เหตุผลเดิม: {r.get('reason', '')}")
     if not findings:
         print("\nผ่านทุกการตรวจ ✓")
 
@@ -365,7 +366,7 @@ def main(argv=None):
 
     an = Analyzer(graph)
     only = set(args.only.upper().split(",")) if args.only else None
-    findings, skipped, stale = apply_ignores(an.run(only), cfg)
+    findings, skipped, stale = apply_ignores(an.run(only), cfg, ran=only)
     impact = an.impact(args.changed) if args.changed else {}
 
     if args.changed:
