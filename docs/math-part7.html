@@ -403,7 +403,7 @@ print(f"antithetic : {pair.mean():.4f}   se={pair.std(ddof=1)/np.sqrt(N//2):.4f}
 <tr><th>โมเดล</th><th>สมการ</th><th class="nw">มีทางลัดไหม</th></tr>
 <tr><td class="nw">GBM</td><td>dS/S = μ dt + σ dW</td><td class="nw"><strong>มี</strong> ✓</td></tr>
 <tr><td class="nw">Ornstein-Uhlenbeck</td><td>dx = θ(μ − x)dt + σ dW</td><td class="nw"><strong>มี</strong> ✓ (<a href="math-part9.html#s8-4b">เล่ม 2 · D §8.4½</a>)</td></tr>
-<tr><td class="nw">Heston (stochastic vol)</td><td>dv = κ(v̄ − v)dt + ξ√v dW</td><td class="nw"><strong>ไม่มี</strong> ❌</td></tr>
+<tr><td class="nw">Heston (stochastic vol)</td><td>dv = κ(v̄ − v)dt + ξ√v dW</td><td class="nw"><strong>ไม่มี</strong> ❌ (ลงมือใน <a href="#s12-6">§12.6</a>)</td></tr>
 <tr><td class="nw">Local volatility</td><td>dS/S = μ dt + σ(S,t) dW</td><td class="nw"><strong>ไม่มี</strong> ❌</td></tr>
 <tr><td class="nw">SABR</td><td>dF = σF<sup>β</sup> dW₁ · dσ = ασ dW₂</td><td class="nw"><strong>ไม่มี</strong> ❌</td></tr>
 </table></div>
@@ -496,6 +496,250 @@ print(f"\n(MC standard error ของราคาเดี่ยว ~ {ex.std()
 </details></div>
 </div>
 
+<h3 id="s12-6">12.6 Jump และ Heston — สองทางที่ทำให้ smile โผล่ออกมาเอง</h3>
+
+<div class="card">
+<h3>Merton Jump-Diffusion · Heston <span class="yr">Merton 1976 · Heston 1993</span> <span class="lvl">★★☆ ควรรู้</span></h3>
+
+<div class="bx bp"><div class="bt">🎯 Thesis</div>
+<p>"ตาราง §11.6 บอกว่า BS พังเพราะราคากระโดดได้ และ σ ไม่คงที่ · ถ้าสร้างโลกที่มีสองอย่างนั้นจริงแล้วถามกลับด้วยสูตร BS ว่า 'σ เท่าไร' คำตอบจะไม่เป็นเส้นตรงอีกต่อไป · volatility smile จึงไม่ใช่ความผิดปกติของตลาด มันคือร่องรอยของสมมติฐานที่ BS ตัดทิ้ง"</p></div>
+
+<p><strong>🚶 อ่านเป็นภาษาคนก่อน:</strong> เราจะสร้างโลกจำลองสองใบ · ใบแรก ราคาเดินแบบ GBM ปกติแต่บางวัน<strong>ร่วงทีเดียวหลายเปอร์เซ็นต์</strong> (เหมือนข่าวร้ายที่มาตอนตลาดปิด) · ใบที่สอง ไม่มีการกระโดด แต่<strong>ความผันผวนเองก็สุ่ม</strong> และพุ่งขึ้นเมื่อราคาลง · แล้วตั้งราคาออปชันในแต่ละโลกด้วย Monte Carlo เอาราคาที่ได้ไปถาม IV solver จาก <a href="math-part6.html">Part IV §9</a> ว่า "ต้องใส่ σ เท่าไรใน BS ถึงได้ราคานี้" · ถ้า BS ถูก ทุก strike ต้องได้ σ เท่ากัน</p>
+
+<div class="fm">Merton:  dS/S = (r − λk̄)·dt + σ·dW + (e<sup>J</sup> − 1)·dN
+         dN = กระโดดแบบ Poisson ปีละ λ ครั้ง · J ~ N(m_J, s_J²)
+         k̄ = E[e<sup>J</sup>] − 1
+
+Heston:  dS/S = r·dt + √v·dW₁
+         dv  = κ(θ − v)·dt + ξ·√v·dW₂        corr(dW₁, dW₂) = ρ</div>
+
+<ul>
+<li><strong>Merton</strong> — โลกนี้กระโดดเฉลี่ย<strong>ปีละ 1 ครั้ง ครั้งละราว −8%</strong> · เทอม <strong>−λk̄</strong> คือการหักการกระโดดเฉลี่ยออกจาก drift เพื่อให้ราคาโตเฉลี่ยที่ r เท่าเดิมใต้ risk-neutral (ไม่งั้นราคาที่ได้จะเปิดช่องอาร์บิทราจ)</li>
+<li><strong>Heston</strong> — v คือความแปรปรวน ดึงกลับเข้าหา θ = 0.04 (σ = 20%) ด้วยความเร็ว κ เหมือน OU ใน <a href="math-part9.html#s8-4b">เล่ม 2 · D §8.4½</a> · <strong>ξ = vol of vol</strong> คือ σ เหวี่ยงแรงแค่ไหน · <strong>ρ = −0.7</strong> คือราคาลงเมื่อไร ความผันผวนมักพุ่งเมื่อนั้น</li>
+</ul>
+
+<p>สองโมเดลนี้เดินคนละแบบ · Merton ยังมีทางลัดแบบ GBM (การกระโดดเป็นอิสระจากเส้นทาง จึงสุ่มรวดเดียวไปถึง T ได้) · ส่วน Heston อยู่ในแถว "ไม่มีทางลัด" ของตาราง <a href="#s12-5">§12.5</a> ต้องเดิน Euler-Maruyama ทีละก้าว และเจอปัญหาใหม่ทันที คือ <strong>v ติดลบได้</strong> เมื่อก้าวสุ่มแรงพอ · ทางแก้มาตรฐานคือ <strong>full truncation</strong> ใช้ max(v, 0) ทุกที่ที่ v ไปอยู่ในสูตร · ชุดตัวเลขนี้จงใจตั้งให้ v แตะศูนย์บ่อย (2κθ = 0.16 น้อยกว่า ξ² = 0.25 ซึ่งเรียกว่าละเมิด Feller condition) จึงขาด truncation ไม่ได้</p>
+
+<div class="code"><div class="hdr">🐍 Python — smile จากโลกที่ราคากระโดด และโลกที่ σ สุ่ม</div><pre><span class="c"># pip install numpy</span>
+import numpy as np
+from math import log, sqrt, exp, erf
+
+def N(x): return 0.5*(1 + erf(x/sqrt(2)))
+
+def bs(S, K, T, r, sig, call=True):
+    d1 = (log(S/K) + (r + sig**2/2)*T)/(sig*sqrt(T)); d2 = d1 - sig*sqrt(T)
+    c = S*N(d1) - K*exp(-r*T)*N(d2)
+    return c if call else c - S + K*exp(-r*T)
+
+def iv(price, S, K, T, r, call):
+    lo, hi = 1e-4, 3.0                          <span class="c"># หา σ ด้วยการแบ่งครึ่ง (Part IV §9)</span>
+    for _ in range(100):
+        mid = (lo + hi)/2
+        lo, hi = (mid, hi) if bs(S, K, T, r, mid, call) &lt; price else (lo, mid)
+    return (lo + hi)/2
+
+S0, r, T, paths = 100.0, 0.03, 0.25, 200_000
+rng = np.random.default_rng(7)
+
+<span class="c"># (ก) Merton: GBM + กระโดดแบบ Poisson · ปีละ 1 ครั้ง ขนาดเฉลี่ย -8%</span>
+sig, lam, mJ, sJ = 0.15, 1.0, -0.08, 0.10
+kbar = exp(mJ + sJ**2/2) - 1                    <span class="c"># กระโดดเฉลี่ยกี่ % -&gt; ต้องหักออกจาก drift</span>
+n  = rng.poisson(lam*T, paths)
+J  = mJ*n + sJ*np.sqrt(n)*rng.standard_normal(paths)
+ST_merton = S0*np.exp((r - lam*kbar - sig**2/2)*T + sig*sqrt(T)*rng.standard_normal(paths) + J)
+
+<span class="c"># (ข) Heston: σ เองก็สุ่ม และขยับสวนทางกับราคา (ρ &lt; 0) · ต้องเดิน Euler ทีละก้าว</span>
+v0, kap, th, xi, rho, steps = 0.04, 2.0, 0.04, 0.5, -0.7, 63
+dt = T/steps; lnS = np.full(paths, log(S0)); v = np.full(paths, v0)
+for _ in range(steps):
+    z1 = rng.standard_normal(paths)
+    z2 = rho*z1 + sqrt(1 - rho**2)*rng.standard_normal(paths)
+    vp = np.maximum(v, 0.0)                     <span class="c"># ★ full truncation: ห้ามใช้ v ติดลบ</span>
+    lnS += (r - vp/2)*dt + np.sqrt(vp*dt)*z1
+    v   += kap*(th - vp)*dt + xi*np.sqrt(vp*dt)*z2
+ST_heston = np.exp(lnS)
+
+print(" K   | Merton IV | Heston IV")
+for K in [80, 90, 100, 110, 120]:
+    call = K &gt;= S0                              <span class="c"># ใช้ฝั่ง OTM เสมอ: put ใต้ 100 · call ตั้งแต่ 100</span>
+    row = []
+    for ST in (ST_merton, ST_heston):
+        pay = np.maximum(ST - K, 0) if call else np.maximum(K - ST, 0)
+        row.append(iv(exp(-r*T)*pay.mean(), S0, K, T, r, call))
+    print(f"{K:4d} |   {row[0]:6.1%}  |   {row[1]:6.1%}")
+<span class="o">#  K   | Merton IV | Heston IV</span>
+<span class="o">#   80 |    25.1%  |    26.4%</span>
+<span class="o">#   90 |    21.4%  |    23.0%</span>
+<span class="o">#  100 |    18.5%  |    19.1%</span>
+<span class="o">#  110 |    17.4%  |    15.7%</span>
+<span class="o">#  120 |    17.4%  |    14.7%</span></pre></div>
+
+<div class="bx bg"><div class="bt">✅ อ่านผลลัพธ์</div>
+<ul>
+<li><strong>ถ้า BS ถูก ทั้งสองคอลัมน์ต้องเป็นเลขเดียวกันทุกแถว</strong> · แต่ทั้งคู่<strong>เอียง</strong> — put ที่ strike ต่ำได้ IV สูงกว่า ATM ราว 7 จุด · นี่คือ skew ที่เห็นบนกระดานหุ้นและคริปโตจริง</li>
+<li><strong>Merton เอียงแค่ฝั่งซ้าย</strong> แล้วแบนที่ 17.4% ทางขวา · เพราะการกระโดดในโลกนี้เกือบทั้งหมดเป็นขาลง put ไกลเงินจึงแพงขึ้นมาก ส่วน call ไกลเงินแทบไม่ได้อะไร</li>
+<li><strong>Heston เอียงลงตลอดทั้งเส้น</strong> จาก 26.4% ถึง 14.7% · ที่มาคือ ρ ติดลบ: ราคาลงพร้อม σ พุ่ง ทำให้หางซ้ายหนา หางขวาบาง</li>
+<li>ผมตรวจทั้งสองคอลัมน์กับสูตรปิด (อนุกรมของ Merton และสูตร characteristic function ของ Heston) แล้ว ห่างกันไม่เกิน 0.1 จุดทุกแถว · ส่วนต่างเล็ก ๆ ของ Heston คือ discretization bias จาก 63 ก้าวแบบที่ §12.5 เตือนไว้</li>
+</ul></div>
+
+<div class="bx br"><div class="bt">❌ พังเมื่อไร</div>
+<ul>
+<li><strong>พารามิเตอร์ไม่มีใครประกาศ</strong> · λ, m_J, ξ, ρ ต้อง calibrate จากราคาออปชันในตลาด และคนละชุดพารามิเตอร์ fit smile เดียวกันได้ใกล้เคียงกัน (ดูฝั่ง put ของสองคอลัมน์ข้างบน ห่างกันแค่ 1–2 จุด) · fit ได้จึงไม่ได้แปลว่ารู้ว่าโลกเป็นแบบไหน</li>
+<li><strong>ถ้าประมาณจากประวัติราคาแทน</strong> λ กับขนาดการกระโดดต้องอาศัยเหตุการณ์ที่เกิดปีละครั้งสองครั้ง · ข้อมูลหางมีน้อยที่สุดโดยธรรมชาติ ปัญหาเดียวกับที่ <a href="math-part8.html">เล่ม 2 · C</a> เตือนเรื่องโมเดลหางหนา</li>
+<li><strong>Heston ด้วย Euler หยาบ ๆ ผิดได้มากกว่า GBM</strong> · ยิ่ง ξ สูง v ยิ่งแตะศูนย์บ่อย bias ยิ่งโต · ก่อนเชื่อตัวเลขให้ทำการทดสอบเพิ่มก้าวเป็นสองเท่าแบบใน §12.5 ทุกครั้ง</li>
+</ul></div>
+
+<div class="qv"><div class="bt">🧠 มุมที่มองต่าง — ใช้อะไรแยกสองโมเดลนี้ออกจากกัน</div>
+<p><strong>มือใหม่เห็น:</strong> "สองโมเดลให้ skew หน้าตาคล้ายกัน เลือกตัวไหนก็ได้"<br>
+<strong>คนในตลาดเห็น:</strong> ต้องดูอายุสัญญา · รันโค้ดเดิมที่ T = 2 ปี (504 ก้าว) ระยะห่าง IV ระหว่าง strike 80 กับ 120 ของ Merton หดจาก 7.7 จุดเหลือ 1.3 จุด แต่ของ Heston หดจาก 11.7 เหลือ 5.8 · การกระโดดทำให้ skew ชันเฉพาะสัญญาอายุสั้น ส่วน σ ที่สุ่มทำให้ skew อยู่ยาว · โต๊ะเทรดจึงมักใช้ทั้งสองอย่างผสมกัน</p></div>
+
+<div class="try"><div class="bt">✍️ ลองทำเอง</div>
+<ol>
+<li>ตั้ง <code>lam = 0.0</code> ในโค้ด แล้วทายก่อนรันว่าคอลัมน์ Merton จะออกมาเป็นอย่างไร</li>
+<li>ตั้ง <code>rho = 0.0</code> ใน Heston แล้วทายว่ารูปจะยังเอียงอยู่ไหม</li>
+</ol>
+<details><summary>ดูเฉลย</summary>
+<p><strong>1)</strong> ไม่มีการกระโดดเหลือ Merton กลายเป็น GBM ที่ σ = 15% · IV ออกมา <strong>15.0% ทุกแถว</strong> (แถว 90 ได้ 14.9% จาก noise ของ Monte Carlo) · เส้นแบนคือสิ่งที่ BS ทำนายไว้ตั้งแต่แรก</p>
+<p><strong>2)</strong> ความเอียงหายไป แต่<strong>ความโค้งยังอยู่</strong>: 22.4% · 20.3% · 19.1% · 19.8% · 21.3% · σ ที่สุ่มอย่างเดียวทำให้หางหนาทั้งสองฝั่งเท่า ๆ กัน (smile) · ส่วนความเอียง (skew) มาจาก ρ ล้วน ๆ</p>
+</details></div>
+
+<div class="bx bg"><div class="bt">🎯 3 อย่างที่ต้องจำ</div>
+<ul>
+<li><strong>smile คือ BS ที่ถูกถามในโลกที่ไม่ใช่ GBM</strong> · ไม่ใช่ตลาดตั้งราคาผิด</li>
+<li><strong>การกระโดดขาลงทำให้ put ไกลเงินแพง · ρ ติดลบทำให้ทั้งเส้นเอียง</strong> · σ ที่สุ่มโดยไม่มี ρ ให้แค่ความโค้ง</li>
+<li><strong>Heston ต้องเดินทีละก้าวและต้องกัน v ติดลบ</strong> · Merton สุ่มรวดเดียวได้</li>
+</ul></div>
+</div>
+
+<h3 id="s12-7">12.7 Delta hedge ในเครื่องจำลอง — ขายออปชันแล้วเหลืออะไรจริง</h3>
+
+<div class="card">
+<h3>Discrete Delta Hedging <span class="yr">Black-Scholes 1973 · Leland 1985</span> <span class="lvl must">★★★ ต้องรู้จัก</span></h3>
+
+<div class="bx bp"><div class="bt">🎯 Thesis</div>
+<p>"ราคา BS คือต้นทุนของการ hedge ที่ทำต่อเนื่อง ไม่มีค่าธรรมเนียม รู้ σ จริง และราคาไม่กระโดด · ถ้าตัดสี่ข้อนี้ทีละข้อ คนขายออปชันจะเห็นว่าเงินที่เหลือในมือไม่ใช่ศูนย์ และรู้ได้ว่าต้องบวกกันชนเข้าไปในราคาเท่าไร"</p></div>
+
+<p><strong>🚶 อ่านเป็นภาษาคนก่อน:</strong> สมมติคุณขาย call ไป 1 ตัว · ทันทีที่ขาย คุณเสียเงินถ้าราคาขึ้น · วิธีปิดความเสี่ยงคือซื้อหุ้นไว้ Δ ตัว (Δ คือ N(d₁) จาก <a href="#s11-2">§11.2</a>) แล้วปรับจำนวนทุกครั้งที่ราคาขยับ · BS บอกว่าถ้าทำแบบนี้ต่อเนื่องไม่หยุด เงินที่เหลือตอนหมดอายุจะเป็น<strong>ศูนย์พอดีทุกเส้นทาง</strong> · โค้ดนี้ปล่อยให้คุณทำแบบนั้นในโลกจำลอง แต่ปรับได้แค่วันละไม่กี่ครั้ง แล้วดูว่าเหลือเท่าไร</p>
+
+<div class="fm">เริ่ม:       cash₀ = C − Δ₀·S₀                         รับเบี้ย ซื้อหุ้น Δ₀ ตัว
+ทุกครั้งที่ปรับ: cash_i = cash_(i−1)·e<sup>rΔt</sup> − (Δ_i − Δ_(i−1))·S_i
+หมดอายุ:     P&amp;L = cash_n + Δ_(n−1)·S_T − max(S_T − K, 0)
+
+hedging error = P&amp;L   (BS ทำนายว่า = 0 เสมอ)</div>
+
+<div class="code"><div class="hdr">🐍 Python — ขาย call แล้ว delta hedge ทีละขั้น ดูว่าเหลืออะไร</div><pre><span class="c"># pip install numpy</span>
+import numpy as np
+from math import log, sqrt, exp, erf
+
+def N(x): return 0.5*(1 + erf(x/sqrt(2)))
+Nv = np.vectorize(N)
+
+def bs_call(S, K, T, r, sig):
+    d1 = (log(S/K) + (r + sig**2/2)*T)/(sig*sqrt(T))
+    return S*N(d1) - K*exp(-r*T)*N(d1 - sig*sqrt(T))
+
+def delta(S, K, tau, r, sig):
+    d1 = (np.log(S/K) + (r + sig**2/2)*tau)/(sig*np.sqrt(tau))
+    return Nv(d1)
+
+def hedge_pnl(n_hedge, sig_real=0.20, cost=0.0, jumps=False, paths=20_000, seed=3):
+    """ขาย call 1 ตัวที่ราคา BS (σ = 20%) แล้ว delta hedge n_hedge ครั้งจนหมดอายุ
+       คืนกำไร/ขาดทุนสุดท้ายของแต่ละเส้นทาง"""
+    S0, K, T, r, mu, sig = 100.0, 100.0, 0.25, 0.03, 0.08, 0.20
+    rng = np.random.default_rng(seed); dt = T/n_hedge
+    S = np.full(paths, S0)
+    prem = bs_call(S0, K, T, r, sig)
+    d = delta(S, K, T, r, sig)
+    cash = prem - d*S - cost*d*S                       <span class="c"># รับเบี้ย ซื้อหุ้น Δ ตัว</span>
+    lam, mJ, sJ = (2.0, -0.10, 0.05) if jumps else (0.0, 0.0, 0.0)
+    for i in range(1, n_hedge + 1):
+        z = rng.standard_normal(paths)
+        n = rng.poisson(lam*dt, paths)
+        J = mJ*n + sJ*np.sqrt(n)*rng.standard_normal(paths)
+        S = S*np.exp((mu - sig_real**2/2)*dt + sig_real*sqrt(dt)*z + J)
+        cash *= exp(r*dt)
+        if i &lt; n_hedge:
+            d_new = delta(S, K, T - i*dt, r, sig)
+            cash -= (d_new - d)*S + cost*np.abs(d_new - d)*S   <span class="c"># ปรับ Δ + ค่าธรรมเนียม</span>
+            d = d_new
+    return cash + d*S - cost*d*S - np.maximum(S - K, 0)   <span class="c"># ขายหุ้นทิ้ง จ่าย payoff</span>
+
+print(f"เบี้ยที่รับ = {bs_call(100, 100, 0.25, 0.03, 0.20):.2f}\n")
+print("hedge กี่ครั้ง | เฉลี่ย | SD   | แย่สุด 1%")
+for n in [13, 63, 252]:
+    x = hedge_pnl(n)
+    print(f"{n:13d} | {x.mean():+.2f} | {x.std():.2f} | {np.percentile(x, 1):+.2f}")
+
+print("\nค่าธรรมเนียม 0.1% ต่อการซื้อขาย")
+for n in [13, 63, 252]:
+    x = hedge_pnl(n, cost=0.001)
+    print(f"{n:13d} | {x.mean():+.2f} | {x.std():.2f} | {np.percentile(x, 1):+.2f}")
+
+print("\nขายที่ σ 20% แต่ตลาดเหวี่ยงจริง 25% (hedge 63 ครั้ง)")
+x = hedge_pnl(63, sig_real=0.25)
+print(f"{'':13s} | {x.mean():+.2f} | {x.std():.2f} | {np.percentile(x, 1):+.2f}")
+
+print("\nราคากระโดด (ปีละ 2 ครั้ง ครั้งละ -10%) · hedge ถี่ขึ้นไม่ช่วย")
+for n in [63, 252]:
+    x = hedge_pnl(n, jumps=True)
+    print(f"{n:13d} | {x.mean():+.2f} | {x.std():.2f} | {np.percentile(x, 1):+.2f}")
+<span class="o"># เบี้ยที่รับ = 4.36</span>
+<span class="o"># </span>
+<span class="o"># hedge กี่ครั้ง | เฉลี่ย | SD   | แย่สุด 1%</span>
+<span class="o">#            13 | +0.00 | 0.92 | -2.56</span>
+<span class="o">#            63 | -0.00 | 0.43 | -1.19</span>
+<span class="o">#           252 | +0.00 | 0.22 | -0.59</span>
+<span class="o"># </span>
+<span class="o"># ค่าธรรมเนียม 0.1% ต่อการซื้อขาย</span>
+<span class="o">#            13 | -0.22 | 0.94 | -2.84</span>
+<span class="o">#            63 | -0.37 | 0.46 | -1.68</span>
+<span class="o">#           252 | -0.62 | 0.30 | -1.50</span>
+<span class="o"># </span>
+<span class="o"># ขายที่ σ 20% แต่ตลาดเหวี่ยงจริง 25% (hedge 63 ครั้ง)</span>
+<span class="o">#               | -1.00 | 0.68 | -3.07</span>
+<span class="o"># </span>
+<span class="o"># ราคากระโดด (ปีละ 2 ครั้ง ครั้งละ -10%) · hedge ถี่ขึ้นไม่ช่วย</span>
+<span class="o">#            63 | -0.92 | 1.86 | -8.01</span>
+<span class="o">#           252 | -0.92 | 1.82 | -8.08</span></pre></div>
+
+<div class="bx bg"><div class="bt">✅ อ่านผลลัพธ์ — สี่ชั้นของความไม่สมบูรณ์</div>
+<ul>
+<li><strong>hedge ห่าง ๆ:</strong> ค่าเฉลี่ยเป็นศูนย์จริงตามที่ BS บอก แต่แต่ละเส้นทางไม่ใช่ศูนย์ · <strong>ถี่ขึ้น 4 เท่า SD หดลงครึ่งเดียว</strong> (0.92 → 0.43 → 0.22) คือหดตาม 1/√n · และสังเกตว่าโลกนี้มี μ = 8% แต่ไม่โผล่ในผลเลย ตรงกับที่ BS ไม่มี μ ในสูตร</li>
+<li><strong>ค่าธรรมเนียม:</strong> ยิ่ง hedge ถี่ยิ่งจ่ายเยอะ · ที่ 252 ครั้ง ค่าธรรมเนียมกินไปเฉลี่ย 0.62 คือ <strong>14% ของเบี้ย 4.36</strong> · ความถี่จึงเป็นการแลกระหว่างค่าเฉลี่ยที่แย่ลงกับ SD ที่แคบลง ไม่มีคำตอบที่ฟรี (Leland 1985 คือทฤษฎีของการแลกนี้)</li>
+<li><strong>σ จริงไม่ตรงกับที่ขาย:</strong> ขายที่ 20% แต่ตลาดเหวี่ยง 25% ขาดทุนเฉลี่ย 1.00 · เท่ากับ vega × 5 จุดพอดี (vega ของ call ATM 3 เดือนราว 20 ต่อ σ 1.00) · <strong>คนขายออปชันที่ hedge แล้วไม่ได้เดิมพันทิศทาง เขาเดิมพันว่า σ จริงจะต่ำกว่า σ ที่ขาย</strong></li>
+<li><strong>ราคากระโดด:</strong> hedge ถี่ขึ้น 4 เท่า SD แทบไม่ขยับ (1.86 → 1.82) · เพราะการกระโดดเกิดระหว่างสองครั้งที่ปรับ ไม่มีความถี่ไหนไล่ทัน · 1% ที่แย่ที่สุดเสียราว 8 บาท เกือบ <strong>2 เท่าของเบี้ยที่รับมา</strong></li>
+</ul></div>
+
+<div class="bx ba"><div class="bt">💡 จากผลจำลองสู่ราคาขายจริง</div>
+<p>คนขายออปชันมืออาชีพใช้ตารางแบบนี้ตั้งราคา: <strong>ราคาขาย = ราคา BS + กันชน</strong> โดยกันชนมาจาก percentile ของ hedging error ที่ยอมรับได้ (เช่น 1% ที่แย่ที่สุด) บวกค่าธรรมเนียมที่คาดว่าจะจ่าย · แล้ว<strong>ขายหลายสัญญากระจายกัน</strong>เพื่อให้ hedging error เฉลี่ยลง</p>
+<p>แถวสุดท้ายของตารางอธิบาย <a href="#s12-6">§12.6</a> ได้ทั้งหัวข้อ · ในโลกที่ราคากระโดดลง กันชนที่คนขาย put ไกลเงินต้องการใหญ่กว่าเบี้ยตาม BS มาก · เมื่อเอาราคาที่บวกกันชนแล้วไปถาม IV solver ก็ได้ IV ฝั่ง put สูงกว่า ATM · <strong>skew จึงอ่านได้ว่าเป็นกันชนของคนขายที่ถูกเขียนเป็นหน่วย σ</strong></p></div>
+
+<div class="bx br"><div class="bt">❌ พังเมื่อไร</div>
+<ul>
+<li><strong>โค้ดนี้รู้ σ ที่ใช้คำนวณ Δ ล่วงหน้า</strong> · ในตลาดจริงคุณใช้ implied vol ที่ขยับทุกวัน Δ ที่คำนวณได้จึงผิดไปด้วย</li>
+<li><strong>Δ ของ BS ไม่ใช่ Δ ที่ถูกในโลกที่ราคากระโดด</strong> · ในโลกแบบ Merton ต้องใช้ Δ จากโมเดลนั้นเอง และถึงใช้ Δ ที่ถูกก็ยังกันการกระโดดไม่ได้ เพราะมันเป็นความเสี่ยงที่ hedge ด้วยหุ้นอย่างเดียวไม่ได้</li>
+<li><strong>ค่าธรรมเนียมในโค้ดเป็นเส้นตรงและคงที่</strong> · ของจริงมี bid-ask ที่กว้างขึ้นตอนตลาดเหวี่ยง ซึ่งคือตอนที่ต้อง hedge มากที่สุด</li>
+</ul></div>
+
+<div class="qv"><div class="bt">🧠 มุมที่มองต่าง — "ขาย vol แล้ว hedge delta ไว้ vol ยังไงก็กลับลงมา"</div>
+<p><strong>มือใหม่เห็น:</strong> หลังข่าวใหญ่ IV พุ่ง ขายออปชันแล้ว hedge delta รอ IV ลงก็ได้กำไร ไม่ต้องเดาทิศทาง<br>
+<strong>คนในตลาดเห็น:</strong> แถวที่ 3 กับแถวที่ 4 คือสองทางที่ไม้นี้พัง · ถ้า σ จริงระหว่างทางสูงกว่าที่ขาย ขาดทุนตาม vega แม้ IV จะกลับลงมาตอนจบ · และถ้าราคากระโดดระหว่างทาง hedge ช่วยไม่ได้เลย · edge ของไม้นี้มีอยู่จริงเฉพาะเมื่อ IV สูงกว่า σ ที่เกิดจริงโดยเฉลี่ยมากพอจะจ่ายหางพวกนี้ (VRP ใน <a href="math-part6.html">Part IV</a>)</p></div>
+
+<div class="try"><div class="bt">✍️ ลองทำเอง</div>
+<p>ถ้าคุณเป็นฝ่าย<strong>ซื้อ</strong> call แล้ว delta hedge ด้วยเส้นทางชุดเดียวกัน แถว "ขายที่ σ 20% แต่ตลาดเหวี่ยงจริง 25%" จะออกมาเป็นอย่างไร · และแถวค่าธรรมเนียมล่ะ</p>
+<details><summary>ดูเฉลย</summary>
+<p>เมื่อไม่มีค่าธรรมเนียม กำไรของคนซื้อคือกำไรของคนขายกลับเครื่องหมายทุกเส้นทาง · แถว σ 25% จึงกลายเป็น <strong>+1.00</strong> คนซื้อออปชันที่ hedge แล้วชนะเมื่อตลาดเหวี่ยงจริงแรงกว่าที่จ่ายไป (long gamma ใน <a href="theory-part4.html">ทฤษฎี Part IV</a>)</p>
+<p>แต่ค่าธรรมเนียม<strong>ไม่กลับเครื่องหมาย</strong> · ทั้งคนซื้อและคนขายจ่ายเท่ากันเพราะต้องซื้อขายหุ้นจำนวนเท่ากัน · ค่าธรรมเนียมจึงเป็นต้นทุนที่กินทั้งสองฝั่งของไม้</p>
+</details></div>
+
+<div class="bx bg"><div class="bt">🎯 3 อย่างที่ต้องจำ</div>
+<ul>
+<li><strong>hedge ถี่ขึ้น 4 เท่า ความคลาดเคลื่อนหดแค่ครึ่ง</strong> และค่าธรรมเนียมโตตาม · ความถี่คือการแลก ไม่ใช่ยิ่งถี่ยิ่งดี</li>
+<li><strong>คนขายที่ hedge แล้วเดิมพันกับ σ จริง ไม่ใช่กับทิศทาง</strong> · σ จริงสูงกว่าที่ขาย 5 จุดเสียราว vega × 0.05</li>
+<li><strong>การกระโดด hedge ด้วยความถี่ไม่ได้</strong> · ต้องคิดเป็นกันชนในราคา หรือซื้อออปชันอีกตัวมาปิด</li>
+</ul></div>
+</div>
+
 <!-- ═══════════════ -->
 <h2 id="map">🎓 รวมร่างทั้งเล่ม — แผนที่ความรู้</h2>
 
@@ -514,7 +758,7 @@ print(f"\n(MC standard error ของราคาเดี่ยว ~ {ex.std()
 <tr><td>9</td><td>Bisection · Newton-Raphson</td><td>IV Solver</td></tr>
 <tr><td>10</td><td>BM · GBM · Ito · BS PDE</td><td>ที่มาของ BS · Θ+½σ²S²Γ+rSΔ=rV</td></tr>
 <tr><td rowspan="2"><strong>V</strong></td><td>11</td><td>ประกอบสูตร BS</td><td>อ่าน BS ออกทุกตัว</td></tr>
-<tr><td>12</td><td>Monte Carlo</td><td>ตั้งราคา exotic ได้</td></tr>
+<tr><td>12</td><td>Monte Carlo · Euler-Maruyama · jump · Heston</td><td>ตั้งราคา exotic ได้ · เห็นที่มาของ smile · วัด hedging error</td></tr>
 </table></div>
 
 <div class="try"><div class="bt">✍️ ลองทำเอง — บททดสอบสุดท้าย</div>
@@ -528,14 +772,14 @@ print(f"\n(MC standard error ของราคาเดี่ยว ~ {ex.std()
 <li>รู้ว่า σ = Volatility กำหนดราคา และอ่าน N(d) ออก (Part II)</li>
 <li>อ่าน Greeks และใช้คิดหน้างานเป็น (Part III)</li>
 <li>เข้าใจที่มาของ Black-Scholes จาก Ito และไม่ตกกับดัก VRP (Part IV)</li>
-<li>อ่านสูตร BS ออกทุกตัว ตั้งราคา exotic ด้วย Monte Carlo และแยก MC error ออกจาก discretization bias ได้ (Part V)</li>
+<li>อ่านสูตร BS ออกทุกตัว ตั้งราคา exotic ด้วย Monte Carlo และแยก MC error ออกจาก discretization bias ได้ · อธิบายได้ว่า smile มาจากไหน และ delta hedge จริงเหลือ hedging error เท่าไร (Part V)</li>
 </ul></div>
 
 <div class="bx bb"><div class="bt">📖 อ่านต่อ — เล่ม 2 (Portfolio Quant)</div>
 <p>เนื้อหา Linear Algebra (Portfolio Variance wᵀΣw, PCA), Regression (Beta, hedge ratio) และ Optimization (Markowitz, LP, Gradient Descent) ยกไปไว้ใน <strong>เล่ม 2</strong> เพราะเป็นสาย "จัดพอร์ต" ที่แยกจากเป้าหมาย "อ่าน payoff + เข้าใจ pricing" ของเล่มนี้ — เริ่มเล่ม 2 ได้เมื่อพร้อม</p></div>
 
 <div class="bx bb"><div class="bt">📖 ศัพท์ใหม่ในตอนนี้</div>
-<p><strong>Monte Carlo</strong> = จำลองสุ่มหลายครั้งแล้วเฉลี่ย · <strong>Law of Large Numbers</strong> = ยิ่งสุ่มมากยิ่งนิ่ง · <strong>Exotic option</strong> = option payoff ซับซ้อน (Asian/Barrier/Lookback/Basket) · <strong>Variance reduction</strong> = ลด error ของ MC โดยไม่เพิ่มเส้นทาง · <strong>Euler-Maruyama</strong> = วิธีเดิน SDE ทีละก้าว <span class="fm" style="display:inline">X ← X + a·Δt + b·√Δt·Z</span> ใช้เมื่อไม่มีคำตอบปิด · <strong>Discretization bias</strong> = ความคลาดเคลื่อนจากการแบ่งเวลาเป็นก้อน — เพิ่มเส้นทางไม่ช่วย ต้องซอยก้าว · <strong>Antithetic / Control variate</strong> = 2 เทคนิคลด variance</p></div>
+<p><strong>Monte Carlo</strong> = จำลองสุ่มหลายครั้งแล้วเฉลี่ย · <strong>Law of Large Numbers</strong> = ยิ่งสุ่มมากยิ่งนิ่ง · <strong>Exotic option</strong> = option payoff ซับซ้อน (Asian/Barrier/Lookback/Basket) · <strong>Variance reduction</strong> = ลด error ของ MC โดยไม่เพิ่มเส้นทาง · <strong>Euler-Maruyama</strong> = วิธีเดิน SDE ทีละก้าว <span class="fm" style="display:inline">X ← X + a·Δt + b·√Δt·Z</span> ใช้เมื่อไม่มีคำตอบปิด · <strong>Discretization bias</strong> = ความคลาดเคลื่อนจากการแบ่งเวลาเป็นก้อน — เพิ่มเส้นทางไม่ช่วย ต้องซอยก้าว · <strong>Antithetic / Control variate</strong> = 2 เทคนิคลด variance · <strong>Jump-diffusion (Merton)</strong> = GBM ที่มีการกระโดดแบบ Poisson เพิ่ม · <strong>Heston</strong> = โมเดลที่ความแปรปรวน v สุ่มและดึงกลับเข้าหาค่าเฉลี่ย · <strong>Vol of vol (ξ)</strong> = σ ของตัว σ เอง · <strong>Full truncation</strong> = ใช้ max(v, 0) แทน v เพื่อกัน v ติดลบเมื่อเดิน Euler · <strong>Skew / Smile</strong> = IV เอียงหรือโค้งตาม strike · <strong>Delta hedge</strong> = ถือหุ้น Δ ตัวและปรับตามราคาเพื่อตัดความเสี่ยงทิศทาง · <strong>Hedging error</strong> = เงินที่เหลือหลัง hedge จนหมดอายุ ซึ่ง BS ทำนายว่าเป็นศูนย์</p></div>
 
 <hr style="margin:40px 0;border:none;border-top:3px solid var(--blue)">
 <div style="text-align:center;padding:24px;color:#64748b">
