@@ -842,6 +842,44 @@ C − P = (F − K) · e<sup>−rT</sup></div>
 <p>สังเกตว่าในสูตรมี <strong>r</strong> (ดอกเบี้ยไร้ความเสี่ยง) ไม่มี <strong>μ</strong> (ผลตอบแทนที่คาดหวังจากหุ้น) อยู่เลย · ต่อให้คุณเชื่อว่าหุ้นตัวนี้จะให้ผลตอบแทน 20% ต่อปี F ก็ยังเป็นค่าเดิม เพราะ <strong>F ถูกกำหนดโดยการอาร์บิทราจ ไม่ใช่โดยความคาดหวัง</strong></p>
 <p>มันคือ<strong>ราคาที่ห้ามผิด</strong> ไม่ใช่<strong>ราคาที่คาดว่าจะเป็น</strong> — สองอย่างนี้คนละเรื่องกันโดยสิ้นเชิง และการสับสนสองอย่างนี้คือความเข้าใจผิดที่พบบ่อยที่สุดเรื่องหนึ่งในตลาดอนุพันธ์</p></div>
 
+<div class="bx bb"><div class="bt">🛢️ ของที่ต้องมีโกดัง — ค่าเก็บรักษา (u) และ convenience yield (y)</div>
+<p><strong>🚶 อ่านเป็นภาษาคนก่อน:</strong> หุ้นถือไว้เฉย ๆ ไม่มีค่าใช้จ่าย แต่น้ำมัน ข้าว หรือทองคำต้องมีที่เก็บ มีประกัน และมีค่าขนส่ง · ต้นทุนพวกนี้เป็นอีกขาหนึ่งของบัญชี cash and carry เหมือนดอกเบี้ย ส่วนในทางกลับกัน คนที่มีของอยู่ในมือก็ได้ประโยชน์บางอย่างที่คนถือสัญญาไม่ได้ (เช่น โรงกลั่นที่มีน้ำมันในถังไม่ต้องหยุดเครื่องตอนของขาด) · ประโยชน์ข้อนี้เรียกว่า <strong>convenience yield</strong> (ผลตอบแทนจากการมีของในมือ)</p>
+<div class="fm" style="text-align:center">F = S₀ · e<sup>(r + u − y)T</sup></div>
+<ul>
+<li><strong>u = ค่าเก็บรักษาต่อปี</strong> คิดเป็น % ของมูลค่าของ · อยู่ฝั่ง<strong>บวก</strong> เพราะคนถือของจริงต้องจ่าย คนถือสัญญาไม่ต้องจ่าย</li>
+<li><strong>y = convenience yield ต่อปี</strong> · อยู่ฝั่ง<strong>ลบ</strong> ด้วยเหตุผลเดียวกับ q · <strong>ปันผลก็คือ y แบบหนึ่งที่รู้ตัวเลขล่วงหน้า</strong></li>
+</ul>
+<p>⚠️ <strong>จุดที่ต่างจากหุ้นจริง ๆ:</strong> ฝั่งเพดานยังเป็นการอาร์บิทราจเหมือนเดิม (กู้เงิน ซื้อของ จ่ายค่าโกดัง ขายสัญญา) ราคาจึงสูงเกิน S₀·e<sup>(r+u)T</sup> ไม่ได้ · แต่ฝั่งพื้นต้อง<strong>ขายของจริงที่ยืมมา</strong>แล้วซื้อสัญญาคืน ซึ่งคนที่มีน้ำมันในถังไม่ยอมให้ยืม · พื้นจึงไม่มีใครค้ำ <strong>F ตกต่ำกว่าเพดานได้ และช่องว่างนั้นคือ y</strong></p>
+<p>y ไม่มีตัวเลขประกาศที่ไหน · วิธีเดียวที่รู้คือ<strong>อ่านกลับจากราคาตลาด</strong> เหมือนที่ใน <a href="math-part6.html">Part IV</a> จะอ่าน implied volatility กลับจากราคา option · ถ้าเห็นสัญญาล่วงหน้าของสินค้าโภคภัณฑ์ซื้อขายต่ำกว่าราคาปัจจุบัน อย่าเพิ่งสรุปว่าตลาดมองลบ ให้สงสัยก่อนว่าตอนนี้ของขาดตลาด และคนที่มีของยอมจ่ายเพื่อมีมันไว้ในมือ</p></div>
+
+<div class="code"><div class="hdr">🐍 Python — อ่าน carry ที่ซ่อนอยู่ในราคาล่วงหน้า (ตัวเลขสมมติ)</div><pre>import math
+
+def forward(S0, r, T, u=0.0, y=0.0):
+    """ราคาล่วงหน้า: r ดอกเบี้ย · u ค่าเก็บรักษา · y ผลจากการมีของในมือ (ต่อปี)"""
+    return S0 * math.exp((r + u - y) * T)
+
+def implied_carry(S0, F, T):
+    """อ่านกลับจากราคาตลาด: ตลาดคิด carry สุทธิกี่ % ต่อปี"""
+    return math.log(F / S0) / T
+
+S0, r, u, T = 70.0, 0.04, 0.03, 0.5            <span class="c"># น้ำมันสมมติ: 70 ดอลลาร์ · 6 เดือน</span>
+print(f"เพดานจาก cash and carry  F &lt;= {forward(S0, r, T, u):.2f}")
+
+F_mkt = 69.0                                   <span class="c"># ตลาดซื้อขายต่ำกว่าราคาปัจจุบัน</span>
+y = (r + u) - implied_carry(S0, F_mkt, T)
+print(f"ตลาดเสนอ F = {F_mkt}  -&gt;  convenience yield ที่ซ่อนอยู่ y = {y:.2%} ต่อปี")
+print(f"ตรวจย้อน: forward(70, 4%, 0.5, u=3%, y={y:.4f}) = {forward(S0, r, T, u, y):.2f}")
+<span class="o"># เพดานจาก cash and carry  F &lt;= 72.49</span>
+<span class="o"># ตลาดเสนอ F = 69.0  -&gt;  convenience yield ที่ซ่อนอยู่ y = 9.88% ต่อปี</span>
+<span class="o"># ตรวจย้อน: forward(70, 4%, 0.5, u=3%, y=0.0988) = 69.00</span>
+
+<span class="c"># BTC ไม่มีโกดังและไม่มีปันผล ส่วนต่างทั้งหมดจึงเป็น "ดอกเบี้ยที่ตลาดคิด"</span>
+S0, F, T = 100_000, 101_500, 0.25              <span class="c"># BTC สมมติ: futures 3 เดือน</span>
+print(f"\nBTC: basis {F - S0:,} ดอลลาร์ = carry {implied_carry(S0, F, T):.2%} ต่อปี")
+<span class="o"># BTC: basis 1,500 ดอลลาร์ = carry 5.96% ต่อปี</span></pre></div>
+
+<p>บรรทัดสุดท้ายคือวิธีที่คนทำ cash and carry ในคริปโตใช้อ่านกระดาน · <strong>อย่าดูส่วนต่างเป็นดอลลาร์ ให้แปลงเป็น % ต่อปีก่อนเสมอ</strong> เพราะส่วนต่าง 1,500 ดอลลาร์ของสัญญา 3 เดือนกับของสัญญา 1 ปีให้ผลตอบแทนต่างกันราว 4 เท่า (5.96% กับ 1.49%) · แล้วค่อยเทียบกับดอกเบี้ยที่หาได้จากที่อื่น หลังหักค่าธรรมเนียมทุกขาทั้งฝั่งของจริงและฝั่งสัญญา · ขั้นตอนการทำจริงอยู่ใน <a href="arb-part4.html">Arbitrage Part IV บทที่ 15</a></p>
+
 <div class="try"><div class="bt">✍️ ลองทำเอง</div>
 <p>หุ้น A ราคา 50 บาท ไม่จ่ายปันผล · r = 3% · สัญญาล่วงหน้าอายุ 1 ปี ซื้อขายกันอยู่ที่ <strong>53 บาท</strong></p>
 <ol>
@@ -927,12 +965,13 @@ C − P = (F − K) · e<sup>−rT</sup></div>
 <li>เข้าใจ Put-Call Parity จาก "สองทางได้ผลเท่ากัน" และย้ายข้างสร้าง synthetic ได้</li>
 <li>ถอด PV(K) = K·e<sup>−rT</sup> ออก และรู้ว่าทำไม Options ใช้ log return</li>
 <li>คิดราคาล่วงหน้า F = S₀·e<sup>(r−q)T</sup> เองได้ และอธิบายได้ว่าทำไมมันห้ามเป็นค่าอื่น (cash and carry)</li>
+<li>อธิบายได้ว่าทำไมสัญญาล่วงหน้าของสินค้าโภคภัณฑ์ซื้อขายต่ำกว่าราคาปัจจุบันได้ (convenience yield) และแปลงส่วนต่างของราคาเป็น % ต่อปีได้</li>
 </ul></div>
 
 <div class="pq" style="border-left-color:var(--blue);background:var(--blue-bg)">คุณอ่าน "ราคาวันหมดอายุ" ออกแล้ว — แต่ราคา Option วันนี้ ก่อนหมดอายุ มาจากไหน? คำตอบซ่อนอยู่ในคำว่า "ความน่าจะเป็น" และ "ความผันผวน" ที่ Part II จะเปิดออก</div>
 
 <div class="bx bb"><div class="bt">📖 ศัพท์ใหม่ในตอนนี้</div>
-<p><strong>Intrinsic Value</strong> = มูลค่าที่แท้จริงถ้าใช้สิทธิ์ตอนนี้ = max(0, S−K) · <strong>Break-even</strong> = ราคาที่กำไร = 0 · <strong>Slope/ความชัน</strong> = อัตราที่กราฟขึ้น · <strong>Piecewise</strong> = ฟังก์ชันที่เปลี่ยนสูตรตามช่วง · <strong>Synthetic position</strong> = สถานะที่ประกอบจากตัวอื่นให้ได้ผลเท่ากัน · <strong>PV(K)</strong> = มูลค่าปัจจุบันของ Strike = K·e<sup>−rT</sup> · <strong>Log return</strong> = ln(S₁/S₀) หน่วยผลตอบแทนแบบสมมาตร · <strong>Forward price (F)</strong> = ราคาที่ตกลงวันนี้เพื่อซื้อขายในอนาคต = S₀·e<sup>(r−q)T</sup> · <strong>Cash and carry</strong> = การกู้เงินซื้อของจริงพร้อมขายสัญญาล่วงหน้า เพื่อล็อกกำไรที่ไม่มีความเสี่ยง</p></div>
+<p><strong>Intrinsic Value</strong> = มูลค่าที่แท้จริงถ้าใช้สิทธิ์ตอนนี้ = max(0, S−K) · <strong>Break-even</strong> = ราคาที่กำไร = 0 · <strong>Slope/ความชัน</strong> = อัตราที่กราฟขึ้น · <strong>Piecewise</strong> = ฟังก์ชันที่เปลี่ยนสูตรตามช่วง · <strong>Synthetic position</strong> = สถานะที่ประกอบจากตัวอื่นให้ได้ผลเท่ากัน · <strong>PV(K)</strong> = มูลค่าปัจจุบันของ Strike = K·e<sup>−rT</sup> · <strong>Log return</strong> = ln(S₁/S₀) หน่วยผลตอบแทนแบบสมมาตร · <strong>Forward price (F)</strong> = ราคาที่ตกลงวันนี้เพื่อซื้อขายในอนาคต = S₀·e<sup>(r−q)T</sup> · <strong>Cash and carry</strong> = การกู้เงินซื้อของจริงพร้อมขายสัญญาล่วงหน้า เพื่อล็อกกำไรที่ไม่มีความเสี่ยง · <strong>Storage cost (u)</strong> = ค่าเก็บรักษาของจริงต่อปี บวกเข้าไปใน F · <strong>Convenience yield (y)</strong> = ประโยชน์ของการมีของจริงในมือ หักออกจาก F และรู้ได้จากการอ่านกลับจากราคาตลาดเท่านั้น · <strong>Implied carry</strong> = ln(F/S₀)/T คือส่วนต่างระหว่างราคาล่วงหน้ากับราคาปัจจุบันที่แปลงเป็น % ต่อปี</p></div>
 
 <hr style="margin:40px 0;border:none;border-top:3px solid var(--blue)">
 <div style="text-align:center;padding:16px;color:#64748b">
