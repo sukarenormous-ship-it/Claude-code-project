@@ -1,0 +1,854 @@
+#!/usr/bin/env python3
+"""สร้างกราฟของโค้ด: โมดูล · ฟังก์ชัน/คลาส · import · การอ้างชื่อ · ไฟล์ที่สคริปต์อ่าน/เขียน
+
+    python3 extract_code.py [--config tools/graph-review.json] [--root DIR ...] [--out graph.json]
+
+Python อ่านด้วย ast (แม่นตามโครงสร้างจริง) · JS อ่านด้วยตัวตัดคำแบบเบา (ฟังก์ชันระดับบนสุด
+ที่เป็น global ของหน้าเว็บ) — ไม่ได้รันโค้ดใด ๆ ทั้งสิ้น
+
+โหนด
+  mod:<path>                  โมดูล/ไฟล์โค้ด (โค้ดระดับบนสุดของไฟล์ = โหนดนี้)
+  sym:<path>::<qualname>      ฟังก์ชัน คลาส หรือเมธอด (Class.method)
+  file:<path>                 ไฟล์ข้อมูลที่สคริปต์อ่าน/เขียน (path เทียบ repo)
+  ext:<ชื่อ>                   ของนอกระบบ เช่น โฟลเดอร์ข้อมูลจาก environment variable
+เส้น
+  imports   โมดูล → โมดูล (lazy=True เมื่อ import อยู่ในฟังก์ชัน)
+  uses      ผู้ใช้ → ฟังก์ชัน/คลาสที่ถูกอ้างชื่อ (เรียก ส่งเป็น callback หรืออ้างเฉย ๆ)
+  member    คลาส → เมธอดที่ถูกเรียกได้ (dunder, ชื่อที่ถูกอ้างเป็น .attr, override ของคลาสภายนอก)
+  writes    สคริปต์ → ไฟล์ที่เปิดเขียน · reads ไฟล์ → สคริปต์ที่เปิดอ่าน
+  loads     หน้า HTML → ไฟล์ JS ตามลำดับ <script src>
+"""
+
+import argparse
+import ast
+import copy
+import glob
+import hashlib
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import extract_book as eb  # noqa: E402  (ใช้ find_config ร่วมกัน)
+import extract_esm  # noqa: E402
+from jslex import (IDENT, JS_DECL, JS_FN_VALUE, JS_IDENT, JS_IIFE, JS_KEYWORDS, JS_MEMBER,  # noqa: E402,F401
+                   TEST_FILE, js_blank, js_close, js_depths, js_locals, js_stmt_end)
+
+DEFAULT_EXCLUDE = ["__pycache__", "node_modules", ".git", "venv", ".venv", "fixtures", "dist", "build", ".next",
+                   "coverage", "vendor", "site-packages"]
+CODE_EXT = (".py", ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".mts", ".cts")
+
+
+# ───────────────────────── config ─────────────────────────
+
+def git_toplevel(path):
+    import subprocess
+    try:
+        out = subprocess.run(["git", "-C", path, "rev-parse", "--show-toplevel"],
+                             capture_output=True, text=True, check=True).stdout.strip()
+        return out or path
+    except (OSError, subprocess.CalledProcessError):
+        return path
+
+
+def _auto_html(repo):
+    """หน้า HTML ใน repo ที่โหลด JS ของ repo เอง (<script src="…"> ที่ไม่ใช่ URL)"""
+    out = []
+    for rel in tracked_files(repo) or []:
+        if not rel.endswith(".html"):
+            continue
+        path = os.path.join(repo, rel)
+        try:
+            if os.path.getsize(path) > 2_000_000:
+                continue
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                if re.search(r'<script\b[^>]*\bsrc="(?![a-z]+:|//)', fh.read()):
+                    out.append(path)
+        except OSError:
+            pass
+    return out
+
+
+def load_code_config(path=None, roots=None, html=None):
+    """config ส่วน "code" — ไม่มี config ก็ได้: --root ระบุเอง หรือใช้ทั้ง git repo (ไฟล์ที่ git ติดตาม)"""
+    cpath = None if roots else eb.find_config(path, required=bool(path))
+    cfg = None
+    if cpath:
+        with open(cpath, encoding="utf-8") as fh:
+            cfg = json.load(fh).get("code")
+        if not cfg and path:
+            raise SystemExit(f"{os.path.relpath(cpath)} ไม่มีส่วน \"code\" — ระบุด้วย --root แทนได้")
+    if cfg:
+        base = os.path.dirname(cpath)
+        cfg["_path"] = cpath
+    else:
+        base = os.getcwd()
+        repo = git_toplevel(base)
+        cfg = {"roots": roots or [repo], "_auto": not roots}
+        cfg["html_entries"] = html if html is not None else ([] if roots else _auto_html(repo))
+    cfg["_roots"] = [os.path.normpath(os.path.join(base, r)) for r in cfg["roots"]]
+    cfg["_repo"] = os.path.normpath(os.path.join(base, cfg["repo_root"])) if cfg.get("repo_root") \
+        else git_toplevel(base)
+    cfg["_html"] = [os.path.normpath(os.path.join(base, h)) for h in cfg.get("html_entries", [])]
+    cfg.setdefault("exclude", DEFAULT_EXCLUDE)
+    cfg.setdefault("complexity", {"info": 11, "warn": 21})  # ขอบเกรด C และ D ของ radon
+    # JS/TS นับ && || ?? และ ternary ด้วย (แบบ ESLint) — JSX ที่แสดงผลตามเงื่อนไขทำให้ค่าสูงกว่า Python มาก
+    cfg.setdefault("complexity_js", {"info": 21, "warn": 41})
+    cfg.setdefault("duplicate_min_nodes", 40)
+    cfg.setdefault("pipeline", {})
+    cfg.setdefault("ignore", [])
+    return cfg
+
+
+def tracked_files(repo):
+    """ไฟล์ที่ git ติดตาม + ไฟล์ใหม่ที่ไม่ถูก .gitignore (path เทียบ repo) · ไม่ใช่ git → None"""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "-C", repo, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                           capture_output=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return [p for p in r.stdout.decode("utf-8", "replace").split("\0") if p]
+
+
+def source_files(cfg):
+    """ไฟล์โค้ดใต้ roots · ใน git repo ใช้เฉพาะไฟล์ที่ git เห็น (เคารพ .gitignore → ข้าม node_modules, build)"""
+    tracked = tracked_files(cfg["_repo"])
+    if tracked is not None:
+        universe = [os.path.normpath(os.path.join(cfg["_repo"], p)) for p in tracked]
+    else:
+        universe = []
+        for root in cfg["_roots"]:
+            universe += [root] if os.path.isfile(root) else glob.glob(os.path.join(root, "**", "*"), recursive=True)
+    out = []
+    for p in universe:
+        if not p.endswith(CODE_EXT) or p.endswith(".d.ts") or not os.path.isfile(p):
+            continue
+        if not any(p == r or p.startswith(r.rstrip(os.sep) + os.sep) for r in cfg["_roots"]):
+            continue
+        parts = set(os.path.relpath(p, cfg["_repo"]).split(os.sep))
+        if parts & set(cfg["exclude"]):
+            continue
+        out.append(os.path.normpath(p))
+    return sorted(set(out))
+
+
+# ───────────────────────── กราฟ ─────────────────────────
+
+class CodeGraph:
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.repo = cfg["_repo"]
+        self.nodes = {}   # id → dict
+        self.edges = []
+        self.weak_attrs = set()    # ชื่อที่ถูกอ้างเป็น .attr ที่ไหนสักแห่ง
+        self.strings = set()       # string literal ทุกตัว (getattr/dispatch ด้วยชื่อ)
+        self.complexity = []       # (sym_id, ค่า, บรรทัด)
+        self.fingerprints = {}     # hash ของตัวฟังก์ชัน → [sym_id]
+        self.js_order = {}         # หน้า html → [mod_id ตามลำดับโหลด]
+        self.parse_errors = []
+
+    def rel(self, path):
+        return os.path.relpath(path, self.repo)
+
+    def node(self, nid, **attrs):
+        n = self.nodes.setdefault(nid, {"id": nid})
+        n.update(attrs)
+        return n
+
+    def edge(self, src, dst, kind, **attrs):
+        e = {"src": src, "dst": dst, "kind": kind}
+        e.update(attrs)
+        self.edges.append(e)
+
+    def to_json(self):
+        return {"meta": {"repo": self.repo, "roots": [self.rel(r) for r in self.cfg["_roots"]],
+                         "js_order": self.js_order, "parse_errors": self.parse_errors},
+                "nodes": list(self.nodes.values()), "edges": self.edges,
+                "complexity": [{"sym": s, "value": v, "line": ln} for s, v, ln in self.complexity]}
+
+
+# ───────────────────────── Python ─────────────────────────
+
+DECISION = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.IfExp, ast.ExceptHandler, ast.Assert)
+
+
+def cyclomatic(fn):
+    """McCabe: 1 + จุดแตกแขนง (เท่ากับ E − N + 2 ของ control-flow graph) ไม่นับฟังก์ชันซ้อน"""
+    count = 1
+    stack = list(ast.iter_child_nodes(fn))
+    while stack:
+        n = stack.pop()
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            continue
+        if isinstance(n, DECISION):
+            count += 1
+        elif isinstance(n, ast.BoolOp):
+            count += len(n.values) - 1
+        elif isinstance(n, ast.comprehension):
+            count += 1 + len(n.ifs)
+        elif isinstance(n, ast.match_case):
+            count += 1
+        stack.extend(ast.iter_child_nodes(n))
+    return count
+
+
+class _Alpha(ast.NodeTransformer):
+    """เปลี่ยนชื่อตัวแปร/อาร์กิวเมนต์เป็น v0, v1 … ตามลำดับที่พบ — โค้ดที่ก๊อปมาแล้วแค่เปลี่ยนชื่อจะได้ hash เดียวกัน"""
+
+    def __init__(self):
+        self.names = {}
+
+    def _n(self, name):
+        return self.names.setdefault(name, f"v{len(self.names)}")
+
+    def visit_Name(self, node):
+        node.id = self._n(node.id)
+        return node
+
+    def visit_arg(self, node):
+        node.arg = self._n(node.arg)
+        node.annotation = None
+        return node
+
+
+def local_names(fn):
+    """ชื่อที่ผูกภายในฟังก์ชัน (พารามิเตอร์ ตัวแปรที่กำหนดค่า def/class ข้างใน) — ตามกติกา Python
+    ชื่อที่ถูกกำหนดค่าที่ใดในฟังก์ชันเป็นตัวแปรท้องถิ่นทั้งฟังก์ชัน เว้นแต่ประกาศ global
+    รวมของฟังก์ชันซ้อนด้วย (ประมาณเกินเล็กน้อย: ชื่อที่ผูกในฟังก์ชันซ้อนถือว่าบังของโมดูลทั้งก้อน)
+    ไม่นับ import ในฟังก์ชัน — ชื่อพวกนั้นชี้ของจริงผ่านตาราง alias ของโมดูลอยู่แล้ว"""
+    out, glob = set(), set()
+    for n in ast.walk(fn):
+        if isinstance(n, ast.arg):
+            out.add(n.arg)
+        elif isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)):
+            out.add(n.id)
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n is not fn:
+            out.add(n.name)
+        elif isinstance(n, ast.ExceptHandler) and n.name:
+            out.add(n.name)
+        elif isinstance(n, ast.Global):
+            glob.update(n.names)
+    return out - glob
+
+
+def fingerprint(fn):
+    body = fn.body
+    if body and isinstance(body[0], ast.Expr) and isinstance(getattr(body[0], "value", None), ast.Constant) \
+            and isinstance(body[0].value.value, str):
+        body = body[1:]  # ไม่นับ docstring
+    mod = ast.Module(body=[copy.deepcopy(s) for s in body], type_ignores=[])
+    args = copy.deepcopy(fn.args)
+    alpha = _Alpha()
+    alpha.visit(args)
+    alpha.visit(mod)
+    size = sum(1 for _ in ast.walk(mod))
+    dump = ast.dump(args) + ast.dump(mod, include_attributes=False)
+    return hashlib.sha1(dump.encode()).hexdigest()[:16], size
+
+
+class PyModule:
+    def __init__(self, path, graph):
+        self.path = path
+        self.g = graph
+        self.mid = "mod:" + graph.rel(path)
+        with open(path, encoding="utf-8") as fh:
+            self.src = fh.read()
+        self.tree = ast.parse(self.src, filename=path)
+        self.defs = {}      # ชื่อระดับบนสุด → sym id
+        self.classes = {}   # ชื่อคลาส → {"sid", "methods": {ชื่อ: sid}, "bases": [ast]}
+        self.aliases = {}   # ชื่อในโมดูล → ("mod", mid) | ("sym", sid) | ("ext", ชื่อ)
+        self.env = {"__file__": path}  # ค่าคงที่ระดับโมดูลที่พับได้ (path)
+        self.sys_path = []             # โฟลเดอร์ที่ sys.path.insert/append เพิ่มไว้
+        self.is_test = bool(TEST_FILE.search(graph.rel(path)))
+
+
+class PythonExtractor:
+    def __init__(self, graph, files):
+        self.g = graph
+        self.mods = {}
+        for p in files:
+            try:
+                self.mods[p] = PyModule(p, graph)
+            except SyntaxError as exc:
+                graph.parse_errors.append(f"{graph.rel(p)}:{exc.lineno} {exc.msg}")
+
+    def run(self):
+        for m in self.mods.values():
+            self.declare(m)
+        for m in self.mods.values():
+            self.fold_constants(m)
+            self.resolve_imports(m)
+        for m in self.mods.values():
+            self.references(m)
+            self.io(m)
+        for m in self.mods.values():
+            self.members(m)
+
+    # ── ประกาศ ──
+    def declare(self, m):
+        g = self.g
+        g.node(m.mid, kind="module", lang="py", file=g.rel(m.path), line=1, is_test=m.is_test)
+        for st in m.tree.body:
+            if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                sid = f"sym:{g.rel(m.path)}::{st.name}"
+                m.defs[st.name] = sid
+                self._fn_node(m, sid, st, kind="function")
+            elif isinstance(st, ast.ClassDef):
+                sid = f"sym:{g.rel(m.path)}::{st.name}"
+                m.defs[st.name] = sid
+                g.node(sid, kind="class", lang="py", file=g.rel(m.path), line=st.lineno,
+                       end=st.end_lineno, name=st.name, decorated=bool(st.decorator_list))
+                info = {"sid": sid, "methods": {}, "bases": st.bases}
+                for sub in st.body:
+                    if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        msid = f"{sid}.{sub.name}"
+                        info["methods"][sub.name] = msid
+                        self._fn_node(m, msid, sub, kind="method", cls=sid)
+                m.classes[st.name] = info
+        for n in ast.walk(m.tree):
+            if isinstance(n, ast.Attribute):
+                g.weak_attrs.add(n.attr)
+            elif isinstance(n, ast.Constant) and isinstance(n.value, str) and len(n.value) < 80:
+                g.strings.add(n.value)
+
+    def _fn_node(self, m, sid, fn, kind, cls=None):
+        g = self.g
+        g.node(sid, kind=kind, lang="py", file=g.rel(m.path), line=fn.lineno, end=fn.end_lineno,
+               name=fn.name, decorated=bool(fn.decorator_list), cls=cls,
+               is_test=m.is_test and (fn.name.startswith("test") or fn.name in ("setUp", "tearDown",
+                                                                                   "setUpClass", "tearDownClass")))
+        stack = [(fn, sid)]
+        while stack:  # ความซับซ้อนของฟังก์ชันซ้อนคิดแยก แต่รายงานใต้ชื่อฟังก์ชันนอก
+            f, label = stack.pop()
+            g.complexity.append((label, cyclomatic(f), f.lineno))
+            for n in ast.walk(f):
+                if n is not f and isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    stack.append((n, f"{label}.<{n.name}>"))
+        fp, size = fingerprint(fn)
+        if size >= self.g.cfg["duplicate_min_nodes"]:
+            g.fingerprints.setdefault(fp, []).append(sid)
+
+    # ── import ──
+    def _find_module(self, m, dotted, level=0):
+        parts = dotted.split(".") if dotted else []
+        if level:
+            base = os.path.dirname(m.path)
+            for _ in range(level - 1):
+                base = os.path.dirname(base)
+            bases = [base]
+        else:
+            bases = [os.path.dirname(m.path)] + m.sys_path + self.g.cfg["_roots"] + [self.g.repo]
+        for b in bases:
+            if os.path.isfile(b):
+                b = os.path.dirname(b)
+            cand = os.path.join(b, *parts)
+            for p in (cand + ".py", os.path.join(cand, "__init__.py")):
+                p = os.path.normpath(p)
+                if p in self.mods:
+                    return self.mods[p]
+        return None
+
+    def resolve_imports(self, m):
+        g = self.g
+        lazy_nodes = set()
+        for fn in ast.walk(m.tree):
+            if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                lazy_nodes.update(id(n) for n in ast.walk(fn) if isinstance(n, (ast.Import, ast.ImportFrom)))
+        for n in ast.walk(m.tree):
+            lazy = id(n) in lazy_nodes
+            if isinstance(n, ast.Import):
+                for a in n.names:
+                    tgt = self._find_module(m, a.name)
+                    local = a.asname or a.name.split(".")[0]
+                    if tgt:
+                        g.edge(m.mid, tgt.mid, "imports", line=n.lineno, lazy=lazy)
+                        m.aliases[local] = ("mod", tgt)
+                    else:
+                        m.aliases.setdefault(local, ("ext", a.name))
+            elif isinstance(n, ast.ImportFrom):
+                tgt = self._find_module(m, n.module or "", n.level)
+                for a in n.names:
+                    local = a.asname or a.name
+                    if tgt is None:
+                        m.aliases.setdefault(local, ("ext", f"{n.module}.{a.name}"))
+                        continue
+                    sub = self._find_module(tgt, a.name, 1) if tgt.path.endswith("__init__.py") else None
+                    if sub:
+                        g.edge(m.mid, sub.mid, "imports", line=n.lineno, lazy=lazy)
+                        m.aliases[local] = ("mod", sub)
+                    else:
+                        g.edge(m.mid, tgt.mid, "imports", line=n.lineno, lazy=lazy)
+                        m.aliases[local] = ("sym", tgt.defs.get(a.name), tgt)
+
+    # ── การอ้างชื่อ ──
+    def _owner_spans(self, m):
+        """ช่วงบรรทัด → เจ้าของ (ฟังก์ชัน/เมธอด/คลาส) เพื่อรู้ว่าการอ้างแต่ละครั้งอยู่ในตัวใคร"""
+        spans = []
+        for st in m.tree.body:
+            if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                spans.append((st, m.defs[st.name], None))
+            elif isinstance(st, ast.ClassDef):
+                info = m.classes[st.name]
+                for sub in st.body:
+                    if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        spans.append((sub, info["methods"][sub.name], st.name))
+                    else:
+                        spans.append((sub, info["sid"], st.name))
+                for b in st.bases + st.decorator_list:
+                    spans.append((b, m.mid, None))
+            else:
+                spans.append((st, m.mid, None))
+        return spans
+
+    def references(self, m):
+        g = self.g
+        for root, owner, cls in self._owner_spans(m):
+            seen = set()
+            if isinstance(root, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for d in root.decorator_list:  # decorator ทำงานตอน import → นับเป็นการใช้ของโมดูล
+                    for tid in self._targets(m, d, None):
+                        g.edge(m.mid, tid, "uses", line=d.lineno)
+            local = local_names(root) if isinstance(root, (ast.FunctionDef, ast.AsyncFunctionDef)) else set()
+            for n in ast.walk(root):
+                if isinstance(n, ast.Name) and n.id in local:
+                    continue  # ชื่อที่ผูกในฟังก์ชัน = ตัวแปรท้องถิ่น ไม่ใช่ของระดับโมดูลที่ชื่อชนกัน
+                for tid in self._targets(m, n, cls):
+                    if tid and tid != owner and (tid, n.lineno) not in seen:
+                        seen.add((tid, n.lineno))
+                        g.edge(owner, tid, "uses", line=n.lineno)
+
+    def _targets(self, m, n, cls):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load):
+            if n.id in m.defs:
+                yield m.defs[n.id]
+            elif n.id in m.aliases and m.aliases[n.id][0] == "sym" and m.aliases[n.id][1]:
+                yield m.aliases[n.id][1]
+        elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name):
+            base = n.value.id
+            if base in ("self", "cls") and cls and cls in m.classes:
+                sid = self._method(m, cls, n.attr)
+                if sid:
+                    yield sid
+            elif base in m.classes:
+                sid = self._method(m, base, n.attr)
+                if sid:
+                    yield sid
+            elif base in m.aliases and m.aliases[base][0] == "mod":
+                tgt = m.aliases[base][1]
+                if n.attr in tgt.defs:
+                    yield tgt.defs[n.attr]
+
+    def _method(self, m, cls, name, depth=0):
+        info = m.classes.get(cls)
+        if not info or depth > 5:
+            return None
+        if name in info["methods"]:
+            return info["methods"][name]
+        for b in info["bases"]:
+            if isinstance(b, ast.Name) and b.id in m.classes:
+                found = self._method(m, b.id, name, depth + 1)
+                if found:
+                    return found
+        return None
+
+    def members(self, m):
+        """คลาส → เมธอดที่ถูกเรียกได้โดยไม่เห็นชื่อตรง ๆ: dunder, ชื่อที่มีการอ้างเป็น .attr,
+        ชื่อที่โผล่เป็น string และทุกเมธอดของคลาสที่สืบทอดจากของภายนอก (framework เรียก override เอง)"""
+        for name, info in m.classes.items():
+            external_base = any(not (isinstance(b, ast.Name) and b.id in m.classes) for b in info["bases"])
+            for mname, msid in info["methods"].items():
+                reason = None
+                if mname.startswith("__") and mname.endswith("__"):
+                    reason = "dunder"
+                elif external_base:
+                    reason = "override"
+                elif mname in self.g.weak_attrs or mname in self.g.strings:
+                    reason = "attr"
+                if reason:
+                    self.g.edge(info["sid"], msid, "member", reason=reason)
+
+    # ── ไฟล์ที่อ่าน/เขียน ──
+    PATH_FUNCS = {"os.path.dirname", "os.path.abspath", "os.path.realpath", "os.path.normpath"}
+
+    def _fold(self, node, env):
+        """พับนิพจน์ path ให้เป็นสตริง: os.path.join/dirname/abspath, ค่าคงที่, ชื่อที่พับแล้ว
+        os.environ.get(...) → ('env', ชื่อ) · พับไม่ได้ → None"""
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return node.value
+        if isinstance(node, ast.Name):
+            return env.get(node.id)
+        if isinstance(node, ast.IfExp):
+            a, b = self._fold(node.body, env), self._fold(node.orelse, env)
+            return a if a == b else None
+        return self._fold_call(node, env) if isinstance(node, ast.Call) else None
+
+    def _fold_call(self, node, env):
+        fname = ast.unparse(node.func)
+        if fname in ("os.environ.get", "os.getenv") and node.args:
+            key = self._fold(node.args[0], env)
+            return ("env", key) if isinstance(key, str) else None
+        args = [self._fold(a, env) for a in node.args]
+        external = next((a for a in args if isinstance(a, tuple)), None)
+        if external or None in args:
+            return external  # path ที่ขึ้นกับตัวแปรแวดล้อม = ของนอก repo · พับไม่ได้ = None
+        if fname == "os.path.join" and args:
+            return os.path.join(*args)
+        if fname in self.PATH_FUNCS and len(args) == 1:
+            return getattr(os.path, fname.split(".")[-1])(args[0])
+        return None
+
+    def fold_constants(self, m):
+        for st in m.tree.body:
+            if isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
+                v = self._fold(st.value, m.env)
+                if v is not None:
+                    m.env[st.targets[0].id] = v
+            elif isinstance(st, ast.Expr) and isinstance(st.value, ast.Call) \
+                    and ast.unparse(st.value.func) in ("sys.path.insert", "sys.path.append") and st.value.args:
+                v = self._fold(st.value.args[-1], m.env)
+                if isinstance(v, str):
+                    m.sys_path.append(os.path.normpath(v))
+
+    def _scopes(self, m):
+        """(ขอบเขต, ค่าคงที่ที่พับได้) — ระดับไฟล์ก่อน แล้วแต่ละฟังก์ชันที่มีตัวแปร path ของตัวเอง"""
+        yield m.tree, dict(m.env)
+        for fn in ast.walk(m.tree):
+            if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                env = dict(m.env)
+                for st in ast.walk(fn):
+                    if isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
+                        v = self._fold(st.value, env)
+                        if v is not None:
+                            env[st.targets[0].id] = v
+                yield fn, env
+
+    def io(self, m):
+        """open(path, mode) และ glob.glob(pattern) ที่พับ path ได้ → เส้น writes/reads"""
+        seen = set()
+        for scope, env in self._scopes(m):
+            for n in ast.walk(scope):
+                if isinstance(n, ast.Call) and n.args and id(n) not in seen and self._io_edge(m, n, env):
+                    seen.add(id(n))
+
+    def _io_edge(self, m, call, env):
+        fname = ast.unparse(call.func)
+        if fname not in ("open", "glob.glob", "io.open"):
+            return False
+        path = self._fold(call.args[0], env)
+        if path is None:
+            return False
+        mode = "r"
+        if fname != "glob.glob":
+            given = call.args[1] if len(call.args) > 1 else next(
+                (kw.value for kw in call.keywords if kw.arg == "mode"), None)
+            mode = (self._fold(given, env) if given is not None else None) or "r"
+        fid = self._file_node(path, glob_pattern=(fname == "glob.glob"))
+        if any(c in str(mode) for c in "wax"):
+            self.g.edge(m.mid, fid, "writes", line=call.lineno)
+        else:
+            self.g.edge(fid, m.mid, "reads", line=call.lineno)
+        return True
+
+    def _file_node(self, path, glob_pattern=False):
+        g = self.g
+        if isinstance(path, tuple):
+            nid = f"ext:env:{path[1]}"
+            g.node(nid, kind="external", name=f"${path[1]}")
+            return nid
+        full = os.path.normpath(path)
+        rel = g.rel(full)
+        if rel.startswith(".."):
+            nid = f"ext:{rel}"
+            g.node(nid, kind="external", name=rel)
+            return nid
+        nid = f"file:{rel}"
+        g.node(nid, kind="file", file=rel, glob=glob_pattern)
+        return nid
+
+
+# ───────────────────────── JavaScript (แบบเบา) ─────────────────────────
+#
+# ไม่ใช่ parser เต็ม: ลบ comment/สตริงออกก่อน แล้วอ่านโครงสร้างด้วยการนับปีกกา
+# รู้จักสองแบบที่ใช้จริงในเว็บแบบ <script> หลายไฟล์:
+#   ประกาศระดับบนสุด  function f(){} · const X = … · class C {}      → global ของหน้า
+#   โมดูลแบบ IIFE    const App = (() => { function a(){} …; return { a, b: c }; })()
+#                    ฟังก์ชันข้างในมองไม่เห็นจากนอก ยกเว้นที่ return ออกไป (App.a)
+
+class JSFile:
+    def __init__(self, path, graph):
+        self.path = path
+        self.rel = graph.rel(path)
+        self.mid = "mod:" + self.rel
+        with open(path, encoding="utf-8") as fh:
+            self.src = fh.read()
+        self.code, self.strings = js_blank(self.src)
+        self.depth = js_depths(self.code)
+        self.spans = []      # (start, end, sid)
+        self.load_time = {}  # sid → True ถ้าโค้ดของมันรันตอนโหลดไฟล์ (โมดูล IIFE, ค่าคงที่)
+        self.decl_pos = set()
+        self.export_spans = []  # ช่วงของ return {…} ของโมดูล (ไม่นับเป็นการใช้)
+
+    def line(self, pos):
+        return self.src.count("\n", 0, pos) + 1
+
+
+class JSExtractor:
+    def __init__(self, graph, files):
+        self.g = graph
+        self.files = []
+        for p in files:
+            self.files.append(JSFile(p, graph))
+        self.globals = {}  # ชื่อ → [sid] (ซ้ำหลายไฟล์ = ชนกัน)
+        self.modules = {}  # ชื่อโมดูล IIFE → {"sid", "inner": {ชื่อ: sid}, "exports": {ชื่อ: sid|None}, "file"}
+
+    def run(self):
+        for f in self.files:
+            self.declare(f)
+        for f in self.files:
+            self.refs(f)
+            self.g.strings.update(x for x in f.strings if len(x) < 80)
+        for html in self.g.cfg["_html"]:
+            self.html(html)
+
+    def _sym(self, f, sid, name, kind, start, end, **extra):
+        self.g.node(sid, kind=kind, lang="js", file=f.rel, line=f.line(start), end=f.line(max(start, end - 1)),
+                    name=name, decorated=False, is_test=False, **extra)
+        f.spans.append((start, end, sid))
+
+    def declare(self, f):
+        g = self.g
+        g.node(f.mid, kind="module", lang="js", file=f.rel, line=1, is_test=False)
+        code = f.code
+        for m in JS_DECL.finditer(code):
+            if f.depth[m.start()] != 0:
+                continue
+            name = m.group(1) or m.group(2) or m.group(3)
+            f.decl_pos.add(m.start(m.lastindex))
+            sid = f"sym:{f.rel}::{name}"
+            self.globals.setdefault(name, []).append(sid)
+            if m.group(1) or m.group(2):
+                end = js_close(code, code.find("{", m.end()))
+                self._sym(f, sid, name, "function" if m.group(1) else "class", m.start(), end)
+                continue
+            end = js_stmt_end(code, m.end())
+            after = code[m.end():end]
+            iife = JS_IIFE.match(after)
+            if iife:
+                self._sym(f, sid, name, "module", m.start(), end)
+                f.load_time[sid] = True
+                body = m.end() + iife.end() - 1
+                self.inner(f, name, sid, body, js_close(code, body))
+            elif JS_FN_VALUE.match(after):
+                self._sym(f, sid, name, "function", m.start(), end)
+            else:
+                self._sym(f, sid, name, "value", m.start(), end)
+                f.load_time[sid] = True
+
+    def inner(self, f, gname, gsid, body_start, body_end):
+        """ของข้างในโมดูล IIFE: ฟังก์ชัน/ค่าที่ประกาศชั้นแรก และชื่อที่ return ออกไป"""
+        code = f.code
+        lvl = f.depth[body_start] + 1
+        info = {"sid": gsid, "inner": {}, "exports": {}, "file": f}
+        self.modules[gname] = info
+        for m in JS_DECL.finditer(code, body_start, body_end):
+            if f.depth[m.start()] != lvl:
+                continue
+            name = m.group(1) or m.group(2) or m.group(3)
+            f.decl_pos.add(m.start(m.lastindex))
+            sid = f"{gsid}.{name}"
+            info["inner"][name] = sid
+            if m.group(1) or m.group(2):
+                end = js_close(code, code.find("{", m.end()))
+                self._sym(f, sid, name, "function" if m.group(1) else "class", m.start(), end, cls=gsid)
+            else:
+                end = js_stmt_end(code, m.end())
+                is_fn = bool(JS_FN_VALUE.match(code[m.end():end]))
+                self._sym(f, sid, name, "function" if is_fn else "value", m.start(), end, cls=gsid)
+                if not is_fn:
+                    f.load_time[sid] = True
+        for m in re.finditer(r"\breturn\s*\{", code[body_start:body_end]):
+            pos = body_start + m.end() - 1
+            if f.depth[pos] != lvl:
+                continue
+            close = js_close(code, pos)
+            f.export_spans.append((pos, close))
+            self.exports(f, info, pos + 1, close - 1)
+
+    def exports(self, f, info, a, b):
+        code = f.code
+        parts, start, d = [], a, 0
+        for j in range(a, b):
+            if code[j] in "{[(":
+                d += 1
+            elif code[j] in "}])":
+                d -= 1
+            elif code[j] == "," and d == 0:
+                parts.append((start, j))
+                start = j + 1
+        parts.append((start, b))
+        for s, e in parts:
+            text = code[s:e]
+            m = re.match(rf"\s*({IDENT})\s*(?::\s*({IDENT})\s*)?$", text)
+            if m:
+                target = info["inner"].get(m.group(2) or m.group(1))
+                if target is None and (m.group(2) or m.group(1)) in self.globals:
+                    target = self.globals[m.group(2) or m.group(1)][0]
+                info["exports"][m.group(1)] = target
+                if target in self.g.nodes:
+                    self.g.nodes[target]["exported"] = True
+                continue
+            m = re.match(rf"\s*(?:async\s+)?({IDENT})\s*(\(|:)", text)
+            if not m:
+                continue
+            if m.group(2) == ":" and not JS_FN_VALUE.match(text[m.end():]):
+                info["exports"][m.group(1)] = None  # ค่าธรรมดา เช่น VERSION: '1.0'
+                continue
+            # เมธอดเขียนในที่ export เลย: name() {…} หรือ name: function…/=>
+            sid = f"{info['sid']}.{m.group(1)}"
+            self._sym(f, sid, m.group(1), "function", s + m.start(1), e, cls=info["sid"], exported=True)
+            info["exports"][m.group(1)] = sid
+
+    def owner(self, f, pos):
+        best = None
+        for s, e, sid in f.spans:
+            if s <= pos < e and (best is None or e - s < best[1] - best[0]):
+                best = (s, e, sid)
+        return best[2] if best else f.mid
+
+    def module_of(self, f, pos):
+        for name, info in self.modules.items():
+            if info["file"] is f:
+                s = next(sp for sp in f.spans if sp[2] == info["sid"])
+                if s[0] <= pos < s[1]:
+                    return info
+        return None
+
+    def refs(self, f):
+        seen = set()
+
+        def add(owner, tid, pos, **extra):
+            key = (owner, tid, f.line(pos))
+            if tid and tid != owner and key not in seen:
+                seen.add(key)
+                self.g.edge(owner, tid, "uses", line=key[2], load=f.load_time.get(owner, owner == f.mid), **extra)
+
+        member_pos = self._member_refs(f, add)
+        self._ident_refs(f, add, member_pos)
+
+    def _member_refs(self, f, add):
+        """Mod.name — ชี้ไปที่ของที่โมดูล export · ไม่ได้ export = เส้น missing (C6) · คืนตำแหน่งที่ใช้ไปแล้ว"""
+        used = set()
+        for m in JS_MEMBER.finditer(f.code):
+            obj, attr = m.group(1), m.group(2)
+            info = self.modules.get(obj)
+            if not info or (self.module_of(f, m.start()) is info and obj in info["inner"]):
+                continue
+            owner = self.owner(f, m.start())
+            used.add(m.start())
+            if attr in info["exports"]:
+                add(owner, info["exports"][attr], m.start(2))
+            elif not re.match(r"\s*=(?!=)", f.code[m.end():m.end() + 3]):
+                self.g.edge(owner, f"missing:{obj}.{attr}", "uses", line=f.line(m.start(2)), missing=True,
+                            load=f.load_time.get(owner, owner == f.mid))
+        return used
+
+    def _ident_refs(self, f, add, member_pos):
+        """ชื่อเปล่า: ของข้างในโมดูล IIFE เดียวกันก่อน แล้วจึง global — ข้ามตัวแปรท้องถิ่นที่ชื่อชนกัน"""
+        locals_of = {}
+        for m in JS_IDENT.finditer(f.code):
+            name, pos = m.group(1), m.start()
+            if name in JS_KEYWORDS or pos in f.decl_pos or pos in member_pos or self._not_a_use(f, m):
+                continue
+            owner = self.owner(f, pos)
+            if self._shadowed(f, owner, name, locals_of):
+                continue
+            mod = self.module_of(f, pos)
+            if mod and name in mod["inner"]:
+                add(owner, mod["inner"][name], pos)
+            else:
+                for tid in self.globals.get(name, []):
+                    add(owner, tid, pos)
+
+    @staticmethod
+    def _not_a_use(f, m):
+        if any(s <= m.start() < e for s, e in f.export_spans):
+            return True  # ชื่อใน return {…} ของโมดูล = ประกาศ export ไม่ใช่การเรียกใช้
+        return bool(re.match(r"\s*:(?!:)", f.code[m.end():m.end() + 3]) and f.depth[m.start()] > 0
+                    and re.search(r"[{,]\s*$", f.code[max(0, m.start() - 200):m.start()]))  # key ใน { name: … }
+
+    def _shadowed(self, f, owner, name, cache):
+        node = self.g.nodes.get(owner, {})
+        if node.get("kind") != "function":
+            return False
+        if owner not in cache:
+            s, e = next((a, b) for a, b, sid in f.spans if sid == owner)
+            cache[owner] = js_locals(f.code, s, e, node["name"])
+        return name in cache[owner]
+
+    def html(self, html):
+        """ลำดับ <script src> และชื่อที่ inline handler / <script> ในหน้าเรียก"""
+        g = self.g
+        if not os.path.exists(html):
+            return
+        with open(html, encoding="utf-8") as fh:
+            src = fh.read()
+        hid = f"mod:{g.rel(html)}"
+        g.node(hid, kind="module", lang="html", file=g.rel(html), line=1, is_test=False)
+        order = []
+        for m in re.finditer(r'<script\b[^>]*\bsrc="([^"]+)"', src):
+            if re.match(r"^[a-z]+:|^//", m.group(1)):
+                continue
+            path = os.path.normpath(os.path.join(os.path.dirname(html), m.group(1)))
+            mid = f"mod:{g.rel(path)}"
+            order.append(mid)
+            g.edge(hid, mid if mid in g.nodes else f"missing:{g.rel(path)}", "loads",
+                   line=src.count("\n", 0, m.start()) + 1)
+        self.g.js_order[g.rel(html)] = order
+        chunks = re.findall(r'\bon[a-z]+="([^"]*)"', src)
+        chunks += re.findall(r"<script\b(?![^>]*\bsrc=)[^>]*>(.*?)</script>", src, re.S)
+        code = js_blank("\n".join(chunks))[0]
+        for m in JS_MEMBER.finditer(code):
+            info = self.modules.get(m.group(1))
+            if info and info["exports"].get(m.group(2)):
+                g.edge(hid, info["exports"][m.group(2)], "uses", line=1)
+        for name in set(JS_IDENT.findall(code)):
+            for tid in self.globals.get(name, []):
+                g.edge(hid, tid, "uses", line=1)
+
+
+# ───────────────────────── รวม ─────────────────────────
+
+def build(cfg):
+    g = CodeGraph(cfg)
+    files = source_files(cfg)
+    PythonExtractor(g, [f for f in files if f.endswith(".py")]).run()
+    js = [f for f in files if f.endswith(CODE_EXT) and not f.endswith(".py")]
+    esm = [f for f in js if extract_esm.is_esm(f)]
+    extract_esm.ESMExtractor(g, esm).run()   # ก่อน JSExtractor: หน้า HTML ที่โหลด <script type=module> ต้องเห็นโหนดนี้
+    JSExtractor(g, [f for f in js if f not in esm]).run()
+    return g
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="สร้างกราฟโค้ดเป็น graph.json")
+    ap.add_argument("--config")
+    ap.add_argument("--root", nargs="+", help="โฟลเดอร์/ไฟล์ที่จะอ่าน (ไม่ต้องมี config)")
+    ap.add_argument("--html", nargs="+", help="หน้า HTML ที่โหลดไฟล์ JS (ใช้คู่กับ --root)")
+    ap.add_argument("--out", default="-")
+    args = ap.parse_args(argv)
+    g = build(load_code_config(args.config, args.root, args.html))
+    data = json.dumps(g.to_json(), ensure_ascii=False, indent=1)
+    if args.out == "-":
+        print(data)
+    else:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            fh.write(data)
+        print(f"เขียน {args.out}: {len(g.nodes)} โหนด · {len(g.edges)} เส้น", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

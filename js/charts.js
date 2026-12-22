@@ -430,7 +430,7 @@ const ChartManager = (() => {
 
     timeCurves.forEach((curve, i) => {
       datasets.push({
-        label: curve.days + ' วัน',
+        label: curve.label || (curve.days + ' วัน'),
         data: curve.data,
         borderWidth: i === 0 ? 2.5 : 1.5,
         borderColor: `rgba(37, 99, 235, ${opacity[i] || 0.2})`,
@@ -444,7 +444,7 @@ const ChartManager = (() => {
     // At-expiry line
     if (atExpiryData) {
       datasets.push({
-        label: 'วันหมดอายุ',
+        label: options.expiryLabel || 'วันหมดอายุ',
         data: atExpiryData.data,
         borderWidth: 2,
         borderColor: COLORS.loss,

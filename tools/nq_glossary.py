@@ -39,7 +39,7 @@ def collect():
         part = re.search(r"part(\d+)\.html", path).group(1)
         with open(path) as fh:
             html = fh.read()
-        box = re.search(r"📖 ศัพท์ใหม่ในตอนนี้</div>(.*?)</div>\s*(?:<!--|$)", html, re.S)
+        box = re.search(r"📖 ศัพท์ใหม่ในตอนนี้</div>(.*?)</div>\s*(?:<nav|<!--|$)", html, re.S)  # nav = ลิงก์บทถัดไปท้ายบท
         if not box:
             continue
         blk = box.group(1)

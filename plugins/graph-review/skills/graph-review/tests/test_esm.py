@@ -1,0 +1,156 @@
+"""เทสต์ ES modules / TypeScript — โปรเจกต์จำลองใน fixtures/esm ฝังข้อผิดไว้ทีละแบบ
+
+    python3 -m unittest discover -s <skill>/tests
+"""
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
+
+import analyze_code as ac  # noqa: E402
+import extract_code as ec  # noqa: E402
+import extract_esm as em  # noqa: E402
+import graphcore as gc  # noqa: E402
+from jslex import js_blank, js_depths, js_scoped_locals  # noqa: E402
+
+FIXTURE = os.path.join(HERE, "fixtures", "esm")
+
+EXPECTED = {
+    "C1|lib/a.ts,lib/b.ts": "warn",                  # import ค่าวนกัน
+    "C2|lib/math.ts::unusedExport": "warn",          # export ที่ไม่มีใคร import
+    "C2|lib/math.ts::ONE": "warn",                   # ใช้แค่ในฟังก์ชันที่ตายแล้ว
+    "C2|lib/orphan.ts": "warn",                      # ทั้งไฟล์ไม่มีใคร import
+    "C2|lib/lazy.ts::lazyThing": "info",             # มีแต่เทสต์ (await import) เรียก
+    "C2|lib/math.ts::testOnly": "info",
+    "C6|lib/broken.ts|lib/math.ts#nope": "error",    # import ชื่อที่ปลายทางไม่ได้ export
+    "C6|lib/broken.ts|lib/ghost": "error",           # import ไฟล์ที่ไม่มี
+}
+
+
+def load():
+    cfg = ec.load_code_config(os.path.join(FIXTURE, "graph-review.json"))
+    graph = ec.build(cfg)
+    return cfg, graph, ac.CodeAnalyzer(graph, cfg, history=lambda rel: None)
+
+
+class PlantedFaults(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.cfg, cls.g, cls.an = load()
+        cls.found = {f["key"]: f["severity"] for f in cls.an.run() if f["check"] != "C3"}
+
+    def test_exactly_the_planted_faults(self):
+        self.assertEqual(self.found, EXPECTED)
+
+    def test_alive(self):
+        """ของที่ใช้จริงผ่านเส้นทางที่ตัวตรวจต้องตามให้ทัน ห้ามถูกรายงาน"""
+        roots = self.an.roots()
+        alive = gc.reachable(self.an.adj, roots)
+        for sid in ("app/page.tsx::Page",           # export default function ของหน้า Next.js
+                    "app/page.tsx::fmt",            # ชื่อซ้ำในบล็อกย่อย ไม่บังของข้างนอก
+                    "components/button.tsx::Button",  # ใช้เป็น <Button/> ใน JSX
+                    "lib/sub.ts::sub",              # ผ่าน export { sub as minus } ใน barrel
+                    "lib/sub.ts::after",            # ใช้จาก tools/cli.cjs (bin ใน package.json)
+                    "lib/math.ts::labels",          # Record<string, string> ไม่แยกเป็นสองตัวแปร
+                    "lib/math.ts::add",             # ผ่าน export * from
+                    "lib/b.ts::useA",               # ผ่าน import * as B → B.useA()
+                    "lib/d.ts::dValue"):            # path alias @/lib/d
+            self.assertIn(f"sym:{sid}", alive, sid)
+
+    def test_type_only_cycle_ignored(self):
+        self.assertFalse(any("lib/c.ts" in k for k in self.found))
+
+    def test_legacy_script_is_not_a_module(self):
+        """if (typeof module …) { module.exports = … } ในสคริปต์ธรรมดา ไม่ทำให้กลายเป็น module"""
+        self.assertFalse(em.is_esm(os.path.join(FIXTURE, "legacy.js")))
+        self.assertTrue(em.is_esm(os.path.join(FIXTURE, "tools", "cli.cjs")))
+
+    def test_asset_import_is_not_missing(self):
+        self.assertFalse(any("styles.css" in k for k in self.found))
+
+    def test_impact_reaches_tests_and_pages(self):
+        rep = self.an.impact({"lib/math.ts": [(2, 2)]})[0]
+        self.assertEqual(rep["symbols"], ["sym:lib/math.ts::add"])
+        self.assertIn("sym:app/page.tsx::Page", rep["callers"])
+        self.assertIn("mod:tests/math.test.ts", rep["tests"])
+
+
+class Lexer(unittest.TestCase):
+    def depth_at(self, src, needle, jsx=False):
+        code, _ = js_blank(src, jsx=jsx)
+        return js_depths(code)[src.index(needle)]
+
+    def test_jsx_closing_tag_and_self_closing(self):
+        src = "function A(){return <div><b>x</b><i/></div>}\nexport function B(){}"
+        self.assertEqual(self.depth_at(src, "export function B", jsx=True), 0)
+        src = "function A(){return <X onClick={()=>{f()}}/>}\nexport function B(){}"
+        self.assertEqual(self.depth_at(src, "export function B", jsx=True), 0)
+
+    def test_jsx_apostrophe_is_text(self):
+        src = "function A(){return <p>don't {x}</p>}\nexport function B(){}"
+        self.assertEqual(self.depth_at(src, "export function B", jsx=True), 0)
+
+    def test_ts_non_null_division(self):
+        src = "function A(){const r = xs.at(-1)!/xs[0]; if(r){}}\nexport function B(){}"
+        self.assertEqual(self.depth_at(src, "export function B"), 0)
+
+    def test_regex_still_blanked(self):
+        code, _ = js_blank("const r = !/a{/.test(s); function B(){}")
+        self.assertNotIn("{/", code)
+
+    def test_scoped_locals(self):
+        src = "function H(){ if(a){ const fmt = 1 } return fmt(2) }"
+        code, _ = js_blank(src)
+        scopes = [(a, b) for n, a, b in js_scoped_locals(code, 0, len(code), "H") if n == "fmt"]
+        use = src.rindex("fmt(")
+        self.assertTrue(scopes)
+        self.assertFalse(any(a <= use < b for a, b in scopes))
+
+
+class Resolve(unittest.TestCase):
+    def test_alias_extension_and_index(self):
+        files = {os.path.join(FIXTURE, p) for p in ("lib/index.ts", "lib/math.ts", "app/page.tsx")}
+        r = em.Resolver(FIXTURE, files)
+        page = os.path.join(FIXTURE, "app/page.tsx")
+        self.assertEqual(r.resolve(page, "@/lib"), os.path.join(FIXTURE, "lib/index.ts"))
+        self.assertEqual(r.resolve(page, "../lib/math.js"), os.path.join(FIXTURE, "lib/math.ts"))  # .js → .ts
+        self.assertIsNone(r.resolve(page, "react"))
+        self.assertIsNone(r.resolve(page, "./styles.css"))
+        self.assertTrue(r.resolve(page, "./nothing").startswith("missing:"))
+
+
+class ZeroConfig(unittest.TestCase):
+    def test_whole_repo_without_config_respects_gitignore(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "src"))
+            os.makedirs(os.path.join(d, "node_modules", "pkg"))
+            with open(os.path.join(d, "src", "main.ts"), "w") as fh:
+                fh.write('import { a } from "./a"\nconsole.log(a())\n')
+            with open(os.path.join(d, "src", "a.ts"), "w") as fh:
+                fh.write("export function a() { return 1 }\nexport function b() { return 2 }\n")
+            with open(os.path.join(d, "node_modules", "pkg", "index.js"), "w") as fh:
+                fh.write("export function huge() {}\n")
+            with open(os.path.join(d, ".gitignore"), "w") as fh:
+                fh.write("node_modules/\n")
+            subprocess.run(["git", "init", "-q", d], check=True)
+            here = os.getcwd()
+            os.chdir(d)
+            try:
+                cfg = ec.load_code_config()
+                g = ec.build(cfg)
+                keys = {f["key"] for f in ac.CodeAnalyzer(g, cfg, history=lambda rel: None).run()}
+            finally:
+                os.chdir(here)
+            self.assertEqual(sorted(n["file"] for n in g.nodes.values() if n["kind"] == "module"),
+                             ["src/a.ts", "src/main.ts"])
+            self.assertIn("C2|src/a.ts::b", keys)
+            self.assertNotIn("C2|src/a.ts::a", keys)
+
+
+if __name__ == "__main__":
+    unittest.main()
