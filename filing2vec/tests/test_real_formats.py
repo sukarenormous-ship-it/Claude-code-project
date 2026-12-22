@@ -189,10 +189,13 @@ def test_edgar_fetch_needs_contact_and_saves_once(monkeypatch, tmp_path):
     import pytest
     from core.ingest import edgar_fetch as ef
     monkeypatch.delenv("SEC_USER_AGENT", raising=False)
-    with pytest.raises(SystemExit):
+    with pytest.raises(ef.SecError):
         ef.user_agent("")
     monkeypatch.setenv("SEC_USER_AGENT", "Example Person person@example.com")
     assert ef.user_agent("") == "Example Person person@example.com" and ef.user_agent("Other x@example.com").startswith("Other")
+    for bad in ("สมชาย x@example.com", "No Email"):
+        with pytest.raises(ef.SecError):
+            ef.user_agent(bad)
     calls = []
 
     def fake(url, ua, timeout=300):

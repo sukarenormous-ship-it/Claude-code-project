@@ -20,6 +20,7 @@ import os
 import re
 import time
 import urllib.error
+from datetime import datetime
 from pathlib import Path
 
 from .edgar_bulk import download
@@ -31,10 +32,18 @@ DATASETS_PAGE = "https://www.sec.gov/data-research/sec-markets-data/form-13f-dat
 _ZIP_LINK = re.compile(r"""href=["']([^"']+_form13f\.zip)["']""", re.I)
 
 
+class SecError(RuntimeError):
+    """ดาวน์โหลดจาก SEC ไม่ได้ ด้วยเหตุที่ผู้ใช้แก้เองได้ ข้อความใช้แสดงได้ตรง ๆ"""
+
+
 def user_agent(arg: str = "") -> str:
     ua = (arg or os.environ.get("SEC_USER_AGENT", "")).strip()
     if not ua:
-        raise SystemExit("ต้องระบุผู้ติดต่อสำหรับ SEC: --user-agent \"ชื่อ อีเมล\" หรือตั้งตัวแปรแวดล้อม SEC_USER_AGENT")
+        raise SecError("ต้องระบุผู้ติดต่อสำหรับ SEC: --user-agent \"ชื่อ อีเมล\" หรือตั้งตัวแปรแวดล้อม SEC_USER_AGENT")
+    if not ua.isascii():
+        raise SecError("ชื่อผู้ติดต่อต้องเป็นอักษรอังกฤษ (ส่งอักษรไทยในหัวคำขอไม่ได้)")
+    if not re.search(r"\S+@\S+\.\S+", ua):
+        raise SecError("ผู้ติดต่อสำหรับ SEC ต้องมีอีเมล เช่น \"Somchai Jaidee you@example.com\"")
     return ua
 
 
@@ -84,14 +93,27 @@ def document_url(cik: int, accession: str, name: str = "") -> str:
     return ARCHIVE_URL.format(cik=int(cik), folder=accession.replace("-", ""), name=name or f"{accession}.txt")
 
 
+def _dataset_end(name: str) -> str:
+    """วันสุดท้ายของชุดข้อมูลจากชื่อไฟล์: 01jun2025-31aug2025_form13f.zip หรือ 2023q4_form13f.zip  อ่านไม่ได้ = ''"""
+    base = str(name).rsplit("/", 1)[-1].lower()
+    if m := re.search(r"(\d{2}[a-z]{3}\d{4})_form13f", base):
+        try:
+            return datetime.strptime(m.group(1), "%d%b%Y").strftime("%Y-%m-%d")
+        except ValueError:
+            return ""
+    if m := re.search(r"(\d{4})q([1-4])", base):
+        return f"{m.group(1)}-{int(m.group(2)) * 3:02d}-31"
+    return ""
+
+
 def dataset_links(html: str, last: int = 2) -> list[str]:
-    """ลิงก์ zip ของ Form 13F Data Sets ตามลำดับที่อยู่บนหน้า (ล่าสุดก่อน)  ชื่อไฟล์เปลี่ยนรูปแบบในปี 2024 จึงไม่เดา"""
+    """ลิงก์ zip ของ Form 13F Data Sets ล่าสุดก่อน  ชื่อไฟล์เปลี่ยนรูปแบบในปี 2024 จึงอ่านจากหน้าเว็บ ไม่เดา"""
     links = []
     for href in _ZIP_LINK.findall(html):
         url = href if href.startswith("http") else "https://www.sec.gov" + (href if href.startswith("/") else "/" + href)
         if url not in links:
             links.append(url)
-    return links[:last]
+    return sorted(links, key=_dataset_end, reverse=True)[:last]   # sorted คงลำดับบนหน้าเมื่ออ่านวันที่จากชื่อไม่ได้
 
 
 class Fetcher:
@@ -111,7 +133,7 @@ class Fetcher:
                     time.sleep(10 * (attempt + 1))
                     continue
                 if e.code == 403:
-                    raise SystemExit("SEC ปฏิเสธคำขอ (403) — User-Agent ต้องมีชื่อและอีเมลติดต่อจริง") from e
+                    raise SecError("SEC ปฏิเสธคำขอ (403) — User-Agent ต้องมีชื่อและอีเมลติดต่อจริง") from e
                 raise
         raise RuntimeError(url)
 
@@ -120,7 +142,9 @@ class Fetcher:
         if path.exists() and path.stat().st_size > 0:
             return False
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(self.get(url))
+        part = path.with_name(path.name + ".part")   # เขียนไม่จบต้องไม่เหลือไฟล์ที่ดูเหมือนสมบูรณ์
+        part.write_bytes(self.get(url))
+        part.replace(path)
         return True
 
 
@@ -155,7 +179,7 @@ def fetch_13f(f: Fetcher, ciks: list[int], last: int, out: Path, log=print) -> l
 def fetch_13f_datasets(f: Fetcher, last: int, out: Path, log=print) -> list[Path]:
     links = dataset_links(f.get(DATASETS_PAGE).decode("utf-8", errors="replace"), last)
     if not links:
-        raise SystemExit("ไม่พบลิงก์ zip บนหน้า Form 13F Data Sets — หน้าเว็บอาจเปลี่ยนรูปแบบ ดาวน์โหลดเองแล้วใช้ edgar_bulk --zip")
+        raise SecError("ไม่พบลิงก์ zip บนหน้า Form 13F Data Sets — หน้าเว็บอาจเปลี่ยนรูปแบบ ดาวน์โหลดเองแล้วใช้ edgar_bulk --zip")
     saved = []
     for url in links:
         path = out / url.rsplit("/", 1)[-1]
@@ -193,4 +217,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SecError as e:
+        raise SystemExit(str(e)) from None

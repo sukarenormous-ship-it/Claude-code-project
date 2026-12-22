@@ -217,6 +217,25 @@ class Store:
         presets.pop(name, None)
         (self.root / "presets.json").write_text(json.dumps(presets, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    # ---- settings (กองทุนที่ติดตาม, ผู้ติดต่อสำหรับ SEC ถ้าผู้ใช้สั่งให้จำ) ---------
+    def load_settings(self) -> dict:
+        p = self.root / "settings.json"
+        try:
+            return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+        except json.JSONDecodeError:
+            return {}
+
+    def save_setting(self, key: str, value) -> None:
+        """value = None คือลบค่านั้น"""
+        t = self.load_settings()
+        t.pop(key, None)
+        if value is not None:
+            t[key] = value
+        p = self.root / "settings.json"
+        part = p.with_suffix(".part")
+        part.write_text(json.dumps(t, ensure_ascii=False, indent=2), encoding="utf-8")
+        part.replace(p)
+
     # ---- models ---------------------------------------------------------
     def model_exists(self, name: str) -> bool:
         return (self.root / "models" / _safe(name) / "meta.json").exists()

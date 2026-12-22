@@ -4,9 +4,12 @@ import streamlit as st
 
 from core.ingest.detect import KINDS
 from core.ingest.importer import TARGET, parse_any, save_items
+from views import sec_panel
 from views.common import store
 
 st.title("อัปโหลด")
+sec_panel.render()
+st.subheader("จากไฟล์ในเครื่อง")
 st.caption(
     "ลากวางได้หลายไฟล์พร้อมกัน ทุกชนิดปนกันได้: 13F (.xml/.txt), zip รายไตรมาสของ SEC, 10-K (.htm/.txt/.pdf), "
     "56-1 One Report (.pdf/.txt), CSV ตะกร้าถือครอง, CSV ราคา, CSV ตาราง sector, CSV น้ำหนักดัชนี "

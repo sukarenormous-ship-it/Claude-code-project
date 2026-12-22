@@ -55,19 +55,13 @@ def _holder_names(sub: pd.DataFrame) -> pd.Series:
     return name
 
 
-def parse_dataset_zip(src, market: str = "us_13f", include_options: bool = False) -> pd.DataFrame:
-    """src = path หรือ file-like ของ zip  คืนตารางถือครอง
+INFO_COLS = ["ACCESSION_NUMBER", "NAMEOFISSUER", "CUSIP", "VALUE", "PUTCALL", "TITLEOFCLASS", "SSHPRNAMT", "SSHPRNAMTTYPE"]
 
-    ต่อ (ผู้จัดการ, งวด) ใช้ฉบับล่าสุดที่เป็นพอร์ตทั้งหมด คือ 13F-HR หรือฉบับแก้ไขแบบ RESTATEMENT
-    แล้วเติมรายการจากฉบับแก้ไขแบบ NEW HOLDINGS ที่ยื่นหลังจากนั้น
-    ไม่ใช้ 13F-NT (รายงานแจ้งเท่านั้น ไม่มีรายการถือครอง)
-    มูลค่าคืนเป็นดอลลาร์เสมอ: ฉบับที่ยื่นก่อน 3 ม.ค. 2023 รายงานเป็นพันดอลลาร์ จึงคูณ 1000
-    """
-    with zipfile.ZipFile(src) as z:
-        sub = _read(z, "SUBMISSION", ["ACCESSION_NUMBER", "FILING_DATE", "SUBMISSIONTYPE", "CIK", "PERIODOFREPORT"])
-        cov = _read(z, "COVERPAGE", ["ACCESSION_NUMBER", "FILINGMANAGER_NAME", "AMENDMENTTYPE"])
-        info = _read(z, "INFOTABLE", ["ACCESSION_NUMBER", "NAMEOFISSUER", "CUSIP", "VALUE", "PUTCALL",
-                                         "TITLEOFCLASS", "SSHPRNAMT", "SSHPRNAMTTYPE"])
+
+def select_filings(z: zipfile.ZipFile) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """คืน (ฉบับที่ใช้, 13F-HR และฉบับแก้ไขทั้งหมด)  ฉบับที่ใช้มีคอลัมน์ holder, period, filed, scale"""
+    sub = _read(z, "SUBMISSION", ["ACCESSION_NUMBER", "FILING_DATE", "SUBMISSIONTYPE", "CIK", "PERIODOFREPORT"])
+    cov = _read(z, "COVERPAGE", ["ACCESSION_NUMBER", "FILINGMANAGER_NAME", "AMENDMENTTYPE"])
     if "AMENDMENTTYPE" not in cov:
         cov["AMENDMENTTYPE"] = pd.NA
     sub = sub[sub["SUBMISSIONTYPE"].isin(["13F-HR", "13F-HR/A"])].merge(cov, on="ACCESSION_NUMBER", how="left")
@@ -87,11 +81,29 @@ def parse_dataset_zip(src, market: str = "us_13f", include_options: bool = False
     adds = adds[adds["filed"] >= adds["filed_base"]]
     use = pd.concat([base, adds[base.columns]], ignore_index=True)
     use["holder"] = use["CIK"].map(_holder_names(sub))
-    if not include_options and "PUTCALL" in info:
-        info = info[info["PUTCALL"].isna() | (info["PUTCALL"].str.strip() == "")]
     thousands = (use["filed"] < DOLLARS_FROM) & (use["filed"] != "") | \
                 (use["filed"] == "") & (use["period"] <= LAST_PERIOD_IN_THOUSANDS)
     use["scale"] = thousands.map({True: 1000, False: 1})
+    return use, sub
+
+
+def parse_dataset_zip(src, market: str = "us_13f", include_options: bool = False) -> pd.DataFrame:
+    """src = path หรือ file-like ของ zip  คืนตารางถือครอง
+
+    ต่อ (ผู้จัดการ, งวด) ใช้ฉบับล่าสุดที่เป็นพอร์ตทั้งหมด คือ 13F-HR หรือฉบับแก้ไขแบบ RESTATEMENT
+    แล้วเติมรายการจากฉบับแก้ไขแบบ NEW HOLDINGS ที่ยื่นหลังจากนั้น
+    ไม่ใช้ 13F-NT (รายงานแจ้งเท่านั้น ไม่มีรายการถือครอง)
+    มูลค่าคืนเป็นดอลลาร์เสมอ: ฉบับที่ยื่นก่อน 3 ม.ค. 2023 รายงานเป็นพันดอลลาร์ จึงคูณ 1000
+    """
+    with zipfile.ZipFile(src) as z:
+        use, _ = select_filings(z)
+        info = _read(z, "INFOTABLE", INFO_COLS)
+    return to_table(use, info, market, include_options)
+
+
+def to_table(use: pd.DataFrame, info: pd.DataFrame, market: str, include_options: bool = False) -> pd.DataFrame:
+    if not include_options and "PUTCALL" in info:
+        info = info[info["PUTCALL"].isna() | (info["PUTCALL"].str.strip() == "")]
     df = info.merge(use[["ACCESSION_NUMBER", "holder", "period", "scale", "CIK", "filed"]], on="ACCESSION_NUMBER")
     out = pd.DataFrame({
         "holder": df["holder"],
