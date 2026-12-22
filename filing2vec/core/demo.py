@@ -32,7 +32,13 @@ def make_demo(n_funds: int = 400, per_sector: int = 25, periods=("2025-09-30", "
             for a in pick:
                 rows.append({"holder": f"DEMO FUND {f:03d}", "period": p, "asset": assets[a],
                              "label": f"{assets[a]} (สังเคราะห์)", "value": float(w[a])})
-    return normalize_holdings(pd.DataFrame(rows), market)
+    df = pd.DataFrame(rows)
+    # จำนวนหุ้น = มูลค่า / ราคาสมมติของงวดนั้น (สุ่มแยก ไม่กระทบตะกร้าเดิม)
+    r2 = np.random.default_rng(seed + 1)
+    price = pd.DataFrame(r2.uniform(0.01, 0.1, (len(assets), 1)) * r2.lognormal(0, 0.1, (len(assets), len(periods))),
+                         index=assets, columns=list(periods)).stack()
+    df["shares"] = np.ceil(df["value"].to_numpy() / price.reindex(pd.MultiIndex.from_frame(df[["asset", "period"]])).to_numpy())
+    return normalize_holdings(df, market)
 
 
 def demo_sectors(df: pd.DataFrame) -> pd.DataFrame:

@@ -17,7 +17,7 @@ st.caption(
     "`python -m core.ingest.importer <โฟลเดอร์>` จะเร็วกว่า")
 
 if log := st.session_state.pop("saved_log", None):
-    st.success("บันทึกแล้ว — ไปหน้า \"คลังข้อมูลและโมเดล\" เพื่อฝึกโมเดล")
+    st.success("บันทึกแล้ว — 13F ดูได้ที่หน้า \"กองทุนของฉัน\" · ข้อมูลอื่นไปหน้า \"คลังข้อมูลและโมเดล\" เพื่อฝึกโมเดล")
     st.text("\n".join(log))
 
 ups = st.file_uploader("เลือกไฟล์", accept_multiple_files=True, key=f"up_{st.session_state.get('up_round', 0)}")

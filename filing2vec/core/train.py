@@ -69,7 +69,7 @@ def train_basket(df: pd.DataFrame, market: str, options: dict | None = None, cus
             "benchmark_name": o["benchmark"] if custom_bench is None or str(o["benchmark"]).startswith("index:")
             else "custom"}
     extras = {k: v for k, v in (("bench", bench), ("stability", stab)) if v is not None}
-    extras["baskets"] = df.drop(columns=["cik", "filed", "shares"], errors="ignore")   # การเทียบวิธีไม่ใช้
+    extras["baskets"] = df
     return TrainResult(kv, meta, extras)
 
 
