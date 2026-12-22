@@ -1,6 +1,7 @@
 """ส่วน "ดึงจาก SEC" ในหน้าอัปโหลด: ดาวน์โหลด 13F รายไตรมาส ตรวจ แล้วนำเข้าคลังในปุ่มเดียว"""
 import os
 import urllib.error
+import zipfile
 
 import streamlit as st
 
@@ -15,7 +16,7 @@ MARKET = "us_13f"
 def _run(contact: str, quarters: int) -> None:
     s = store()
     folder = s.root / "downloads"
-    reports, bad = [], []
+    reports, bad, error = [], [], ""
     with st.status("กำลังดาวน์โหลดจาก SEC…", expanded=True) as status:
         try:
             fetcher = edgar_fetch.Fetcher(edgar_fetch.user_agent(contact))
@@ -30,10 +31,16 @@ def _run(contact: str, quarters: int) -> None:
             status.update(label=f"เสร็จ {len(files)} ไฟล์", state="complete", expanded=False)
         except (edgar_fetch.SecError, ValueError) as e:
             status.update(label="ดาวน์โหลดหรือนำเข้าไม่สำเร็จ", state="error")
-            st.error(str(e))
+            error = str(e)
         except (urllib.error.URLError, OSError) as e:
             status.update(label="ติดต่อ SEC ไม่ได้", state="error")
-            st.error(f"ติดต่อ SEC ไม่ได้: {e}  ไฟล์ที่โหลดเสร็จแล้วยังอยู่ กดใหม่เพื่อทำต่อ")
+            error = f"ติดต่อ SEC ไม่ได้: {e}  ไฟล์ที่โหลดเสร็จแล้วยังอยู่ กดใหม่เพื่อทำต่อ"
+        except zipfile.BadZipFile:
+            p.unlink(missing_ok=True)       # ไม่งั้นกดใหม่จะเจอไฟล์เสียเดิมและไม่โหลดซ้ำ
+            status.update(label="ไฟล์ที่ดาวน์โหลดเสีย", state="error")
+            error = f"{p.name} ไม่ใช่ไฟล์ zip ที่สมบูรณ์ ลบออกแล้ว กดใหม่เพื่อโหลดอีกครั้ง"
+    if error:                       # นอกกล่องสถานะ เพราะกล่องพับเองเมื่อจบ
+        st.error(error)
     if reports:
         (folder / "check_report.txt").write_text("\n\n".join(reports), encoding="utf-8")
         st.session_state["sec_result"] = bad

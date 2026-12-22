@@ -39,7 +39,8 @@ class SecError(RuntimeError):
 def user_agent(arg: str = "") -> str:
     ua = (arg or os.environ.get("SEC_USER_AGENT", "")).strip()
     if not ua:
-        raise SecError("ต้องระบุผู้ติดต่อสำหรับ SEC: --user-agent \"ชื่อ อีเมล\" หรือตั้งตัวแปรแวดล้อม SEC_USER_AGENT")
+        raise SecError("ต้องกรอกชื่อและอีเมลผู้ติดต่อสำหรับ SEC "
+                       "(command line: --user-agent \"Name you@example.com\" หรือตัวแปรแวดล้อม SEC_USER_AGENT)")
     if not ua.isascii():
         raise SecError("ชื่อผู้ติดต่อต้องเป็นอักษรอังกฤษ (ส่งอักษรไทยในหัวคำขอไม่ได้)")
     if not re.search(r"\S+@\S+\.\S+", ua):

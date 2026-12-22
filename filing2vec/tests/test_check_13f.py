@@ -106,3 +106,29 @@ def test_sec_panel_downloads_checks_and_imports(tmp_path, monkeypatch):
     assert "sec_contact" not in s.load_settings()          # ไม่ได้ติ๊กให้จำ
     report = (tmp_path / "downloads" / "check_report.txt").read_text(encoding="utf-8")
     assert "t@example.com" not in report
+
+
+def test_fetcher_sends_contact_and_explains_refusal():
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    seen = []
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append(self.headers["User-Agent"])
+            self.send_response(403 if self.path == "/no" else 200)
+            self.end_headers()
+            self.wfile.write(b"ok")
+
+        def log_message(self, *a):
+            pass
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        f = ef.Fetcher("Test Person t@example.com", pause=0)
+        base = f"http://127.0.0.1:{srv.server_port}"
+        assert f.get(base + "/yes") == b"ok" and seen == ["Test Person t@example.com"]
+        with pytest.raises(ef.SecError, match="403"):
+            f.get(base + "/no")
+    finally:
+        srv.shutdown()
