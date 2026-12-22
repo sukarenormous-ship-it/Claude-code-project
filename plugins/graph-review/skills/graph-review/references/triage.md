@@ -76,3 +76,15 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_code.py" --changed <ไฟล์>:<
 | `C2\|js/greeks.js::Greeks.calendarSpreadPnL` (info) | ปัญหาจริงอยู่ที่อื่น → แก้แล้ว | ไล่ต่อว่าใครควรเรียก: บท Calendar/Diagonal Spread ใน `js/lessons.js` ใช้ `chartType: 'timeCurve'` แต่ `renderTimeCurveChart` อ่านแค่ `strike/premium/sigma/daysToExpiry` — slider ของบทไม่มีผล และกราฟไม่ใช่ spread · โค้ดตายเป็นอาการ ไม่ใช่ตัวปัญหา · ไล่ต่อเจออีกสองบั๊ก: `normalCDF` แทน x แทนที่จะเป็น x/√2 (ราคา BS ทั้งแอปเพี้ยน) และ σ ค่าเริ่มต้น 0.25 ขณะ slider เป็น % |
 | `C3\|…/extract_code.py::js_blank` | ตั้งใจ → ignore | ตัวตัดคำแบบ state machine แยกฟังก์ชันแล้วอ่านยากกว่าเดิม |
 | `trie_pattern` โผล่ใน `--changed` ของ `load_terms` | บั๊กของตัวตรวจ → แก้สคริปต์ + fixture | ฟังก์ชันซ้อนชื่อ `build` บัง `build` ระดับโมดูล — เพิ่มการรู้จักตัวแปรท้องถิ่น และฝังกรณีนี้ใน fixtures/code |
+
+## รอบแก้ทั้งคลัง (ธันวาคม 2026) — ⚠️ 52 → 0
+
+| ผล | ทำอะไร |
+|---|---|
+| B2 เล่ม pm/arb/eye + หน้าเริ่มเล่ม math | เพิ่มหมวด "ชุดคู่มือเดิม" (`#series`) ในหน้าแรก |
+| B2 theory-part1-narrative-pilot | ignore — ร่างทดลอง ฉบับจริงลิงก์แล้ว |
+| B6 ทุกเล่ม | เพิ่ม `<nav class="next-chapter">` ท้ายบท: ถัดไป + กลับสารบัญ |
+| B4 นิยามซ้ำในเล่ม | บ้านอยู่บทแรก บทหลังเป็น `(↩ <code>บทเดิม</code>)` · บทนำ preview ชี้ไปข้างหน้า `→ <code>` · half-life สองตัวที่ต่างกันจริง → ตั้งชื่อแยก |
+| B3 ที่บทนั้นสอนเอง (outlier, stationary, autocorrelation, random walk, Gaussian copula) | ย้ายบ้านนิยามมาบทนี้ บทเดิมเป็น `↩` |
+| B3 ใช้เฉย ๆ | เติม `(เจอกันใน <code>บทที่สอน</code>)` → เหลือ info |
+| B3 คำชี้ "Part 3 จะกลับมา" ที่สคริปต์ไม่รู้จัก | เพิ่มรูปแบบใน `forward_pointer` |

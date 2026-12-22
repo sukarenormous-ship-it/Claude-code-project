@@ -75,7 +75,7 @@ def load_config(path=None):
     m = cfg.setdefault("mentions", {})
     m.setdefault("min_latin", 3)
     m.setdefault("min_thai", 4)
-    m.setdefault("exclude_tags", ["script", "style", "head", "code", "pre"])
+    m.setdefault("exclude_tags", ["script", "style", "head", "code", "pre", "nav"])  # nav = ป้ายลิงก์นำทาง ไม่ใช่เนื้อบท
     m.setdefault("exclude_box_titles", [])
     m.setdefault("exclude_classes", [])
     m.setdefault("exclude_regex", [])
@@ -300,6 +300,7 @@ def split_aliases(term, from_strong):
 GLOSS_BLOCK_SEP = re.compile(r"<br\s*/?>|</?(?:li|p|ul|ol)\b[^>]*>")
 GLOSS_LABEL = re.compile(r"<strong>[^<]*:</strong>|<strong>\s*(?:3 คำที่ต้องจำก่อน|ที่เหลือ)\s*</strong>|🔴|⚪")
 GLOSS_REFERENCE_TIER = re.compile(r"⚪|ไว้เปิดอ้างอิง")  # ชั้น "คำอื่นไว้เปิดอ้างอิง" — ไม่จำเป็นต้องโผล่ในเนื้อบท
+GLOSS_POINTER = re.compile(r"[↩→]\s*<code>")  # รายการที่ชี้ไปบทที่เป็นบ้านของคำ
 GLOSS_STRONG_DEF = re.compile(r"<strong>(.*?)</strong>\s*=", re.S)
 GLOSS_ITEM_SEP = re.compile(r"\s·\s")
 MAX_TERM_LEN = 40  # ยาวกว่านี้ = ประโยค ไม่ใช่ศัพท์ (เช่น "Part นี้ไม่มีศัพท์ใหม่ ...")
@@ -329,18 +330,21 @@ def parse_glossary(inner, offset0, page):
         blk = GLOSS_LABEL.sub(lambda m: " " * len(m.group(0)), inner[bs:be])
         defs = list(GLOSS_STRONG_DEF.finditer(blk))
         if defs:
-            items = [(clean(m.group(1)), True, m.start()) for m in defs]
+            ends = [m.start() for m in defs[1:]] + [len(blk)]
+            items = [(clean(m.group(1)), True, m.start(), blk[m.start():e]) for m, e in zip(defs, ends)]
         else:
             items = []
             for ss, se in spans_between(blk, GLOSS_ITEM_SEP):
                 text = clean(blk[ss:se])
                 cuts = [i for i in (text.find("("), text.find("=")) if i >= 0]
                 lead = len(blk[ss:se]) - len(blk[ss:se].lstrip())
-                items.append((text[:min(cuts) if cuts else len(text)].strip(), False, ss + lead))
-        for term, from_strong, at in items:
+                items.append((text[:min(cuts) if cuts else len(text)].strip(), False, ss + lead, blk[ss:se]))
+        for term, from_strong, at, seg in items:
             term = term.rstrip(":").strip()
             if term and len(term) <= MAX_TERM_LEN:
-                out.append((term, from_strong, page.line(offset0 + bs + at), tier))
+                # คำที่ชี้ไปบทอื่น (↩ ทบทวน / → ดูเต็ม) = บ้านของนิยามอยู่ที่บทนั้น ไม่ใช่นิยามซ้ำ (Write Once)
+                out.append((term, from_strong, page.line(offset0 + bs + at),
+                            "pointer" if GLOSS_POINTER.search(seg) else tier))
     return out
 
 
@@ -543,6 +547,8 @@ class BookGraph:
                 self.no_glossary.append(stem)
                 continue
             for term, from_strong, line, tier in found:
+                if tier == "pointer":
+                    continue
                 raw.append((stem, term, split_aliases(term, from_strong), line, tier))
 
         # รวมศัพท์ที่มีชื่อเรียกร่วมกัน (union-find) → นิยามซ้ำจะเห็นเป็นโหนดเดียวที่มีหลายจุดนิยาม

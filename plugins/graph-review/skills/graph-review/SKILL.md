@@ -20,7 +20,7 @@ description: >-
 - **โค้ด** — `analyze_code.py`: กราฟของฟังก์ชัน · import · การเรียก · สคริปต์ ↔ ไฟล์ที่อ่าน/เขียน ↔ หน้าที่ใช้ตัวเลข
 
 **ใช้กับ repo ไหนก็ได้** (skill กลาง — ติดตั้งเป็น plugin `graph-review` หรือ symlink ไว้ใน `.claude/skills/`):
-- สคริปต์อยู่ใน `${CLAUDE_SKILL_DIR}/scripts` ของ skill นี้ · รันจากในโฟลเดอร์ของ repo ที่จะตรวจ · ใช้ Python stdlib ล้วน
+- สคริปต์อยู่ใน `${CLAUDE_SKILL_DIR}/scripts` ของ skill นี้ (ถ้าตัวแปรนี้ไม่ถูกแทนค่า เช่นบน claude.ai ให้ใช้โฟลเดอร์ที่ SKILL.md นี้อยู่ เช่น `/mnt/skills/user/graph-review`) · รันจากในโฟลเดอร์ของ repo ที่จะตรวจ · ใช้ Python stdlib ล้วน
 - หา config เองจากโฟลเดอร์ปัจจุบันขึ้นไปถึงราก git: `graph-review.json` · `.graph-review.json` · `.claude/graph-review.json` · `tools/graph-review.json`
 - **ไม่มี config ก็ตรวจโค้ดได้:** อ่านทุกไฟล์ที่ git รู้จัก (เคารพ `.gitignore` ข้าม `node_modules`, `dist`, `.next`, `build`, `vendor` …) · หาหน้า HTML ที่โหลด `<script src>` เอง · หาไฟล์ entry ของ framework เอง
 - ตรวจหนังสือต้องมี config (ต้องบอกว่าเล่มไหน บทไหน) — ถ้าผู้ใช้ขอตรวจหนังสือใน repo ที่ไม่มี ให้ร่าง config ตาม `references/schema.md` ให้ผู้ใช้ดูก่อน
