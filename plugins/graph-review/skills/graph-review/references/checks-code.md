@@ -13,8 +13,12 @@
 
 **ชั้นไฟล์** — สคริปต์ `writes` ไฟล์ · ไฟล์ `reads` → สคริปต์ · บวก `pipeline.feeds` (ไฟล์ตัวเลข → หน้าที่พิมพ์ตัวเลขนั้น) และ `pipeline.declare` จาก config
 
-Python อ่านด้วย `ast` (แม่นตามไวยากรณ์) · JS อ่านด้วยตัวตัดคำแบบเบา: ลบ comment/สตริงออก แล้วนับปีกกา
+Python อ่านด้วย `ast` (แม่นตามไวยากรณ์) · JS/TS อ่านด้วยตัวตัดคำแบบเบา (`jslex.py`): ลบ comment/สตริง/regex ออก แล้วนับปีกกา
 ไม่มีการรันโค้ดใด ๆ
+
+JS แยกเป็นสองแบบ เพราะกติกาของชื่อต่างกัน:
+- **สคริปต์ธรรมดา** (`<script src>` · โมดูลแบบ IIFE `const Mod = (() => {…; return {…}})()`) — ทุกไฟล์แชร์ global เดียวกัน ลำดับโหลดมาจากหน้า HTML
+- **ES module / TypeScript / CommonJS** (`.ts .tsx .mts .cts .jsx .mjs .cjs` หรือ `.js` ที่มี `import`/`export`/`module.exports` ที่ระดับบนสุด) — ชื่อมีขอบเขตในไฟล์ ใช้ข้ามไฟล์ได้ผ่าน import เท่านั้น → ดูหัวข้อ "ES module" ท้ายไฟล์
 
 ---
 
@@ -74,7 +78,10 @@ Python อ่านด้วย `ast` (แม่นตามไวยากร�
 - ฟังก์ชันที่เป็น state machine จริง (lexer, parser) → `ignore` พร้อมเหตุผลได้
 - ฟังก์ชันที่ทำหลายเรื่องต่อกัน → เสนอแยกเป็นขั้น
 
-ตัวตรวจนี้ใช้ Python เท่านั้น · JS ยังไม่วัด
+**JS/TS (ES module):** นับคำ `if for while case catch && || ??` และ `? :` ในตัวฟังก์ชันระดับบนสุด (แบบ ESLint)
+React component ที่แสดงผลตามเงื่อนไข (`{x && <A/>}`) ได้ค่าสูงกว่าโค้ด Python ที่ยาวเท่ากันมาก
+จึงใช้เกณฑ์แยก `code.complexity_js` = ℹ️ ≥ 21 · ⚠️ ≥ 41 · ฟังก์ชันซ้อนใน component ไม่แยกออก (นับรวมใน component)
+**สคริปต์ JS ธรรมดา:** ยังไม่วัด
 
 ## C4 ฟังก์ชันซ้ำกัน
 
@@ -111,7 +118,6 @@ Python อ่านด้วย `ast` (แม่นตามไวยากร�
 การใช้ข้ามไฟล์ภายในฟังก์ชันไม่ผิด แม้ไฟล์นั้นโหลดทีหลัง เพราะตอนฟังก์ชันถูกเรียก ทุกไฟล์โหลดครบแล้ว
 
 **จุดบอด:**
-- ES module (`import`/`export`) ยังไม่รองรับ
 - `window.x = …`
 - โมดูลที่ประกอบ object ทีละ property (`Mod.x = function…`)
 
@@ -193,3 +199,50 @@ refactor ที่เปลี่ยนโค้ดจริงแต่ผล�
 - `--diff BASE` อ่านช่วงบรรทัดจาก `git diff -U0 BASE`
   - รวมการแก้ที่ยังไม่ commit และไฟล์ใหม่ที่ยังไม่ `git add` (นับทั้งไฟล์)
   - ข้ามไฟล์ที่ไม่ใช่โค้ดและไม่อยู่ในสายผลิต
+
+---
+
+## ES module / TypeScript
+
+**เส้นที่สร้าง:**
+- `import {a as b} from "./x"` · `import d from` · `import * as ns from` · `import "./side-effect"` · `import("./lazy")` · `require("./x")` → เส้น `imports` ไฟล์ → ไฟล์ และชื่อที่ผูกไว้ชี้ไปที่ symbol จริงของปลายทาง
+- `export * from` · `export {a as b} from` (barrel) — ตามต่อจนถึงไฟล์ที่ประกาศจริง
+- `ns.x` ของ `import * as ns` ชี้ไปที่ `x` ของไฟล์นั้น
+- `import type` / `import {type X}` → เส้น `lazy` (หายตอนคอมไพล์) ไม่นับใน C1
+- `export default function F` ได้ symbol ชื่อ `F` · `export default <นิพจน์>` ได้ symbol ชื่อ `default`
+- `const a = 1, b = () => …` ประกาศหลายตัวในประโยคเดียว แยกเป็นหลาย symbol (คอมมาใน `Record<K, V>` ไม่นับ)
+- `module.exports = {a, b}` · `exports.x = …` เป็น export แบบ CommonJS
+
+**หา path ของ import:**
+- relative (`./x`, `../y`) · `paths` + `baseUrl` ใน `tsconfig.json`/`jsconfig.json` (อ่าน JSONC: comment และ , ท้ายได้)
+- ลองนามสกุล `.ts .tsx .js .jsx .mjs .cjs .mts .cts .json` และ `index.*` ของโฟลเดอร์ · `./x.js` ที่จริงเป็น `x.ts` ก็หาเจอ
+- ชื่อ package (`react`, `next/link`) = ของนอก repo ไม่ตรวจ
+- ไฟล์ที่มีอยู่จริงแต่ไม่ใช่โค้ด (`.css .svg .png` …, `?url` ของ vite) ข้าม ไม่นับว่าหาย
+
+**ราก (ไฟล์ entry):** export ทุกตัวของไฟล์เหล่านี้ถือว่าถูกใช้
+- Next.js: `app/**/{page,layout,route,loading,error,not-found,template,default,…}.tsx` · `pages/**` · `middleware` · `instrumentation`
+- `*.config.{js,ts,mjs}` · `scripts/*` · `bin/*` · `main`/`index`/`server`/`cli` ที่ราก หรือใน `src/`
+- path ที่ `package.json` (`main`, `module`, `bin`, `exports`, `scripts`) และไฟล์ config อื่น (`wrangler.toml`, `vite.config` …) อ้างถึง
+- เทสต์: `*.test.*` · `*.spec.*` · ไฟล์ใน `tests/`, `test/`, `__tests__/`, `e2e/`
+- ไฟล์ที่ไม่มี export เลย หรือขึ้นต้นด้วย `#!` = สคริปต์ที่รันเอง
+- เพิ่มเองได้: `code.entry_files` (glob ของ path)
+
+| สิ่งที่เจอ | การตรวจ | ระดับ |
+|---|---|---|
+| ไฟล์ module ที่ไม่มีใคร import และไม่ใช่ entry | C2 `C2\|<ไฟล์>` | warn |
+| export ฟังก์ชัน/คลาสที่ไม่มีไฟล์ไหน import และในไฟล์ก็ไม่ใช้ | C2 | warn · ถ้าเป็นค่า (const object) หรือชื่อโผล่เป็นสตริง → info |
+| import `{x}` แต่ปลายทางไม่ได้ export `x` (ตามผ่าน barrel แล้ว) | C6 `C6\|<ไฟล์>\|<ปลายทาง>#x` | error |
+| import ไฟล์ที่ไม่มี หรือ alias ใน tsconfig ไม่ตรง | C6 `C6\|<ไฟล์>\|<path>` | error |
+| ไฟล์ import กันเป็นวง (ไม่นับ `import type`) | C1 | warn |
+
+**ตัวแปรท้องถิ่น:** พารามิเตอร์ (รวม destructure) มีผลทั้งฟังก์ชัน · `const`/`let`/`var` และฟังก์ชันซ้อนมีผลเฉพาะบล็อก `{ }` ที่ประกาศ
+ดังนั้น `const fmt` ในบล็อก `if` ไม่บัง `fmt` ระดับไฟล์ที่ใช้ข้างนอกบล็อก
+
+**JSX/TS ที่ตัวตัดคำต้องระวัง (มีเทสต์ทุกข้อ):** `</div>` และ `<X/>` ไม่ใช่ regex · `don't` ในข้อความ JSX ไม่ใช่สตริง ·
+`x!/2` (non-null แล้วหาร) ไม่ใช่ regex · return type แบบ object `(): {a: number} => …` ไม่ใช่ตัวฟังก์ชัน
+
+**จุดบอด:**
+- re-export ผ่านตัวแปร (`export const api = {a, b}` แล้วเรียก `api.a`) — นับ `api` ว่าถูกใช้ ไม่ไล่ต่อถึง `a`
+- import ที่ path คำนวณตอนรัน (`import(\`./${name}\`)`) · alias ของ bundler ที่ไม่ได้อยู่ใน tsconfig (webpack/vite `resolve.alias`)
+- ไม่รู้ชนิด: `obj.method()` ไม่รู้ว่าเป็นเมธอดของคลาสไหน — เมธอดของคลาสจึงเป็น info
+- C4 (โค้ดซ้ำ) ยังไม่ทำกับ JS/TS

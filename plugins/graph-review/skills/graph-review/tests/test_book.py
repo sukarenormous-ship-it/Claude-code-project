@@ -3,7 +3,7 @@
 ทุกข้อผิดที่ฝังต้องถูกจับ "ตรงตัว" และต้องไม่มีผลอื่นโผล่มา — ถ้าแก้ตัวตรวจแล้วผลเปลี่ยน
 ให้ตัดสินว่าผลใหม่ถูกหรือผิดก่อนแก้ EXPECTED
 
-    python3 -m unittest discover -s .claude/skills/graph-review/tests
+    python3 -m unittest discover -s <skill>/tests
 """
 
 import os

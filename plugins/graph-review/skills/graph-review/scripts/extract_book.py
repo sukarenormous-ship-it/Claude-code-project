@@ -41,18 +41,26 @@ SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:|^//")
 
 # ───────────────────────── config ─────────────────────────
 
-def find_config(path=None):
-    """หา config: ใช้ path ที่ให้มา หรือไล่ขึ้นจากโฟลเดอร์ปัจจุบันหา tools/graph-review.json"""
+CONFIG_NAMES = ["graph-review.json", ".graph-review.json", os.path.join(".claude", "graph-review.json"),
+                DEFAULT_CONFIG]
+
+
+def find_config(path=None, required=True):
+    """หา config: ใช้ path ที่ให้มา หรือไล่ขึ้นจากโฟลเดอร์ปัจจุบันจนถึงรากของ git repo
+    หาชื่อใน CONFIG_NAMES · required=False → ไม่เจอคืน None (โหมดไม่มี config ของการตรวจโค้ด)"""
     if path:
         return os.path.abspath(path)
     here = os.getcwd()
     while True:
-        cand = os.path.join(here, DEFAULT_CONFIG)
-        if os.path.exists(cand):
-            return cand
+        for name in CONFIG_NAMES:
+            cand = os.path.join(here, name)
+            if os.path.exists(cand):
+                return cand
         parent = os.path.dirname(here)
-        if parent == here:
-            raise SystemExit(f"ไม่พบ {DEFAULT_CONFIG} — ระบุด้วย --config")
+        if parent == here or os.path.isdir(os.path.join(here, ".git")):
+            if required:
+                raise SystemExit(f"ไม่พบ config ({' / '.join(CONFIG_NAMES)}) — ระบุด้วย --config")
+            return None
         here = parent
 
 

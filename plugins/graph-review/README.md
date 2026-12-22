@@ -1,0 +1,43 @@
+# graph-review — skill กลางสำหรับตรวจความสัมพันธ์ด้วยกราฟ
+
+ตรวจโค้ด Python / JavaScript / TypeScript (ES modules, JSX, Next.js, CommonJS) ของ repo ไหนก็ได้
+โดยไม่ต้องมี config และตรวจหนังสือ HTML เมื่อมี config · ใช้ Python 3 stdlib ล้วน ไม่ต้องติดตั้งอะไร
+
+## ติดตั้ง
+
+**ใน Claude Code (ทุก repo):**
+```
+/plugin marketplace add sukarenormous-ship-it/claude-code-project
+/plugin install graph-review@claude-code-project
+```
+แล้วเรียกด้วย `/graph-review:graph-review` หรือพูดว่า "ตรวจโค้ด repo นี้ด้วยกราฟ"
+
+**เฉพาะ repo เดียว:** ก๊อปโฟลเดอร์ `skills/graph-review` ไปไว้ที่ `.claude/skills/graph-review` ของ repo นั้น
+(repo นี้ใช้ symlink `.claude/skills/graph-review → plugins/graph-review/skills/graph-review`)
+
+**รันเองโดยไม่ผ่าน Claude:**
+```bash
+cd <repo ที่จะตรวจ>
+python3 <path>/skills/graph-review/scripts/analyze_code.py            # รายงาน
+python3 <path>/skills/graph-review/scripts/analyze_code.py --diff main # แก้แล้วกระทบอะไร ต้องรันเทสต์ไหน
+```
+
+## ตรวจอะไร
+
+| | |
+|---|---|
+| C1 | import วนกัน (ไม่นับ `import type`) |
+| C2 | โค้ด/ไฟล์ที่ไม่มีใครเรียก · export ที่ไม่มีใคร import |
+| C3 | ฟังก์ชันซับซ้อนเกิน (เกณฑ์ Python และ JS/TS แยกกัน) |
+| C4 | ฟังก์ชันซ้ำ (Python) |
+| C5 · C6 | JS: ชื่อ global ชนกัน · เรียกของที่ไม่ได้ export / ไฟล์ที่ไม่มี / ยังไม่โหลด |
+| P1–P4 | สายผลิตไฟล์: วน · อินพุตหาย · ผลลัพธ์ค้าง · ไฟล์ที่ไม่มีใครใช้ |
+| B1–B8 | หนังสือ HTML: อ้างอิงลอย · หน้าที่เดินไปไม่ถึง · ศัพท์ใช้ก่อนนิยาม · ลำดับอ่าน |
+
+รายละเอียด: `skills/graph-review/SKILL.md` และ `skills/graph-review/references/`
+
+## เทสต์
+
+```bash
+python3 -m unittest discover -s skills/graph-review/tests
+```

@@ -2,7 +2,7 @@
 """ตรวจโค้ดและสายผลิตไฟล์ด้วยกราฟ — import วน · โค้ดที่ไม่มีใครเรียก · ความซับซ้อน · โค้ดซ้ำ ·
 JS เรียกของที่ยังไม่โหลด · ไฟล์ผลลัพธ์ที่เก่ากว่าต้นทาง · แก้ตรงนี้กระทบอะไร
 
-    python3 .claude/skills/graph-review/scripts/analyze_code.py                    # รายงานตาม config
+    python3 <skill>/scripts/analyze_code.py                    # รายงานตาม config
     python3 .../analyze_code.py --changed tools/nq_figures.py:120-180               # แก้ช่วงนี้กระทบอะไร
     python3 .../analyze_code.py --diff main                                         # เทียบกับ branch
     python3 .../analyze_code.py --order                                             # ลำดับรันสคริปต์
@@ -197,7 +197,8 @@ class CodeAnalyzer:
         imp = {}
         lazy = {}
         for e in self.g.edges:
-            if e["kind"] == "imports" and e["src"] != e["dst"]:
+            if e["kind"] == "imports" and e["src"] != e["dst"] and not e.get("type_only") \
+                    and not e["dst"].startswith("missing:"):
                 imp.setdefault(e["src"], set()).add(e["dst"])
                 lazy[(e["src"], e["dst"])] = lazy.get((e["src"], e["dst"]), True) and e.get("lazy", False)
         for comp in gc.cycles(imp):
@@ -224,25 +225,54 @@ class CodeAnalyzer:
                 out[nid] = "คลาสเทสต์"
             elif n.get("decorated"):
                 out[nid] = "มี decorator (อาจถูกลงทะเบียนไว้เรียก)"
-            elif n["kind"] == "value" or (n["kind"] == "module" and n.get("lang") == "js"):
+            elif n["kind"] == "value" and not n.get("esm"):
                 out[nid] = "รันตอนโหลด"
             elif any(fnmatch.fnmatchcase(short(nid), pat) for pat in entry):
                 out[nid] = "entrypoints ใน config"
+            elif n.get("esm") and n.get("exported") and self._entry_file(n["file"]):
+                out[nid] = "export ของไฟล์ entry (framework/เครื่องมือเรียกเอง)"
         for nid, n in self.nodes.items():
             if n.get("lang") == "js" and n["kind"] == "module" and nid.startswith("sym:"):
                 out[nid] = "โมดูล IIFE รันตอนโหลด"
         return out
 
+    def _entry_file(self, rel):
+        node = self.nodes.get(f"mod:{rel}", {})
+        return node.get("entry") or node.get("is_test") \
+            or any(fnmatch.fnmatchcase(rel, pat) for pat in self.cfg.get("entry_files", []))
+
+    def _unused_files(self):
+        """ES module ที่ไม่มีไฟล์ไหน import/โหลด และไม่ใช่ entry หรือเทสต์ → ทั้งไฟล์ไม่ได้ใช้"""
+        imported = {e["dst"] for e in self.g.edges if e["kind"] in ("imports", "loads", "uses")
+                    and file_of(e["src"]) != file_of(e["dst"])}
+        out = set()
+        for nid, n in self.nodes.items():
+            if n["kind"] != "module" or not n.get("esm") or nid in imported or self._entry_file(n["file"]) \
+                    or n.get("script"):
+                continue
+            if any(file_of(t) == n["file"] for t in imported if t.startswith("sym:")):
+                continue
+            out.add(n["file"])
+        return out
+
     def c2_dead_code(self):
         roots = self.roots()
+        unused = self._unused_files()
+        for rel in sorted(unused):
+            self.add("C2", "warn", f"C2|{rel}", rel, 1,
+                     f"{rel} ไม่มีไฟล์ไหน import และไม่ใช่ entry ที่ framework เรียกเอง — ทั้งไฟล์อาจไม่ได้ใช้ "
+                     "(ถ้าถูกเรียกจากที่ตัวตรวจไม่เห็น ให้เพิ่มใน code.entry_files)")
+            roots.pop(f"mod:{rel}", None)
         alive = gc.reachable(self.adj, roots)
         self._c2_test_only(roots, alive)
         dead = {nid for nid, n in self.nodes.items()
-                if nid.startswith("sym:") and n["kind"] in ("function", "class", "method") and nid not in alive}
+                if nid.startswith("sym:") and nid not in alive
+                and (n["kind"] in ("function", "class", "method") or (n.get("esm") and n.get("exported")
+                                                                       and n["kind"] == "value"))}
         for nid in sorted(dead, key=lambda x: (self.nodes[x]["file"], self.nodes[x]["line"])):
             n = self.nodes[nid]
-            if n.get("cls") in dead:
-                continue  # รายงานที่ตัวคลาสแล้ว
+            if n.get("cls") in dead or n["file"] in unused:
+                continue  # รายงานที่ตัวคลาส/ตัวไฟล์แล้ว
             callers = sorted(c for c in self.radj.get(nid, ()) if c != nid and not c.startswith("missing:"))
             sev, msg = self._c2_verdict(nid, n, callers, dead)
             self.add("C2", sev, f"C2|{short(nid)}", nid, n["line"], msg, callers=callers,
@@ -262,7 +292,12 @@ class CodeAnalyzer:
 
     def _c2_verdict(self, nid, n, callers, dead):
         name = qual_of(nid)
-        if n.get("exported"):
+        if n.get("esm") and n.get("exported") and not callers:
+            if n.get("name") in self.g.strings or n["kind"] == "value":
+                return "info", f"{name} export ออกไปแต่ไม่มีไฟล์ไหน import" + \
+                    (" — ชื่อโผล่เป็นสตริง อาจถูกเรียกแบบ dynamic" if n.get("name") in self.g.strings else "")
+            return "warn", f"{name} export ออกไปแต่ไม่มีไฟล์ไหน import และในไฟล์เองก็ไม่ได้ใช้"
+        if n.get("exported") and not n.get("esm"):
             return "info", f"{name} export ออกไปแต่ไม่มีไฟล์หรือหน้าไหนเรียก (API ที่ไม่ได้ใช้)"
         if callers:
             msg = f"{name} ถูกเรียกจาก {', '.join(qual_of(c) or short(c) for c in callers[:4])} เท่านั้น ซึ่งก็ไม่มีใครเรียก"
@@ -278,8 +313,8 @@ class CodeAnalyzer:
 
     # ── C3 ──
     def c3_complexity(self):
-        th = self.cfg["complexity"]
         for sid, value, line in self.g.complexity:
+            th = self.cfg["complexity_js"] if self.nodes.get(sid, {}).get("esm") else self.cfg["complexity"]
             if value >= th["warn"]:
                 sev = "warn"
             elif value >= th["info"]:
@@ -303,8 +338,8 @@ class CodeAnalyzer:
     def c5_js_collisions(self):
         names = {}
         for nid, n in self.nodes.items():
-            if n.get("lang") == "js" and nid.startswith("sym:") and not n.get("cls"):
-                names.setdefault(n["name"], []).append(nid)
+            if n.get("lang") == "js" and nid.startswith("sym:") and not n.get("cls") and not n.get("esm"):
+                names.setdefault(n["name"], []).append(nid)  # ES module มี scope ของตัวเอง ชื่อซ้ำข้ามไฟล์ไม่ชนกัน
         pages = self.g.js_order
         for name, sids in names.items():
             files = sorted({self.nodes[s]["file"] for s in sids})
@@ -321,6 +356,9 @@ class CodeAnalyzer:
     # ── C6 ──
     def c6_js_resolution(self):
         for e in self.g.edges:
+            if e.get("esm") and e.get("missing"):
+                self._c6_esm(e)
+                continue
             if e["kind"] == "uses" and e.get("missing"):
                 target = e["dst"].split(":", 1)[1]
                 self.add("C6", "error", f"C6|{short(e['src'])}|{target}", e["src"], e["line"],
@@ -331,6 +369,17 @@ class CodeAnalyzer:
                          f"<script src> ชี้ไป {e['dst'][8:]} ซึ่งไม่มีไฟล์ (หรืออยู่นอก roots ใน config)")
         for page, order in self.g.js_order.items():
             self._c6_load_order(page, {m: i for i, m in enumerate(order)})
+
+    def _c6_esm(self, e):
+        target = e["dst"].split(":", 1)[1]
+        if e["kind"] == "imports":
+            self.add("C6", "error", f"C6|{short(e['src'])}|{target}", e["src"], e["line"],
+                     f"import ชี้ไป {target} ซึ่งไม่มีไฟล์ (หรือ alias ใน tsconfig ไม่ตรง) → โหลดโมดูลไม่ได้")
+            return
+        path, name = target.rsplit("#", 1)
+        who = qual_of(e["src"]) or file_of(e["src"])
+        self.add("C6", "error", f"C6|{short(e['src'])}|{target}", e["src"], e["line"],
+                 f"{who} import {name} จาก {path} แต่ไฟล์นั้นไม่ได้ export {name} → ได้ undefined/SyntaxError ตอนรัน")
 
     def _cross_file_js_uses(self):
         """เส้น uses ของ JS ที่ข้ามไฟล์: (เส้น, ไฟล์ต้นทาง, ไฟล์ปลายทาง)"""
@@ -682,7 +731,7 @@ def print_report(an, findings, skipped, stale, show_all, show_keys):
         kinds[n["kind"]] = kinds.get(n["kind"], 0) + 1
     langs = {}
     for nid, n in g.nodes.items():
-        if nid.startswith("mod:") and n.get("lang") in ("py", "js"):
+        if nid.startswith("mod:") and n.get("lang") in ("py", "js", "ts"):
             langs[n["lang"]] = langs.get(n["lang"], 0) + 1
     print(f"graph-review code — {', '.join(f'{v} ไฟล์ {k}' for k, v in sorted(langs.items()))} · "
           f"{kinds.get('function', 0) + kinds.get('method', 0)} ฟังก์ชัน/เมธอด · {kinds.get('class', 0)} คลาส · "
@@ -698,9 +747,10 @@ def print_report(an, findings, skipped, stale, show_all, show_keys):
     for (check, sev), items in sorted(groups.items(), key=lambda kv: (RANK[kv[0][1]], kv[0][0])):
         print(f"\n{ICON[sev]} {check} {CHECKS[check]} ({len(items)})")
         if check == "C3":
-            th = an.cfg["complexity"]
+            th, tj = an.cfg["complexity"], an.cfg["complexity_js"]
             print(f"   ค่า = cyclomatic complexity (จำนวนทางแยกอิสระ = จำนวนเทสต์ขั้นต่ำที่ครอบทุกทาง) · "
-                  f"ℹ️ ≥ {th['info']} · ⚠️ ≥ {th['warn']}")
+                  f"Python ℹ️ ≥ {th['info']} ⚠️ ≥ {th['warn']} · JS/TS ℹ️ ≥ {tj['info']} ⚠️ ≥ {tj['warn']} "
+                  "(นับ && || ?? ternary ด้วย)")
         if sev == "info" and not show_all:
             print("   ใส่ --all เพื่อดูรายการ")
             continue

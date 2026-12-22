@@ -1,6 +1,10 @@
 # รูปแบบไฟล์
 
-## config — `tools/graph-review.json`
+## config — `graph-review.json`
+
+สคริปต์หาเองจากโฟลเดอร์ปัจจุบันขึ้นไปถึงราก git (ไม่ข้ามออกนอก repo) ตามลำดับ:
+`graph-review.json` → `.graph-review.json` → `.claude/graph-review.json` → `tools/graph-review.json` · หรือส่ง `--config`
+ตรวจโค้ดไม่ต้องมี config · ตรวจหนังสือต้องมี
 
 path ทั้งหมดนับจากโฟลเดอร์ที่ไฟล์ config อยู่ ทุกคีย์ที่ขึ้นต้นด้วย `_` เป็นคำอธิบาย สคริปต์ไม่อ่าน
 
@@ -69,12 +73,14 @@ path ทั้งหมดนับจากโฟลเดอร์ที่ไ
 
 | คีย์ | ความหมาย |
 |---|---|
-| `roots` | โฟลเดอร์/ไฟล์โค้ดที่อ่าน (`.py`, `.js`, `.mjs`) |
+| `roots` | โฟลเดอร์/ไฟล์โค้ดที่อ่าน (`.py .js .mjs .cjs .jsx .ts .tsx .mts .cts` · ไม่นับ `.d.ts`) · ไม่ใส่ = ทั้ง repo · ใน git repo อ่านเฉพาะไฟล์ที่ git รู้จัก (เคารพ `.gitignore`) |
 | `repo_root` | รากที่ใช้ทำ path สัมพัทธ์ · ไม่ใส่ = รากของ git ที่ config อยู่ |
-| `exclude` | ชื่อโฟลเดอร์ที่ข้าม (ค่าตั้งต้นรวม `fixtures`, `node_modules`, `__pycache__`) |
-| `html_entries` | หน้าที่โหลด JS ด้วย `<script src>` — ให้ลำดับโหลดแก่ C5/C6 และ inline handler แก่ C2 |
+| `exclude` | ชื่อโฟลเดอร์ที่ข้าม (ค่าตั้งต้นรวม `fixtures`, `node_modules`, `__pycache__`, `dist`, `build`, `.next`, `coverage`, `vendor`) |
+| `html_entries` | หน้าที่โหลด JS ด้วย `<script src>` — ให้ลำดับโหลดแก่ C5/C6 และ inline handler แก่ C2 · ไม่ใส่ = หาหน้า `.html` ที่มี `<script src>` ชี้ไฟล์ใน repo เอง |
+| `entry_files` | glob ของไฟล์ ES module ที่ถูกเรียกจากนอกกราฟ (เพิ่มจากที่หาเอง) — export ทุกตัวถือว่าถูกใช้ ไฟล์ไม่ถูกรายงานว่าไม่มีใคร import |
 | `entrypoints` | glob ของ `ไฟล์::ชื่อ` ที่ถือเป็นราก (ถูกเรียกจากนอกกราฟ) |
-| `complexity` | `{"info": 11, "warn": 21}` |
+| `complexity` | `{"info": 11, "warn": 21}` — Python |
+| `complexity_js` | `{"info": 21, "warn": 41}` — ES module / TypeScript (นับ `&&` `\|\|` `??` ternary ด้วย) |
 | `duplicate_min_nodes` | ขนาด AST ขั้นต่ำของ C4 (ค่าตั้งต้น 40) |
 | `pipeline.feeds` | `{"ไฟล์ตัวเลข": ["หน้า (glob ได้)"]}` — หน้าที่พิมพ์ตัวเลขจากไฟล์นั้น |
 | `pipeline.declare[]` | `{"script", "writes": [glob], "reads": [glob]}` — การอ่าน/เขียนที่ path คำนวณตอนรัน |
@@ -83,6 +89,7 @@ path ทั้งหมดนับจากโฟลเดอร์ที่ไ
 | `ignore[]` | `key` (glob ได้) + `reason` — แยกจาก `ignore` ของหนังสือ |
 
 `--root DIR … [--html PAGE …]` ใช้แทน config ได้ทั้งหมด (ไม่มี feeds/ignore)
+ไม่มี config และไม่ส่ง `--root` = ตรวจทั้ง repo ด้วยค่าตั้งต้น
 
 ## graph.json ของโค้ด — `analyze_code.py --graph` หรือ `extract_code.py --out`
 
@@ -91,7 +98,7 @@ path ทั้งหมดนับจากโฟลเดอร์ที่ไ
   "meta": {"repo": "/abs/path", "roots": ["tools"], "js_order": {"index.html": ["mod:js/a.js"]},
            "parse_errors": ["x.py:12 invalid syntax"]},
   "nodes": [
-    {"id": "mod:tools/a.py", "kind": "module", "lang": "py|js|html", "file": "tools/a.py", "is_test": false},
+    {"id": "mod:tools/a.py", "kind": "module", "lang": "py|js|ts|html", "file": "tools/a.py", "is_test": false, "esm": false, "entry": false},
     {"id": "sym:tools/a.py::C.run", "kind": "function|method|class|module|value", "lang": "py",
      "file": "tools/a.py", "line": 10, "end": 30, "name": "run", "cls": "sym:tools/a.py::C",
      "decorated": false, "is_test": false, "exported": false},

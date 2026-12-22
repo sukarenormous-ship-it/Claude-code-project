@@ -1,6 +1,6 @@
 """ทดสอบอัลกอริทึมใน graphcore บนกราฟเล็กที่รู้คำตอบ
 
-    python3 -m unittest discover -s .claude/skills/graph-review/tests
+    python3 -m unittest discover -s <skill>/tests
 """
 
 import os

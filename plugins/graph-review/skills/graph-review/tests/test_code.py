@@ -1,6 +1,6 @@
 """เทสต์ส่วนตรวจโค้ด — repo จำลองใน fixtures/code ฝังข้อผิดไว้ครบทุกการตรวจ
 
-    python3 -m unittest discover -s .claude/skills/graph-review/tests
+    python3 -m unittest discover -s <skill>/tests
 """
 
 import ast

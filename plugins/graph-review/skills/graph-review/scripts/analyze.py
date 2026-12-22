@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ตรวจหนังสือด้วยกราฟ — อ้างอิงลอย · หน้าที่ไปไม่ถึง · ศัพท์ก่อนนิยาม · นิยามซ้ำ ฯลฯ
 
-    python3 .claude/skills/graph-review/scripts/analyze.py                 # รายงานทั้งคลัง
+    python3 <skill>/scripts/analyze.py                 # รายงานทั้งคลัง
     python3 .../analyze.py --changed docs/theory-part2.html               # แก้หน้านี้ กระทบหน้าไหน
     python3 .../analyze.py --where "Sharpe ratio"                         # ศัพท์นี้นิยาม/ใช้ที่ไหน
     python3 .../analyze.py --json findings.json --graph graph.json        # ส่งออกให้ Claude คัดกรอง

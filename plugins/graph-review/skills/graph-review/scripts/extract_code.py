@@ -32,9 +32,13 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import extract_book as eb  # noqa: E402  (ใช้ find_config ร่วมกัน)
+import extract_esm  # noqa: E402
+from jslex import (IDENT, JS_DECL, JS_FN_VALUE, JS_IDENT, JS_IIFE, JS_KEYWORDS, JS_MEMBER,  # noqa: E402,F401
+                   TEST_FILE, js_blank, js_close, js_depths, js_locals, js_stmt_end)
 
-DEFAULT_EXCLUDE = ["__pycache__", "node_modules", ".git", "venv", ".venv", "fixtures"]
-TEST_FILE = re.compile(r"(^|/)(test_[^/]*|[^/]*_test)\.py$")
+DEFAULT_EXCLUDE = ["__pycache__", "node_modules", ".git", "venv", ".venv", "fixtures", "dist", "build", ".next",
+                   "coverage", "vendor", "site-packages"]
+CODE_EXT = (".py", ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".mts", ".cts")
 
 
 # ───────────────────────── config ─────────────────────────
@@ -49,42 +53,85 @@ def git_toplevel(path):
         return path
 
 
+def _auto_html(repo):
+    """หน้า HTML ใน repo ที่โหลด JS ของ repo เอง (<script src="…"> ที่ไม่ใช่ URL)"""
+    out = []
+    for rel in tracked_files(repo) or []:
+        if not rel.endswith(".html"):
+            continue
+        path = os.path.join(repo, rel)
+        try:
+            if os.path.getsize(path) > 2_000_000:
+                continue
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                if re.search(r'<script\b[^>]*\bsrc="(?![a-z]+:|//)', fh.read()):
+                    out.append(path)
+        except OSError:
+            pass
+    return out
+
+
 def load_code_config(path=None, roots=None, html=None):
-    """config ส่วน "code" — ถ้าให้ roots มาจะไม่ต้องมี config เลย (ใช้กับ repo อื่นได้)"""
-    if roots:
-        base = os.getcwd()
-        cfg = {"roots": roots, "html_entries": html or []}
-    else:
-        cpath = eb.find_config(path)
+    """config ส่วน "code" — ไม่มี config ก็ได้: --root ระบุเอง หรือใช้ทั้ง git repo (ไฟล์ที่ git ติดตาม)"""
+    cpath = None if roots else eb.find_config(path, required=bool(path))
+    cfg = None
+    if cpath:
         with open(cpath, encoding="utf-8") as fh:
             cfg = json.load(fh).get("code")
-        if not cfg:
+        if not cfg and path:
             raise SystemExit(f"{os.path.relpath(cpath)} ไม่มีส่วน \"code\" — ระบุด้วย --root แทนได้")
+    if cfg:
         base = os.path.dirname(cpath)
         cfg["_path"] = cpath
+    else:
+        base = os.getcwd()
+        repo = git_toplevel(base)
+        cfg = {"roots": roots or [repo], "_auto": not roots}
+        cfg["html_entries"] = html if html is not None else ([] if roots else _auto_html(repo))
     cfg["_roots"] = [os.path.normpath(os.path.join(base, r)) for r in cfg["roots"]]
     cfg["_repo"] = os.path.normpath(os.path.join(base, cfg["repo_root"])) if cfg.get("repo_root") \
         else git_toplevel(base)
     cfg["_html"] = [os.path.normpath(os.path.join(base, h)) for h in cfg.get("html_entries", [])]
     cfg.setdefault("exclude", DEFAULT_EXCLUDE)
     cfg.setdefault("complexity", {"info": 11, "warn": 21})  # ขอบเกรด C และ D ของ radon
+    # JS/TS นับ && || ?? และ ternary ด้วย (แบบ ESLint) — JSX ที่แสดงผลตามเงื่อนไขทำให้ค่าสูงกว่า Python มาก
+    cfg.setdefault("complexity_js", {"info": 21, "warn": 41})
     cfg.setdefault("duplicate_min_nodes", 40)
     cfg.setdefault("pipeline", {})
     cfg.setdefault("ignore", [])
     return cfg
 
 
+def tracked_files(repo):
+    """ไฟล์ที่ git ติดตาม + ไฟล์ใหม่ที่ไม่ถูก .gitignore (path เทียบ repo) · ไม่ใช่ git → None"""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "-C", repo, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                           capture_output=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return [p for p in r.stdout.decode("utf-8", "replace").split("\0") if p]
+
+
 def source_files(cfg):
+    """ไฟล์โค้ดใต้ roots · ใน git repo ใช้เฉพาะไฟล์ที่ git เห็น (เคารพ .gitignore → ข้าม node_modules, build)"""
+    tracked = tracked_files(cfg["_repo"])
+    if tracked is not None:
+        universe = [os.path.normpath(os.path.join(cfg["_repo"], p)) for p in tracked]
+    else:
+        universe = []
+        for root in cfg["_roots"]:
+            universe += [root] if os.path.isfile(root) else glob.glob(os.path.join(root, "**", "*"), recursive=True)
     out = []
-    for root in cfg["_roots"]:
-        paths = [root] if os.path.isfile(root) else glob.glob(os.path.join(root, "**", "*"), recursive=True)
-        for p in paths:
-            if not p.endswith((".py", ".js", ".mjs")) or not os.path.isfile(p):
-                continue
-            parts = set(os.path.relpath(p, cfg["_repo"]).split(os.sep))
-            if parts & set(cfg["exclude"]):
-                continue
-            out.append(os.path.normpath(p))
+    for p in universe:
+        if not p.endswith(CODE_EXT) or p.endswith(".d.ts") or not os.path.isfile(p):
+            continue
+        if not any(p == r or p.startswith(r.rstrip(os.sep) + os.sep) for r in cfg["_roots"]):
+            continue
+        parts = set(os.path.relpath(p, cfg["_repo"]).split(os.sep))
+        if parts & set(cfg["exclude"]):
+            continue
+        out.append(os.path.normpath(p))
     return sorted(set(out))
 
 
@@ -530,170 +577,6 @@ class PythonExtractor:
 #   โมดูลแบบ IIFE    const App = (() => { function a(){} …; return { a, b: c }; })()
 #                    ฟังก์ชันข้างในมองไม่เห็นจากนอก ยกเว้นที่ return ออกไป (App.a)
 
-JS_KEYWORDS = set("""break case catch class const continue debugger default delete do else export extends
-finally for function if import in instanceof let new return super switch this throw try typeof var void while
-with yield async await of null true false undefined""".split())
-REGEX_PREV = set("(,=:[!&|?{};+-*%<>~^")
-IDENT = r"[A-Za-z_$][\w$]*"
-
-
-def js_blank(src, keep_strings=False):
-    """ลบ comment (และเนื้อสตริง/regex ถ้า keep_strings=False) แทนด้วยช่องว่าง ตำแหน่งไม่เลื่อน
-    โค้ดใน ${…} ของ template string ยังอยู่ · คืน (โค้ด, [เนื้อสตริง])"""
-    out = list(src)
-    strings = []
-    i, n = 0, len(src)
-    stack = []  # ระดับปีกกาของ ${ ที่เปิดอยู่
-    depth = 0
-    prev = ""
-
-    def wipe(a, b, is_string=True):
-        if is_string:
-            strings.append(src[a:b])
-            if keep_strings:
-                return
-        for k in range(a, b):
-            if out[k] != "\n":
-                out[k] = " "
-
-    while i < n:
-        c = src[i]
-        if src.startswith("//", i):
-            j = src.find("\n", i)
-            j = n if j < 0 else j
-            wipe(i, j, False)
-            i = j
-            continue
-        if src.startswith("/*", i):
-            j = src.find("*/", i + 2)
-            j = n if j < 0 else j + 2
-            wipe(i, j, False)
-            i = j
-            continue
-        if c in "'\"":
-            j = i + 1
-            while j < n and src[j] != c and src[j] != "\n":
-                j += 2 if src[j] == "\\" else 1
-            wipe(i + 1, min(j, n))
-            i, prev = j + 1, "a"
-            continue
-        if c == "/" and prev in REGEX_PREV | {""}:
-            j, in_class = i + 1, False
-            while j < n and src[j] != "\n":
-                if src[j] == "\\":
-                    j += 2
-                    continue
-                if src[j] == "[":
-                    in_class = True
-                elif src[j] == "]":
-                    in_class = False
-                elif src[j] == "/" and not in_class:
-                    break
-                j += 1
-            wipe(i + 1, min(j, n), False)
-            i, prev = j + 1, "a"
-            continue
-        if c == "`" or (c == "}" and stack and stack[-1] == depth):
-            if c == "}":
-                stack.pop()
-            j = i + 1
-            while j < n and src[j] != "`" and not src.startswith("${", j):
-                j += 2 if src[j] == "\\" else 1
-            wipe(i + 1, min(j, n))
-            if j < n and src.startswith("${", j):
-                stack.append(depth)
-                i, prev = j + 2, "{"
-            else:
-                i, prev = j + 1, "a"
-            continue
-        if c == "{":
-            depth += 1
-        elif c == "}":
-            depth -= 1
-        if not c.isspace():
-            prev = c
-        i += 1
-    return "".join(out), strings
-
-
-def js_depths(code):
-    """ระดับการซ้อน {} [] () ก่อนถึงอักขระแต่ละตัว (นับรวมทุกชนิด)"""
-    out = [0] * (len(code) + 1)
-    d = 0
-    for i, c in enumerate(code):
-        out[i] = d
-        if c in "{[(":
-            d += 1
-        elif c in "}])":
-            d -= 1
-    out[len(code)] = d
-    return out
-
-
-def js_close(code, i):
-    """ตำแหน่งหลังวงเล็บที่ปิดวงเล็บเปิดที่ i"""
-    d = 0
-    for j in range(i, len(code)):
-        if code[j] in "{[(":
-            d += 1
-        elif code[j] in "}])":
-            d -= 1
-            if d == 0:
-                return j + 1
-    return len(code)
-
-
-def js_stmt_end(code, start):
-    """ท้ายประโยคที่เริ่มที่ start: ; ที่ระดับเดียวกัน หรือขึ้นบรรทัดที่ประโยคจบได้แล้ว"""
-    d = 0
-    last = ""
-    for j in range(start, len(code)):
-        c = code[j]
-        if c in "{[(":
-            d += 1
-        elif c in "}])":
-            d -= 1
-            if d < 0:
-                return j
-        elif d == 0 and c == ";":
-            return j + 1
-        elif d == 0 and c == "\n" and last and last not in "=,(+-*/?:&|{[.":
-            rest = code[j:].lstrip()
-            if not rest[:1] or rest[0] not in ".?:+-*/&|,)]}":
-                return j
-        if not c.isspace():
-            last = c
-    return len(code)
-
-
-JS_DECL = re.compile(rf"(?<![\w$.])(?:(?:async\s+)?function\s*\*?\s*({IDENT})\s*\(|class\s+({IDENT})"
-                     rf"|(?:const|let|var)\s+({IDENT})\s*=(?!=))")
-JS_FN_VALUE = re.compile(rf"\s*(?:async\s+)?(?:function\b|\([^()]*\)\s*=>|{IDENT}\s*=>)")
-JS_IIFE = re.compile(r"\s*\(\s*(?:async\s+)?(?:function\b[^{]*|\(\s*\)\s*=>\s*)\{")
-JS_IDENT = re.compile(rf"(?<![\w$.])({IDENT})")
-JS_MEMBER = re.compile(rf"(?<![\w$.])({IDENT})\s*\??\.\s*({IDENT})")
-
-
-JS_LOCAL_DECL = re.compile(rf"\b(?:const|let|var)\s+({IDENT}|\{{[^}}=]*\}}|\[[^\]=]*\])")
-JS_PARAMS = re.compile(rf"\bfunction\b\s*\*?\s*(?:{IDENT})?\s*\(([^()]*)\)|\(([^()]*)\)\s*=>|(?<![\w$.])({IDENT})\s*=>")
-JS_NESTED_FN = re.compile(rf"\bfunction\s*\*?\s*({IDENT})\s*\(")
-
-
-def js_locals(code, start, end, own_name):
-    """ชื่อที่ฟังก์ชันผูกเอง: พารามิเตอร์ (ของตัวเองและ callback ข้างใน) const/let/var และฟังก์ชันซ้อน
-    ใช้กันไม่ให้ตัวแปรท้องถิ่นชื่อ delta ถูกนับเป็นการเรียกฟังก์ชัน delta ของโมดูล"""
-    seg = code[start:end]
-    out = set()
-    for m in JS_LOCAL_DECL.finditer(seg):
-        out.update(re.findall(IDENT, m.group(1)))
-    for m in JS_PARAMS.finditer(seg):
-        for part in (m.group(1) or m.group(2) or m.group(3) or "").split(","):
-            out.update(re.findall(IDENT, part.split("=")[0]))
-    out.update(JS_NESTED_FN.findall(seg))
-    out.discard(own_name)
-    return out - JS_KEYWORDS
-
-
 class JSFile:
     def __init__(self, path, graph):
         self.path = path
@@ -942,7 +825,10 @@ def build(cfg):
     g = CodeGraph(cfg)
     files = source_files(cfg)
     PythonExtractor(g, [f for f in files if f.endswith(".py")]).run()
-    JSExtractor(g, [f for f in files if f.endswith((".js", ".mjs"))]).run()
+    js = [f for f in files if f.endswith(CODE_EXT) and not f.endswith(".py")]
+    esm = [f for f in js if extract_esm.is_esm(f)]
+    extract_esm.ESMExtractor(g, esm).run()   # ก่อน JSExtractor: หน้า HTML ที่โหลด <script type=module> ต้องเห็นโหนดนี้
+    JSExtractor(g, [f for f in js if f not in esm]).run()
     return g
 
 
