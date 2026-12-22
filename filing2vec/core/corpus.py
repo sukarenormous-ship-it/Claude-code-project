@@ -10,7 +10,10 @@ from collections.abc import Collection
 import pandas as pd
 
 HOLDING_COLS = ["market", "holder", "period", "asset", "label", "value"]
-OPTIONAL_COLS = ["asset_class"]  # ประเภทหลักทรัพย์ของ 13F (COM, CL A, ...) ถ้ามี
+# คอลัมน์ที่มีเฉพาะบางแหล่ง (13F):  asset_class ประเภทหลักทรัพย์ (COM, CL A, ...)  cik รหัสผู้ยื่นของ SEC
+# filed วันที่ยื่น  shares จำนวนหุ้น (ว่าง = ไม่รู้ หรือเป็นเงินต้นหุ้นกู้) — ต้องใช้แยกการซื้อขายออกจากราคาที่เปลี่ยน
+TEXT_COLS = ["asset_class", "cik", "filed"]
+OPTIONAL_COLS = TEXT_COLS + ["shares"]
 TOL = 1e-9  # น้ำหนักที่น้อยกว่านี้ถือเป็นศูนย์ (กันเศษทศนิยมจากการลบ)
 
 
@@ -30,9 +33,17 @@ def normalize_holdings(df: pd.DataFrame, market: str | None = None) -> pd.DataFr
     df = df[(df["value"] > 0) & (df["asset"] != "") & (df["holder"] != "")]
     extra = [c for c in OPTIONAL_COLS if c in df]
     for c in extra:
-        df[c] = df[c].fillna("").astype(str).str.strip().str.upper()
-    agg = {"label": ("label", "first"), "value": ("value", "sum"), **{c: (c, "first") for c in extra}}
+        if c in TEXT_COLS:
+            df[c] = df[c].fillna("").astype(str).str.strip().str.upper()
+    agg = {"label": ("label", "first"), "value": ("value", "sum"), **{c: (c, "first") for c in extra if c in TEXT_COLS}}
+    if "shares" in extra:
+        # แถวที่ไม่รู้จำนวนหุ้นแม้แถวเดียวทำให้ผลรวมของสินทรัพย์นั้นไม่ครบ จึงถือว่าไม่รู้ทั้งตัว
+        df["shares"] = pd.to_numeric(df["shares"], errors="coerce").astype(float)
+        df["_unknown"] = df["shares"].isna()
+        agg |= {"shares": ("shares", "sum"), "_unknown": ("_unknown", "max")}
     out = df.groupby(["market", "holder", "period", "asset"], as_index=False, sort=False).agg(**agg)
+    if "shares" in extra:
+        out.loc[out["_unknown"], "shares"] = float("nan")
     return out[HOLDING_COLS + extra]
 
 

@@ -10,7 +10,7 @@ from pathlib import Path
 import pandas as pd
 from gensim.models import KeyedVectors
 
-from .corpus import HOLDING_COLS, OPTIONAL_COLS
+from .corpus import HOLDING_COLS, OPTIONAL_COLS, TEXT_COLS
 
 DEFAULT_DIR = Path(__file__).resolve().parent.parent / "data"
 
@@ -21,6 +21,45 @@ def _safe(name: str) -> str:
     if not s:
         raise ValueError("ชื่อว่างหรือมีแต่สัญลักษณ์")
     return s
+
+
+_CIK_TAG = re.compile(r" \[CIK \d+\]$")
+
+
+def _unify_holders(old: pd.DataFrame, new: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """ผู้ถือที่มี CIK เดียวกันใช้ชื่อเดียวกันทุกงวด (ชื่อในฉบับล่าสุด)  ไม่งั้นกองทุนที่เปลี่ยนชื่อจะกลายเป็นคนละราย
+    คนละ CIK ที่ชื่อซ้ำกันต่อท้ายด้วย [CIK n]"""
+    if "cik" not in new:
+        return old, new
+    cols = ["cik", "holder", "period", "filed"]
+    seen = pd.concat([d.reindex(columns=cols)[cols].drop_duplicates() for d in (old, new)], ignore_index=True)
+    seen = seen.astype(object).fillna("").astype(str)
+    seen = seen[seen["cik"] != ""].sort_values(["period", "filed"], kind="stable")
+    if seen.empty:
+        return old, new
+    name = seen.groupby("cik")["holder"].last().str.replace(_CIK_TAG, "", regex=True)
+    dup = name.duplicated(keep=False)
+    name = pd.Series([f"{n} [CIK {c}]" if d else n for c, n, d in zip(name.index, name, dup)], index=name.index, dtype=str)
+    out = []
+    for d in (old, new):
+        if "cik" in d and len(d):
+            d = d.assign(holder=d["cik"].map(name).fillna(d["holder"]))
+        out.append(d)
+    return out[0], out[1]
+
+
+def _drop_outdated(old: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
+    """ตัดตะกร้าใหม่ที่ยื่นก่อนฉบับที่มีอยู่ในคลัง"""
+    if "filed" not in old or "filed" not in new:
+        return new
+    keys = ["holder", "period"]
+    have = old[old["filed"].fillna("") != ""].groupby(keys)["filed"].max().rename("have").reset_index()
+    t = new[keys + ["filed"]].drop_duplicates().groupby(keys)["filed"].max().rename("got").reset_index().merge(have, on=keys)
+    stale = t.loc[(t["got"] != "") & (t["got"] < t["have"]), keys]
+    if stale.empty:
+        return new
+    m = new.merge(stale, on=keys, how="left", indicator=True)
+    return m[m["_merge"] == "left_only"].drop(columns="_merge")
 
 
 class Store:
@@ -46,23 +85,33 @@ class Store:
         """เพิ่มเข้าคลัง คืนจำนวนตะกร้าที่เพิ่ม
 
         mode="replace"  ตะกร้า (holder, period) ที่มีอยู่แล้วถูกแทนที่ทั้งตะกร้า (รายงานฉบับเต็ม)
+                        ยกเว้นตะกร้าเดิมมาจากฉบับที่ยื่นทีหลัง (นำเข้าไฟล์เก่าย้อนหลังต้องไม่ทับฉบับแก้ไข)
         mode="merge"    เติมแถวเข้าตะกร้าเดิม (เช่น 13F ฉบับแก้ไขแบบ NEW HOLDINGS) สินทรัพย์ซ้ำใช้ค่าใหม่
         """
         if mode not in ("replace", "merge"):
             raise ValueError("mode ต้องเป็น replace หรือ merge")
         n = 0
         for market, part in df.groupby("market"):
-            old = self.load_holdings(market)
+            old, part = _unify_holders(self.load_holdings(market), part)
+            if mode == "merge" and "filed" in part:
+                # วันที่ยื่นของตะกร้า = ของฉบับหลัก ไม่ใช่ของฉบับเพิ่มรายการ
+                # ไม่งั้นต้นฉบับที่นำเข้าทีหลังจะถูกมองว่าเก่ากว่าและถูกทิ้ง
+                base = old.groupby(["holder", "period"])["filed"].max().to_dict() if "filed" in old and len(old) else {}
+                part = part.assign(filed=[base.get(k, "") for k in zip(part["holder"], part["period"])])
             if len(old) and mode == "merge":
                 keys = part[["holder", "period", "asset"]].drop_duplicates()
                 old = old.merge(keys, on=["holder", "period", "asset"], how="left", indicator=True)
                 old = old[old["_merge"] == "left_only"].drop(columns="_merge")
             elif len(old):
+                part = _drop_outdated(old, part)
                 new_keys = part[["holder", "period"]].drop_duplicates()
                 old = old.merge(new_keys, on=["holder", "period"], how="left", indicator=True)
                 old = old[old["_merge"] == "left_only"].drop(columns="_merge")
             cols = HOLDING_COLS + [c for c in OPTIONAL_COLS if c in part or c in old]
             merged = pd.concat([old, part], ignore_index=True).reindex(columns=cols)
+            for c in TEXT_COLS:
+                if c in merged:
+                    merged[c] = merged[c].fillna("")
             merged.to_parquet(self._hpath(market), index=False)
             n += part[["holder", "period"]].drop_duplicates().shape[0]
         return n

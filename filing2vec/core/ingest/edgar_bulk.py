@@ -20,7 +20,7 @@ import zipfile
 import pandas as pd
 
 from ..corpus import normalize_holdings
-from .sec_13f import DOLLARS_FROM, LAST_PERIOD_IN_THOUSANDS, canon_cusip
+from .sec_13f import DOLLARS_FROM, LAST_PERIOD_IN_THOUSANDS, canon_cik, canon_cusip, share_count
 
 
 def _read(z: zipfile.ZipFile, stem: str, usecols: list[str]) -> pd.DataFrame:
@@ -67,7 +67,7 @@ def parse_dataset_zip(src, market: str = "us_13f", include_options: bool = False
         sub = _read(z, "SUBMISSION", ["ACCESSION_NUMBER", "FILING_DATE", "SUBMISSIONTYPE", "CIK", "PERIODOFREPORT"])
         cov = _read(z, "COVERPAGE", ["ACCESSION_NUMBER", "FILINGMANAGER_NAME", "AMENDMENTTYPE"])
         info = _read(z, "INFOTABLE", ["ACCESSION_NUMBER", "NAMEOFISSUER", "CUSIP", "VALUE", "PUTCALL",
-                                         "TITLEOFCLASS"])
+                                         "TITLEOFCLASS", "SSHPRNAMT", "SSHPRNAMTTYPE"])
     if "AMENDMENTTYPE" not in cov:
         cov["AMENDMENTTYPE"] = pd.NA
     sub = sub[sub["SUBMISSIONTYPE"].isin(["13F-HR", "13F-HR/A"])].merge(cov, on="ACCESSION_NUMBER", how="left")
@@ -92,16 +92,20 @@ def parse_dataset_zip(src, market: str = "us_13f", include_options: bool = False
     thousands = (use["filed"] < DOLLARS_FROM) & (use["filed"] != "") | \
                 (use["filed"] == "") & (use["period"] <= LAST_PERIOD_IN_THOUSANDS)
     use["scale"] = thousands.map({True: 1000, False: 1})
-    df = info.merge(use[["ACCESSION_NUMBER", "holder", "period", "scale"]], on="ACCESSION_NUMBER")
-    df = pd.DataFrame({
+    df = info.merge(use[["ACCESSION_NUMBER", "holder", "period", "scale", "CIK", "filed"]], on="ACCESSION_NUMBER")
+    out = pd.DataFrame({
         "holder": df["holder"],
         "period": df["period"],
         "asset": canon_cusip(df["CUSIP"]),
         "label": df["NAMEOFISSUER"].fillna("").str.strip(),
         "value": pd.to_numeric(df["VALUE"].str.replace(",", ""), errors="coerce") * df["scale"],
         "asset_class": df["TITLEOFCLASS"] if "TITLEOFCLASS" in df else "",
+        "cik": df["CIK"].map({c: canon_cik(c) for c in df["CIK"].unique()}),
+        "filed": df["filed"],
     })
-    return normalize_holdings(df, market)
+    if {"SSHPRNAMT", "SSHPRNAMTTYPE"} <= set(info):
+        out["shares"] = share_count(df["SSHPRNAMT"], df["SSHPRNAMTTYPE"])
+    return normalize_holdings(out, market)
 
 
 def download(url: str, user_agent: str, timeout: int = 300) -> io.BytesIO:

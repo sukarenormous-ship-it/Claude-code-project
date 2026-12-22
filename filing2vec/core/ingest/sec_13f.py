@@ -15,6 +15,7 @@ from ..corpus import normalize_holdings
 
 _XML_BLOCK = re.compile(r"<XML>\s*(.*?)\s*</XML>", re.S | re.I)
 _FILED = re.compile(r"FILED AS OF DATE:\s*(\d{8})")
+_CIK = re.compile(r"CENTRAL INDEX KEY:\s*(\d+)")
 _ACCEPTED = re.compile(r"<ACCEPTANCE-DATETIME>\s*(\d{14})", re.I)
 # SEC เปลี่ยนแบบฟอร์ม: ฉบับที่ยื่นตั้งแต่ 3 ม.ค. 2023 รายงานมูลค่าเป็นดอลลาร์ ก่อนนั้นเป็นพันดอลลาร์
 DOLLARS_FROM = "2023-01-03"
@@ -51,6 +52,18 @@ def canon_cusip(s: pd.Series) -> pd.Series:
     return s.where((s.str.len() == 9) & ~s.str.fullmatch(r"0+"), "")
 
 
+def canon_cik(s: str) -> str:
+    """CIK ไม่มีศูนย์นำหน้า (ส่วนหัวของ SEC เติมศูนย์ให้ครบ 10 หลัก แต่ชุดข้อมูลรายไตรมาสบางไฟล์ไม่เติม)"""
+    s = str(s or "").strip()
+    return s.lstrip("0") if s.isdecimal() else ""
+
+
+def share_count(amount: pd.Series, kind: pd.Series) -> pd.Series:
+    """จำนวนหุ้น เฉพาะแถวชนิด SH  ชนิด PRN คือเงินต้นของหุ้นกู้ ไม่ใช่จำนวนหุ้น"""
+    n = pd.to_numeric(amount.astype(str).str.replace(",", ""), errors="coerce")
+    return n.where(kind.fillna("").astype(str).str.strip().str.upper() == "SH")
+
+
 def _blocks(text: str) -> list[str]:
     found = _XML_BLOCK.findall(text)
     return found or [text]
@@ -58,7 +71,9 @@ def _blocks(text: str) -> list[str]:
 
 def parse_13f(data: bytes | str, include_options: bool = False) -> tuple[dict, pd.DataFrame]:
     text = data.decode("utf-8", errors="replace") if isinstance(data, bytes) else data
-    meta: dict = {"holder": "", "period": "", "form": "", "amendment": "", "filed": ""}
+    meta: dict = {"holder": "", "period": "", "form": "", "amendment": "", "filed": "", "cik": ""}
+    if c := _CIK.search(text[:20000]):
+        meta["cik"] = canon_cik(c.group(1))
     m = _FILED.search(text[:20000])
     if m:
         meta["filed"] = _period(m.group(1))
@@ -86,6 +101,8 @@ def parse_13f(data: bytes | str, include_options: bool = False) -> tuple[dict, p
                         break
             elif name in ("periodOfReport", "reportCalendarOrQuarter") and not meta["period"]:
                 meta["period"] = _period(el.text or "")
+            elif name == "credentials" and not meta["cik"]:
+                meta["cik"] = next((canon_cik(c.text) for c in el.iter() if _local(c) == "cik"), "")
             elif name == "submissionType" and not meta["form"]:
                 meta["form"] = (el.text or "").strip().upper()
             elif name == "signatureDate" and not meta["filed"]:   # ไม่มีส่วนหัวของ SEC: ใช้วันลงนามแทนวันยื่น
@@ -106,8 +123,11 @@ def parse_13f(data: bytes | str, include_options: bool = False) -> tuple[dict, p
                     "label": f.get("nameOfIssuer", ""),
                     "value": f.get("value", "").replace(",", ""),
                     "asset_class": f.get("titleOfClass", ""),
+                    "shares": f.get("sshPrnamt", ""),
+                    "kind": f.get("sshPrnamtType", ""),
                 })
-    df = pd.DataFrame(rows, columns=["asset", "label", "value", "asset_class"])
+    df = pd.DataFrame(rows, columns=["asset", "label", "value", "asset_class", "shares", "kind"])
+    df["shares"] = share_count(df["shares"], df.pop("kind"))
     df["asset"] = canon_cusip(df["asset"])
     meta["value_scale"] = value_scale(meta["filed"], meta["period"])
     df["value"] = pd.to_numeric(df["value"], errors="coerce") * meta["value_scale"]
@@ -123,6 +143,7 @@ def to_holdings(meta: dict, df: pd.DataFrame, market: str = "us_13f") -> pd.Data
     df = df.copy()
     df["holder"] = meta["holder"]
     df["period"] = meta["period"]
+    df["cik"], df["filed"] = meta.get("cik", ""), meta.get("filed", "")
     # งวดอาจเพิ่งรู้ตอนนี้ (ผู้ใช้กรอกเองเมื่ออัปโหลด information table อย่างเดียว) จึงคิดหน่วยมูลค่าใหม่
     want, have = value_scale(meta.get("filed", ""), meta["period"]), meta.get("value_scale", 1)
     if want != have:
