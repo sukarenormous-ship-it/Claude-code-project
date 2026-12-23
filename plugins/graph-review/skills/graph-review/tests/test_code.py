@@ -262,6 +262,26 @@ class JavaScript(unittest.TestCase):
                          ["mod:web/lib.js", "mod:web/app.js", "mod:web/later.js"])
 
 
+class PathlibSysPath(unittest.TestCase):
+    """เทสต์ที่ต่อ sys.path ด้วย pathlib ต้องนับว่าเดินถึงโมดูลที่ import (เจอจริงใน repo ที่เขียนแบบนี้ทั้งชุด)"""
+
+    def test_test_reaches_module(self):
+        import tempfile
+        for expr in ("Path(__file__).resolve().parent.parent/'pub'", "Path(__file__).resolve().parents[1] / 'pub'"):
+            with tempfile.TemporaryDirectory() as tmp:
+                for rel, text in {"pub/tool.py": "def f():\n    return 1\n",
+                                  "tests/test_tool.py": "import sys, unittest\nfrom pathlib import Path\n"
+                                                        f"sys.path.insert(0, str({expr}))\nimport tool as T\n\n\n"
+                                                        "class A(unittest.TestCase):\n    def test_f(self):\n        T.f()\n"}.items():
+                    os.makedirs(os.path.join(tmp, os.path.dirname(rel)), exist_ok=True)
+                    with open(os.path.join(tmp, rel), "w", encoding="utf-8") as fh:
+                        fh.write(text)
+                cfg = ec.load_code_config(roots=[tmp])
+                cfg["_repo"] = tmp
+                an = ac.CodeAnalyzer(ec.build(cfg), cfg, history=lambda rel: None)
+                self.assertTrue(an.impact({"pub/tool.py": [(1, 2)]})[0]["tests"], expr)
+
+
 class Diff(unittest.TestCase):
     def test_parse_diff(self):
         text = ("diff --git a/x.py b/x.py\n--- a/x.py\n+++ b/x.py\n@@ -3,0 +4,2 @@\n+a\n+b\n"

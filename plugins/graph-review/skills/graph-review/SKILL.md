@@ -6,10 +6,11 @@ description: >-
   (2) โค้ด Python / JavaScript / TypeScript (ES modules, JSX, Next.js, CommonJS) ของ repo ไหนก็ได้
   แม้ไม่มี config: import วน, โค้ด/ไฟล์ที่ไม่มีใครเรียก, export ที่ไม่มีใคร import, import ชื่อที่ไม่ได้
   export หรือไฟล์ที่ไม่มี, ฟังก์ชันซับซ้อนเกิน, โค้ดซ้ำ, ไฟล์ตัวเลข/หน้าที่เก่ากว่าสคริปต์ต้นทาง,
-  ลำดับรันสคริปต์ และ "แก้ตรงนี้กระทบอะไร/ต้องรันเทสต์ไหน". Use when the user asks to ตรวจหนังสือ/ตรวจโค้ด/
+  ลำดับรันสคริปต์ และ "แก้ตรงนี้กระทบอะไร/ต้องรันเทสต์ไหน"
+  (3) รอยต่อของงานใหม่กับของเดิม. Use when the user asks to ตรวจหนังสือ/ตรวจโค้ด/
   ตรวจความสอดคล้อง/หาลิงก์เสีย/ศัพท์ใช้ก่อนนิยาม/โค้ดตาย/โค้ดซ้ำ/import วน/ไฟล์ figures ค้าง/
-  ต้องรันสคริปต์ไหนก่อน/แก้ไฟล์นี้กระทบอะไร, asks for a dependency or consistency graph, or before
-  the expert-panel review step of knowledge-book. Not for writing chapters (use knowledge-book), not
+  ต้องรันสคริปต์ไหนก่อน/แก้ไฟล์นี้กระทบอะไร/ของใหม่ประสานกับของเดิมไหม, asks for a dependency graph, or before
+  the expert-panel step of knowledge-book. Not for writing chapters (use knowledge-book), not
   for judging whether content or numbers are correct, and not a linter for style or type errors.
 ---
 
@@ -56,6 +57,14 @@ repo ที่ไม่เคยตรวจ: รัน `analyze_code.py --keys 
 
 config: ส่วน `books`/`mentions`/`ignore` เป็นของหนังสือ · ส่วน `code` เป็นของโค้ด (roots, html_entries, entry_files, เกณฑ์, pipeline.feeds/declare/verified, ignore ของตัวเอง)
 ออกด้วยรหัส 1 เมื่อมีผลระดับ error ที่ไม่ได้ยกเว้น · ใช้ stdlib ล้วน ไม่ต้องติดตั้งอะไร
+
+## คำสั่ง — รอยต่อ
+
+```bash
+python3 $S/seam.py main --all --keys       # ของใหม่แตะของเดิมตรงไหน และตรงนั้นขาดอะไร (S1–S5)
+```
+
+ความหมาย วิธีคัดกรอง และสิ่งที่ต้องตรวจเองเพราะกราฟมองไม่เห็น: `references/checks-seam.md`
 
 ## การตรวจหนังสือ
 
@@ -133,6 +142,7 @@ config: ส่วน `books`/`mentions`/`ignore` เป็นของหนั�
 - `scripts/extract_code.py` — Python (ast) + JS สคริปต์ธรรมดา/IIFE + ไฟล์ที่สคริปต์อ่าน/เขียน → กราฟ · หาไฟล์และ config เอง
 - `scripts/extract_esm.py` — ES module / TypeScript / JSX / CommonJS: import-export, barrel, alias ใน tsconfig, ไฟล์ entry
 - `scripts/jslex.py` — ตัวตัดคำ JS/TS/JSX ที่ใช้ร่วมกัน (ลบ comment/สตริง/regex แล้วนับปีกกา)
+- `scripts/seam.py` — การตรวจรอยต่อ S1–S5 เทียบกับ commit ก่อนเริ่มงาน
 - `scripts/analyze_code.py` — การตรวจ C1–C6, P1–P4 + ผลกระทบ + ลำดับรัน
 - `references/schema.md` — รูปแบบ config · graph.json · findings.json
 - `references/checks-book.md` · `references/checks-code.md` — รายละเอียดแต่ละการตรวจ

@@ -483,10 +483,27 @@ class PythonExtractor:
         if isinstance(node, ast.IfExp):
             a, b = self._fold(node.body, env), self._fold(node.orelse, env)
             return a if a == b else None
+        # pathlib: p.parent · p.parents[1] · p / "x"
+        if isinstance(node, ast.Attribute) and node.attr == "parent":
+            v = self._fold(node.value, env)
+            return os.path.dirname(v) if isinstance(v, str) else None
+        if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute) and node.value.attr == "parents" \
+                and isinstance(node.slice, ast.Constant) and isinstance(node.slice.value, int) and node.slice.value >= 0:
+            v = self._fold(node.value.value, env)
+            for _ in range(node.slice.value + 1):
+                v = os.path.dirname(v) if isinstance(v, str) else None
+            return v
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            a, b = self._fold(node.left, env), self._fold(node.right, env)
+            return os.path.join(a, b) if isinstance(a, str) and isinstance(b, str) else None
         return self._fold_call(node, env) if isinstance(node, ast.Call) else None
 
     def _fold_call(self, node, env):
         fname = ast.unparse(node.func)
+        if fname in ("Path", "pathlib.Path", "str") and len(node.args) == 1:
+            return self._fold(node.args[0], env)
+        if isinstance(node.func, ast.Attribute) and node.func.attr in ("resolve", "absolute") and not node.args:
+            return self._fold(node.func.value, env)
         if fname in ("os.environ.get", "os.getenv") and node.args:
             key = self._fold(node.args[0], env)
             return ("env", key) if isinstance(key, str) else None
