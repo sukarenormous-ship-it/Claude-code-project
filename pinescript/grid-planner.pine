@@ -8,31 +8,46 @@
 //   - Grid รับกรอบนั้นไปแบ่งชั้น (เลือกได้ว่า Manual / Monte Carlo / ATR)
 //   - Monte Carlo ย้อนกลับมาบอก "โอกาสที่ราคาจะหลุดกรอบกริด" ภายในช่วงเวลาที่จำลอง
 //
+// v1.1
+//   - Monte Carlo คำนวณเฉพาะตอนแท่งปิด แล้วเก็บผลไว้ใช้ (ไม่รันซ้ำทุก tick)
+//   - กรอบอัตโนมัติอัปเดตตามรอบทบทวน (ทุกแท่ง/รายวัน/รายสัปดาห์/รายเดือน) และมีโหมด Freeze Grid
+//   - เก็บ min/max ของแต่ละ path เป็นคู่ จึงคำนวณโอกาสแตะสองด้านและโอกาสอยู่ในกรอบตลอดช่วงได้
+//   - ATR timeframe ต่ำกว่ากราฟไม่ได้ และ % of Open ใช้ open ของ ATR timeframe
+//   - ค่าธรรมเนียมคิดแยกฝั่งซื้อ/ขาย
+// ยังไม่ทำ (รอบถัดไป: Position Sizing Engine + Risk Panel):
+//   ขนาดไม้ยังเท่ากันทุกชั้น (Equity / n) ยังไม่มี reserve, equity sizing, basket repair, stress test ขาลง
+//
 // ส่วน Monte Carlo ต่อยอดจาก "Macro Monte Carlo 10000 Prob with Bootstrap" โดย Wongsakon Khaisaeng
 // ============================================================================
 indicator("Grid Planner (Grid + ATR MTF + Monte Carlo)", shorttitle="Grid Planner", overlay=true, max_lines_count=500, max_labels_count=500)
 
 // ===================== INPUTS =====================
 string GRP_GRID = "1) Grid"
-string GRP_ATR  = "2) ATR (Multi Timeframe)"
-string GRP_MC   = "3) Monte Carlo (Block Bootstrap)"
-string GRP_VIEW = "4) Display"
+string GRP_UPD  = "2) Range Update / Freeze"
+string GRP_ATR  = "3) ATR (Multi Timeframe)"
+string GRP_MC   = "4) Monte Carlo (Block Bootstrap)"
+string GRP_VIEW = "5) Display"
 
 // --- Grid ---
-string rangeSrc = input.string("Monte Carlo Band", "Range Source", options=["Manual", "Monte Carlo Band", "ATR Band"], group=GRP_GRID, tooltip="Where the grid top/bottom come from. Manual = the two prices below. Monte Carlo Band = Band Low/High from the simulation. ATR Band = close +/- ATR x Multiplier. The two automatic sources move with price: once you are happy with a range, copy the Top/Bottom from the table into Manual to lock it.")
+string rangeSrc = input.string("Monte Carlo Band", "Range Source", options=["Manual", "Monte Carlo Band", "ATR Band"], group=GRP_GRID, tooltip="Where the grid top/bottom come from. Manual = the two prices below. Monte Carlo Band = Band Low/High from the simulation. ATR Band = close +/- ATR x Multiplier. The two automatic sources are captured on the schedule set in the Range Update / Freeze group.")
 string spacing  = input.string("Arithmetic", "Grid Spacing", options=["Arithmetic", "Geometric"], group=GRP_GRID, tooltip="Arithmetic = equal price distance between levels. Geometric = equal percentage distance between levels.")
 float  manHigh  = input.float(100000, "Manual Maximum Price (P_high)", minval=0, group=GRP_GRID, tooltip="Top of the grid. Used only when Range Source = Manual.")
 float  manLow   = input.float(75000, "Manual Minimum Price (P_low)", minval=0, group=GRP_GRID, tooltip="Bottom of the grid. Used only when Range Source = Manual.")
 int    gridN    = input.int(20, "Number of Grids (n)", minval=1, maxval=400, group=GRP_GRID, tooltip="Number of intervals between bottom and top. The script draws n + 1 lines (Grid 0 ... Top).")
-float  equity   = input.float(10000, "Equity", minval=1, group=GRP_GRID, tooltip="Capital allocated to the grid. Position size per grid = Equity / n.")
-float  feePct   = input.float(0.2, "Fee per Round Trip (%)", minval=0, step=0.01, group=GRP_GRID, tooltip="Total commission for one buy + one sell, in percent. 0.2 = the 0.2% used in the original scripts.")
+float  equity   = input.float(10000, "Equity", minval=1, group=GRP_GRID, tooltip="Capital allocated to the grid. Position size per grid = Equity / n (equal size on every level, no reserve).")
+float  feeSidePct = input.float(0.1, "Fee per Side (%)", minval=0, step=0.01, group=GRP_GRID, tooltip="Commission charged on each fill, in percent. It is applied once on the buy and once on the sell. 0.1 per side is close to the 0.2% round trip used in the original scripts.")
+
+// --- Range Update / Freeze ---
+string reviewIn   = input.string("Weekly", "Range Review", options=["Every Closed Bar", "Daily", "Weekly", "Monthly"], group=GRP_UPD, tooltip="How often an automatic range (Monte Carlo Band or ATR Band) is re-captured. Between reviews the grid does not move. A review period shorter than the chart timeframe behaves like Every Closed Bar. Ignored when Range Source = Manual or Freeze Grid is on.")
+bool   freezeGrid = input.bool(false, "Freeze Grid", group=GRP_UPD, tooltip="Capture the automatic range once, at the first bar that closes at or after Freeze Anchor Time, and never move it again. The result is the same after every reload as long as symbol, timeframe and settings are unchanged.")
+int    freezeTime = input.time(timestamp("01 Dec 2026 00:00 +0000"), "Freeze Anchor Time", group=GRP_UPD, tooltip="Used only when Freeze Grid is on. Must fall inside the loaded chart history, with enough bars before it for the Monte Carlo lookback.")
 
 // --- ATR ---
 int    atrLen    = input.int(30, "ATR Length", minval=1, group=GRP_ATR, tooltip="Number of bars of the ATR timeframe used for the Average True Range.")
 string atrSmooth = input.string("RMA", "Smoothing", options=["RMA", "SMA", "EMA", "WMA"], group=GRP_ATR, tooltip="Smoothing method for ATR. RMA is Wilder's original.")
 float  atrMult   = input.float(3.0, "ATR Multiplier", minval=0.1, step=0.1, group=GRP_ATR, tooltip="Multiplier applied to ATR. Band = close +/- ATR x Multiplier.")
 int    atrSmaLen = input.int(30, "Length for ATR SMA", minval=1, group=GRP_ATR, tooltip="Length of the SMA of (ATR x Multiplier), counted in bars of the ATR timeframe.")
-string atrTf     = input.timeframe("D", "ATR Timeframe", group=GRP_ATR, tooltip="Timeframe ATR is calculated on. Should be the chart timeframe or higher. Values come from the last CLOSED bar of this timeframe, so they do not repaint.")
+string atrTfIn   = input.timeframe("D", "ATR Timeframe", group=GRP_ATR, tooltip="Timeframe ATR is calculated on. If it is lower than the chart timeframe, the chart timeframe is used instead and the table shows a warning. Values come from the last CLOSED bar of this timeframe, so they do not repaint.")
 
 // --- Monte Carlo ---
 int   lookbackBars = input.int(1000, "Lookback Bars for Returns", minval=200, maxval=2000, group=GRP_MC, tooltip="Number of most recent closed bars whose log returns are resampled.")
@@ -41,7 +56,7 @@ int   pathsCount   = input.int(10000, "Number of Monte Carlo Paths", minval=100,
 int   blockLen     = input.int(24, "Block Length for Bootstrap", minval=2, maxval=200, group=GRP_MC, tooltip="Number of consecutive returns sampled together, to keep short-term structure such as volatility clustering.")
 float bandLoPerc   = input.float(10.0, "Band Low Percentile (min paths)", minval=0.0, maxval=50.0, group=GRP_MC, tooltip="Percentile of the lowest price reached per path. 10 = only 10% of paths went below this price.")
 float bandHiPerc   = input.float(90.0, "Band High Percentile (max paths)", minval=50.0, maxval=100.0, group=GRP_MC, tooltip="Percentile of the highest price reached per path. 90 = only 10% of paths went above this price.")
-float lowerLevelIn = input.float(0.0, "Touch Prob Price <= X (0 = grid bottom)", minval=0, group=GRP_MC, tooltip="Price level for the lower touch probability. 0 = use the grid bottom, so the result reads as the chance of price leaving the grid downward within the horizon.")
+float lowerLevelIn = input.float(0.0, "Touch Prob Price <= X (0 = grid bottom)", minval=0, group=GRP_MC, tooltip="Price level for the lower touch probability. 0 = use the grid bottom, so the result reads as the chance of price leaving the grid downward within the horizon. Probabilities are measured from the last closed bar.")
 float upperLevelIn = input.float(0.0, "Touch Prob Price >= Y (0 = grid top)", minval=0, group=GRP_MC, tooltip="Price level for the upper touch probability. 0 = use the grid top.")
 int   rngSeed      = input.int(12345, "Random Seed", minval=1, maxval=2147483646, group=GRP_MC, tooltip="Seed of the random generator. Same seed + same data = same result. Change it to check how stable the numbers are.")
 
@@ -83,92 +98,43 @@ f_pct(float[] sortedArr, float perc) =>
         result := array.get(sortedArr, int(math.floor(pc / 100.0 * (sz - 1))))
     result
 
-string lblSize = f_size(lblSizeIn)
-string tblSize = f_size(tblSizeIn)
-
-// ===================== ATR (คำนวณ "ภายใน" timeframe ที่เลือก) =====================
-// ของเดิมดึง TR รายวันมาแล้วเฉลี่ยบนแท่งของกราฟ ทำให้ ATR 30 บนกราฟ 1H กลายเป็น 30 ชั่วโมง
-// ที่นี่ทั้ง ATR และ SMA คำนวณใน request.security จึงนับเป็นแท่งของ atrTf จริง
-// ใช้ค่าแท่งที่ปิดแล้ว ([1] + lookahead_on) จึงไม่ repaint และไม่มองอนาคต
-f_htfAtr() =>
-    float trueRange = ta.tr(true)
-    float maRma = ta.rma(trueRange, atrLen)
-    float maSma = ta.sma(trueRange, atrLen)
-    float maEma = ta.ema(trueRange, atrLen)
-    float maWma = ta.wma(trueRange, atrLen)
-    float atrRaw = atrSmooth == "RMA" ? maRma : atrSmooth == "SMA" ? maSma : atrSmooth == "EMA" ? maEma : maWma
-    float atrScaled = atrRaw * atrMult
-    float atrScaledSma = ta.sma(atrScaled, atrSmaLen)
-    [atrScaled[1], atrScaledSma[1]]
-
-[atrM, atrMSma] = request.security(syminfo.tickerid, atrTf, f_htfAtr(), lookahead=barmerge.lookahead_on)
-
-float atrUpper   = close + atrM
-float atrLower   = close - atrM
-float atrPctOpen = atrM / open * 100
-
-// ===================== MONTE CARLO =====================
-// เก็บ log return ของแท่งที่ปิดแล้ว เรียงตามเวลา (เก่า -> ใหม่)
-// return = log(ราคาปิดใหม่ / ราคาปิดเก่า)  (ของเดิมกลับเศษส่วน ทำให้ขาขึ้นกลายเป็นขาลง)
-var float[] retArr = array.new_float()
-if barstate.isconfirmed and bar_index > 0 and close > 0 and close[1] > 0
-    array.push(retArr, math.log(close / close[1]))
-    if array.size(retArr) > lookbackBars
-        array.shift(retArr)
-
-var float[] arrMin = array.new_float()  // ราคาต่ำสุดของแต่ละ path
-var float[] arrMax = array.new_float()  // ราคาสูงสุดของแต่ละ path
-
-int  retCount = array.size(retArr)
-bool mcReady  = barstate.islast and retCount >= blockLen + 5 and close > 0
-
-float minP10 = na
-float minP50 = na
-float minP90 = na
-float maxP10 = na
-float maxP50 = na
-float maxP90 = na
-float mcBandLow  = na
-float mcBandHigh = na
-
-if mcReady
-    array.clear(arrMin)
-    array.clear(arrMax)
-
-    int nStarts    = retCount - blockLen + 1             // จำนวนจุดเริ่มบล็อกที่เป็นไปได้
+// จำลอง Monte Carlo แบบ block bootstrap
+// เติม outLo / outHi ด้วย log(ราคาต่ำสุด / ราคาเริ่ม) และ log(ราคาสูงสุด / ราคาเริ่ม) ของแต่ละ path
+// ตำแหน่งเดียวกันของสอง array คือ path เดียวกัน (ห้าม sort ตัวจริง ให้ sort สำเนา)
+f_simulate(float[] rets, float[] outLo, float[] outHi) =>
+    array.clear(outLo)
+    array.clear(outHi)
+    int nStarts    = array.size(rets) - blockLen + 1     // จำนวนจุดเริ่มบล็อกที่เป็นไปได้
     int fullBlocks = math.floor(horizonBars / blockLen)  // จำนวนบล็อกเต็ม
     int remSteps   = horizonBars % blockLen              // เศษที่เหลือ (บล็อกสุดท้ายไม่เต็ม)
 
-    // --- ขั้นที่ 1: สรุปแต่ละบล็อกไว้ล่วงหน้า (ผลรวม / จุดต่ำสุด / จุดสูงสุด ของ log return สะสม) ---
-    // ทำให้แต่ละ path วนแค่ "จำนวนบล็อก" รอบ แทนที่จะวนทุกแท่ง เร็วขึ้นหลายเท่าโดยผลลัพธ์เท่าเดิม
+    // ขั้นที่ 1: สรุปแต่ละบล็อกไว้ล่วงหน้า (ผลรวม / จุดต่ำสุด / จุดสูงสุด ของ log return สะสม)
+    // ทำให้แต่ละ path วนแค่ "จำนวนบล็อก" รอบ แทนที่จะวนทุกแท่ง โดยผลลัพธ์เท่าเดิม
     float[] blkSum = array.new_float(nStarts, 0.0)
     float[] blkMin = array.new_float(nStarts, 0.0)
     float[] blkMax = array.new_float(nStarts, 0.0)
-    float[] remSum = array.new_float(nStarts, 0.0)
     float[] remMin = array.new_float(nStarts, 0.0)
     float[] remMax = array.new_float(nStarts, 0.0)
-
     for s = 0 to nStarts - 1
         float cum   = 0.0
         float cumLo = 0.0
         float cumHi = 0.0
         for k = 0 to blockLen - 1
-            cum   += array.get(retArr, s + k)
+            cum   += array.get(rets, s + k)
             cumLo := math.min(cumLo, cum)
             cumHi := math.max(cumHi, cum)
             if k == remSteps - 1
-                array.set(remSum, s, cum)
                 array.set(remMin, s, cumLo)
                 array.set(remMax, s, cumHi)
         array.set(blkSum, s, cum)
         array.set(blkMin, s, cumLo)
         array.set(blkMax, s, cumHi)
 
-    // --- ขั้นที่ 2: จำลอง path โดยสุ่มจุดเริ่มบล็อกอย่างอิสระ ---
+    // ขั้นที่ 2: จำลอง path โดยสุ่มจุดเริ่มบล็อกอย่างอิสระ
     // ตัวสุ่มแบบ LCG (Park-Miller MINSTD) ให้ผลซ้ำได้เมื่อใช้ seed เดิม
     int rng = rngSeed
     for p = 0 to pathsCount - 1
-        float logP   = 0.0  // log(ราคา / ราคาปัจจุบัน)
+        float logP   = 0.0
         float pathLo = 0.0
         float pathHi = 0.0
         if fullBlocks > 0
@@ -183,70 +149,213 @@ if mcReady
             int rIdx = int((rng - 1) / 2147483646.0 * nStarts)
             pathLo := math.min(pathLo, logP + array.get(remMin, rIdx))
             pathHi := math.max(pathHi, logP + array.get(remMax, rIdx))
-        array.push(arrMin, close * math.exp(pathLo))
-        array.push(arrMax, close * math.exp(pathHi))
+        array.push(outLo, pathLo)
+        array.push(outHi, pathHi)
+    nStarts
 
-    // --- ขั้นที่ 3: percentile (เรียงครั้งเดียว) ---
-    array.sort(arrMin, order.ascending)
-    array.sort(arrMax, order.ascending)
-    minP10 := f_pct(arrMin, 10.0)
-    minP50 := f_pct(arrMin, 50.0)
-    minP90 := f_pct(arrMin, 90.0)
-    maxP10 := f_pct(arrMax, 10.0)
-    maxP50 := f_pct(arrMax, 50.0)
-    maxP90 := f_pct(arrMax, 90.0)
-    mcBandLow  := f_pct(arrMin, bandLoPerc)
-    mcBandHigh := f_pct(arrMax, bandHiPerc)
+// นับจาก path ที่ยังจับคู่กันอยู่: แตะล่าง / แตะบน / แตะทั้งสองด้าน / ไม่แตะเลยตลอดช่วง (คืนค่าเป็น %)
+f_touch(float[] pLo, float[] pHi, float logLower, float logUpper) =>
+    int sz    = array.size(pLo)
+    int cLo   = 0
+    int cHi   = 0
+    int cBoth = 0
+    int cIn   = 0
+    for i = 0 to sz - 1
+        bool tLo = array.get(pLo, i) <= logLower
+        bool tHi = array.get(pHi, i) >= logUpper
+        if tLo
+            cLo += 1
+        if tHi
+            cHi += 1
+        if tLo and tHi
+            cBoth += 1
+        if not tLo and not tHi
+            cIn += 1
+    [100.0 * cLo / sz, 100.0 * cHi / sz, 100.0 * cBoth / sz, 100.0 * cIn / sz]
+
+string lblSize = f_size(lblSizeIn)
+string tblSize = f_size(tblSizeIn)
+
+// ===================== ATR (คำนวณ "ภายใน" timeframe ที่เลือก) =====================
+// ทั้ง ATR และ SMA คำนวณใน request.security จึงนับเป็นแท่งของ ATR timeframe จริง
+// ATR ใช้ค่าแท่งที่ปิดแล้ว ([1] + lookahead_on) จึงไม่ repaint และไม่มองอนาคต
+// open ใช้ของแท่ง ATR timeframe ปัจจุบัน ซึ่งรู้ตั้งแต่เปิดแท่งอยู่แล้ว
+int    chartSec    = timeframe.in_seconds()
+bool   atrTfTooLow = timeframe.in_seconds(atrTfIn) < chartSec
+string atrTf       = atrTfTooLow ? timeframe.period : atrTfIn
+string atrTfTxt    = atrTf == "" ? timeframe.period : atrTf
+
+f_htfAtr() =>
+    float trueRange = ta.tr(true)
+    float maRma = ta.rma(trueRange, atrLen)
+    float maSma = ta.sma(trueRange, atrLen)
+    float maEma = ta.ema(trueRange, atrLen)
+    float maWma = ta.wma(trueRange, atrLen)
+    float atrRaw = atrSmooth == "RMA" ? maRma : atrSmooth == "SMA" ? maSma : atrSmooth == "EMA" ? maEma : maWma
+    float atrScaled = atrRaw * atrMult
+    float atrScaledSma = ta.sma(atrScaled, atrSmaLen)
+    [atrScaled[1], atrScaledSma[1], open]
+
+[atrM, atrMSma, atrTfOpen] = request.security(syminfo.tickerid, atrTf, f_htfAtr(), lookahead=barmerge.lookahead_on)
+
+float atrUpper   = close + atrM
+float atrLower   = close - atrM
+float atrPctOpen = atrM / atrTfOpen * 100
+
+// ===================== STATE =====================
+// ทุกค่าด้านล่างถูกเขียนเฉพาะตอนแท่งปิด จึงคงอยู่ระหว่าง tick โดยไม่ต้องคำนวณใหม่
+var float[] retArr  = array.new_float()  // log return ของแท่งที่ปิดแล้ว เรียงเก่า -> ใหม่
+var float[] snapRet = array.new_float()  // สำเนา return ณ จุดที่จับกรอบ (ใช้กับ Range Source = Monte Carlo)
+var float snapClose = na
+var float snapAtr   = na
+var int   snapTime  = na
+var int   snapBar   = na
+var bool  hasRealSnap  = false  // จับกรอบที่จุดทบทวน/จุด freeze จริงแล้วหรือยัง
+var bool  rangePending = false  // มี snapshot ที่ยังไม่ได้แปลงเป็นกรอบ
+
+var float autoLow    = na  // กรอบอัตโนมัติที่ใช้อยู่
+var float autoHigh   = na
+var int   autoTime   = na
+var bool  autoIsReal = false
+
+var float[] simLo = array.new_float()  // ผลจำลองล่าสุด (จับคู่กันตามตำแหน่ง)
+var float[] simHi = array.new_float()
+var float simAnchor  = na
+var int   simTime    = na
+var int   simSamples = 0
+var float minP10 = na
+var float minP50 = na
+var float minP90 = na
+var float maxP10 = na
+var float maxP50 = na
+var float maxP90 = na
+var float mcBandLow  = na
+var float mcBandHigh = na
+var float touchLowLvl  = na
+var float touchHighLvl = na
+var float pTouchLow    = na
+var float pTouchHigh   = na
+var float pTouchBoth   = na
+var float pStayInside  = na
+
+// แท่งปิดล่าสุด: แท่งประวัติแท่งสุดท้ายตอนโหลด หรือจังหวะปิดของแท่ง realtime
+bool lastConfirmed = barstate.isconfirmed and (barstate.islastconfirmedhistory or barstate.isrealtime)
+
+// ===================== RETURNS =====================
+// return = log(ราคาปิดใหม่ / ราคาปิดเก่า)
+if barstate.isconfirmed and bar_index > 0 and close > 0 and close[1] > 0
+    array.push(retArr, math.log(close / close[1]))
+    if array.size(retArr) > lookbackBars
+        array.shift(retArr)
+
+bool mcDataOk = array.size(retArr) >= blockLen + 5 and close > 0
+
+// ===================== RANGE SNAPSHOT (รอบทบทวน / Freeze) =====================
+bool   autoRange = rangeSrc != "Manual"
+bool   isMcSrc   = rangeSrc == "Monte Carlo Band"
+string reviewTf  = reviewIn == "Daily" ? "D" : reviewIn == "Weekly" ? "W" : "M"
+bool   everyBar  = reviewIn == "Every Closed Bar" or timeframe.in_seconds(reviewTf) <= chartSec
+bool   newPeriod = timeframe.change(reviewTf)
+bool   isAnchor  = time >= freezeTime and time[1] < freezeTime
+bool   liveMode  = not freezeGrid and everyBar
+bool   isReview  = freezeGrid ? isAnchor : everyBar ? true : newPeriod
+bool   snapOk    = isMcSrc ? mcDataOk : not na(atrM)
+
+// จุดทบทวนจริง (โหมดทุกแท่งจับเฉพาะแท่งปิดล่าสุด เพื่อไม่ต้องคัดลอกข้อมูลทุกแท่งย้อนหลัง)
+bool takeReal = barstate.isconfirmed and autoRange and snapOk and isReview and (not liveMode or lastConfirmed)
+// ยังไม่เคยเจอจุดทบทวนในข้อมูลที่โหลด: ใช้แท่งปิดล่าสุดไปก่อน และแจ้งในตาราง
+bool takeFallback = lastConfirmed and autoRange and snapOk and not hasRealSnap and not takeReal
+
+if takeReal or takeFallback
+    snapClose := close
+    snapAtr   := atrM
+    snapTime  := time
+    snapBar   := bar_index
+    rangePending := true
+    if isMcSrc
+        snapRet := array.copy(retArr)
+    if takeReal
+        hasRealSnap := true
+
+// ===================== MONTE CARLO (รันเฉพาะตอนแท่งปิด) =====================
+if lastConfirmed and mcDataOk
+    f_simulate(retArr, simLo, simHi)
+    simAnchor  := close
+    simTime    := time
+    simSamples := array.size(retArr)
+    float[] sortedLo = array.copy(simLo)
+    float[] sortedHi = array.copy(simHi)
+    array.sort(sortedLo, order.ascending)
+    array.sort(sortedHi, order.ascending)
+    minP10 := close * math.exp(f_pct(sortedLo, 10.0))
+    minP50 := close * math.exp(f_pct(sortedLo, 50.0))
+    minP90 := close * math.exp(f_pct(sortedLo, 90.0))
+    maxP10 := close * math.exp(f_pct(sortedHi, 10.0))
+    maxP50 := close * math.exp(f_pct(sortedHi, 50.0))
+    maxP90 := close * math.exp(f_pct(sortedHi, 90.0))
+    mcBandLow  := close * math.exp(f_pct(sortedLo, bandLoPerc))
+    mcBandHigh := close * math.exp(f_pct(sortedHi, bandHiPerc))
+
+// ===================== RANGE RESOLVE =====================
+// แปลง snapshot ล่าสุดเป็นกรอบ ทำครั้งเดียวต่อ snapshot
+if lastConfirmed and rangePending
+    if isMcSrc
+        if snapBar == bar_index
+            autoLow  := mcBandLow
+            autoHigh := mcBandHigh
+        else
+            float[] rangeLo = array.new_float()
+            float[] rangeHi = array.new_float()
+            f_simulate(snapRet, rangeLo, rangeHi)
+            array.sort(rangeLo, order.ascending)
+            array.sort(rangeHi, order.ascending)
+            autoLow  := snapClose * math.exp(f_pct(rangeLo, bandLoPerc))
+            autoHigh := snapClose * math.exp(f_pct(rangeHi, bandHiPerc))
+    else
+        autoLow  := snapClose - snapAtr
+        autoHigh := snapClose + snapAtr
+    autoTime     := snapTime
+    autoIsReal   := hasRealSnap
+    rangePending := false
 
 // ===================== GRID =====================
-// เลือกกรอบบน/ล่างตาม Range Source
-float rangeHigh = na
-float rangeLow  = na
-if rangeSrc == "Manual"
-    rangeHigh := manHigh
-    rangeLow  := manLow
-else if rangeSrc == "Monte Carlo Band"
-    rangeHigh := mcBandHigh
-    rangeLow  := mcBandLow
-else
-    rangeHigh := atrUpper
-    rangeLow  := atrLower
+float rangeHigh = autoRange ? autoHigh : manHigh
+float rangeLow  = autoRange ? autoLow : manLow
 
 bool gridOk = not na(rangeHigh) and not na(rangeLow) and rangeLow > 0 and rangeHigh > rangeLow
 bool isGeo  = spacing == "Geometric"
 
-float feeFrac = feePct / 100.0
-float posSize = equity / gridN
+float feeSide = feeSidePct / 100.0
+float posSize = equity / gridN  // ขนาดไม้เท่ากันทุกชั้น (Position Sizing Engine จะมาแทนตรงนี้)
 
 // กำไรต่อกริด (%) หลังหักค่าธรรมเนียม: ซื้อที่ชั้นล่าง ขายที่ชั้นถัดขึ้นไป
+//   จ่ายตอนซื้อ = size x (1 + fee)   รับตอนขาย = size x (ราคาขาย / ราคาซื้อ) x (1 - fee)
 // Arithmetic: ช่องล่างสุดได้ % มากสุด ช่องบนสุดได้ % น้อยสุด / Geometric: เท่ากันทุกช่อง
+f_netPct(float buy, float sell) =>
+    (sell / buy * (1 - feeSide) - (1 + feeSide)) * 100
+
 float pctAtBottom = na
 float pctAtTop    = na
 if gridOk
-    pctAtBottom := (f_level(rangeLow, rangeHigh, 1, gridN, isGeo) / rangeLow * (1 - feeFrac) - 1) * 100
-    pctAtTop    := (rangeHigh / f_level(rangeLow, rangeHigh, gridN - 1, gridN, isGeo) * (1 - feeFrac) - 1) * 100
+    pctAtBottom := f_netPct(rangeLow, f_level(rangeLow, rangeHigh, 1, gridN, isGeo))
+    pctAtTop    := f_netPct(f_level(rangeLow, rangeHigh, gridN - 1, gridN, isGeo), rangeHigh)
 float pctMin    = math.min(pctAtBottom, pctAtTop)
 float pctMax    = math.max(pctAtBottom, pctAtTop)
 float profitMin = posSize * pctMin / 100
 float profitMax = posSize * pctMax / 100
 
-// ===================== TOUCH PROBABILITY =====================
-// ค่า 0 = ใช้ขอบกริด จึงอ่านได้ว่าเป็น "โอกาสที่ราคาหลุดกรอบกริด" ภายใน horizon
-float lowerLevel = lowerLevelIn > 0 ? lowerLevelIn : gridOk ? rangeLow : close * 0.9
-float upperLevel = upperLevelIn > 0 ? upperLevelIn : gridOk ? rangeHigh : close * 1.1
-float pTouchLow  = na
-float pTouchHigh = na
-if mcReady
-    int szPaths = array.size(arrMin)
-    int cntLow  = 0
-    int cntHigh = 0
-    for i = 0 to szPaths - 1
-        if array.get(arrMin, i) <= lowerLevel
-            cntLow += 1
-        if array.get(arrMax, i) >= upperLevel
-            cntHigh += 1
-    pTouchLow  := 100.0 * cntLow / szPaths
-    pTouchHigh := 100.0 * cntHigh / szPaths
+// ===================== TOUCH PROBABILITY (คำนวณตอนแท่งปิด พร้อมผลจำลอง) =====================
+// ค่า 0 = ใช้ขอบกริด จึงอ่านได้ว่าเป็น "โอกาสที่ราคาหลุดกรอบกริด" ภายใน horizon นับจากแท่งปิดล่าสุด
+if lastConfirmed and mcDataOk
+    touchLowLvl  := lowerLevelIn > 0 ? lowerLevelIn : gridOk ? rangeLow : close * 0.9
+    touchHighLvl := upperLevelIn > 0 ? upperLevelIn : gridOk ? rangeHigh : close * 1.1
+    [tLow, tHigh, tBoth, tInside] = f_touch(simLo, simHi, math.log(touchLowLvl / close), math.log(touchHighLvl / close))
+    pTouchLow   := tLow
+    pTouchHigh  := tHigh
+    pTouchBoth  := tBoth
+    pStayInside := tInside
+
+bool mcReady = not na(simAnchor)
 
 // ===================== DRAWING (เฉพาะแท่งสุดท้าย ลบของเก่าก่อนวาดใหม่) =====================
 var line[]  gLines  = array.new_line()
@@ -289,7 +398,7 @@ plot(atrM, title="ATR x Multiplier", display=display.data_window)
 plot(atrMSma, title="SMA of ATR x Multiplier", display=display.data_window)
 
 // ===================== TABLE =====================
-int TBL_ROWS = 26
+int TBL_ROWS = 32
 var table tbl = table.new(f_pos(tblPosIn), 2, TBL_ROWS, border_width=1, border_color=color.gray)
 
 f_row(int r, string k, string v, color bg, color tc) =>
@@ -301,6 +410,9 @@ f_price(float x) =>
 
 f_num(float x) =>
     na(x) ? "n/a" : str.tostring(x, "#.##")
+
+f_time(int t) =>
+    na(t) ? "n/a" : str.format_time(t, "yyyy-MM-dd HH:mm", syminfo.timezone)
 
 if barstate.islast
     table.clear(tbl, 0, 0, 1, TBL_ROWS - 1)
@@ -316,6 +428,21 @@ if barstate.islast
     if showTblGrid
         f_row(r, "GRID", rangeSrc + " / " + spacing, HDR, TXT)
         r += 1
+        // สถานะกรอบ: ล็อกอยู่ / ทบทวนตามรอบ / ยังขยับตามแท่งล่าสุด
+        string stTxt = "Manual"
+        color  stCol = TXT
+        if autoRange
+            if freezeGrid
+                stTxt := autoIsReal ? "FROZEN at " + f_time(autoTime) : "LIVE - freeze anchor not in loaded data"
+                stCol := autoIsReal ? color.aqua : color.orange
+            else if liveMode
+                stTxt := "Live, set at last closed bar"
+                stCol := TXT
+            else
+                stTxt := autoIsReal ? reviewIn + " review, set " + f_time(autoTime) : "Live - no " + reviewIn + " boundary in data yet"
+                stCol := autoIsReal ? TXT : color.orange
+        f_row(r, "Range Status", stTxt, ROW, stCol)
+        r += 1
         if gridOk
             // ราคาปัจจุบันอยู่ช่องไหนของกริด
             float posFrac = isGeo ? math.log(close / rangeLow) / math.log(rangeHigh / rangeLow) : (close - rangeLow) / (rangeHigh - rangeLow)
@@ -329,7 +456,7 @@ if barstate.islast
             r += 1
             f_row(r, "Price Position", posTxt, ROW, TXT)
             r += 1
-            f_row(r, "Equity / Size Per Grid", f_num(equity) + " / " + f_num(posSize), ROW, TXT)
+            f_row(r, "Equity / Size Per Grid (equal)", f_num(equity) + " / " + f_num(posSize), ROW, TXT)
             r += 1
             // ตัวแดง = กริดถี่เกินไปจนค่าธรรมเนียมกินกำไรหมด
             color pc = pctMin > 0 ? TXT : color.red
@@ -344,15 +471,18 @@ if barstate.islast
     // ---------- ATR ----------
     if showTblAtr
         float volRatio = atrM / atrMSma
-        f_row(r, "ATR (" + atrTf + ", closed bar)", atrSmooth + " " + str.tostring(atrLen) + " x " + str.tostring(atrMult), HDR, TXT)
+        f_row(r, "ATR (" + atrTfTxt + ", closed bar)", atrSmooth + " " + str.tostring(atrLen) + " x " + str.tostring(atrMult), HDR, TXT)
         r += 1
+        if atrTfTooLow
+            f_row(r, "ATR TF " + atrTfIn + " is below chart TF", "Using chart TF " + atrTfTxt, ROW, color.orange)
+            r += 1
         f_row(r, "ATR Upper / Lower Band", f_price(atrUpper) + " / " + f_price(atrLower), ROW, TXT)
         r += 1
         f_row(r, "ATR Multiplied", f_price(atrM), ROW, TXT)
         r += 1
         f_row(r, "SMA of ATR", f_price(atrMSma), ROW, TXT)
         r += 1
-        f_row(r, "ATR Multiplied % of Open", f_num(atrPctOpen) + "%", ROW, TXT)
+        f_row(r, "ATR Multiplied % of " + atrTfTxt + " Open", f_num(atrPctOpen) + "%", ROW, TXT)
         r += 1
         f_row(r, "Volatility vs Average", na(volRatio) ? "n/a" : f_num(volRatio) + "x " + (volRatio > 1 ? "(above avg)" : "(below avg)"), ROW, TXT)
         r += 1
@@ -362,7 +492,7 @@ if barstate.islast
         f_row(r, "MONTE CARLO", "Paths " + str.tostring(pathsCount) + " / Horizon " + str.tostring(horizonBars) + " / Block " + str.tostring(blockLen), HDR, TXT)
         r += 1
         if mcReady
-            f_row(r, "Spot", f_price(close), ROW, TXT)
+            f_row(r, "Simulated From (last close)", f_price(simAnchor) + " @ " + f_time(simTime), ROW, TXT)
             r += 1
             f_row(r, "Min p10 / p50 / p90", f_price(minP10) + " / " + f_price(minP50) + " / " + f_price(minP90), ROW, TXT)
             r += 1
@@ -372,12 +502,16 @@ if barstate.islast
             r += 1
             f_row(r, "Band High (p" + str.tostring(bandHiPerc, "#.##") + " max)", f_price(mcBandHigh), ROW, color.lime)
             r += 1
-            f_row(r, "Touch <= " + f_price(lowerLevel), f_num(pTouchLow) + "%", ROW, TXT)
+            f_row(r, "Touch <= " + f_price(touchLowLvl), f_num(pTouchLow) + "%", ROW, TXT)
             r += 1
-            f_row(r, "Touch >= " + f_price(upperLevel), f_num(pTouchHigh) + "%", ROW, TXT)
+            f_row(r, "Touch >= " + f_price(touchHighLvl), f_num(pTouchHigh) + "%", ROW, TXT)
             r += 1
-            f_row(r, "Return Samples", str.tostring(retCount), ROW, TXT)
+            f_row(r, "Touch Both Sides", f_num(pTouchBoth) + "%", ROW, TXT)
+            r += 1
+            f_row(r, "Stay Inside Whole Horizon", f_num(pStayInside) + "%", ROW, TXT)
+            r += 1
+            f_row(r, "Return Samples", str.tostring(simSamples), ROW, TXT)
             r += 1
         else
-            f_row(r, "Not enough data", "Samples: " + str.tostring(retCount), ROW, color.red)
+            f_row(r, "Not enough data", "Samples: " + str.tostring(array.size(retArr)), ROW, color.red)
             r += 1
