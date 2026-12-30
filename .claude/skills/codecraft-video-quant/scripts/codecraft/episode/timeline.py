@@ -12,6 +12,7 @@ from pathlib import Path
 
 from ..drawing.core import Ctx
 from ..drawing.theme import FORMATS, THEMES
+from ..paths import VOICES_DIR
 
 # Silence before and after the voice inside each scene, in seconds. The lead-in
 # lets the picture settle before speech; the hold stops cuts landing on a word.
@@ -254,9 +255,15 @@ def cache_key(tts_text: str, voice: str, speed: float, model: str, style: str = 
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
 
+def _speaker(voice: dict) -> str:
+    """Who speaks. The local voice is its reference recording: a new recording is a new speaker, and says every scene again."""
+    ref = VOICES_DIR / f"{voice.get('gender')}.wav"
+    return hashlib.sha256(ref.read_bytes()).hexdigest() if voice.get("backend") == "local" and ref.is_file() else voice.get("name", "")
+
+
 def expected_tts_hash(scene: dict, episode: dict, mapping: dict) -> str:
     v = episode.get("voice", {})
-    return cache_key(tts_text_for(scene, mapping), v.get("name", ""), v.get("speed", 1.0), v.get("model", ""),
+    return cache_key(tts_text_for(scene, mapping), _speaker(v), v.get("speed", 1.0), v.get("model", ""),
                      v.get("style", ""))
 
 

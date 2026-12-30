@@ -14,13 +14,13 @@ from pathlib import Path
 
 from ..paths import VOICES_DIR
 from . import words
-from .soften import FILTER, soften
 from .transcript import spoken
-from .wav import SR, read_wav, to_48k_mono, write_wav
+from .trim import trim
+from .wav import read_wav, to_48k_mono, write_wav
 
 HOME = Path(os.environ.get("CODECRAFT_VOICE_HOME") or Path.home() / ".cache" / "codecraft" / "voice")
 WORKER = Path(__file__).with_name("worker.py")
-PACKAGES = ("torch==2.9.1", "torchaudio==2.9.1", "voxcpm==2.0.3", "faster-whisper==1.2.1", "pyrnnoise==0.4.6")
+PACKAGES = ("torch==2.9.1", "torchaudio==2.9.1", "voxcpm==2.0.3", "faster-whisper==1.2.1")
 CPU_INDEX = "https://download.pytorch.org/whl/cpu"
 MODELS = {"voxcpm2": ("openbmb/VoxCPM2", "7936080b41163874f38610f46f438e2c0757f9fd"),
           "whisper": ("mobiuslabsgmbh/faster-whisper-large-v3-turbo", "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf")}
@@ -71,14 +71,10 @@ def listen(wavs: list) -> dict[str, list]:
 def finish(raw: Path, out: Path) -> None:
     """Raw model output -> the channel's sound, 48 kHz mono."""
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
-        take, done = Path(tmp) / "take.wav", Path(tmp) / "done.wav"
+        take = Path(tmp) / "take.wav"
         to_48k_mono(raw, take)
-        write_wav(take, soften(read_wav(take)[0]))
-        r = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(take), "-af", FILTER, "-ar", str(SR), "-c:a", "pcm_s16le", str(done)],
-                           capture_output=True, text=True)
-        if r.returncode:
-            raise VoiceError(f"could not finish {raw.name}: {r.stderr.strip()[-300:]}")
-        os.replace(done, out)
+        write_wav(take, trim(read_wav(take)[0]))
+        os.replace(take, out)
 
 
 def speak(jobs: list[dict]) -> None:

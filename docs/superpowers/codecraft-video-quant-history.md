@@ -2,6 +2,22 @@
 
 Why the skill is the way it is, newest first. The skill itself does not read this file; what holds today is in its `references/`.
 
+## Changes in 2026-12-30.24
+
+"ผมว่าน้ำเสียงไม่นุ่ม เท่าตอนฟังเสียง9 และยังมีเสียงสะท้อนหรือเสียงรบกวนแทรก" and "คำว่า oversold มันสะดุด" (the user, about the whole clip).
+
+- **Cause of the noise:** the reference recording itself. It carried a steady whistle at 1,050 Hz and a room tail, the voice model copies whatever is in its
+  reference, and the filters of .21 brought it up. With a clean reference it is gone (about -80 dB in the gaps), so there is nothing left to filter.
+- **Cause of "not soft":** the speaker. No filter made that speaker soft. Three new speakers, made from a description and saying the
+  same line with nothing done to them, settled it in one round: "ผมชอบเสียง A".
+- `voice/soften.py` became `voice/trim.py`: it shortens long stops and sets the level, and does nothing else. RNNoise is no longer installed.
+- **Cause of the bad "oversold":** in a Thai sentence the voice drops the last sounds of English words, and the old recordings had lost them too. In an
+  English sentence it keeps them (checked with a listener that writes sounds, not words: `b ɔː t`, `s oʊ l d`). The user chose version 1 of two.
+  A recorded word is now set against the speech before it, not against the badly said word it replaces: that was 4 to 5 dB too loud.
+- A new reference recording now makes `cc tts` speak every scene again. Before, scenes whose words had not changed kept the old speaker.
+- The listener writes "0 ถึง 100" as "0-100", which was reported as a lost `ถึง` and cost two more takes.
+- The earlier voice and its words are in `assets/voices/earlier/`.
+
 ## Changes in 2026-12-30.23
 
 "อ่านผิด คำว่า ปี1970 อ่านเป็น ปีพันเก้าร้อยเจ็ดสุบ" (the user, by ear).

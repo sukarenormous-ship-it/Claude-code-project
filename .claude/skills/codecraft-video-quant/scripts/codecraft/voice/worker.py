@@ -5,15 +5,6 @@ import subprocess
 import sys
 
 
-def quiet(wav):
-    """The same voice without the hiss the model leaves in the gaps. The filter answers two frames late."""
-    import numpy as np
-    from pyrnnoise import RNNoise
-    late, pcm = 960, (np.clip(wav, -1, 1) * 32767).astype(np.int16)
-    parts = [np.asarray(frame).reshape(-1) for _, frame in RNNoise(48000).denoise_chunk(np.append(pcm, np.zeros(late, np.int16)), partial=True)]
-    return np.concatenate(parts)[late:late + len(pcm)]
-
-
 def speak(home, jobs):
     import soundfile as sf
     import torch
@@ -24,7 +15,7 @@ def speak(home, jobs):
         torch.manual_seed(j["seed"])
         wav = model.generate(text=j["text"], cfg_value=2.0, inference_timesteps=25, prompt_wav_path=j["ref"],
                              prompt_text=j["ref_text"], reference_wav_path=j["ref"])
-        sf.write(j["out"] + ".part", quiet(wav), model.tts_model.sample_rate, subtype="PCM_16", format="WAV")
+        sf.write(j["out"] + ".part", wav, model.tts_model.sample_rate, subtype="PCM_16", format="WAV")
         os.replace(j["out"] + ".part", j["out"])
         print(f"  spoken: {os.path.basename(j['out'])} {len(wav) / model.tts_model.sample_rate:.1f}s", flush=True)
     return {"spoken": len(jobs)}

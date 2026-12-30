@@ -21,6 +21,8 @@ _UNITS = ("จาก|ใน|ถึง|ปุ๊บ|คน|ตัว|ใบ|ข�
 _SAY_RE = re.compile(rf"(?P<keep>[A-Za-z][A-Za-z&]* \d[\d,]*(?![\d.%]))"
                      rf"|(?:(?<=[\u0e01-\u0e4e]) )?(?P<number>{T.NUMBER_RE.pattern})(?: (?={_UNITS}))?")
 
+_RANGE = re.compile(r"(?<=\d)-(?=\d)")          # "0 ถึง 100" comes back from the listener as "0-100"
+
 
 def spoken(words: str) -> str:
     """Numbers written out in Thai, so the voice never guesses how to read them. The space that sets a number
@@ -38,6 +40,7 @@ def _heard_letters(words) -> tuple[list[str], list[float], list[int]]:
     Whisper may split a number over two words, so numbers are read from the joined text."""
     raw, when, inside = "", [], []
     for n, (word, start, end) in enumerate(words):
+        word = _RANGE.sub("ถึง", raw[-1:] + word)[len(raw[-1:]):]
         when += [start + (end - start) * i / len(word) for i in range(len(word))]
         inside += [n] * len(word)
         raw += word

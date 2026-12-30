@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from codecraft.voice import local, soften, wav
+from codecraft.voice import local, trim, wav
 
 SR = wav.SR
 
@@ -26,35 +26,37 @@ def level(x: np.ndarray) -> float:
     return 10 * np.log10((x ** 2).mean() + 1e-12)
 
 
-def test_what_is_said_keeps_its_length_and_its_pitch(tmp_path):
-    """Speeding a take up and lowering its pitch was the echo the user heard."""
-    out = finished(tmp_path, said((3.0, .5), f0=148))
-    assert len(out) / SR == pytest.approx(3.0, abs=0.02)
-    assert wav.f0_median(tmp_path / "out.wav") == pytest.approx(148, rel=0.01)
+def test_what_is_said_only_gets_louder_or_softer_as_a_whole(tmp_path):
+    """The user chose this voice with nothing done to it. Every filter tried before brought out hiss or echo."""
+    x = said((0.5, .1), (0.3, .5), (0.5, .1), (0.3, .5), (0.5, .1))
+    out = finished(tmp_path, x)
+    assert len(out) == pytest.approx(len(x), abs=SR // 100)
+    out, x = out[:len(x)], x[:len(out)]
+    gain = (out * x).sum() / (x ** 2).sum()
+    assert np.abs(out - gain * x).max() < 0.002
 
 
-@pytest.mark.parametrize("stop,left", [(0.6, 0.2), (0.35, 0.2), (0.1, 0.1)])
+@pytest.mark.parametrize("stop,left", [(0.6, 0.3), (0.35, 0.3), (0.1, 0.1)])
 def test_a_long_stop_becomes_a_short_one_and_a_short_one_stays(stop, left):
-    out = soften.soften(said((1.0, .5), (stop, 0), (1.0, .5)))
+    out = trim.trim(said((1.0, .5), (stop, 0), (1.0, .5)))
     assert len(out) / SR == pytest.approx(2.0 + left, abs=0.03)
 
 
 def test_silence_before_the_first_word_and_after_the_last_goes():
     """The voice waits 0.1 to 0.8 s before it starts, a different time in every take."""
-    out = soften.soften(np.concatenate([np.zeros(int(0.8 * SR)), said((1.0, .5)), np.zeros(int(0.5 * SR))]))
+    out = trim.trim(np.concatenate([np.zeros(int(0.8 * SR)), said((1.0, .5)), np.zeros(int(0.5 * SR))]))
     assert len(out) / SR == pytest.approx(1.06, abs=0.03)
-
-
-def test_a_syllable_that_hits_hard_starts_gently():
-    x = said((0.5, .1), (0.3, .7), (0.5, .1), (0.3, .7), (0.5, .1))
-    out, hit = soften.soften(x), slice(int(0.51 * SR), int(0.54 * SR))
-    before, after = level(x[hit]) - level(x[int(.2 * SR):int(.4 * SR)]), level(out[hit]) - level(out[int(.2 * SR):int(.4 * SR)])
-    assert before > 15 and after < before - 5
 
 
 def test_every_scene_comes_out_equally_loud(tmp_path):
     out = [finished(tmp_path, said((1.0, loud), (0.2, 0), (1.0, loud))) for loud in (0.1, 0.9)]
     assert level(out[0]) == pytest.approx(level(out[1]), abs=0.2) and max(np.abs(x).max() for x in out) < 0.95
+
+
+def test_a_take_with_one_sharp_peak_is_not_clipped(tmp_path):
+    x = said((2.0, .05))
+    x[SR] = 0.9
+    assert 0.5 < np.abs(finished(tmp_path, x)).max() < 0.95
 
 
 def test_a_silent_take_does_not_crash(tmp_path):

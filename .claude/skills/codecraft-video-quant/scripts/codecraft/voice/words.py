@@ -14,6 +14,8 @@ from .wav import read_wav, SR, write_wav
 
 NEAR_CUT = 0.06         # a cut moves up to this many seconds to the quietest moment, so it never lands inside a sound
 FADE = 0.008
+AROUND = int(0.9 * SR)  # a word is set against this much of the speech before it, or after it when it opens the line...
+UNDER = 0.92            # ...and a little under it: the user chose this level by ear
 
 
 def _file(word: str, gender: str) -> Path:
@@ -33,6 +35,12 @@ def _quiet(x: np.ndarray, t: float) -> int:
     return a + n // 2 + int(np.convolve(x[a:b] ** 2, np.ones(n), "valid").argmin())
 
 
+def _loud(x: np.ndarray) -> float:
+    """How loud the loud parts are."""
+    n = SR // 100
+    return float(np.sqrt(np.percentile((x[:len(x) // n * n].reshape(-1, n) ** 2).mean(axis=1), 85))) if len(x) >= n else 0.0
+
+
 def _faded(x: np.ndarray) -> np.ndarray:
     n = int(SR * FADE)
     ramp = np.linspace(0, 1, n)
@@ -45,8 +53,8 @@ def put_in(take: Path, found: list[tuple], heard: list, gender: str) -> list:
     for word, start, end in sorted(found, key=lambda f: -f[1]):        # last first, so the earlier times stay right
         new, _ = read_wav(_file(word, gender))
         i, j = _quiet(x, start), _quiet(x, end)
-        level = np.sqrt((x[i:j] ** 2).mean() / (new ** 2).mean())
-        x = np.concatenate([x[:i], _faded(new * level), x[j:]])
+        around = _loud(x[max(0, i - AROUND):i]) if i > AROUND // 3 else _loud(x[j:j + AROUND])
+        x = np.concatenate([x[:i], _faded(new * UNDER * around / _loud(new)), x[j:]])
         moved = (len(new) - (j - i)) / SR
         heard = [*(w for w in heard if w[1] < start and w[2] <= end), [f" {word}", i / SR, i / SR + len(new) / SR],
                  *([w, a + moved, b + moved] for w, a, b in heard if a >= end)]

@@ -20,11 +20,16 @@ Audio is generated before any picture. Scene length follows the voice, never the
   really spoken. Pictures, sounds and subtitles follow those times. A line starting `CHECK` names an English word that was heard as
   another word (`overbought` as `overboard`), or Thai words that seem to be missing (`ไม่[ได้]แปลว่า`), when none of the 3 takes was right.
   Listen, then `--retake`, or respell the word in `pronunciation_map.json`. A missing `ไม่` turns the meaning around: never let one pass.
-- **The channel's sound** was chosen by the user by ear, from nine versions of one line. Every `local` take gets it by itself (`voice/soften.py`): the
-  hiss between words goes, a syllable that hits hard starts gently, a stop is at most about 0.2 s, and the low part is fuller. Add no
-  speed, pitch or noise filter on top. To change the sound, send the user the same line in both versions, equally loud.
+- **The channel's voice** was chosen by the user by ear, from three speakers saying the same line. A `local` take keeps that voice as it was
+  spoken: only the silence at both ends goes, a stop inside a line is at most 0.3 s, and every take gets the same level (`voice/trim.py`).
+  Add no speed, pitch, tone or noise filter on top: every one tried brought out hiss or echo.
+- **When the user wants another voice, change the speaker, not the sound.** The voice copies everything in its reference, hiss and room
+  included. VoxCPM2 makes a new speaker from a description in brackets before the text, without a reference: make three or more, send the
+  same line equally loud, and let the user choose. The chosen line becomes `assets/voices/male.wav`, its exact words go into `male.json`,
+  and the recorded English words are made again, because they are in the old voice. Earlier voices stay in `assets/voices/earlier/`.
 - **English words the `local` voice says badly in a Thai sentence come from recordings**: `assets/voices/male-words/`, one file per
-  word, the file name is the word (`overbought`, `oversold`). `cc tts` puts them into every take by itself. To add one:
+  word, the file name is the word (`overbought`, `oversold`). `cc tts` puts them into every take by itself, as loud as the speech before
+  them. To add one, let the voice say it in English, where it keeps the last sounds (t, -ld) that it drops in Thai:
   `cc voice word drawdown "The worst drop is called the drawdown. Then it recovers." /tmp/drawdown.wav`, send the user the file, and copy
   it into that folder only after they say it sounds right. Scenes spoken before that need `cc tts --retake`. Judge these by ear:
   the listening tool may still write such a word differently when it stands in a Thai sentence.

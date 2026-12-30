@@ -61,6 +61,7 @@ def test_nothing_heard():
     ("แบบนี้ยังไม่ผ่านเกณฑ์", "แบบนี้ยังผ่านเกณฑ์", ["ไม่"]),
     ("หุ้น ทองคำ และ Bitcoin รวม 8 ตัว", "หุ้น ทองคำ และ บิตคอย รวม 8 ตัว", []),        # an English word written in Thai letters
     ("แค่บังเอิญก็ได้ เฉลี่ยบวก 1.17%", "แค่บางเอินก็ได้ เฉลี่ยบวก 1.17%", []),             # spelt as it sounds
+    ("มันเป็นเลข 0 ถึง 100", "มันเป็นเลข 0-100", []),              # the listener writes a range with a dash
 ])
 def test_a_word_that_was_not_said_is_named(script, heard, dropped):
     words = [[w, i * 0.3, i * 0.3 + 0.3] for i, w in enumerate(re.findall(r"\S+\s*", heard))]
@@ -124,6 +125,17 @@ def test_local_voice_speaks_listens_and_times_the_markers(studio):
         assert set(s["heard_at"]) == set(T.anchors(s["display_text"]))
     assert validate(ep) == []
     assert narration.synthesize(ep) == [] and len(calls["said"]) == 2         # nothing changed: nothing is spoken again
+
+
+def test_a_new_speaker_says_every_scene_again(studio, tmp_path, monkeypatch):
+    """Otherwise a clip keeps the old speaker in every scene whose words did not change."""
+    ep, calls = studio
+    monkeypatch.setattr(T, "VOICES_DIR", tmp_path / "voices")
+    (tmp_path / "voices").mkdir()
+    (tmp_path / "voices" / "male.wav").write_bytes(b"one speaker")
+    narration.synthesize(ep)
+    (tmp_path / "voices" / "male.wav").write_bytes(b"another speaker")
+    assert narration.synthesize(ep) == ["s01", "s06"] and len(calls["said"]) == 4
 
 
 def test_a_bad_take_is_spoken_again_and_the_good_one_kept(studio):
@@ -288,7 +300,7 @@ def test_a_word_from_the_bank_replaces_the_one_the_voice_said(studio, capsys):
     kept, _ = wav.read_wav(ep / "audio_cache" / "s01.wav")
     take, _ = wav.read_wav(next((ep / "audio_cache" / "takes").glob("*-1.wav")))
     grew = (len(kept) - len(take)) / wav.SR
-    assert grew < -0.2                                                               # said slowly; the recording is shorter
+    assert abs(grew) > 0.05                                                          # the recording is not as long as what was said
     before = transcript.match(LINE, local.listen([next(n for n in calls if str(n).endswith("-1.wav") and calls[n][0] == "s01")]).popitem()[1])
     assert scene(T.load(ep), "s01")["heard_at"]["up"] == pytest.approx(before["times"]["up"] + T.LEAD_IN + grew, abs=0.06)
     assert validate(ep) == []

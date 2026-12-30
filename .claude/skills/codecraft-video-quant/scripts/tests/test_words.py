@@ -75,7 +75,7 @@ def test_the_recording_takes_the_place_of_the_word_and_the_rest_moves(bank, tmp_
     assert grew == pytest.approx(0.8 - 0.4, abs=0.07)
     word = x[int(1.15 * SR):int(1.75 * SR)]
     assert strength(word, 1000) > 20 * strength(word, 300)                                    # the old word is gone
-    assert np.sqrt((word ** 2).mean()) == pytest.approx(0.1 / np.sqrt(2), rel=0.25)           # as loud as the one it replaces
+    assert np.sqrt((word ** 2).mean()) == pytest.approx(0.3 / np.sqrt(2), rel=0.15)           # as loud as the speech before it
     end = x[int((1.6 + grew) * SR):]
     assert strength(end, 400) > 20 * strength(end, 1000)
     assert np.abs(np.diff(x)).max() < 0.06                                                    # no click where it was joined
@@ -95,6 +95,15 @@ def test_two_words_in_one_take_both_land_where_they_belong(bank, tmp_path):
         mid = x[int((a + 0.1) * SR):int((b - 0.1) * SR)]
         assert strength(mid, 1000) > 20 * strength(mid, 300)
     assert after[-1][2] == pytest.approx(len(x) / SR, abs=0.01)
+
+
+def test_a_word_that_opens_the_line_is_as_loud_as_the_speech_after_it(bank, tmp_path):
+    take = tmp_path / "take.wav"
+    gap = np.zeros(int(0.05 * SR))
+    wav.write_wav(take, np.concatenate([gap, tone(0.4, 300, 0.02), gap, tone(1.0, 400, 0.2)]))
+    words.put_in(take, [("oversold", 0.05, 0.45)], [["x", 0.05, 0.45], ["ข", 0.5, 1.5]], "male")
+    x, _ = wav.read_wav(take)
+    assert np.sqrt((x[int(0.2 * SR):int(0.7 * SR)] ** 2).mean()) == pytest.approx(0.2 / np.sqrt(2), rel=0.15)
 
 
 def test_cutting_a_word_out_of_an_english_sentence(tmp_path):
