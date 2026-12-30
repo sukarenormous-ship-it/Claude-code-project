@@ -20,6 +20,11 @@ Why the skill is the way it is, newest first. The skill itself does not read thi
   4 to 8 kHz and 3 to 4 dB sharper s sounds than the chosen line, on the same words too. With the recording that line was spoken FROM, the same
   words measure like the sample. That recording is the reference now. (Seen before the user heard it: the earlier "not as soft as voice 9" had
   the same shape, a clip that differed from its sample.)
+- **The first word of a scene ran into the reference.** The voice model reads the words of the reference and the words of the scene as one text,
+  joined with nothing between (`voxcpm/model/voxcpm2.py`, `text = prompt_text + target_text`). The sample the user chose opened with "คราวหน้า"
+  and was heard as "ข้าวหน้า". The reference's words now end with a space.
+- Found by a second reading of the model's code, not yet built: its own guard against a take that never stops cannot fire on Thai text (Thai is about
+  two tokens a letter), `cc voice word` listens in Thai to an English sentence, and the pitch of a take moves by 20 Hz with the loudness gate.
 - The earlier voice and its words are in `assets/voices/earlier/`.
 
 ## Changes in 2026-12-30.23

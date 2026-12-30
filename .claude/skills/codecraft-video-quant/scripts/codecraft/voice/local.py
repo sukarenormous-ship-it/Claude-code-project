@@ -87,7 +87,7 @@ def speak(jobs: list[dict]) -> None:
                              f"{', '.join(sorted(p.stem for p in VOICES_DIR.glob('*.wav')))}")
         about = json.loads(ref.with_suffix(".json").read_text(encoding="utf-8"))
         work.append({"text": spoken(j["text"]), "seed": j["seed"], "out": str(Path(j["out"]).with_suffix(".raw.wav")),
-                     "ref": str(ref), "ref_text": about["text"]})
+                     "ref": str(ref), "ref_text": about["text"].rstrip() + " "})    # the model joins this and the scene with nothing between
     _work("speak", work)
     for j, w in zip(jobs, work):
         finish(Path(w["out"]), Path(j["out"]))

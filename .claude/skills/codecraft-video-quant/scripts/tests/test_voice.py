@@ -364,6 +364,20 @@ def test_a_voice_stopped_for_lack_of_memory_says_so(tmp_path, monkeypatch):
         local._work("listen", [])
 
 
+def test_the_words_of_the_reference_end_before_the_scene_begins(tmp_path, monkeypatch):
+    """The model reads the reference's words and the scene's as one text. With nothing between them the last word of
+    one ran into the first of the other: a scene opening with "คราวหน้า" was heard as "ข้าวหน้า"."""
+    sent = []
+
+    def work(task, payload):
+        sent.extend(payload)
+        for w in payload:
+            wav.write_wav(Path(w["out"]), speechy(1.0))
+    monkeypatch.setattr(local, "_work", work)
+    local.speak([{"text": "คราวหน้าใครบอก", "out": str(tmp_path / "s01.wav"), "seed": 1, "gender": "male"}])
+    assert sent[0]["ref_text"].strip() and sent[0]["ref_text"].endswith(" ") and (tmp_path / "s01.wav").is_file()
+
+
 def test_two_voice_runs_take_turns(tmp_path, monkeypatch):
     """Each needs about 8 GB: at the same time, the system stopped one of them, three times."""
     log, worker = tmp_path / "log", tmp_path / "worker.py"
