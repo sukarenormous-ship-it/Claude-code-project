@@ -87,6 +87,9 @@ whole model family believes.
 - User decision (2026-12-30): the word `quant` may be used, but never to describe the maker; viewers draw that
   conclusion themselves ([narrative.md](narrative.md)).
 - `EndCard` takes an optional `picture` (the channel's owl); first used in the RSI Short.
+- Found on the RSI Short: cues and subtitles ran up to 2 s ahead of the voice, because `0.78%` was counted as three
+  letters. Numbers and initials are now counted as they sound, and `heard_at` pins markers to the real take.
+- The local male voice says about 12 characters a second, not 16: a 1,100-character Short is 95 s before any speed-up.
 - Pictures of real people and things: a licensed photo or our own drawing ([visual-system.md](visual-system.md)).
 
 ## Changes in 2026-12-30.10
