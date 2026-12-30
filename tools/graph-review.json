@@ -1,0 +1,105 @@
+{
+  "_about": "config ของ skill graph-review (plugins/graph-review — .claude/skills/graph-review เป็น symlink) — path ทั้งหมดนับจากโฟลเดอร์ของไฟล์นี้",
+  "docs_dir": "../docs",
+  "extra_dirs": [".."],
+  "roots": ["index.html"],
+
+  "books": [
+    {"id": "nq", "title": "คิดแบบ Quant", "chapters": ["^nq-part\\d+$"], "order_from": "nq-index.html"},
+    {"id": "theory", "title": "ทฤษฎีของ Quant (เล่ม A + เล่ม B)",
+     "chapters": ["^theory-part\\d+$", "^pillars-part\\d+$", "^theory-extra$"], "order_from": "index.html",
+     "preview": ["theory-part1"],
+     "_preview": "theory-part1 คือภาพรวมทั้งสนามที่ตั้งใจเล่าล่วงหน้าทุกทฤษฎีของเล่ม A+B — B3 ไม่ตรวจบทนี้"},
+    {"id": "math", "title": "คณิตศาสตร์สำหรับ Options", "chapters": ["^math-part\\d+$"],
+     "order_from": "math-for-options-guide.html"},
+    {"id": "arb", "title": "Arbitrage", "chapters": ["^arb-part\\d+[a-z]?$"]},
+    {"id": "eye", "title": "ฝึกสายตา", "chapters": ["^eye-part\\d+$"]},
+    {"id": "pm", "title": "Payoff Mastery", "chapters": ["^pm-part\\d+[a-z]?$"]}
+  ],
+
+  "external": [
+    {"pattern": "^(vp|ob|vol|playground|practice|python|grid)-",
+     "note": "เล่มในคลังที่อยู่นอก repo นี้ (ดู nq-appendix-map.html)"},
+    {"pattern": "^statarb-ch\\d+[a-z]?$", "note": "บทของเล่ม stat arb หลักที่อยู่นอก repo นี้"}
+  ],
+
+  "glossary": {"box_title": "📖 ศัพท์ใหม่ในตอนนี้"},
+
+  "mentions": {
+    "_about": "ส่วนที่ไม่นับเป็น 'การใช้ศัพท์': กล่องศัพท์/อ่านต่อ/เส้นทางอ่าน/papers, ประโยคทองท้ายบท และ footer 'จบ Part'",
+    "min_latin": 3,
+    "min_thai": 4,
+    "exclude_tags": ["script", "style", "head", "code", "pre", "nav"],
+    "exclude_box_titles": ["📖", "🧭 เส้นทางอ่าน", "📚", "🔗"],
+    "exclude_classes": ["pq"],
+    "exclude_regex": ["<div style=\"text-align:center[^\"]*\">\\s*<p[^>]*>จบ Part.*?</div>"],
+    "forward_pointer": "เจอกันใน|Part (?:[IVX]+|\\d+) จะกลับมา|ถัดไป|(?:ใน|ดู|ที่|โยง|→|,) ?Part (?:[IVX]+|\\d+)\\b|ลงลึกใน|รายละเอียดใน|กางเต็มใน|อยู่ใน ?เล่ม|\\(เล่ม ?[0-9A-Z]|บทหลัง",
+    "pointer_window": 150
+  },
+
+  "code": {
+    "_about": "ส่วนตรวจโค้ด (analyze_code.py) — path นับจากโฟลเดอร์ของไฟล์นี้ · เกณฑ์แต่ละข้ออยู่ใน references/checks-code.md",
+    "roots": ["../tools", "../js", "../generate-pdf.js", "../.claude/skills", "../plugins"],
+    "html_entries": ["../index.html"],
+    "complexity": {"info": 11, "warn": 21},
+    "duplicate_min_nodes": 40,
+    "pipeline": {
+      "_about": "feeds = ไฟล์ตัวเลข → หน้าที่พิมพ์ตัวเลขชุดนั้นลงไป (ตัวตรวจเดาเองไม่ได้ เพราะหน้าไม่ได้โหลด JSON) · declare = การอ่าน/เขียนที่ path คำนวณตอนรันจนพับเป็นค่าคงที่ไม่ได้",
+      "feeds": {
+        "docs/nq-figures.json": ["docs/nq-part*.html"],
+        "docs/alpha-decay-figures.json": ["docs/statarb-alpha-decay.html"],
+        "docs/blending-figures.json": ["docs/statarb-signal-blending.html"],
+        "docs/copula-figures.json": ["docs/statarb-copula-practice.html"],
+        "docs/data-quality-figures.json": ["docs/statarb-data-quality.html"],
+        "docs/live-backtest-figures.json": ["docs/statarb-live-vs-backtest.html"]
+      },
+      "declare": [
+        {"script": "tools/nq_charts.py", "writes": ["docs/nq-part[13456789].html"],
+         "_why": "วนเขียนกราฟลงทุกหน้า nq- ที่มีตัวคั่น <!--CHART:…--> (ชื่อไฟล์มาจาก os.listdir)"}
+      ],
+      "_verified": "ตรายืนยันว่าอินพุตเวอร์ชันนี้ (blob จาก git hash-object) ให้ผลลัพธ์เดิม — ได้จาก --stamp หลังยืนยันแล้ว · แก้อินพุตอีกครั้งตราหมดอายุเอง",
+      "verified": [
+        {"output": "docs/nq-figures.json", "input": "tools/nq_figures.py", "blob": "d2354274cfd60c7f6b87286bb9b685a7912eff5f",
+         "reason": "รวม _ema_series เข้ากับ _ema ที่ตัวเหมือนกันทุกบรรทัด (C4) — พิสูจน์ว่า AST ของไฟล์ใหม่ = ไฟล์เดิมที่ลบ _ema_series แล้วเปลี่ยนชื่อที่เรียก และรัน _indicator_study/_search_study ทั้งสองเวอร์ชันบนข้อมูลสังเคราะห์ 3 ชุดได้ผลเท่ากันทุกตัว · ยังไม่ได้รัน --check กับข้อมูลจริง (ตอนแก้ไม่มี $NQ_DATA_DIR)"},
+        {"output": "docs/nq-appendix-drills.html", "input": "docs/nq-part0.html", "blob": "739ffa8ff0b5a9e261de2665776c8799fcb77e40", "reason": "รัน tools/nq_drills.py ใหม่หลังเพิ่มลิงก์บทถัดไปและคำชี้บท (ธ.ค. 2026) — ไฟล์ที่ได้เหมือนเดิมทุกไบต์ (git diff ว่าง) · การแก้ไม่ได้แตะกล่อง ✍️ ลองทำเอง"},
+        {"output": "docs/nq-appendix-drills.html", "input": "docs/nq-part1.html", "blob": "5da92ba83c5777f1de58c0b9c9241a890db757d4", "reason": "รัน tools/nq_drills.py ใหม่หลังเพิ่มลิงก์บทถัดไปและคำชี้บท (ธ.ค. 2026) — ไฟล์ที่ได้เหมือนเดิมทุกไบต์ (git diff ว่าง) · การแก้ไม่ได้แตะกล่อง ✍️ ลองทำเอง"},
+        {"output": "docs/nq-appendix-drills.html", "input": "docs/nq-part2.html", "blob": "b57da12b72fd072b911abfd411cd9b0eb8016de0", "reason": "รัน tools/nq_drills.py ใหม่หลังเพิ่มลิงก์บทถัดไปและคำชี้บท (ธ.ค. 2026) — ไฟล์ที่ได้เหมือนเดิมทุกไบต์ (git diff ว่าง) · การแก้ไม่ได้แตะกล่อง ✍️ ลองทำเอง"},
+        {"output": "docs/nq-appendix-drills.html", "input": "docs/nq-part3.html", "blob": "f170b58b590066a3955ed5d9723f3f616e1f6452", "reason": "รัน tools/nq_drills.py ใหม่หลังเพิ่มลิงก์บทถัดไปและคำชี้บท (ธ.ค. 2026) — ไฟล์ที่ได้เหมือนเดิมทุกไบต์ (git diff ว่าง) · การแก้ไม่ได้แตะกล่อง ✍️ ลองทำเอง"},
+        {"output": "docs/nq-appendix-drills.html", "input": "docs/nq-part4.html", "blob": "40af963eddcf55061ead41700d2ef384e4d1d1e7", "reason": "รัน tools/nq_drills.py ใหม่หลังเพิ่มลิงก์บทถัดไปและคำชี้บท (ธ.ค. 2026) — ไฟล์ที่ได้เหมือนเดิมทุกไบต์ (git diff ว่าง) · การแก้ไม่ได้แตะกล่อง ✍️ ลองทำเอง"},
+        {"output": "docs/nq-appendix-drills.html", "input": "docs/nq-part5.html", "blob": "f0d10efae1f23be3bb9e65c210035435b7a651f3", "reason": "รัน tools/nq_drills.py ใหม่หลังเพิ่มลิงก์บทถัดไปและคำชี้บท (ธ.ค. 2026) — ไฟล์ที่ได้เหมือนเดิมทุกไบต์ (git diff ว่าง) · การแก้ไม่ได้แตะกล่อง ✍️ ลองทำเอง"},
+        {"output": "docs/nq-appendix-drills.html", "input": "docs/nq-part6.html", "blob": "d424e006c5877037e2b3762d10fd3cd3f183d34f", "reason": "รัน tools/nq_drills.py ใหม่หลังเพิ่มลิงก์บทถัดไปและคำชี้บท (ธ.ค. 2026) — ไฟล์ที่ได้เหมือนเดิมทุกไบต์ (git diff ว่าง) · การแก้ไม่ได้แตะกล่อง ✍️ ลองทำเอง"},
+        {"output": "docs/nq-appendix-drills.html", "input": "docs/nq-part7.html", "blob": "2bcd4dc37e204d6f4a5c5263a35e994bd643333b", "reason": "รัน tools/nq_drills.py ใหม่หลังเพิ่มลิงก์บทถัดไปและคำชี้บท (ธ.ค. 2026) — ไฟล์ที่ได้เหมือนเดิมทุกไบต์ (git diff ว่าง) · การแก้ไม่ได้แตะกล่อง ✍️ ลองทำเอง"},
+        {"output": "docs/nq-appendix-drills.html", "input": "docs/nq-part8.html", "blob": "2b068dd90e7ae85c31934af5ece249cf755d08f1", "reason": "รัน tools/nq_drills.py ใหม่หลังเพิ่มลิงก์บทถัดไปและคำชี้บท (ธ.ค. 2026) — ไฟล์ที่ได้เหมือนเดิมทุกไบต์ (git diff ว่าง) · การแก้ไม่ได้แตะกล่อง ✍️ ลองทำเอง"}
+      ]
+    },
+    "ignore": [
+      {"key": "C4|tools/blending_figures.py::_ll_gaussian,tools/copula_figures.py::ll_gaussian",
+       "reason": "ตั้งใจ: สคริปต์ใน tools/ ไม่ import กันเอง (รันเดี่ยวได้) และบท signal blending ต้องใช้สูตรเดียวกับบท copula · ข้อยกเว้นนี้คือสัญญาว่าสองสำเนาต้องเหมือนกัน — ถ้าขึ้นว่า 'ไม่ตรงกับผลใดแล้ว' แปลว่ามีที่หนึ่งถูกแก้ ให้แก้อีกที่ตาม"},
+      {"key": "C2|js/greeks.js::Greeks.rho",
+       "reason": "ครบชุด Greeks ของโมดูลคำนวณ (สูตร Black-Scholes ถูกต้อง) — ยังไม่มีบทเรียนที่แสดง rho เก็บไว้ได้โดยไม่มีต้นทุน"},
+      {"key": "C2|js/charts.js::ChartManager.update",
+       "reason": "API อัปเดตข้อมูลกราฟโดยไม่สร้างใหม่ — app ตอนนี้สร้างกราฟใหม่ทุกครั้ง เก็บไว้เผื่อทำกราฟขยับลื่นตอนเลื่อน slider"},
+      {"key": "C2|plugins/graph-review/skills/graph-review/scripts/graphcore.py::*",
+       "reason": "longest_path_lengths / articulation_points / reverse เตรียมไว้ให้เฟส 2 (ความลึกของสิ่งที่ต้องรู้ก่อน, แนวคิดคอขวด) — มีเทสต์ครบแล้ว"},
+      {"key": "C3|plugins/graph-review/skills/graph-review/scripts/jslex.py::js_blank",
+       "reason": "ตัวตัดคำ JS แบบ state machine — แต่ละทางแยกคือ token หนึ่งชนิด (comment/สตริง/regex/template) แยกฟังก์ชันแล้วต้องส่ง state ข้ามกันจนอ่านยากกว่าเดิม · มีเทสต์ใน test_code.JavaScript"},
+      {"key": "C3|plugins/graph-review/skills/graph-review/scripts/graphcore.py::articulation_points",
+       "reason": "Tarjan แบบวนลูปที่จำลอง call stack เอง (ไม่ใช้ recursion เพื่อไม่ชน recursion limit กับกราฟใหญ่) — ทางแยกมาจากการจำลอง stack"}
+    ]
+  },
+
+  "ignore_terms": [
+    {"term": "spread", "reason": "pillars-part3 นิยามว่า bid-ask spread (ต้นทุนเทรดทันที) แต่คำเดี่ยว 'spread' ในคลังใช้อีกหลายความหมาย — yield/pairs/valuation/credit spread"},
+    {"term": "skew", "reason": "theory-part4 หมายถึง vol skew (คู่กับ smile) แต่ 'skew' เดี่ยว ๆ มักหมายถึงความเบ้ของผลตอบแทน — ยังจับ 'smile/skew' และ 'smile' อยู่"}
+  ],
+  "ignore": [
+    {"key": "B3|math-part1|Derivative/อนุพันธ์", "reason": "ตารางสัญลักษณ์ใน math-part1 แค่บอกว่า ∂ อ่านว่าอนุพันธ์ย่อย — ไม่ได้ใช้แนวคิดก่อนสอน"},
+    {"key": "B3|nq-part0|ใครอยู่อีกฝั่ง", "reason": "แผนที่ 8 สถานีของบทนำ ตั้งใจเรียกชื่อสถานีล่วงหน้า"},
+    {"key": "B3|theory-part2|discount factor", "reason": "เจอในคำว่า Stochastic Discount Factor (SDF) ซึ่งเป็นศัพท์ของ theory-part2 เอง ไม่ใช่ discount factor ของบอนด์"},
+    {"key": "B3|theory-part4|swap", "reason": "เจอในคำว่า var swap (variance swap) ไม่ใช่ interest-rate swap ที่ pillars-part1 นิยาม"},
+    {"key": "B3|theory-part6|CDS", "reason": "รายการแนะนำเสาของเล่ม B ท้ายเล่ม A — ตั้งใจเรียกชื่อล่วงหน้า"},
+    {"key": "B3|math-part4|Residual", "reason": "ป้ายในรูป scatter + เส้น regression — ภาพแสดงเองว่า residual คือระยะจากจุดถึงเส้น คำอธิบายเชิงสถิติเต็มอยู่ math-part8"},
+    {"key": "B3|math-part6|mean reversion", "reason": "หัวข้อ 8.5 สอน mean reversion ของ σ ในตัวเอง (GARCH ดึงกลับหา σ ระยะยาว) ส่วน math-part9 สอน mean reversion ของราคา/สเปรด (OU) — คนละกรณีของแนวคิดเดียว"},
+    {"key": "B2|theory-part1-narrative-pilot", "reason": "ร่างทดลองเขียนบทนำใหม่ (title: ทดลองเขียนใหม่) ฉบับจริงคือ theory-part1-narrative ที่หน้าแรกลิงก์แล้ว — ตั้งใจไม่ให้ผู้อ่านเจอ"}
+  ]
+}
