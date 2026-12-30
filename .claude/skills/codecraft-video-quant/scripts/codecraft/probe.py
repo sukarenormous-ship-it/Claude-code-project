@@ -182,9 +182,10 @@ def run(ep_dir: Path | str) -> dict:
     smoke = render.render_episode(ep_dir, "smoke")
     found = freezes(smoke)
     for f in found:
-        f["scene"] = T.scene_at(tl, f["start"] + 0.01)[0]["id"]
-        failures.append(f"[{f['scene']}] freeze: nothing moves for {f['duration'] or FREEZE_SECONDS}s from "
-                        f"{f['start']}s; add a step, reveal or annotation tied to the narration, or split the scene")
+        spec, inside = T.scene_at(tl, f["start"] + 0.01)
+        f["scene"], f["scene_t"] = spec["id"], round(inside - 0.01, 3)
+        failures.append(f"[{f['scene']}] freeze: too little changes for {f['duration'] or FREEZE_SECONDS}s from "
+                        f"{f['scene_t']}s into the scene ({f['start']}s in the episode); add a step, reveal or annotation tied to the narration, or split the scene")
 
     sheets = contact_sheets(rows, ctx)
     names = []

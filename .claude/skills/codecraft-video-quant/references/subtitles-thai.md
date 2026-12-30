@@ -46,7 +46,8 @@ After `cc subs`, check the same marks on real frames from the video.
 - Write standard English Quant terms in `display_text`; add a brief Thai gloss on first
   appearance.
 - Thai has no spaces between words. Put a space or `|` in `display_text` where a cue may
-  break. A "word" for the 4-word limit is one such piece. `|` and `[#marker]` tags are never
+  break. `cc subs` cuts at `|` first and at a plain space only when a piece is too long, so put `|`
+  between phrases. A "word" for the 4-word limit is one such piece. `|` and `[#marker]` tags are never
   shown or spoken.
 
 ## Timing tiers

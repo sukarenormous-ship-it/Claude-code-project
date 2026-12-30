@@ -8,7 +8,7 @@ import pytest
 
 from codecraft import manifest, timeline as T, tts
 from codecraft.validate import validate
-from helpers import demo, scene, write_wav
+from helpers import demo, mini, scene, voiced_mini, write_wav
 
 
 def edit(ep, fn):
@@ -264,3 +264,31 @@ def test_partly_replaced_stub_audio_still_counts_as_stub(tmp_path):
     assert manifest.read(ep)["tts_backend"] == "stub"                    # five scenes are still silent
     assert tts.synthesize(ep) == ["s01", "s03", "s04", "s05", "s06"]
     assert manifest.read(ep)["tts_backend"] == "file"
+
+
+def _swap_ids(ep):
+    """What happens when a scene is inserted or moved and the ids are renumbered."""
+    tl = T.load(ep)
+    a, b = tl["scenes"]
+    a["id"], b["id"] = b["id"], a["id"]
+    T.save(ep, tl)
+
+
+def test_renumbered_scenes_never_keep_each_others_audio(tmp_path):
+    ep = mini(tmp_path, audio=False)
+    tts.synthesize(ep)
+    _swap_ids(ep)
+    hits = [p for p in validate(ep) if p.field == "audio"]
+    assert len(hits) == 2 and "cc tts" in hits[0].message
+    assert sorted(tts.synthesize(ep)) == ["s01", "s06"]
+    assert validate(ep) == [] and tts.plan(ep) == []
+
+
+def test_says_when_new_words_get_the_old_recording(tmp_path, capsys):
+    ep = voiced_mini(tmp_path)
+    tl = T.load(ep)
+    tl["scenes"][0]["display_text"] = "ประโยคใหม่ ทั้งหมด"
+    T.save(ep, tl)
+    assert tts.tts_main([str(ep)]) == 0
+    out = capsys.readouterr().out
+    assert "vo_in/s01.wav" in out and "same recording" in out and "vo_in/s06.wav" not in out

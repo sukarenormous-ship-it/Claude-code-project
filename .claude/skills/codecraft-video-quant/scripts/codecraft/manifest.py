@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -80,10 +81,10 @@ def next_step(ep_dir: Path | str) -> str:
     m, tl = read(ep_dir), T.load(ep_dir)
     gates = m["approved_gates"]
     if "2" not in gates:
-        return f"Gate 2: write storyboard.md, show the user, then `cc gate {ep_dir} approve 2 --note ...`"
+        return f"Gate 2: write storyboard.md, show the user, and wait. After they say yes: `cc gate {ep_dir} approve 2 --note ...`"
     if "3" not in gates:
-        return ("Gate 3: confirm opening, subtitle style and colour, TTS source, paid backend; "
-                f"then `cc gate {ep_dir} approve 3 --note ...`")
+        return ("Gate 3: ask the user to confirm opening, subtitle style and colour, TTS source, paid backend. "
+                f"After they say yes: `cc gate {ep_dir} approve 3 --note ...`")
     from .validate import validate
     if any(p.field in ("audio", "duration", "tts_hash") for p in validate(ep_dir)):
         return "Gate 4: `cc tts` (some scenes have no audio, or their narration changed)"
@@ -130,7 +131,7 @@ def init_main(argv: list[str]) -> int:
         (ep / sub).mkdir(parents=True, exist_ok=True)
     tl = json.loads(json.dumps(STARTER))
     name = ep.name
-    tl["episode"].update(id=name.split("-")[0], slug=name, format=a.format, theme=a.theme,
+    tl["episode"].update(id=name.split("-")[0], slug=re.sub(r"^ep\d+-", "", name) or name, format=a.format, theme=a.theme,
                          subtitle_style="A" if a.format == "T-Q1" else "B")
     T.save(ep, tl)
     write(ep, {"episode": name, "created": _now(), "approved_gates": {}, "steps": {}})
@@ -139,9 +140,10 @@ def init_main(argv: list[str]) -> int:
 
 
 def status_main(argv: list[str]) -> int:
-    """cc status [episode_dir]: where an episode stands and what to run next."""
+    """cc status [episode_dir] [--times]: where an episode stands and what to run next."""
     ap = argparse.ArgumentParser(prog="cc status", description=status_main.__doc__)
     ap.add_argument("episode_dir", nargs="?")
+    ap.add_argument("--times", action="store_true", help="also list when each scene starts and each #marker falls")
     a = ap.parse_args(argv)
     if not a.episode_dir:
         eps = sorted(p.parent for p in Path("videos").glob("*/timeline.json"))
@@ -158,6 +160,12 @@ def status_main(argv: list[str]) -> int:
     gates = ", ".join(f"{g} ({v['note']})" for g, v in sorted(m["approved_gates"].items(), key=lambda kv: int(kv[0])))
     print(f"approved gates: {gates or 'none'}")
     print(f"steps done: {', '.join(n for n in STEPS if n in m['steps']) or 'none'}")
+    if a.times:
+        starts = T.scene_starts(tl)
+        print("scene, start in the episode, length; markers in seconds from the scene's start:")
+        for s in tl["scenes"]:
+            marks = "  ".join(f"#{k} {v:.2f}" for k, v in T.marker_times(s).items())
+            print(f"  {s['id']}  {starts[s['id']]:7.2f}  {float(s.get('duration') or 0):5.2f}  {marks}".rstrip())
     print(f"next: {next_step(ep)}")
     return 0
 

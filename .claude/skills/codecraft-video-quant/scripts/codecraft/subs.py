@@ -49,19 +49,22 @@ def word_times(scene: dict) -> list[tuple[float, float, str]]:
 
 
 def _split(widths_ok, n: int, max_words: int, cost) -> list[tuple[int, int]]:
-    """Fewest cues that fit, and among those the most even ones: [(first, last + 1)]."""
-    best: list = [(0, 0.0, None)] + [None] * n
+    """The cheapest way to cut n words into cues that fit: [(first, last + 1)].
+
+    `cost(i, j)` is a tuple compared in order; costs add up over the cues.
+    """
+    best: list = [((0, 0, 0.0), None)] + [None] * n
     for j in range(1, n + 1):
         for i in range(max(0, j - max_words), j):
             if best[i] is None or not widths_ok(i, j):
                 continue
-            cand = (best[i][0] + 1, best[i][1] + cost(i, j), i)
-            if best[j] is None or cand[:2] < best[j][:2]:
+            cand = (tuple(a + b for a, b in zip(best[i][0], cost(i, j))), i)
+            if best[j] is None or cand[0] < best[j][0]:
                 best[j] = cand
     out, j = [], n
     while j > 0:
-        out.append((best[j][2], j))
-        j = best[j][2]
+        out.append((best[j][1], j))
+        j = best[j][1]
     return out[::-1]
 
 
@@ -79,8 +82,19 @@ def cues_for_scene(scene: dict, sub_max_w: int, style: str) -> list[Cue]:
 
     def width(i, j):
         return text.measure(" ".join(words[i:j]), px, "bold")[0]
+    written, n = set(), 0               # word counts after which the author put a "|"
+    for chunk in scene["display_text"].split("|"):
+        n += len(T.cue_parts(chunk))
+        written.add(n)
+
+    def break_cost(j):
+        """Cutting at a plain space splits a phrase; after a number or before a repeat mark is worse."""
+        if j in written:
+            return 0
+        return 100 if words[j].startswith("ๆ") else 3 if words[j - 1][-1].isdigit() else 1
+    # first the fewest cuts inside a phrase, then the fewest cues, then the most even ones
     spans = _split(lambda i, j: width(i, j) <= sub_max_w, len(words), MAX_WORDS[style],
-                   lambda i, j: (width(i, j) / sub_max_w) ** 2)
+                   lambda i, j: (break_cost(j), 1, (width(i, j) / sub_max_w) ** 2))
     return [Cue(timed[i][0], timed[j - 1][1], " ".join(words[i:j]), timed[i:j]) for i, j in spans]
 
 

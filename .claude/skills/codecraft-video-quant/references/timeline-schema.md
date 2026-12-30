@@ -107,15 +107,18 @@ badge stays on its node until the scene ends, or until `"until": <time>` inside 
 
 ### `ChartReveal`
 
+One chart draws one series. To compare two periods, draw one line and mark the change with an
+annotation; to compare two results, use two scenes.
+
 | Prop | Meaning |
 |---|---|
 | `chart` | `equity`, `drawdown`, `distribution`, or `bars` |
 | `title` | Chart title |
 | `data` | See "Chart data and source labels" |
 | `source_label` | **Required**, see below |
-| `series_tone` | Tone of the main series (default `accent`) |
+| `series_tone` | Tone of the series (default `accent`) |
 | `reveal` | `{"from": 0.3, "to": "end-1.0"}` — the draw-on window |
-| `annotations` | `[{"at": "#drop", "x": 0.62, "text": "Drawdown −18%", "tone": "risk"}]`; `x` is 0–1 along the series |
+| `annotations` | `[{"at": "#drop", "x": 0.62, "text": "Drawdown −18%", "tone": "risk"}]`; `x` is 0–1 along the series. It appears at `at`, or when the curve reaches `x` if that is later. The badge finds a free spot beside its point |
 
 ### `SplitCompare`
 
@@ -131,8 +134,10 @@ badge stays on its node until the scene ends, or until `"until": <time>` inside 
 | `metric` | Name, e.g. `Sharpe Ratio` |
 | `value`, `unit` | Number and unit, from real data |
 | `caption` | One line of meaning |
+| `prefix` | Optional text before the number, e.g. `"+"` |
 | `tone` | Tone of the number |
 | `count_up` | `true` to animate from 0 |
+| `at` | When the number appears (or starts counting). Default 0.3 s; use a marker when the number is spoken later |
 | `source_label` | **Required** for any return, risk, or performance number |
 
 ### `EndCard`
@@ -143,6 +148,13 @@ badge stays on its node until the scene ends, or until `"until": <time>` inside 
 | `rule` | The Decision Rule, 1 line |
 | `cta` | Call to action |
 | `question` | Comment prompt |
+
+### How long a scene can hold
+
+`cc probe` fails when too little changes for 3.5 s. `EndCard` and `MetricCallout` have no steps to
+add, so keep an `EndCard` under about 10 s and a `MetricCallout` under about 7 s; split the
+narration over two scenes when it runs longer. In other templates add a step, reveal or annotation.
+`cc status <episode_dir> --times` lists scene starts and marker times.
 
 ### `External` and `custom:`
 
@@ -158,8 +170,15 @@ See [render-encode.md](render-encode.md).
 | Data | `source_label` must be |
 |---|---|
 | `sim` | `"Illustrative / ข้อมูลจำลอง"` |
+| `file` holding your own simulation | The same label, or `{"source": "Illustrative / ข้อมูลจำลอง", "range": "1,000 ตลาดสุ่ม"}`. Keep the script that made it beside it in `data/` |
 | `file` from a real backtest | `{"range": "2018-01 – 2024-12", "assumptions": "fee 0.1%, slippage 1 tick"}` |
 | `file` with other real data | `{"source": "SET index, daily close", "range": "2018-01 – 2024-12"}` |
+
+`sim` is `gbm` (a price path; `params`: `mu`, `sigma` per year, `n` days, `s0` start) or `returns_normal`
+(`n` random returns with mean `mu` and spread `sigma`; use with `distribution`). `distribution` bins the
+values itself. `bars` draws one bar per row, without category names under them.
+
+A `source_label` object is shown as `source · range · assumptions`.
 
 `cc validate` rejects a chart or metric with no source label, and a `sim` chart with any other label.
 

@@ -33,6 +33,12 @@ def write_wav(path: Path, seconds: float, sr: int = 48000, freq: float = 0.0) ->
         w.writeframes(data.tobytes())
 
 
+def record_takes(ep: Path) -> None:
+    """Tell the manifest that each scene's WAV was made from its current words."""
+    from codecraft import manifest, timeline as T
+    manifest.update(ep, tts_made_from={s["id"]: s.get("tts_hash") for s in T.load(ep)["scenes"]})
+
+
 def mini(tmp_path: Path, wav_seconds: float = 0.4, audio: bool = True, mutate=None) -> Path:
     """A fast two-scene episode (TitleHook + EndCard) with matching audio, for render tests."""
     from codecraft import timeline as T
@@ -46,6 +52,7 @@ def mini(tmp_path: Path, wav_seconds: float = 0.4, audio: bool = True, mutate=No
             mutate(tl)
     ep = demo(tmp_path, prep)
     if audio:
+        record_takes(ep)
         for sid in ("s01", "s06"):
             write_wav(ep / "audio_cache" / f"{sid}.wav", wav_seconds, freq=220.0)
     return ep

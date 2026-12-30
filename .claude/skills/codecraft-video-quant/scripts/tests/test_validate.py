@@ -6,7 +6,7 @@ import pytest
 
 from codecraft import manifest, timeline as T
 from codecraft.validate import validate, validate_main
-from helpers import demo, scene
+from helpers import demo, record_takes, scene
 
 
 def write_wav(path, seconds, sr=48000):
@@ -47,7 +47,7 @@ RULES = [
         data={"file": "data/none.csv", "x": "date", "y": "equity"},
         source_label={"range": "2020", "assumptions": "fee 0.1%"})), "s03", "props.data.file", "data/none.csv"),
     ("file_chart_label_must_be_object", mut("s03", lambda s: s["props"].update(
-        data={"file": "timeline.json", "x": "a", "y": "b"})), "s03", "props.source_label", "range"),
+        data={"file": "timeline.json", "x": "a", "y": "b"}, source_label="SET index")), "s03", "props.source_label", "range"),
     ("flow_step_activates_unknown_node", mut("s02", lambda s: s["props"]["steps"][0].update(activate="ghost")),
      "s02", "props.steps[0].activate", "ghost"),
     ("edge_to_unknown_node", mut("s02", lambda s: s["props"]["edges"].append(["data", "ghost"])),
@@ -83,6 +83,7 @@ def _with_audio(tmp_path, wav_seconds=2.0, mutate=None):
     ep = demo(tmp_path, prep)
     for i in range(1, 7):
         write_wav(ep / "audio_cache" / f"s0{i}.wav", wav_seconds)
+    record_takes(ep)
     return ep
 
 
@@ -163,3 +164,32 @@ def test_status_prints_gate_commands_that_work_as_written(tmp_path):
         args = re.search(r"`cc gate (.+?) --note", hint).group(1).split()
         assert args == [str(ep), "approve", gate]
         assert manifest.gate_main([*args, "--note", "ok"]) == 0
+
+
+def test_simulated_results_kept_in_a_file_may_be_labelled_illustrative(tmp_path):
+    from codecraft.validate import ILLUSTRATIVE
+    def use(label):
+        def m(tl):
+            next(s for s in tl["scenes"] if s["id"] == "s03")["props"].update(
+                data={"file": "data/equity.csv", "x": "date", "y": "equity"}, source_label=label)
+        return m
+    assert validate(demo(tmp_path / "a", use(ILLUSTRATIVE)), require_audio=False) == []
+    assert validate(demo(tmp_path / "b", use({"source": ILLUSTRATIVE, "range": "500 วัน"})), require_audio=False) == []
+    assert validate(demo(tmp_path / "c", use("SET index")), require_audio=False) != []
+
+
+def test_init_slug_leaves_out_the_episode_number(tmp_path):
+    ep = tmp_path / "videos" / "ep07-kelly-sizing"
+    assert manifest.init_main([str(ep)]) == 0
+    e = T.load(ep)["episode"]
+    assert (e["id"], e["slug"]) == ("ep07", "kelly-sizing")
+
+
+def test_status_times_lists_scene_starts_and_markers(tmp_path, capsys):
+    ep = demo(tmp_path)
+    assert manifest.status_main([str(ep), "--times"]) == 0
+    out = capsys.readouterr().out
+    tl = T.load(ep)
+    s02 = next(s for s in tl["scenes"] if s["id"] == "s02")
+    name, t = next(iter(T.marker_times(s02).items()))
+    assert f"#{name} {t:.2f}" in out and f"{T.scene_starts(tl)['s03']:.2f}" in out

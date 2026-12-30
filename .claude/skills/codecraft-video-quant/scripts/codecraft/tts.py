@@ -144,12 +144,16 @@ def _take_path(ep_dir: Path, key: str) -> Path:
 
 
 def plan(ep_dir: Path | str, only: list[str] | None = None) -> list[dict]:
-    """Scenes whose audio is missing or out of date: [{id, text, key, paid}]."""
+    """Scenes whose audio is missing or out of date: [{id, text, key, paid, same_recording}].
+
+    The WAV is named by scene id, so the manifest records which words it was made from:
+    ids move when a scene is inserted, and the timeline's own hash moves with them.
+    """
     ep_dir = Path(ep_dir)
     tl = T.load(ep_dir)
     episode, mapping = tl["episode"], T.load_pronunciation(ep_dir)
     backend, m = episode["voice"]["backend"], manifest.read(ep_dir)
-    sources, made_by = m.get("vo_sources", {}), m.get("tts_backends", {})
+    sources, made_by, made_from = m.get("vo_sources", {}), m.get("tts_backends", {}), m.get("tts_made_from", {})
     out = []
     for s in tl["scenes"]:
         if not s.get("display_text") or (only and s["id"] not in only):
@@ -157,12 +161,15 @@ def plan(ep_dir: Path | str, only: list[str] | None = None) -> list[dict]:
         key = T.expected_tts_hash(s, episode, mapping)
         wav = ep_dir / "audio_cache" / f"{s['id']}.wav"
         src = ep_dir / "vo_in" / f"{s['id']}.wav"
-        fresh = wav.is_file() and s.get("tts_hash") == key and made_by.get(s["id"]) == backend
+        fresh = (wav.is_file() and s.get("tts_hash") == key and made_from.get(s["id"]) == key
+                 and made_by.get(s["id"]) == backend)
+        same_recording = backend == "file" and src.is_file() and sources.get(s["id"]) == _digest(src)
         if fresh and backend == "file" and src.is_file():
-            fresh = sources.get(s["id"]) == _digest(src)
+            fresh = same_recording
         if not fresh:
             out.append({"id": s["id"], "text": T.tts_text_for(s, mapping), "key": key,
-                        "paid": backend == "gemini" and not _take_path(ep_dir, key).is_file()})
+                        "paid": backend == "gemini" and not _take_path(ep_dir, key).is_file(),
+                        "same_recording": same_recording and made_from.get(s["id"]) not in (None, key)})
     return out
 
 
@@ -187,7 +194,7 @@ def _store(ep_dir: Path, sid: str, key: str, wav_seconds: float, backend: str, s
     # one silent placeholder makes the whole episode a stub: `cc pack` must refuse it
     in_use = {made_by[s["id"]] for s in tl["scenes"] if s["id"] in made_by}
     manifest.update(ep_dir, tts_backend="stub" if "stub" in in_use else backend, tts_backends=made_by,
-                    vo_sources=sources)
+                    tts_made_from={**m.get("tts_made_from", {}), sid: key}, vo_sources=sources)
 
 
 def synthesize(ep_dir: Path | str, only: list[str] | None = None, confirm_paid: bool = False) -> list[str]:
@@ -273,6 +280,7 @@ def tts_main(argv: list[str]) -> int:
                 print(f"  {j['id']}  {len(j['text']):>4} chars  {'PAID' if j['paid'] else 'free'}  {j['text']}")
             print(f"{len(jobs)} scene(s), {chars} characters, backend {backend}; paid characters: {paid}")
         return 0
+    unchanged = [j["id"] for j in plan(ep, only) if j["same_recording"]]
     try:
         done = synthesize(ep, only, a.confirm_paid)
     except NeedsApproval as e:
@@ -283,9 +291,13 @@ def tts_main(argv: list[str]) -> int:
         return 1
     total = T.total_duration(T.load(ep))
     if a.json:
-        print(json.dumps({"backend": backend, "generated": done, "duration": total}))
+        print(json.dumps({"backend": backend, "generated": done, "duration": total,
+                          "same_recording": unchanged}))
     else:
         print(f"{backend}: {len(done)} scene(s) regenerated ({', '.join(done) or 'none'}); episode is {total:.1f}s")
+        for sid in unchanged:
+            print(f"CHECK {sid}: its words changed but vo_in/{sid}.wav is the same recording as before. If scenes "
+                  "were renumbered, rename the recordings to match; if the words are new, record them again.")
         if backend == "stub":
             print("stub audio is silent: good for layout work, and `cc pack` will refuse it")
     return 0

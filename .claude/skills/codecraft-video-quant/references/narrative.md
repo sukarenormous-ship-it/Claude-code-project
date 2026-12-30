@@ -34,6 +34,7 @@ Confirm the choice with the user at Gate 3. Set it in `TitleHook.props.opening`.
 
 ## Script pacing
 
+- A 45–60 s Short holds about 150–200 Thai syllables of narration.
 - Thai narration runs at about 3–4 syllables per second. A 5-minute video is about
   650–800 Thai words.
 - Treat this as a drafting budget only. Real scene durations come from the generated WAVs

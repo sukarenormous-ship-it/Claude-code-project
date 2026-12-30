@@ -208,3 +208,23 @@ def test_style_b_bar_is_one_clean_rectangle(tmp_path):
     ys, xs = np.flatnonzero(bar.any(axis=1)), np.flatnonzero(bar.any(axis=0))
     assert bar[ys[0] + 1:ys[-1], xs[0] + 1:xs[-1]].all()
     assert ys[0] >= 1080 - 200 and ys[-1] < 1080 and xs[-1] - xs[0] > 400
+
+
+def _lines(text, dur=6.0, style="A", limit=790):
+    return [c.text for c in subs.cues_for_scene({"id": "s01", "display_text": text, "duration": dur}, limit, style)]
+
+
+def test_cues_break_at_the_written_breaks_before_plain_spaces():
+    # seen on a real draft: "เรื่อย ๆ แต่พอใช้กฎเดิม" joined the end of one phrase to the start of the next
+    out = _lines("ในข้อมูลที่ใช้เลือก | กำไรพุ่งขึ้น เรื่อย ๆ | แต่พอใช้กฎเดิม | กับข้อมูลใหม่")
+    assert any(c.endswith("เรื่อย ๆ") for c in out) and any(c.startswith("แต่พอ") for c in out)
+
+
+def test_a_number_stays_with_the_word_it_counts():
+    out = _lines("สมมติ เราลองกฎเทรด 200 แบบ | กับราคาในอดีต")
+    assert any("200 แบบ" in c for c in out)
+
+
+def test_repeat_mark_never_starts_a_cue():
+    for text in ("กำไรพุ่งขึ้นไปเรื่อย ๆ ทุกเดือนทุกปี ไม่มีหยุดพักเลย", "ลองกฎเทรดใหม่ไปเรื่อย ๆ จนเจอกฎที่ดีที่สุด"):
+        assert not any(c.startswith("ๆ") for c in _lines(text))

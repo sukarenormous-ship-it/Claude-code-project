@@ -438,6 +438,40 @@ class ChartReveal(Scene):
         self.plot = (x0 + ctx.px(130), top, x1 - ctx.px(30), top + height)
         self.t0 = self.at((p.get("reveal") or {}).get("from"), 0.3)
         self.t1 = max(self.t0 + 0.1, self.at((p.get("reveal") or {}).get("to"), "end-1.0"))
+        self.notes = self._place_annotations()
+
+    def _place_annotations(self) -> list[tuple]:
+        """(point, badge centre x, badge top) for each annotation: the closest spot to its point
+        that covers neither the drawn curve nor an earlier badge."""
+        ctx, out, taken = self.ctx, [], []
+        cx_px, cy_px = chart_kit.curve_px(self.plot, self.x, self.y, self.zero, self.bars)
+        gap, h = ctx.px(22), round(ctx.px(40) * 1.7)
+        ceiling, floor = self.plot[1] - ctx.px(50), self.plot[3] - ctx.px(8)
+        for a in self.p.get("annotations") or []:
+            frac = float(a.get("x", 0.5))
+            pt = (chart_kit.bar_point(self.plot, self.y, frac) if self.bars
+                  else chart_kit.point_at(self.plot, self.x, self.y, frac, self.zero))
+            half = (text.measure(a["text"], ctx.px(40), "bold")[0] + ctx.px(44)) // 2 + 1
+            best = None
+            for shift in (0, -0.3, 0.3, -0.6, 0.6, -0.85, 0.85):
+                cx = min(max(pt[0] + round(half * shift), self.plot[0] + half), self.plot[2] - half)
+                under = cy_px[(cx_px >= cx - half - gap // 2) & (cx_px <= cx + half + gap // 2)]
+                tops = [min(under.min(), pt[1]) - gap - h] + ([] if self.bars else [max(under.max(), pt[1]) + gap])
+                for top in map(int, tops):
+                    r = (cx - half, top, cx + half, top + h)
+                    if top < ceiling or top + h > floor or any(
+                            r[0] < q[2] + gap and q[0] < r[2] + gap and r[1] < q[3] + gap and q[1] < r[3] + gap for q in taken):
+                        continue
+                    cost = min(abs(top - pt[1]), abs(top + h - pt[1])) + 0.3 * abs(cx - pt[0])
+                    if best is None or cost < best[0]:
+                        best = (cost, cx, top, r)
+            if best is None:        # nowhere is free: keep it by its point, on its opaque base
+                cx = min(max(pt[0], self.plot[0] + half), self.plot[2] - half)
+                top = max(self.plot[1], pt[1] - ctx.px(150))
+                best = (0, cx, top, (cx - half, top, cx + half, top + h))
+            taken.append(best[3])
+            out.append((pt, best[1], best[2]))
+        return out
 
     def draw_static(self, img):
         ctx, p = self.ctx, self.p
@@ -471,13 +505,10 @@ class ChartReveal(Scene):
         for i, a in enumerate(self.p.get("annotations") or []):
             reached = self.t0 + (self.t1 - self.t0) * float(a.get("x", 0.5))     # when the curve gets there
             vis = ramp(t, max(self.at(a.get("at"), 0.0), 0.0 if self.bars else reached), None, ctx.fps)
-            pt = chart_kit.point_at(self.plot, self.x, self.y, float(a.get("x", 0.5)), self.zero)
-            def paint(l, a=a, pt=pt, i=i):
+            pt, cx, top = self.notes[i]
+            def paint(l, a=a, pt=pt, cx=cx, top=top, i=i):
                 colour = tone(ctx.theme, a.get("tone", "accent"))
-                w = text.measure(a["text"], ctx.px(40))[0] + ctx.px(44)
-                cx = min(max(pt[0], self.plot[0] + w // 2), self.plot[2] - w // 2)
-                top = max(self.plot[1], pt[1] - ctx.px(150))
-                ImageDraw.Draw(l).line((pt[0], top + ctx.px(60), pt[0], pt[1]), fill=colour + (255,), width=ctx.px(3))
+                ImageDraw.Draw(l).line((pt[0], top + ctx.px(34), pt[0], pt[1]), fill=colour + (255,), width=ctx.px(3))
                 draw.dot(l, pt, ctx.px(9), colour)
                 return [draw.badge(l, (cx, top), a["text"], ctx, a.get("tone", "accent"), anchor="m",
                                    box_id=f"annotation{i}")]
@@ -493,7 +524,7 @@ class ChartReveal(Scene):
 class SplitCompare(Scene):
     """Two cards, DO and DON'T. Each side appears when the narration reaches it."""
 
-    ITEM_SIZES = (64, 58, 52, 46, 42, 38, 34, 30)
+    ITEM_SIZES = (92, 84, 76, 70, 64, 58, 52, 46, 42, 38, 34, 30)
     HEAD = 150          # px reserved at the top of each card for its title
     LIT_TINT = 0.12     # share of the column's tone mixed into its card once it is lit
 
@@ -509,27 +540,27 @@ class SplitCompare(Scene):
             self.rects = {"left": (x0, y0, x0 + w, y1), "right": (x0 + w + gap, y0, x1, y1)}
         times = {r.get("side"): self.at(r.get("at"), 0.0) for r in (p.get("reveal") or [])}
         self.side_t = {"left": times.get("left", 0.3), "right": times.get("right", self.dur * 0.45)}
-        self.plan = {}
-        for side in ("left", "right"):
-            col, (rx0, ry0, rx1, ry1) = p.get(side) or {}, self.rects[side]
-            pad, head = ctx.px(40), ctx.px(self.HEAD)
-            inner_w = (rx1 - rx0) - 2 * pad - ctx.px(50)
-            items = [str(i) for i in col.get("items", [])]
-            for size in self.ITEM_SIZES:
-                px = ctx.px(size)
-                try:
-                    wrapped = [text.wrap(i, px, inner_w, "medium") for i in items]
-                except text.TextOverflow as e:
-                    err = e
-                    continue
-                need = sum(text.text_block_height(len(w), px) for w in wrapped) + ctx.px(18) * max(0, len(items) - 1)
-                if need <= (ry1 - ry0) - head - 2 * pad:
-                    self.plan[side] = (px, wrapped)
-                    break
-                err = text.TextOverflow(" / ".join(items), need, (ry1 - ry0) - head - 2 * pad)
-            else:
-                raise SceneError(f"[{self.id}] props.{side}.items: the list does not fit its card; "
-                                 f"use fewer or shorter items ({err})")
+        for size in self.ITEM_SIZES:            # one size for both cards, so neither side shouts
+            px, self.plan = ctx.px(size), {}
+            try:
+                for side in ("left", "right"):
+                    self.plan[side] = (px, self._wrap_items(side, px))
+                break
+            except text.TextOverflow as e:
+                err = e
+        else:
+            raise SceneError(f"[{self.id}] props.{side}.items: the list does not fit its card; "
+                             f"use fewer or shorter items ({err})")
+
+    def _wrap_items(self, side, px) -> list[list[str]]:
+        ctx, (x0, y0, x1, y1) = self.ctx, self.rects[side]
+        pad, items = ctx.px(40), [str(i) for i in (self.p.get(side) or {}).get("items", [])]
+        wrapped = [text.wrap(i, px, (x1 - x0) - 2 * pad - ctx.px(50), "medium") for i in items]
+        need = sum(text.text_block_height(len(w), px) for w in wrapped) + ctx.px(18) * max(0, len(items) - 1)
+        room = (y1 - y0) - ctx.px(self.HEAD) - 2 * pad
+        if need > room:
+            raise text.TextOverflow(" / ".join(items), need, room)
+        return wrapped
 
     def _card(self, side, lit: bool = False):
         ctx, col, r = self.ctx, self.p.get(side) or {}, self.rects[side]
@@ -593,30 +624,39 @@ class MetricCallout(Scene):
         self.colour = tone(ctx.theme, p.get("tone", "accent"))
         w = x1 - x0
         final = self._fmt(self.value)
+        self.t0 = self.at(p.get("at"), 0.3)
+        self.count_end = max(self.t0 + 0.2, min(self.t0 + min(1.4, self.dur * 0.35), self.dur - 0.5)) \
+            if p.get("count_up") else self.t0
+        # in a long scene the caption comes later, so the picture never stands still for long
+        self.caption_t = max(0.0, min(max(self.count_end + 0.25, self.dur - 3.2), self.count_end + 2.5, self.dur - 0.5))
         h = y1 - y0
         # the number must leave room for the metric name above it and the caption below it
         max_px = min((0.42 * h - ctx.px(110)) / 0.95, (0.58 * h - ctx.px(250)) / 0.75)
-        self.px = next((ctx.px(s) for s in (420, 360, 320, 280, 240, 200, 170, 140, 110)
-                        if ctx.px(s) <= max_px and text.measure(final, ctx.px(s), "extrabold")[0]
-                        + text.measure(self.unit, round(ctx.px(s) * 0.45), "bold")[0] <= w * 0.9), ctx.px(110))
+        # while counting, "0.0" can be wider than the final "1.1": it is right-aligned, so it must fit to the left too
+        seen = {final} | ({self._fmt(self._counted(u / 60)) for u in range(61)} if p.get("count_up") else set())
+        def fits(px):
+            nw, uw = text.measure(final, px, "extrabold")[0], text.measure(self.unit, round(px * 0.45), "bold")[0]
+            widest = max(text.measure(s, px, "extrabold")[0] for s in seen)
+            return px <= max_px and nw + uw + 2 * (widest - nw) <= w * 0.9
+        self.px = next((ctx.px(s) for s in (420, 360, 320, 280, 240, 200, 170, 140, 110) if fits(ctx.px(s))), ctx.px(110))
         self.unit_px = round(self.px * 0.45)
         nw, uw = text.measure(final, self.px, "extrabold")[0], text.measure(self.unit, self.unit_px, "bold")[0]
         gap = ctx.px(14) if self.unit else 0
         self.cy = y0 + int((y1 - y0) * 0.42)
         self.num_right = (x0 + x1) // 2 + (nw + gap + uw) // 2 - uw - gap
         self.num_w, self.gap = nw, gap
-        self.count_end = 0.3 + min(1.4, self.dur * 0.35) if p.get("count_up") else 0.3
-        self.caption_t = min(self.count_end + 0.25, max(0.0, self.dur - 0.5))
 
     def _fmt(self, v) -> str:
-        return f"{v:,.{self.decimals}f}"
+        return f"{self.p.get('prefix') or ''}{v:,.{self.decimals}f}"
+
+    def _counted(self, u: float):
+        v = self.value * ease_out(min(1.0, max(0.0, u)))
+        return round(v, self.decimals) if self.decimals else int(round(v))
 
     def shown_value(self, t: float):
         if not self.p.get("count_up"):
             return self.value
-        u = ease_out((t - 0.3) / (self.count_end - 0.3))
-        v = self.value * u
-        return round(v, self.decimals) if self.decimals else int(round(v))
+        return self._counted((t - self.t0) / (self.count_end - self.t0))
 
     def draw_static(self, img):
         ctx, p = self.ctx, self.p
@@ -636,7 +676,8 @@ class MetricCallout(Scene):
         lay, boxes = draw.layer(ctx), []
         top = self.cy - round(self.px * 0.75)
         if hero:
-            a = 1.0 if self.p.get("count_up") else ramp(t, 0.3, None, ctx.fps)
+            # a counter starts on screen at 0, unless it waits for its word
+            a = 1.0 if self.p.get("count_up") and "at" not in self.p else ramp(t, self.t0, None, ctx.fps)
             num = draw.layer(ctx)
             b = text.draw_text(num, (self.num_right, top), self._fmt(self.shown_value(t)), self.px,
                                self.colour + (255,), "extrabold", anchor="ra", box_id="value")
@@ -676,12 +717,14 @@ class EndCard(Scene):
         self.rule_rect = (x0, y0 + int(h * 0.31), x1, y0 + int(h * 0.70))
         pad = ctx.px(44)
         self.rule = self.fit("rule", str(p.get("rule", "")), w - 2 * pad,
-                             (self.rule_rect[3] - self.rule_rect[1]) - ctx.px(100) - pad // 2, (76, 68, 62, 56, 50, 44, 38))
+                             (self.rule_rect[3] - self.rule_rect[1]) - ctx.px(100) - pad // 2, (96, 86, 76, 68, 62, 56, 50, 44, 38))
         self.cta = self.fit("cta", str(p.get("cta", "")), w, int(h * 0.12), (52, 46, 40, 34))
         self.question = self.fit("question", str(p.get("question", "")), w, int(h * 0.12), (46, 40, 36, 32), "medium")
         self.cta_y = y0 + int(h * 0.735)
         self.q_y = y1 - text.text_block_height(len(self.question[1]), self.question[0])
-        self.times = (self.dur * 0.15, self.dur * 0.35, self.dur * 0.5)
+        # a long card spreads its parts out, and leaves the whole card up for the last 3 seconds
+        first, last = self.dur * 0.15, max(self.dur * 0.5, self.dur - 3.2)
+        self.times = (first, max(self.dur * 0.35, (first + last) / 2), last)
 
     def draw_static(self, img):
         px, lines = self.title
@@ -698,7 +741,8 @@ class EndCard(Scene):
             text.draw_text(l, (r[0] + ctx.px(44), r[1] + ctx.px(26)), "Decision Rule", ctx.px(40),
                            accent + (255,), "bold", box_id="rule.label")
             px, lines = self.rule
-            tb = text.draw_text(l, (r[0] + ctx.px(44), r[1] + ctx.px(100)), "\n".join(lines), px,
+            room = (r[3] - r[1]) - ctx.px(100) - ctx.px(22) - text.text_block_height(len(lines), px)
+            tb = text.draw_text(l, (r[0] + ctx.px(44), r[1] + ctx.px(100) + max(0, room // 2)), "\n".join(lines), px,
                                 self.col("text") + (255,), "bold", box_id="rule.text")
             return [replace(b, id="rule"), tb]
         def cta(l):

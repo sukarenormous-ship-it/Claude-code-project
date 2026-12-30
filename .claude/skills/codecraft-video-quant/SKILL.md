@@ -56,6 +56,7 @@ Helper commands, usable at any gate:
 | Command | Use |
 |---|---|
 | `cc gate <episode_dir> approve <n> --note "<what they approved>"` | Record a user approval of STOP gate 2, 3, or 11 |
+| `cc status <episode_dir> --times` | List when each scene starts and each `#marker` falls |
 | `cc still --at <episode_seconds>` or `--scene <id> --t <scene_seconds>` | Render one frame to look at. Add `--video` to take the frame from the latest subtitled video instead |
 | `cc scene-api` | Print the contract for a custom scene |
 | `cc probe --no-audio`, `cc render --mode smoke --no-audio` | Look at the visuals before any narration exists |
@@ -66,9 +67,9 @@ Helper commands, usable at any gate:
 | Gate | Do | Passes when | Read first |
 |---|---|---|---|
 | 0. Preflight | `cc preflight` | exit 0 (RAQM, fonts, ffmpeg libass/harfbuzz, disk) | [registry.md](references/registry.md) |
-| 1. Brief | `cc init <episode_dir>`, then answer the 3 viewer questions: which misconception hooks them / which mechanism and trade-off they learn / which Decision Rule they take away | all 3 answered in Thai | [narrative.md](references/narrative.md) |
-| 2. Plan & storyboard — **STOP** | Pick format (`T-Q1` or `T-Q2`) and theme (`Light Editorial` default). Write `storyboard.md` in the episode folder, with the brief and the proposed opening: scene · time · speech · diagram/chart · keywords · motion · SFX | user approves storyboard, format, and theme | [narrative.md](references/narrative.md), [visual-system.md](references/visual-system.md) |
-| 3. Pre-prod locks — **STOP** | Confirm opening, subtitle style and highlight colour, TTS source (backend, voice, speed), and whether a paid backend may be used | user confirms all four | [subtitles-thai.md](references/subtitles-thai.md), [audio.md](references/audio.md) |
+| 1. Brief | `cc init <episode_dir>`, then answer the 3 viewer questions: which misconception hooks them / which mechanism and trade-off they learn / which Decision Rule they take away | you have drafted all 3 answers in Thai, for the storyboard | [narrative.md](references/narrative.md) |
+| 2. Plan & storyboard — **STOP** | Pick format (`T-Q1` or `T-Q2`) and theme (`Light Editorial` default). Write `storyboard.md` in the episode folder, with the brief and the proposed opening (narration already split with `\|` as in [subtitles-thai.md](references/subtitles-thai.md)): scene · time · speech · diagram/chart · keywords · motion · SFX | user approves storyboard, format, and theme | [narrative.md](references/narrative.md), [visual-system.md](references/visual-system.md) |
+| 3. Pre-prod locks — **STOP** | Confirm opening, subtitle style and highlight colour, TTS source (backend, voice, speed), and whether a paid backend may be used | user confirms all four. You may ask for Gates 2 and 3 in one message; record each separately. No voice yet: use `stub` (silent), and say the video cannot be delivered until a real voice replaces it | [subtitles-thai.md](references/subtitles-thai.md), [audio.md](references/audio.md) |
 | 4. Asset prep | Write `timeline.json`, then `cc shaping` (view the image) and `cc tts` | glyph test clean; every scene has a WAV and a measured duration | [timeline-schema.md](references/timeline-schema.md), [visual-system.md](references/visual-system.md), [subtitles-thai.md](references/subtitles-thai.md), [audio.md](references/audio.md) |
 | 5. Build | `cc validate` | exit 0 | [timeline-schema.md](references/timeline-schema.md) |
 | 6. Probe & smoke | `cc probe` (it also makes the smoke render). View `contact_sheet.jpg` and `peak.jpg` | lint clean, ROI motion thresholds met, 0 freezes | [qc-gates.md](references/qc-gates.md) |
@@ -81,6 +82,13 @@ Helper commands, usable at any gate:
 
 Gates without **STOP** are self-checks: advance when the pass condition holds, and report the
 result in Thai. A failing gate is fixed and re-run, never skipped.
+
+**If a fix changes what the user approved** (a scene added or removed, narration or a number
+reworded), update `storyboard.md`, tell the user exactly what changed, and wait for their yes before
+the full render. Record it with `cc gate <episode_dir> approve 2` again.
+
+**If scene ids change** (a scene inserted or moved), run `cc tts` at once: audio is stored by id. With
+`voice.backend` `file`, rename the recordings in `vo_in/` first.
 
 After **any** edit to `timeline.json`, data, or `custom_scenes.py`: `cc tts` if spoken words
 changed, then `cc probe` (it runs `cc validate` first), then carry on from the gate you were at.
@@ -98,7 +106,7 @@ One folder per episode, e.g. `videos/ep01-backtest-vs-live/`. It holds data and 
 | `vo_in/` | Human VO files, when `voice.backend` is `file` |
 | `bgm/`, `sources.json` | Background music and the licence record of every sound |
 | `seo.json` | Thai `title`, `description`, and `tags` for the delivery pack |
-| `data/` | Chart arrays (`.csv` / `.npy`) with their source noted in the timeline |
+| `data/` | Chart arrays (`.csv` / `.npy`) with their source noted in the timeline, and any script that made them |
 | `custom_scenes.py`, `external/` | Only when no template fits: custom scene classes, or MP4s from Manim (see [render-encode.md](references/render-encode.md)) |
 | `build/` | Scene MP4s, probes, contact sheets, `review.html` (regenerable) |
 | `deliver/` | Versioned final pack |

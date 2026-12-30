@@ -118,11 +118,12 @@ def _check_props(s: dict, ep_dir: Path) -> list[Problem]:
         if "file" in data:
             if not (ep_dir / data["file"]).is_file():
                 add("props.data.file", f"{data['file']} not found in the episode folder")
-            if label and not (isinstance(label, dict) and label.get("range")
-                              and (label.get("assumptions") or label.get("source"))):
+            if label and label != ILLUSTRATIVE and not (isinstance(label, dict) and label.get("range")
+                                                        and (label.get("assumptions") or label.get("source"))):
                 add("props.source_label",
                     'real data needs {"range": ..., "assumptions": ...} for a backtest, '
-                    'or {"source": ..., "range": ...} for other data')
+                    'or {"source": ..., "range": ...} for other data. For simulated results '
+                    f'kept in a file, use "{ILLUSTRATIVE}", alone or as the "source"')
         elif "sim" in data:
             if data["sim"] not in SIMS:
                 add("props.data.sim", f"choose one of: {_choices(SIMS)}")
@@ -176,13 +177,16 @@ def _check_times(s: dict) -> list[Problem]:
     return out
 
 
-def _check_audio(s: dict, episode: dict, ep_dir: Path, mapping: dict, fps: int) -> list[Problem]:
+def _check_audio(s: dict, episode: dict, ep_dir: Path, mapping: dict, fps: int, made_from: dict) -> list[Problem]:
     sid = s["id"]
     if not s.get("display_text"):
         return []
     wav = ep_dir / "audio_cache" / f"{sid}.wav"
     if not wav.is_file():
         return [Problem(sid, "audio", f"audio_cache/{sid}.wav is missing; run `cc tts`")]
+    if made_from.get(sid) != s.get("tts_hash"):
+        return [Problem(sid, "audio", f"audio_cache/{sid}.wav was made from other words (were scenes renumbered?); "
+                                      "run `cc tts`")]
     out = []
     expected = T.snap_up(T.LEAD_IN + _wav_seconds(wav) + T.HOLD, fps)
     if s.get("duration") is None or abs(s["duration"] - expected) > 1 / fps + 1e-9:
@@ -232,6 +236,8 @@ def validate(ep_dir: Path | str, require_audio: bool = True) -> list[Problem]:
         return out + [Problem("episode", "scenes", "the timeline has no scenes")]
     fps = FORMATS.get(episode.get("format"), FORMATS["T-Q1"])["fps"]
     mapping = T.load_pronunciation(ep_dir)
+    from .manifest import read
+    made_from = read(ep_dir).get("tts_made_from", {})
     seen: set[str] = set()
     for s in scenes:
         sid = s.get("id") or "?"
@@ -258,7 +264,7 @@ def validate(ep_dir: Path | str, require_audio: bool = True) -> list[Problem]:
         out += _check_times(s)
         out += _check_subtitles(s, episode)
         if require_audio:
-            out += _check_audio(s, episode, ep_dir, mapping, fps)
+            out += _check_audio(s, episode, ep_dir, mapping, fps, made_from)
     if scenes[-1].get("template") != "EndCard":
         out.append(Problem(scenes[-1].get("id", "?"), "template", "the last scene must use template EndCard"))
     return out
@@ -275,8 +281,9 @@ def validate_main(argv: list[str]) -> int:
     tl = T.load(a.episode_dir)
     for p in problems:
         print(p)
+    total = T.total_duration(tl)
     print(f"validate: {'PASS' if not problems else f'{len(problems)} problem(s)'} "
-          f"({len(tl['scenes'])} scenes, {T.total_duration(tl):.1f}s)")
+          f"({len(tl['scenes'])} scenes, {f'{total:.1f}s' if total else 'no durations yet'})")
     if a.json:
         print(json.dumps({"ok": not problems, "problems": [p.__dict__ for p in problems]}, ensure_ascii=False))
     return 1 if problems else 0

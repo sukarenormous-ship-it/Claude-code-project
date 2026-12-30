@@ -163,3 +163,17 @@ def test_badge_hides_lines_that_pass_behind_it():
         img = draw.composite(Image.new("RGB", (600, 300), ctx.theme["bg"]), lay)
         return np.asarray(img.crop((box.x0 + 10, box.y0 + 4, box.x1 - 10, box.y1 - 4)))
     assert np.array_equal(shot(True), shot(False))
+
+
+def test_bar_height_agrees_with_the_axis_and_negative_bars_hang_from_zero():
+    from codecraft.core import Ctx
+    ctx = Ctx(W=400, H=400, fps=30, theme=THEMES["light_editorial"], band=0, scale=1.0)
+    area, y = (0, 0, 400, 300), np.array([10.0, -5.0, 5.0, 10.0])
+    lay = Image.new("RGBA", (400, 400), (0, 0, 0, 0))
+    chart_kit.draw_bars(lay, area, np.arange(4), y, 1.0, (255, 0, 0), ctx)
+    ink = np.asarray(lay)[..., 3] > 0
+    lo, hi = chart_kit.y_range(y, True)
+    row = lambda v: 300 - (v - lo) / (hi - lo) * 300
+    for i, v in enumerate(y):
+        rows = np.flatnonzero(ink[:, i * 100 + 50])
+        assert abs(rows[0] - row(max(v, 0))) <= 1.5 and abs(rows[-1] - row(min(v, 0))) <= 1.5

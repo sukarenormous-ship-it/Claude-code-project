@@ -149,18 +149,37 @@ def draw_series(lay: Image.Image, area, x, y, upto: float, colour, ctx: Ctx,
     return round(tip[0]), round(tip[1])
 
 
+def _bar_rects(area, counts, upto: float) -> list[tuple[float, float, float, float]]:
+    """One rectangle per bar, measured from zero on the same scale as `draw_axes`."""
+    x0, _, x1, _ = area
+    counts, slot = np.asarray(counts, dtype=float), (x1 - x0) / len(counts)
+    _, py = _to_px(area, [0.0] * (len(counts) + 1), [0.0, *(counts * min(1.0, max(0.0, upto)))], (0.0, 1.0),
+                   y_range(counts, True))
+    return [(x0 + (i + 0.06) * slot, min(py[0], v), x0 + (i + 0.94) * slot, max(py[0], v)) for i, v in enumerate(py[1:])]
+
+
 def draw_bars(lay: Image.Image, area, centres, counts, upto: float, colour, ctx: Ctx) -> None:
-    """Bars that grow to full height as `upto` goes 0..1 (distribution and bar charts)."""
-    x0, y0, x1, y1 = area
-    n = len(counts)
-    top = float(np.max(counts)) or 1.0
-    slot = (x1 - x0) / n
+    """Bars that grow from zero to full height as `upto` goes 0..1 (distribution and bar charts)."""
     d = ImageDraw.Draw(lay)
-    for i, c in enumerate(counts):
-        h = (y1 - y0) * (c / top) * min(1.0, max(0.0, upto))
-        if h >= 1:
-            d.rectangle((x0 + i * slot + slot * 0.06, y1 - h, x0 + (i + 1) * slot - slot * 0.06, y1),
-                        fill=tuple(colour) + (255,))
+    for r in _bar_rects(area, counts, upto):
+        if r[3] - r[1] >= 1:
+            d.rectangle(r, fill=tuple(colour) + (255,))
+
+
+def curve_px(area, x, y, zero_based: bool = False, bars: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    """The drawn outline of a series as pixel points, dense enough to test what a label would cover."""
+    if bars:
+        return tuple(np.concatenate(p) for p in zip(*[(np.linspace(r[0], r[2], 8), np.full(8, r[1]))
+                                                      for r in _bar_rects(area, y, 1.0)]))
+    px, py = _to_px(area, x, y, (float(x[0]), float(x[-1])), y_range(np.asarray(y), zero_based))
+    fine = np.union1d(px, np.linspace(px[0], px[-1], max(2, int(px[-1] - px[0]) // 2)))
+    return fine, np.interp(fine, px, py)
+
+
+def bar_point(area, y, frac: float) -> tuple[int, int]:
+    """Top centre of the bar at fraction `frac` (0..1) along the chart."""
+    r = _bar_rects(area, y, 1.0)[min(len(y) - 1, max(0, int(frac * len(y))))]
+    return round((r[0] + r[2]) / 2), round(r[1])
 
 
 def point_at(area, x, y, frac: float, zero_based: bool = False) -> tuple[int, int]:

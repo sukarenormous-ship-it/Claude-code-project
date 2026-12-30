@@ -182,3 +182,11 @@ def test_probe_also_counts_as_the_smoke_step(tmp_path):
     assert probe.probe_main([str(ep), "--json"]) == 0
     assert manifest.current_output(ep, "smoke").name.count("smoke") == 1
     assert "render --mode full" in manifest.next_step(ep)
+
+
+def test_freeze_message_gives_the_time_inside_the_scene(tmp_path, monkeypatch):
+    ep = mini(tmp_path)
+    start = T.scene_starts(T.load(ep))["s06"]
+    monkeypatch.setattr(probe, "freezes", lambda v: [{"start": start + 0.25, "duration": 4.0, "end": start + 4.25}])
+    (msg,) = [f for f in probe.run(ep)["failures"] if "freeze" in f]
+    assert "[s06]" in msg and "0.25s into the scene" in msg and "too little changes" in msg

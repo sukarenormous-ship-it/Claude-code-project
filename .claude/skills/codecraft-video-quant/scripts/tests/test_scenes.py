@@ -1,14 +1,17 @@
 import copy
+import json
 import shutil
 
 import numpy as np
 import pytest
 from PIL import Image, ImageChops
 
-from codecraft import scenes, timeline as T
+from codecraft import chart_kit, scenes, timeline as T
 from codecraft.core import Ctx
 from codecraft.theme import FORMATS, THEMES
-from helpers import FIXTURE
+from helpers import FIXTURE, scene
+
+TL = T.load(FIXTURE)
 
 TL = T.load(FIXTURE)
 SCENE_IDS = [s["id"] for s in TL["scenes"]]
@@ -206,3 +209,67 @@ def test_chart_annotation_waits_for_the_curve_to_reach_it():
     sc, _ = build("s03", mutate=lambda s: s["props"]["annotations"][0].update(at=0.5))
     assert not any(b.id == "annotation0" for b in sc.boxes(1.5))
     assert any(b.id == "annotation0" for b in sc.boxes(sc.dur - 0.1))
+
+
+def _build(tpl, props, dur=5.0, words="คำพูด [#now] ตรงนี้", ep_dir=FIXTURE, fmt="T-Q1"):
+    tl = json.loads(json.dumps(TL))
+    tl["episode"]["format"] = fmt
+    ctx = T.make_ctx(tl, ep_dir, 1.0)
+    return scenes.build_scene({"id": "s09", "beat": "mechanism", "template": tpl, "display_text": words,
+                               "duration": dur, "props": props}, ctx), ctx
+
+
+METRIC = {"metric": "กำไรเฉลี่ย", "value": 1.1, "unit": "%", "count_up": True, "caption": "คำอธิบาย",
+          "source_label": "Illustrative / ข้อมูลจำลอง"}
+
+
+@pytest.mark.parametrize("value", [1.1, 34.4, 111, -11.1])
+def test_metric_never_leaves_its_area_while_counting(value):
+    sc, _ = _build("MetricCallout", {**METRIC, "value": value, "prefix": "+" if value > 0 else ""})
+    for t in np.arange(0, 5, 0.1):
+        for b in sc.boxes(float(t)):
+            assert b.x0 >= sc.area[0] - 2 and b.x1 <= sc.area[2] + 2, (t, b)
+
+
+def test_metric_waits_for_its_word_and_shows_its_sign():
+    sc, _ = _build("MetricCallout", {**METRIC, "at": "#now", "prefix": "+"})
+    at = T.marker_times(sc.spec)["now"]
+    has = lambda t: any(b.id == "value" for b in sc.boxes(t))
+    assert not has(at - 0.1) and has(at + 0.5)
+    assert sc._fmt(1.1) == "+1.1"
+
+
+@pytest.mark.parametrize("tpl,dur", [("EndCard", 8.0), ("MetricCallout", 7.5)])
+def test_long_scene_has_no_long_still_stretch(tpl, dur):
+    props = METRIC if tpl == "MetricCallout" else scene(TL, "s06")["props"]
+    sc, ctx = _build(tpl, props, dur=dur)
+    sig = [np.asarray(sc.frame(t).resize((108, 192)), dtype=np.int16) for t in np.arange(0, dur, 0.25)]
+    moves = [0.0] + [0.25 * i for i in range(1, len(sig)) if np.abs(sig[i] - sig[i - 1]).max() > 8] + [dur]
+    assert max(b - a for a, b in zip(moves, moves[1:])) < 3.5, moves
+
+
+@pytest.mark.parametrize("fmt", ["T-Q1", "T-Q2"])
+@pytest.mark.parametrize("x", [0.12, 0.35, 0.5, 0.74, 0.95])
+def test_annotation_does_not_cover_the_curve(fmt, x):
+    sc, _ = _build("ChartReveal", {"chart": "equity", "title": "เงินทุน", "source_label": "Illustrative / ข้อมูลจำลอง",
+                                   "data": {"sim": "gbm", "seed": 61, "params": {"mu": 0.1, "sigma": 0.2, "n": 250}},
+                                   "annotations": [{"at": 1.0, "x": x, "text": "เริ่มข้อมูลใหม่", "tone": "warn"}]}, fmt=fmt)
+    (b,) = [b for b in sc.boxes(4.9) if b.id == "annotation0"]
+    px, py = chart_kit.curve_px(sc.plot, sc.x, sc.y, sc.zero)
+    inside = (px >= b.x0) & (px <= b.x1) & (py >= b.y0) & (py <= b.y1)
+    assert not inside.any()
+
+
+def test_two_annotations_do_not_overlap():
+    sc, _ = _build("ChartReveal", {"chart": "equity", "source_label": "Illustrative / ข้อมูลจำลอง",
+                                   "data": {"sim": "gbm", "seed": 61, "params": {"n": 250}},
+                                   "annotations": [{"at": 1.0, "x": 0.45, "text": "ช่วงที่ใช้เลือก"},
+                                                   {"at": 1.0, "x": 0.5, "text": "เริ่มข้อมูลใหม่", "tone": "warn"}]})
+    a, b = [b for b in sc.boxes(4.9) if b.id.startswith("annotation")]
+    assert a.x1 <= b.x0 or b.x1 <= a.x0 or a.y1 <= b.y0 or b.y1 <= a.y0
+
+
+def test_short_lists_use_larger_text_and_both_cards_match():
+    side = lambda *items: {"title": "ข้อดี", "tone": "do", "items": list(items)}
+    short, _ = _build("SplitCompare", {"left": side("เจอกฎดีง่ายขึ้น"), "right": side("โชคดี", "ง่ายขึ้นด้วย")})
+    assert short.plan["left"][0] == short.plan["right"][0] > 64
