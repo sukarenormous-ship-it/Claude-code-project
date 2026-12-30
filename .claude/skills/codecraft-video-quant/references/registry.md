@@ -77,6 +77,13 @@ smaller notes and no `wrong`: the list of notes does not converge, only the stop
 Not measured: a reviewer from another vendor, a 5-minute script, a claim that is wrong in a way the
 whole model family believes.
 
+## Changes in 2026-12-30.11
+
+- User decision (2026-12-30): the RSI script is the model for the channel. Its eight principles, the long and the
+  Short shape are in [narrative.md](narrative.md); both scripts are in [example-rsi.md](example-rsi.md).
+  A Short may run to 90 s.
+- Pictures of real people and things: a licensed photo or our own drawing ([visual-system.md](visual-system.md)).
+
 ## Changes in 2026-12-30.10
 
 - Channel glossary ([glossary.json](glossary.json), per project `videos/glossary.json`): technical

@@ -6,8 +6,47 @@ Read at Gate 1 (brief) and Gate 2 (storyboard).
 
 | ID | Format | Runtime and grid | Structure |
 |---|---|---|---|
-| `T-Q1` | Short explainer | 45–60 s · `1080×1920 @ 30 fps` | Contrarian Hook (3 s) → Flow + Case → Gain vs Trade-off → `DO / DON'T` → CTA |
-| `T-Q2` | 5-minute deep-dive | 4–6 min · `1920×1080 @ 30 fps` | Hook (15–20 s) → **3 Acts** (each: Hook → Mechanism / Chart → Trade-off → Rule) → Summary + End Card |
+| `T-Q1` | Short explainer | aim for 45–70 s, never over 90 s · `1080×1920 @ 30 fps` | Contrarian Hook (3 s) → Flow + Case → Gain vs Trade-off → `DO / DON'T` → CTA |
+| `T-Q2` | Long deep-dive | 2.5–6 min · `1920×1080 @ 30 fps` | Hook (15–20 s) → **3 Acts** (each: Hook → Mechanism / Chart → Trade-off → Rule) → Summary + End Card |
+
+## Testing a belief: the channel's own story
+
+Use this whenever the topic is something people already believe or trade on (an indicator, a famous
+number, a saying). Full scripts in both lengths: [example-rsi.md](example-rsi.md). For a topic with
+nothing to test (how a system works, what a term means), use the five-beat pattern below. For a belief,
+this story replaces the preset's structure: no `DO / DON'T` scene is needed.
+
+1. **Open with the belief**, in the words people use. Not with a definition.
+2. **One question carries the whole video**, asked in the first scene and answered in the last.
+3. **Teach the belief fairly first**: how people really use it and why it sounds right. Then test it.
+4. **Turn the story with two real pictures**: one where it worked perfectly, one where it failed. Say that
+   both were picked. That is why every case has to be counted.
+5. **Give the pass mark before the result**, and never a result without what it is compared with.
+6. **Ask the viewer's objection for them** (`งั้นหาเลขเฉพาะตัวเลยสิ`) and test that too.
+7. **Conclude no more than the evidence**: `ยังไม่เห็นหลักฐาน`, not `ใช้ไม่ได้`. Leave a question the viewer can
+   use on the next claim they hear.
+8. **A belief with two sides gets both sides tested and told** (buy and sell, up and down). If only one
+   was tested, say so in the scene. The two sides often come out differently, and that is the story.
+
+Fix the rule, the period and the pass mark before looking at any result, and count every variant tried:
+the video states how many tests were run and how many would pass by luck. Choose the holding period from how
+long the signal is meant to last (20 trading days for a fast one such as RSI), and say it. A result that passes is told
+as plainly as one that fails. When the data does not support the angle you started with, change the angle.
+
+**A Short is not the long video cut down.** It takes one belief and one test:
+
+| | Long | Short |
+|---|---|---|
+| Spine | belief → origin → how people use it → the turn → test → objection → conclusion | belief → why people believe it → **the viewer guesses** → answer → "what about others?" → conclusion → question |
+| Ways of using it | all the common ones | one |
+| Origin and formula | told | one sentence |
+| Numbers spoken | one comparison a scene | one comparison a side, plus the chance figure when it decides the result |
+| The turn (two pictures) | yes | left out; the guess does its job |
+| Pass mark | spoken in its own scene | on screen while the viewer guesses |
+| Ending | three questions, then the comment question | one question spoken; the comment question on the end card |
+
+The guess is the heart of the Short: ask it just before the answer, and make both answers believable.
+What does not fit becomes another Short.
 
 ## Five-beat pattern
 
@@ -34,7 +73,8 @@ Confirm the choice with the user at Gate 3. Set it in `TitleHook.props.opening`.
 
 ## Script pacing
 
-- A 45–60 s Short holds about 150–200 Thai syllables of narration.
+- A 60 s Short holds about 950 characters of Thai narration (spaces included; measured on one voiced
+  script: 16 characters a second, pauses included).
 - Thai narration runs at about 3–4 syllables per second. A 5-minute video is about
   650–800 Thai words.
 - Treat this as a drafting budget only. Real scene durations come from the generated WAVs
