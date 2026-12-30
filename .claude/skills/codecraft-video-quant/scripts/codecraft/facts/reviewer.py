@@ -7,6 +7,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .. import scenes as templates
 from ..episode import timeline as T
 from . import evidence, glossary
 from .claims import GUIDE, Finding, load, sources, viewer_text, viewer_words
@@ -88,7 +89,8 @@ def brief(ep_dir: Path | str, only: list[str] | None = None) -> Path:
     ids = [s["id"] for s in scenes]
     if unknown := [s for s in only or [] if s not in ids]:
         raise ReviewError(f"unknown scene id(s): {', '.join(unknown)}; scenes are: {', '.join(ids)}")
-    texts = {s["id"]: dict(viewer_text(s)) for s in scenes}
+    adds = {name: c.ADDS for name, c in templates.TEMPLATES.items()}
+    texts = {s["id"]: dict(viewer_text({**s, "props": {**adds.get(s.get("template"), {}), **(s.get("props") or {})}})) for s in scenes}
     asked = [sid for sid in ids if texts[sid] and (not only or sid in only)]
     now = scene_digests(ep_dir)
     code = hashlib.sha256(json.dumps([[i, now[i]] for i in asked]).encode()).hexdigest()[:10]

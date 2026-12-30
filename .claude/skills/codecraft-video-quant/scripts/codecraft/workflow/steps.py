@@ -47,7 +47,7 @@ def next_step(ep_dir: Path | str) -> str:
         return ("manifest.json is missing, so there is no record of what the user approved (a copy of the project can lose it). Do not start "
                 f"over: ask the user which steps they already said yes to, and record each with `cc gate {ep_dir} approve <2, 3 or 5> --note ...`")
     if "2" not in gates:
-        return ("Step 2: write script.md, show it to the user, and wait. "
+        return (f"Step 2: {'show script.md' if (ep_dir / 'script.md').is_file() else 'write script.md, show it'} to the user, and wait. "
                 f"After they say yes: `cc gate {ep_dir} approve 2 --note ...`")
     if open_ := decisions.blockers(ep_dir):
         return f"{'Step 3: ' if '3' not in gates else ''}content check: `cc facts {ep_dir}` ({open_[0].message})"
@@ -74,7 +74,7 @@ def next_step(ep_dir: Path | str) -> str:
 STARTER = {
     "episode": {"id": "", "slug": "", "title": "ชื่อตอน", "format": "T-Q1", "theme": "light_editorial",
                 "subtitle_style": "A", "subtitle_highlight": "accent",
-                "voice": {"backend": "stub", "model": "", "name": "", "speed": 1.0, "gender": "female"}},
+                "voice": {"backend": "stub", "model": "", "name": "", "speed": 1.1, "gender": "male"}},
     "scenes": [
         {"id": "s01", "beat": "hook", "template": "TitleHook",
          "display_text": "ประโยคเปิด | ที่หักความเชื่อผิด", "duration": 3.0,

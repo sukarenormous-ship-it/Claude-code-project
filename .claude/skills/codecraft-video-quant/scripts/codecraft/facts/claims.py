@@ -11,7 +11,7 @@ from ..episode import timeline as T
 GUIDE = "references/fact-check.md"
 NOT_SHOWN = {"at", "from", "to", "until", "id", "tone", "emphasis_tone", "layout", "opening", "chart", "side",
              "items_at", "title_at", "question_at", "text_at", "level_at", "pass_at", "recount_at", "activate", "packet", "edges", "file", "picture", "x", "y", "data", "reveal", "series_tone",
-             "emphasis", "count_up", "move"}
+             "emphasis", "count_up", "move", "on"}
 
 
 class FactsError(Exception):

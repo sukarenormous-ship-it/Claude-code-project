@@ -372,3 +372,14 @@ def test_a_new_take_forgets_what_was_heard_in_the_old_one(tmp_path):
     T.save(ep, tl)
     narration.synthesize(ep)
     assert "heard_at" not in next(x for x in T.load(ep)["scenes"] if x["id"] == s["id"])
+
+
+@pytest.mark.parametrize("speed", [1.0, 1.1])
+def test_the_silent_voice_keeps_the_pace_of_the_real_one(tmp_path, speed):
+    """When it was faster, a picture that stands still too long passed at the storyboard and failed after the user had said yes to it."""
+    ep = demo(tmp_path)
+    edit(ep, set_voice(speed=speed))
+    narration.synthesize(ep, only=["s02"])
+    said = T.tts_text_for(scene(T.load(ep), "s02"), T.load_pronunciation(ep))
+    with wave.open(str(ep / "audio_cache" / "s02.wav")) as w:
+        assert w.getnframes() / w.getframerate() == pytest.approx(len(said) / (12 * speed), abs=0.05)

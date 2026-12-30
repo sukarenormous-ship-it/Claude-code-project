@@ -16,7 +16,7 @@ class ChartReveal(Scene):
              "data": {"file": TEXT, "x": TEXT, "y": TEXT, "sim": TEXT, "seed": NUMBER,
                       "params": {"mu": NUMBER, "sigma": NUMBER, "n": NUMBER, "s0": NUMBER}},
              "reveal": {"from": TIME, "to": TIME}, "lines": [{"y!": TEXT, "label!": TEXT, "tone": TEXT}],
-             "annotations": [{"at": TIME, "x": NUMBER, "text!": TEXT, "tone": TEXT}]}
+             "annotations": [{"at": TIME, "x": NUMBER, "on": TEXT, "text!": TEXT, "tone": TEXT}]}
     REQUIRED = ("chart", "data", "source_label")
     CHARTS = ("equity", "drawdown", "distribution", "bars")
     SIMS = ("gbm", "returns_normal")
@@ -43,6 +43,9 @@ class ChartReveal(Scene):
         for i, a in enumerate(props.get("annotations") or []):
             if not 0 <= a.get("x", 0.5) <= 1:
                 yield f"props.annotations[{i}].x", f"is {a['x']}; it must be between 0 (chart start) and 1 (chart end)"
+            drawn = [line["y"] for line in props.get("lines") or []]
+            if "on" in a and a["on"] not in drawn:
+                yield f"props.annotations[{i}].on", f"{a['on']!r} is not one of the lines drawn here: {', '.join(drawn) or 'none'}"
 
     @classmethod
     def _data_problems(cls, data, label, ep_dir):
@@ -108,10 +111,11 @@ class ChartReveal(Scene):
         cx_px, cy_px = chart_kit.curve_px(self.plot, self.x, self.y, self.zero, self.bars, self.y_all)
         gap, h = ctx.px(22), round(ctx.px(40) * 1.7)
         ceiling, floor = self.plot[1] - ctx.px(50), self.plot[3] - ctx.px(8)
+        lines = {line["y"]: values for values, line in self.lines}
         for a in self.p.get("annotations") or []:
-            frac = float(a.get("x", 0.5))
+            frac, y = float(a.get("x", 0.5)), lines.get(a.get("on"), self.y)
             pt = (chart_kit.bar_point(self.plot, self.y, frac) if self.bars
-                  else chart_kit.point_at(self.plot, self.x, self.y, frac, self.zero, self.y_all))
+                  else chart_kit.point_at(self.plot, self.x, y, frac, self.zero, self.y_all))
             half = (text.measure(a["text"], ctx.px(40), "bold")[0] + ctx.px(44)) // 2 + 1
             best = None
             for shift in (0, -0.3, 0.3, -0.6, 0.6, -0.85, 0.85):

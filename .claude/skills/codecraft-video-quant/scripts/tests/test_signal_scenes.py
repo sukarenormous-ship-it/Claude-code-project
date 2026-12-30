@@ -191,6 +191,22 @@ def test_a_chart_draws_indicator_lines_on_the_same_axis(tmp_path):
     assert drawn(0.0) == 0 < drawn(sc.dur - 0.1)
 
 
+def test_a_note_can_point_at_an_indicator_line_instead_of_the_price(tmp_path):
+    ep = chart_episode(tmp_path, [{"y": "ma", "label": "MA 20", "tone": "warn"}])
+    tl = T.load(ep)
+    s = tl["scenes"][0]
+    def spot(**on):
+        s["props"]["annotations"] = [{"at": 0.5, "x": 0.8, "text": "ตัดกัน", **on}]
+        sc = scenes.build_scene(s, T.make_ctx(tl, ep, 0.5))
+        return sc.notes[0][0][1]
+    assert spot(on="ma") < spot() - 20                                 # the line runs far above the price here
+    T.save(ep, tl)
+    assert validate(ep) == [] and "ma" not in dict(claims.viewer_text(s)).values()
+    s["props"]["annotations"][0]["on"] = "nope"
+    T.save(ep, tl)
+    assert [p.field for p in validate(ep)] == ["props.annotations[0].on"]
+
+
 def test_a_line_with_a_hole_or_unknown_column_is_refused(tmp_path):
     ep = chart_episode(tmp_path, [{"y": "nope", "label": "MA"}])
     assert any(p.field == "props.lines[0].y" and "nope" in p.message for p in validate(ep))
@@ -271,3 +287,23 @@ def test_every_prop_is_in_the_guide():
             yield from keys(v)
     guide = set(re.findall(r"\w+", (Path(__file__).parents[2] / "references" / "timeline-schema.md").read_text(encoding="utf-8")))
     assert {name: gone for name, c in scenes.TEMPLATES.items() if (gone := sorted({*keys(c.PROPS)} - guide))} == {}
+
+
+@pytest.mark.parametrize("signed, shown", [(None, "+25 ครั้ง"), (True, "+25 ครั้ง"), (False, "25 ครั้ง")])
+def test_a_count_is_shown_without_a_plus_sign(monkeypatch, signed, shown):
+    from codecraft.drawing import text
+    drawn, draw_text = [], text.draw_text
+    monkeypatch.setattr(text, "draw_text", lambda lay, xy, s, *a, **k: (drawn.append(s), draw_text(lay, xy, s, *a, **k))[1])
+    change = {} if signed is None else {"signed": signed}
+    build("SignalBars", unit=" ครั้ง", bars=[{"label": "golden cross", "value": 25, "at": 0.1}, {"label": "วันไหนก็ได้", "value": 21, "at": 0.1}], **change).render(8.0)
+    assert shown in drawn
+
+
+@pytest.mark.parametrize("change, shown", [({}, "Decision Rule"), ({"rule_title": "จำแค่นี้"}, "จำแค่นี้")])
+def test_the_reviewer_reads_the_words_the_end_card_adds(tmp_path, change, shown):
+    from codecraft.facts import reviewer
+    ep = mini(tmp_path, audio=False, mutate=lambda tl: scene(tl, "s06")["props"].update(change))
+    assert validate(ep, require_audio=False) == []
+    (ep / "facts.json").write_text('{"claims": [], "no_claims": {}}')
+    page = reviewer.brief(ep, ["s06"]).read_text(encoding="utf-8").split("## Script")[1].split("## The rest")[0]
+    assert page.count(f"- {shown}\n") == 1 and ("Decision Rule" in page) == (not change)

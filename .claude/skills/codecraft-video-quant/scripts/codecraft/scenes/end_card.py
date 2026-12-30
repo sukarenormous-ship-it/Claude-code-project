@@ -11,8 +11,9 @@ from .base import art_image, Scene
 
 
 class EndCard(Scene):
-    """Title on frame 0, then the Decision Rule, the CTA, and the comment question."""
-    PROPS = {"title_lines": [TEXT], "rule": TEXT, "cta": TEXT, "question": TEXT, "picture": TEXT}
+    """Title on frame 0, then the rule, the CTA, and the comment question."""
+    PROPS = {"title_lines": [TEXT], "rule": TEXT, "cta": TEXT, "question": TEXT, "picture": TEXT, "rule_title": TEXT}
+    ADDS = {"rule_title": "Decision Rule"}
     REQUIRED = ("title_lines", "rule", "cta", "question")
 
     @classmethod
@@ -42,6 +43,7 @@ class EndCard(Scene):
         pad = ctx.px(44)
         self.rule = self.fit("rule", str(p.get("rule", "")), w - 2 * pad,
                              (self.rule_rect[3] - self.rule_rect[1]) - ctx.px(100) - pad // 2, (96, 86, 76, 68, 62, 56, 50, 44, 38))
+        self.rule_title = self.fit("rule_title", p.get("rule_title") or self.ADDS["rule_title"], w - 2 * pad, ctx.px(66), (40, 34, 30))
         self.cta = self.fit("cta", str(p.get("cta", "")), w, int(h * 0.12), (52, 46, 40, 34))
         self.question = self.fit("question", str(p.get("question", "")), w, int(h * 0.12), (46, 40, 36, 32), "medium")
         self.cta_y = y0 + int(h * cta_at)
@@ -67,7 +69,7 @@ class EndCard(Scene):
         def rule(l):
             r = self.rule_rect
             b = draw.card(l, r, ctx, border=accent, border_w=6, fill=draw.tint(self.col("card"), accent, 0.12))
-            text.draw_text(l, (r[0] + ctx.px(44), r[1] + ctx.px(26)), "Decision Rule", ctx.px(40),
+            text.draw_text(l, (r[0] + ctx.px(44), r[1] + ctx.px(26)), "\n".join(self.rule_title[1]), self.rule_title[0],
                            accent + (255,), "bold", box_id="rule.label")
             px, lines = self.rule
             room = (r[3] - r[1]) - ctx.px(100) - ctx.px(22) - text.text_block_height(len(lines), px)

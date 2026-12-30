@@ -55,6 +55,7 @@ user's yes), and say once that these people are imagined. Counts, because a seco
 For the same reason ask which side `ได้ผลกว่า`, not `แม่นกว่า`, when the measure is the average return.
 Do not ask `มีใครเคยพิสูจน์ไหม` when published tests exist; ask `จริงไหม`.
 
+Run a data script from the episode's `data/` with the toolkit on its path: `PYTHONPATH="${CLAUDE_SKILL_DIR}/scripts" python3 gen_x.py` (an absolute path).
 `codecraft.signals` runs all of this: `test_all` (every rule on every market, with the count), `other_days` and `tune` (the two objections
 viewers raise next). Its first lines show how.
 
@@ -63,7 +64,7 @@ the video states how many tests were run and how many would pass by luck. Choose
 long the signal is meant to last (20 trading days for a fast one such as RSI; about 250 for a slow one such as a 50/200-day cross), and say it.
 Days are trading days: 250 is a year for a stock index, 8 months for Bitcoin. For a rule with an exit (buy here, sell there) mark every day it is in the
 market with `S.between(buy, sell)` and test one day at a time (`days=1`). `after` judges the average and, as `up_p`, how often the price rose: when the two
-disagree, the viewer hears both. A reason needs its ordinary day too: "the cross comes late" says nothing until you know how late any other day is. A result that passes is told
+disagree, the viewer hears both. `others_as_good_of_100` is rounded: a test that passes with 4.6 shows 5, so say `ไม่ถึง 5 คน` there. A reason needs its ordinary day too: "the cross comes late" says nothing until you know how late any other day is. A result that passes is told
 as plainly as one that fails. When the data does not support the angle you started with, change the angle.
 
 **A Short is not the long video cut down.** It takes one belief and one test:
@@ -90,6 +91,7 @@ Short:
 | 1. Belief | ใครๆ ก็บอกว่า [ความเชื่อ] แล้วมันจริงไหมครับ |
 | 2. Why believed | [ศัพท์] คือ [คำอธิบายสั้นๆ] คนเลยเชื่อว่า [เหตุผล] |
 | 3. Guess | เราลองกับ [ข้อมูล] ตั้งแต่ปี [ปี] ถ้า [เกณฑ์] ถึงจะนับว่าผ่าน คิดว่า [ก หรือ ข] ครับ |
+| 3a. When the set-up takes more than about 10 s | give it its own scene (`FlowDiagram`: data, signal, holding time, who it is compared with), then the guess; one picture cannot stay alive for 20 s of speech |
 | 4. Answer, side one | หลัง [สัญญาณ] เฉลี่ย [ผล] ช่วงทั่วไป [ตัวเทียบ] |
 | 5. Answer, side two | ส่วน [อีกด้าน] เฉลี่ย [ผล] แต่ใน 100 คนที่ไม่ดู [สัญญาณ] ก็มีประมาณ [กี่คน] ที่ทำได้เท่านี้ |
 | 6. Others | พอลองครบ [กี่ตัว] รวม [กี่ครั้ง] ผ่าน [กี่ครั้ง] |

@@ -27,6 +27,12 @@ about the Sharpe ratio. All three stopped for the user where they should, with s
 - `after` also judges how often the price rose (`up_p`): in the Golden Cross data it disagreed with the average. `between` gives a rule its exit.
 - A finding about a wording the user has not approved says that it is only proposed. `CanSay` refuses a `tone` it would ignore.
 - A voice run stopped by the system for lack of memory (two at once) says so. A test keeps every prop of a scene in the guide.
+- The silent voice was faster than the real one (14 characters a second against 12), so a picture that stood still too long could pass at the
+  storyboard and fail after the yes. It now keeps the channel voice's pace, and a new episode starts with that voice's settings.
+- The end card printed `Decision Rule`, which no reviewer was shown. The brief lists it, and `rule_title` changes it.
+- A chart note can point at an average line (`on`), where two averages cross and the price is elsewhere. `SignalBars` can show a count
+  (`signed: false`). Both were written by the AI that tried the skill.
+- `cc status` says "show script.md" once it is written.
 - Guides: holding period for a slow signal, trading days in each market, a topic that is not a buy or sell signal, the real length of the
   model Short, and one scene of an older clip.
 

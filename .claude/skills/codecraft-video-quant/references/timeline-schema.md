@@ -96,10 +96,10 @@ own time, `"then": {"text": "ไม่ถึง 5 คน", "at": "#rule"}`: a bo
 
 | Template | Shows | Props (`?` = optional) |
 |---|---|---|
-| `AskHook` | The belief, the question, a picture | `lines`: 1-3 of `{text, tone?, at?}` · `question` · `question_at?` · `picture?` |
+| `AskHook` | The belief, the question, a picture | `lines`: 1-3 of `{text, tone?, at?}` (at most 2 with a picture in 9:16) · `question` · `question_at?` · `picture?` |
 | `LevelGauge` | A 0-100 indicator; the pointer goes past the high level, then below the low one | `title` · `high`, `low`: `{level, name, sub?, at?}` · `belief?`: `{text, at?}` |
 | `GuessCards` | Two sides to choose between, then the pass mark | `title` · `cards`: exactly 2 of `{title, sub?, tone?, move: "up"/"down", at?}` · `rule`: `{title, text, picture?, at?, title_at?, then?}` · `source_label` |
-| `SignalBars` | After the signal against an ordinary day, and the verdict | `title` · `count?` · `bars`: 2 of `{label, value, tone?, at?}` · `level_at?` (draws the gap) · `luck?`: `{text, value, limit, unit, at?}` (`unit`: what the numbers count, `คนใน 100`) · `verdict`, `extra?`: `{text, tone?, at?, then?}` · `source_label` |
+| `SignalBars` | After the signal against an ordinary day, and the verdict | `title` · `count?` · `bars`: 2 of `{label, value, tone?, at?}` · `unit?` (after each value, `%` when left out) · `signed?` (`false` for a count: `25 ครั้ง`, not `+25 ครั้ง`) · `level_at?` (draws the gap) · `luck?`: `{text, value, limit, unit, at?}` (`unit`: what the numbers count, `คนใน 100`) · `verdict`, `extra?`: `{text, tone?, at?, then?}` · `source_label` |
 | `ResultGrid` | Every market and side tried, passes standing out | `title` · `columns`: `{title, tone?}` · `rows`: `{name, sub?, results: [true, false]}` · `fill?`: `{from, to}` · `pass_at?` · `recount_at?` (counts the tries again) · `pass_word?` (default `ผ่าน`) · `luck?`: `{text, at?, then?}` · `source_label` |
 | `CanSay` | What the result does not say, and what it does | `cannot`, `can`: `{title, text, at?, text_at?}` (`text_at`: the text comes on its own word); `can` also takes `tone` |
 
@@ -145,9 +145,9 @@ annotation; to compare two results, use two scenes.
 | `data` | See "Chart data and source labels" |
 | `source_label` | **Required**, see below |
 | `series_tone` | Tone of the series (default `accent`) |
-| `lines` | Optional, `equity` only: indicator columns of the same file on the same axis, `[{"y": "ma50", "label": "MA 50", "tone": "warn"}]`. A legend names them |
+| `lines` | Optional, `equity` only: indicator columns of the same file on the same axis, `[{"y": "ma50", "label": "MA 50", "tone": "warn"}]`. A legend names them; list the price column too when the viewer must tell it from the lines |
 | `reveal` | `{"from": 0.3, "to": "end-1.0"}`: the draw-on window |
-| `annotations` | `[{"at": "#drop", "x": 0.62, "text": "Drawdown −18%", "tone": "risk"}]`; `x` is 0–1 along the series. It appears at `at`, or when the curve reaches `x` if that is later. The badge finds a free spot beside its point |
+| `annotations` | `[{"at": "#drop", "x": 0.62, "text": "Drawdown −18%", "tone": "risk"}]`; `x` is 0–1 along the series. It points at the price, or at an indicator with `"on": "ma50"` (where two averages cross, the price is elsewhere). It appears at `at`, or when the curve reaches `x` if that is later. The badge finds a free spot beside its point |
 
 ### `SplitCompare`
 
@@ -175,6 +175,7 @@ annotation; to compare two results, use two scenes.
 |---|---|
 | `title_lines` | Exactly 2 lines |
 | `rule` | The Decision Rule, 1 line |
+| `rule_title` | Optional words above the rule (default `Decision Rule`) |
 | `cta` | Call to action |
 | `question` | Comment prompt |
 | `picture` | Optional. `"art:owl-ok"`, or a transparent PNG in the episode's `external/` folder. It never covers words |

@@ -516,7 +516,9 @@ def test_report_lists_claims_with_their_sources_as_passed(tmp_path):
 def test_status_asks_for_the_script_then_the_check_then_the_storyboard(tmp_path):
     ep = demo(tmp_path)
     manifest.write(ep, {"approved_gates": {}, "steps": {}})
-    assert steps.next_step(ep).startswith("Step 2") and "script.md" in steps.next_step(ep)
+    assert steps.next_step(ep).startswith("Step 2: write script.md")
+    (ep / "script.md").write_text("x")
+    assert steps.next_step(ep).startswith("Step 2: show script.md")            # written, and still waiting for a yes
     steps.approve(ep, 2, "ok")
     assert steps.next_step(ep).startswith("Step 3") and "cc facts" in steps.next_step(ep)
     checked(ep)

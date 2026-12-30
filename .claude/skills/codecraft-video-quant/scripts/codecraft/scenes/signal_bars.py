@@ -5,7 +5,7 @@ from PIL import ImageDraw
 
 from ..drawing import text
 from ..drawing.theme import ease_out, ramp
-from ..episode.shape import NUMBER, TEXT, TIME
+from ..episode.shape import FLAG, NUMBER, TEXT, TIME
 from .base import LABEL, label_problems
 from .board import CALLOUT, MID, SMALL, Board, cols, rows
 
@@ -14,7 +14,7 @@ TRACK_MAX = 25          # the "out of 100 other periods" track shows at least th
 
 class SignalBars(Board):
     """After the signal against ordinary days, on one scale; then how often luck does as well, and the verdict."""
-    PROPS = {"title": TEXT, "count": TEXT, "unit": TEXT, "level_at": TIME, "source_label": LABEL,
+    PROPS = {"title": TEXT, "count": TEXT, "unit": TEXT, "signed": FLAG, "level_at": TIME, "source_label": LABEL,
              "bars": [{"label!": TEXT, "value!": NUMBER, "tone": TEXT, "at": TIME}],
              "luck": {"text!": TEXT, "value!": NUMBER, "limit!": NUMBER, "unit!": TEXT, "at": TIME}, "verdict": CALLOUT, "extra": CALLOUT}
     REQUIRED = ("title", "bars", "source_label")
@@ -105,6 +105,7 @@ class SignalBars(Board):
 
     def moving(self, lay, t, hero):
         c, d, boxes = self.ctx, ImageDraw.Draw(lay), []
+        sign = "+" if self.p.get("signed", True) else ""            # a change has a direction, a count has none
         for i, (cx, _, col, v, decimals, at) in enumerate(self.spots):
             r = self.bar_rect(i, t) if hero else None
             if r is None:
@@ -112,7 +113,7 @@ class SignalBars(Board):
             d.rectangle(r, fill=col + (255,))
             g = ease_out((t - at) / 1.1)
             y = r[1] - round(self.value_px * 1.42) if v >= 0 else r[3] + c.px(4)
-            boxes.append(text.draw_text(lay, (cx, y), f"{v * g:+.{decimals}f}{self.p.get('unit', '%')}", self.value_px,
+            boxes.append(text.draw_text(lay, (cx, y), f"{v * g:{sign}.{decimals}f}{self.p.get('unit', '%')}", self.value_px,
                                         self.col("text") + (255,), "extrabold", anchor="ma", box_id=f"value{i}"))
         if self.level_at is not None and (a := ramp(t, self.level_at, None, c.fps)) > 0:
             y = round(self.zero - self.spots[1][3] * self.unit_px)          # the level of ordinary days, across both bars

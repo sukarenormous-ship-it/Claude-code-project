@@ -58,7 +58,7 @@ One claim per statement a viewer could repeat as a fact: a number, a definition,
 | `says` | Exact words from one of `scenes` (speech, subtitle or screen). The tool looks them up |
 | `kind` | `computed`: from this episode's code or data · `sourced`: from a page you opened · `advice`: reasoning, needs `why` |
 | `evidence` | `computed`: `script` and/or `data` in the episode folder (`"data": "sim"` for a chart the toolkit simulates). `sourced`: `url` + `passage`, an exact quote of 20+ characters copied from that page |
-| `numbers` | Every number the viewer meets in the scene, as written → `"data/file.json#key.path"`, `"passage"` (it is in the quoted passage), or `{"why": "..."}` when it is not a measurement. A `why` is an exemption and is listed for the user |
+| `numbers` | Every number the viewer meets in the scene, as written → `"data/file.json#key.path"`, `"passage"` (it is in the quoted passage), or `{"why": "..."}` when it is not a measurement. A `why` is an exemption and is listed for the user, so write it in Thai |
 | `true_only_if` | The condition under which the claim holds. Write it even when it is awkward |
 | `viewer_is_told` | Where the viewer hears or reads that condition: scene id + exact words |
 | `no_claims` | A reason, for a scene that states nothing checkable |
@@ -92,8 +92,10 @@ The reviewer must not have written the script and must not see this conversation
    the episode folder>.` Add nothing: no summary, no hint of what you expect.
 2. **The user carries it**: they paste the brief into a new chat or another AI and save the reply to a
    file. `cc facts import` finds the JSON inside a chat reply.
-3. **You check your own work**: only when neither exists. Import with `--self`; `facts.md` then says the
-   writer checked their own script, which is weaker.
+3. **You check your own work**: when you cannot start a separate agent. Do not wait for the user: do this one, tell them at the stop that
+   the writer checked their own script, which is weaker, and offer them the brief for option 2. Import with `--self`; `facts.md` says it too.
+   Three things find mistakes here: work the main numbers out again without `codecraft.signals`; read each source once more for the
+   sentence that disagrees with you; read every line, approved ones too, for a second meaning (`ตอนเห็นผลแล้ว` also says `it works`).
 
 Cost: a reviewer that runs inside this session (a subagent) is part of step 3; run it, and tell the
 user at the stop what the reviews cost. A reviewer that bills on its own (a headless CLI run, an API

@@ -20,7 +20,7 @@ from . import local, transcript, words
 from .gemini import buy_take
 from .wav import F0_RANGE, SR, f0_median, to_48k_mono, TTSError, write_wav
 
-STUB_CHARS_PER_SECOND = 14          # rough Thai narration pace, used only to size silent placeholders
+STUB_CHARS_PER_SECOND = 12          # the channel voice's pace at speed 1.0, so that the storyboard lasts as long as the clip will
 MAX_TAKES = 3                       # readings of one scene by the local voice before a person is asked
 
 
@@ -30,8 +30,8 @@ class NeedsApproval(Exception):
 
 # ---- backends: each writes a 48 kHz mono WAV to `out` ----
 
-def _stub(text: str, out: Path) -> None:
-    write_wav(out, np.zeros(int(SR * max(1.0, len(text) / STUB_CHARS_PER_SECOND))))
+def _stub(text: str, out: Path, speed: float) -> None:
+    write_wav(out, np.zeros(int(SR * max(1.0, len(text) / (STUB_CHARS_PER_SECOND * speed)))))
 
 
 def _check_pitch(sid: str, wav: Path, gender: str) -> None:
@@ -171,7 +171,7 @@ def synthesize(ep_dir: Path | str, only: list[str] | None = None, confirm_paid: 
         with tempfile.TemporaryDirectory(dir=cache) as tmp:
             part = Path(tmp) / "take.wav"
             if backend == "stub":
-                _stub(j["text"], part)
+                _stub(j["text"], part, float(voice.get("speed") or 1.0))
             elif backend == "file":
                 src = ep_dir / "vo_in" / f"{sid}.wav"
                 if not src.is_file():

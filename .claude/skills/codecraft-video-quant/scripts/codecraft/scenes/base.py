@@ -86,6 +86,7 @@ class Scene:
 
     HAS_HERO = True
     PROPS: dict | None = None               # the shape of props (episode/shape.py); None: a custom scene, any props
+    ADDS: dict = {}                         # words drawn when their prop is left out: the independent reviewer is shown them too
     REQUIRED: tuple[str, ...] = ()          # props that must not be empty
 
     @classmethod
