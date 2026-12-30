@@ -10,9 +10,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-# command -> (module, one-line help)
+# command -> ("module:function", one-line help)
 COMMANDS = {
-    "preflight": ("codecraft.preflight", "check this machine can render (no episode folder)"),
+    "preflight": ("codecraft.preflight:main", "check this machine can render (no episode folder)"),
+    "shaping": ("codecraft.text:shaping_main", "render the Thai glyph test to build/shaping.png"),
 }
 
 
@@ -26,7 +27,8 @@ def main(argv: list[str]) -> int:
     if name not in COMMANDS:
         print(f"unknown command {name!r}; choose one of: {', '.join(COMMANDS)}")
         return 2
-    return int(importlib.import_module(COMMANDS[name][0]).main(rest) or 0)
+    module, func = COMMANDS[name][0].split(":")
+    return int(getattr(importlib.import_module(module), func)(rest) or 0)
 
 
 if __name__ == "__main__":
