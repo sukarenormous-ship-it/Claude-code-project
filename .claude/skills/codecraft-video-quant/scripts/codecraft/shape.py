@@ -35,7 +35,7 @@ PROPS = {
     "External": {"file": TEXT},
 }
 SCENE = {"id!": TEXT, "beat": TEXT, "template": TEXT, "display_text": TEXT, "tts_text": TEXT, "duration": NUMBER,
-         "tts_hash": TEXT, "props": MAP, "sfx": [{"at!": TIME, "name!": TEXT}]}
+         "tts_hash": TEXT, "heard_at": MAP, "props": MAP, "sfx": [{"at!": TIME, "name!": TEXT}]}
 EPISODE = {"id": TEXT, "slug": TEXT, "title": TEXT, "format": TEXT, "theme": TEXT, "subtitle_style": TEXT,
            "subtitle_highlight": TEXT, "bgm": {"file": TEXT, "license": TEXT, "source": TEXT, "attribution": TEXT},
            "voice": {"backend": TEXT, "model": TEXT, "name": TEXT, "speed": NUMBER, "gender": TEXT, "style": TEXT}}

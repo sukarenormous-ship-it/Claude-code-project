@@ -63,25 +63,74 @@ def cue_parts(display_text: str) -> list[str]:
     return [p for p in re.split(r"[ |]+", strip_markers(display_text)) if p]
 
 
+_DIGITS = "ศูนย์ หนึ่ง สอง สาม สี่ ห้า หก เจ็ด แปด เก้า".split()
+_PLACES = ("", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน")
+_NUMBER_RE = re.compile(r"(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(%?)")
+_INITIALS_RE = re.compile(r"(?<![A-Za-z])[A-Z](?:&?[A-Z])+(?![A-Za-z])")
+
+
+def _read_whole(digits: str) -> str:
+    digits = digits.lstrip("0")
+    if len(digits) > 6:
+        return _read_whole(digits[:-6]) + "ล้าน" + _read_whole(digits[-6:])
+    out = ""
+    for place, d in zip(range(len(digits) - 1, -1, -1), map(int, digits)):
+        if d:
+            word = "" if place == 1 and d == 1 else "ยี่" if place == 1 and d == 2 else _DIGITS[d]
+            out += "เอ็ด" if place == 0 and d == 1 and len(digits) > 1 else word + _PLACES[place]
+    return out
+
+
+def _read_number(m: re.Match) -> str:
+    whole, decimals, percent = m.groups()
+    said = _read_whole(whole.replace(",", "")) or _DIGITS[0]
+    if decimals:
+        said += "จุด" + "".join(_DIGITS[int(d)] for d in decimals[1:])
+    return said + ("เปอร์เซ็นต์" if percent else "")
+
+
 def _sounded(s: str) -> int:
+    """Characters that take time to say. "0.78%" and "RSI" are short to read but long to say, so they are spelled out first."""
+    s = _NUMBER_RE.sub(_read_number, s)
+    s = _INITIALS_RE.sub(lambda m: "กกก" * sum(ch.isalpha() for ch in m.group()), s)
     return sum(1 for ch in s if ch.isalnum() and ord(ch) not in _THAI_COMBINING)
 
 
-def marker_times(scene: dict) -> dict[str, float]:
-    """Tier 2 estimate of when the word after each [#marker] is spoken.
+def _weight(text: str) -> int:
+    """How long a stretch of display_text takes to say, in sounded characters; every word takes some time."""
+    return sum(max(1, _sounded(w)) for w in cue_parts(text))
 
-    The voiced span runs from LEAD_IN to duration - HOLD; a marker's time is
-    that span split by the share of sounded characters that come before it.
+
+def speech_clock(scene: dict):
+    """A function from "characters said so far" to scene seconds.
+
+    The voiced span runs from LEAD_IN to duration - HOLD and is shared out by sounded characters.
+    `heard_at` ({"marker": seconds}) pins a marker to where the voice really is; the rest is shared out between the pins.
     """
-    text, dur = scene.get("display_text") or "", scene.get("duration")
-    if not dur:
-        return {}
-    total = _sounded(MARKER_RE.sub("", text)) or 1
-    span = max(0.0, dur - HOLD - LEAD_IN)
-    out: dict[str, float] = {}
+    text, end = scene.get("display_text") or "", max(LEAD_IN, float(scene["duration"]) - HOLD)
+    heard, pins = scene.get("heard_at") or {}, [(0, LEAD_IN)]
     for m in MARKER_RE.finditer(text):
-        before = _sounded(MARKER_RE.sub("", text[:m.start()]))
-        out.setdefault(m.group(1), LEAD_IN + span * before / total)
+        at = _weight(text[:m.start()])
+        if m.group(1) in heard and at > pins[-1][0]:
+            pins.append((at, float(heard[m.group(1)])))
+    pins.append((max(_weight(text), pins[-1][0] + 1), end))
+
+    def clock(said: float) -> float:
+        for (a, u), (b, v) in zip(pins, pins[1:]):
+            if said <= b:
+                return u + (v - u) * (said - a) / (b - a)
+        return end
+    return clock
+
+
+def marker_times(scene: dict) -> dict[str, float]:
+    """When the word after each [#marker] is spoken: heard (`heard_at`), or else estimated (see speech_clock)."""
+    text = scene.get("display_text") or ""
+    if not scene.get("duration"):
+        return {}
+    clock, out = speech_clock(scene), {}
+    for m in MARKER_RE.finditer(text):
+        out.setdefault(m.group(1), clock(_weight(text[:m.start()])))
     return out
 
 

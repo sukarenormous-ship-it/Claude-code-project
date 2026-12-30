@@ -210,11 +210,26 @@ def _check_props(s: dict, ep_dir: Path) -> list[Problem]:
     return out
 
 
+def _check_heard(s: dict) -> list[Problem]:
+    defined, heard = T.markers(s.get("display_text") or ""), s.get("heard_at") or {}
+    bad = [f"there is no [#{name}] in display_text" for name in heard if name not in defined]
+    last = 0.0
+    for name in [n for n in defined if n in heard]:
+        t = heard[name]
+        if isinstance(t, bool) or not isinstance(t, (int, float)) or not 0 <= t <= float(s.get("duration") or 0):
+            bad.append(f"{name}: {t!r} is not a time inside the scene")
+        elif t < last:
+            bad.append(f"{name}: times must be in the order the markers are spoken")
+        else:
+            last = t
+    return [Problem(s["id"], "heard_at", m) for m in bad]
+
+
 def _check_times(s: dict, in_range: bool = True) -> list[Problem]:
     sid, dur = s["id"], s.get("duration")
     defined = T.markers(s.get("display_text") or "")
-    mtimes = T.marker_times(s)
-    out = []
+    out = _check_heard(s)
+    mtimes = T.marker_times({**s, "heard_at": {}} if out else s)
     for path, at in T.iter_times(s):
         if isinstance(at, str) and at.startswith("#"):
             if at[1:] not in defined:

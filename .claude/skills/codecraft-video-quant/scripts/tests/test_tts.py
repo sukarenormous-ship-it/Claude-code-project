@@ -366,3 +366,13 @@ def test_longer_narration_with_a_later_cue_is_accepted(tmp_path):
         s["sfx"] = [{"at": scene(tl, "s01")["duration"] + 1.0, "name": "tick"}]
     edit(ep, longer)
     assert tts.tts_main([str(ep)]) == 0 and validate(ep) == []
+
+
+def test_a_new_take_forgets_what_was_heard_in_the_old_one(tmp_path):
+    ep = voiced_mini(tmp_path)
+    tl = T.load(ep)
+    s = next(s for s in tl["scenes"] if s.get("display_text"))
+    s["heard_at"], s["tts_text"] = {}, T.spoken_text(s["display_text"]) + " อีกนิด"
+    T.save(ep, tl)
+    tts.synthesize(ep)
+    assert "heard_at" not in next(x for x in T.load(ep)["scenes"] if x["id"] == s["id"])

@@ -78,3 +78,34 @@ def test_demo_has_six_templates():
 
 def test_scenes_follow_each_other_like_one_person_talking():       # user note: 1 s of silence at every cut sounds read out
     assert 0.4 <= T.LEAD_IN + T.HOLD <= 0.6
+
+
+@pytest.mark.parametrize("shown,spoken", [
+    ("0.78%", "ศูนย์จุดเจ็ดแปดเปอร์เซ็นต์"), ("70", "เจ็ดสิบ"), ("21", "ยี่สิบเอ็ด"), ("11", "สิบเอ็ด"), ("100", "หนึ่งร้อย"),
+    ("1,000", "หนึ่งพัน"), ("1970", "หนึ่งพันเก้าร้อยเจ็ดสิบ"), ("2,500,000", "สองล้านห้าแสน"), ("0", "ศูนย์"), ("RSI", "อาร์เอสไอ"),
+    ("กำไร 5% ต่อปี", "กำไร ห้าเปอร์เซ็นต์ ต่อปี"),
+])
+def test_numbers_and_initials_take_as_long_as_they_sound(shown, spoken):
+    assert abs(T._sounded(shown) - T._sounded(spoken)) <= 2
+
+
+def test_marker_after_a_long_number_waits_for_it():
+    # heard on the RSI Short: the picture came 1.5 s before the voice, because 0.78% was counted as three letters
+    shown = {"display_text": "บวก 0.78% [#b]แทบไม่ต่างกัน", "duration": 6.0}
+    said = {"display_text": "บวก ศูนย์จุดเจ็ดแปดเปอร์เซ็นต์ [#b]แทบไม่ต่างกัน", "duration": 6.0}
+    assert T.marker_times(shown)["b"] == pytest.approx(T.marker_times(said)["b"], abs=0.15)
+
+
+HEARD = {"display_text": "กกกก [#a]กกกก [#b]กกกก", "duration": 6.55}         # voiced span 0.2-6.2: estimates 2.2 and 4.2
+
+
+def test_a_heard_time_replaces_the_estimate_and_moves_what_follows():
+    mt = T.marker_times({**HEARD, "heard_at": {"a": 3.2}})
+    assert mt["a"] == pytest.approx(3.2)
+    assert mt["b"] == pytest.approx(4.7)                    # halfway between 3.2 and the end of speech
+
+
+def test_subtitles_follow_heard_times_too():
+    from codecraft import subs
+    words = subs.word_times({**HEARD, "heard_at": {"a": 3.2}})
+    assert [round(a, 2) for a, _, _ in words] == [0.2, 3.2, 4.7]

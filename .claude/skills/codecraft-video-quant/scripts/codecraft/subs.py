@@ -37,14 +37,12 @@ class Cue:
 
 
 def word_times(scene: dict) -> list[tuple[float, float, str]]:
-    """Tier 2: every word of the scene with an estimated start and end."""
-    words = T.cue_parts(scene["display_text"])
-    weights = [max(1, T._sounded(w)) for w in words]
-    t0, span = T.LEAD_IN, max(0.1, float(scene["duration"]) - T.HOLD - T.LEAD_IN)
-    total, acc, out = sum(weights), 0, []
-    for w, k in zip(words, weights):
-        out.append((t0 + span * acc / total, t0 + span * (acc + k) / total, w))
-        acc += k
+    """Tier 2: every word of the scene with an estimated start and end, held to the times in `heard_at`."""
+    clock, said, out = T.speech_clock(scene), 0, []
+    for w in T.cue_parts(scene["display_text"]):
+        k = max(1, T._sounded(w))
+        out.append((clock(said), clock(said + k), w))
+        said += k
     return out
 
 

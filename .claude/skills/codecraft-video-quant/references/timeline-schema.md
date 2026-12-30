@@ -53,6 +53,7 @@ page, trust the validator's message.
 | `template` | yes | A template name, `External`, or `custom:ClassName` |
 | `display_text` | yes, except silent scenes | Narration as shown in subtitles. May contain `[#marker]` and `\|` |
 | `tts_text` | no | Spoken form. Defaults to `display_text` with markers removed and `pronunciation_map.json` applied |
+| `heard_at` | no | `{"marker": seconds}`: where a `[#marker]` is really spoken in the current take, measured from the start of the scene (WAV time + 0.2). Pictures, sounds and subtitles then follow the voice instead of an estimate. `cc tts` removes it when the take changes |
 | `duration` | written by `cc tts` | Seconds, a whole number of frames. Set by hand only on a silent scene |
 | `props` | yes | Template-specific, below |
 | `sfx` | no | `[{"at": <time>, "name": "click" \| "tick" \| "pop" \| "blip"}]` |

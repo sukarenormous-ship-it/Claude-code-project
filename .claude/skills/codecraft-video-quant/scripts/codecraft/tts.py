@@ -199,6 +199,7 @@ def _store(ep_dir: Path, sid: str, key: str, wav_seconds: float, backend: str, s
     spec = next(s for s in tl["scenes"] if s["id"] == sid)
     spec["duration"] = T.snap_up(T.LEAD_IN + wav_seconds + T.HOLD, FORMATS[tl["episode"]["format"]]["fps"])
     spec["tts_hash"] = key
+    spec.pop("heard_at", None)              # it was heard in the old take
     T.save(ep_dir, tl)
     m = manifest.read(ep_dir)
     sources, made_by = dict(m.get("vo_sources", {})), {**m.get("tts_backends", {}), sid: backend}

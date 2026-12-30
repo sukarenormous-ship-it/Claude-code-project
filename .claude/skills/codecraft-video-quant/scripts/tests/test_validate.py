@@ -6,7 +6,7 @@ import pytest
 
 from codecraft import manifest, timeline as T
 from codecraft.validate import validate, validate_main
-from helpers import demo, record_takes, scene
+from helpers import demo, record_takes, scene, voiced_mini
 
 
 def write_wav(path, seconds, sr=48000):
@@ -251,3 +251,14 @@ def test_silent_scene_must_last_whole_frames(tmp_path):
         s.pop("display_text"), s.update(duration=2.516)
     (p,) = validate(demo(tmp_path, silent), require_audio=False)
     assert p.field == "duration" and "2.533" in p.message
+
+
+@pytest.mark.parametrize("heard,words", [({"nope": 1.0}, "nope"), ({"risk": 99.0}, "risk"), ({"signal": 2.0, "risk": 1.0}, "order")])
+def test_heard_times_must_fit_the_scene(tmp_path, heard, words):
+    ep = voiced_mini(tmp_path)
+    tl = T.load(ep)
+    s = next(s for s in tl["scenes"] if s.get("display_text"))
+    s["display_text"] = "เริ่ม [#signal] สัญญาณ [#risk] เสี่ยง"
+    s["heard_at"] = heard
+    T.save(ep, tl)
+    assert any(p.field == "heard_at" and words in p.message for p in validate(ep))
