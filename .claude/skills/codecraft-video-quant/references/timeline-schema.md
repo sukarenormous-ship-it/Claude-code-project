@@ -129,7 +129,7 @@ annotation; to compare two results, use two scenes.
 | Prop | Meaning |
 |---|---|
 | `left`, `right` | `{"title": "DO", "tone": "do", "items": ["...", "..."]}` |
-| `reveal` | `[{"at": 0.4, "side": "left"}, {"at": "#dont", "side": "right"}]` |
+| `reveal` | `[{"at": 0.4, "side": "left"}, {"at": "#dont", "side": "right"}]`. Items follow their card 0.3 s apart. When the narration takes longer over them, add `"items_at": ["#a", "#b", 6.5]`, one time per item, so each appears as it is spoken |
 
 ### `MetricCallout`
 

@@ -223,6 +223,9 @@ BAD_SHAPES = {                                                   # review I9: ea
     "label_number": (lambda tl: _s(tl, "s02")["props"]["nodes"][0].update(label=2024), "label"),
     "emoji": (lambda tl: _s(tl, "s06")["props"].update(cta="ติดตาม 🚀"), "cta"),
     "side_case": (lambda tl: _s(tl, "s05")["props"].update(reveal=[{"at": 0.4, "side": "Left"}]), "side"),
+    "items_at_count": (lambda tl: _s(tl, "s05")["props"].update(reveal=[{"at": 0.4, "side": "left", "items_at": [0.5]}]), "one time per item"),
+    "items_at_marker": (lambda tl: _s(tl, "s05")["props"].update(reveal=[
+        {"at": 0.4, "side": "left", "items_at": ["#nope"] * len(_s(tl, "s05")["props"]["left"]["items"])}]), "nope"),
     "metric_label_keys": (lambda tl: _s(tl, "s04")["props"].update(source_label={"period": "2020", "note": "x"}), "source_label"),
     "misspelt_prop": (lambda tl: _s(tl, "s04")["props"].update(captoin="x"), "captoin"),
     "bad_marker_dash": (lambda tl: _s(tl, "s01").update(display_text="กำไรสวย [#risk-check] เทรดจริง"), "display_text"),

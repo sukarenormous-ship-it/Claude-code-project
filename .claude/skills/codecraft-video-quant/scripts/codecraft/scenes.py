@@ -551,6 +551,10 @@ class SplitCompare(Scene):
             self.rects = {"left": (x0, y0, x0 + w, y1), "right": (x0 + w + gap, y0, x1, y1)}
         times = {r.get("side"): self.at(r.get("at"), 0.0) for r in (p.get("reveal") or [])}
         self.side_t = {"left": times.get("left", 0.3), "right": times.get("right", self.dur * 0.45)}
+        own = {r.get("side"): r["items_at"] for r in (p.get("reveal") or []) if r.get("items_at")}
+        self.item_t = {s: [self.at(a, 0.0) for a in own[s]] if s in own else
+                       [self.side_t[s] + 0.35 + 0.3 * i for i in range(len((p.get(s) or {}).get("items") or []))]
+                       for s in ("left", "right")}
         title_w = min(r[2] - r[0] for r in self.rects.values()) - 2 * ctx.px(40)
         self.title_px = min(self.fit(f"{s}.title", str((p.get(s) or {}).get("title", "")), title_w,
                                      text.text_block_height(1, ctx.px(76)), (76, 68, 60, 54, 48, 42))[0]
@@ -625,7 +629,7 @@ class SplitCompare(Scene):
                 self.place(lay, self._card(side, lit=True), ramp(t, st, None, self.ctx.fps))
                 for i in range(len(self.plan[side][1])):
                     boxes += self.place(lay, self._item(side, i),
-                                        ramp(t, st + 0.35 + 0.3 * i, None, self.ctx.fps), rise=True)
+                                        ramp(t, self.item_t[side][i], None, self.ctx.fps), rise=True)
         return lay, boxes
 
 

@@ -74,3 +74,7 @@ def test_demo_has_six_templates():
     assert [s["template"] for s in tl["scenes"]] == [
         "TitleHook", "FlowDiagram", "ChartReveal", "MetricCallout", "SplitCompare", "EndCard"]
     assert scene(tl, "s06")["props"]["title_lines"][1] == "≠ เทรดจริงกำไร"
+
+
+def test_scenes_follow_each_other_like_one_person_talking():       # user note: 1 s of silence at every cut sounds read out
+    assert 0.4 <= T.LEAD_IN + T.HOLD <= 0.6

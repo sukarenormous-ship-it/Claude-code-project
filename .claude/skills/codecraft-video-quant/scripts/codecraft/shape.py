@@ -28,7 +28,7 @@ PROPS = {
                              "params": {"mu": NUMBER, "sigma": NUMBER, "n": NUMBER, "s0": NUMBER}},
                     "reveal": {"from": TIME, "to": TIME},
                     "annotations": [{"at": TIME, "x": NUMBER, "text!": TEXT, "tone": TEXT}]},
-    "SplitCompare": {"left": COLUMN, "right": COLUMN, "reveal": [{"at!": TIME, "side!": TEXT}]},
+    "SplitCompare": {"left": COLUMN, "right": COLUMN, "reveal": [{"at!": TIME, "side!": TEXT, "items_at": [TIME]}]},
     "MetricCallout": {"metric": TEXT, "value": NUMBER, "prefix": TEXT, "unit": TEXT, "caption": TEXT, "tone": TEXT,
                       "count_up": FLAG, "at": TIME, "source_label": LABEL},
     "EndCard": {"title_lines": [TEXT], "rule": TEXT, "cta": TEXT, "question": TEXT},

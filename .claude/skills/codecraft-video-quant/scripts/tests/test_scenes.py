@@ -275,6 +275,18 @@ def test_short_lists_use_larger_text_and_both_cards_match():
     assert short.plan["left"][0] == short.plan["right"][0] > 64
 
 
+def test_each_list_item_can_wait_for_its_own_words():      # user note: longer spoken sentences left the cards still
+    side = lambda *items: {"title": "DO", "tone": "do", "items": list(items)}
+    sc, _ = _build("SplitCompare", {"left": side("ก", "ข"), "right": side("ค", "ง"),
+                                    "reveal": [{"at": 0.4, "side": "left"},
+                                               {"at": 1.0, "side": "right", "items_at": [1.2, "#now"]}]})
+    seen = lambda t: {b.id for b in sc.boxes(t)}
+    now = sc.at("#now")
+    assert "right.item0" in seen(now - 0.1) and "right.item1" not in seen(now - 0.1)
+    assert "right.item1" in seen(now + 0.5)
+    assert "left.item1" in seen(1.5)                       # without items_at the list still follows its card
+
+
 @pytest.mark.parametrize("fmt", ["T-Q1", "T-Q2"])
 def test_card_titles_shrink_to_fit_or_fail_by_name(fmt):          # review I3
     side = lambda title: {"title": title, "tone": "do", "items": ["ข้อหนึ่ง"]}

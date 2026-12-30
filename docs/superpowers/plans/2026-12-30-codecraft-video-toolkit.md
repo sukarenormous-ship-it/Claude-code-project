@@ -457,3 +457,66 @@ def test_no_file_named_final():
 - [ ] **Step 3:** ส่ง subagent ใหม่ (ไม่เห็นบทสนทนานี้) พร้อม skill และโจทย์ "ทำ Short เรื่อง Overfitting ถึง Gate 6" ดูว่ามันใช้แต่คำสั่ง `cc`, หยุดที่ STOP gate, และไม่เขียน pipeline เอง จดจุดที่มันสะดุดแล้วแก้ skill
 - [ ] **Step 4:** `wc -c SKILL.md` ต้องไม่เกิน 20,000 byte และทุก link ใน `SKILL.md` ชี้ไฟล์ที่มีจริง
 - [ ] **Step 5:** Commit และ push
+
+
+## Rulings made while building
+
+Every decision taken without asking, in order, each with what it costs if wrong.
+
+- Pre-flight fonts — bundle Kanit (Thai+Latin) and DejaVu Sans (symbols) in assets/fonts; skip the Noto Sans Thai + Inter fallback chain — spec makes that chain a fallback "when Kanit is unavailable", and a bundled Kanit is always available — cost if wrong: an episode on a machine with assets/fonts deleted fails preflight instead of falling back.
+- Task 2: split_runs returns "main" | "fallback" (not thai/latin/symbol) — Kanit covers Thai, Latin and ≠ → · •, so splitting Thai from Latin would only break shaping across the join; fallback is chosen per character by cmap coverage — cost if wrong: none for rendering; plan text differs.
+- Task 2: Box / Ctx / Problem live in codecraft/core.py (plan put them in scenes.py / validate.py) — text.py needs Box before scenes.py exists — cost if wrong: import path differs from plan.
+- Task 2: wrap test uses max_w=420 (plan example said 300) — measured "เริ่มจาก Data" is 330px at 60px, so 300 could never hold it — cost if wrong: none.
+- Task 3: cache_key / apply_pronunciation / tts_text_for / expected_tts_hash live in timeline.py (plan put them in tts.py, Task 8) — validate's tts_hash_stale rule needs them now; tts.py will import them — cost if wrong: import path differs from plan.
+- Task 3: CLI shape is `cc.py gate <episode_dir> approve <n> --note ...` — keeps the skill's "<command> <episode_dir>" convention; SKILL.md's shorthand `cc gate approve <n>` still reads correctly — cost if wrong: none.
+- Task 3: added validator rules beyond the plan list (unknown_beat, emphasis_not_in_headline, missing_required_prop, bad_time_value, time_outside_scene, unknown_sfx, no_text_and_no_duration, unknown format/theme/backend, file_chart_label_must_be_object) — each is implied by timeline-schema.md — cost if wrong: stricter than the plan.
+- Task 4: text.fit() (auto text size) added here in text.py, not Task 5 — draw_node needs it — cost if wrong: none.
+- Task 4: draw helpers take ctx and RGB tuples (plan signatures were sketches: card(layer, box, ctx, tone=None), glow(layer, xy, r, color, alpha)) — callers pass theme colours by role; behaviour is as specified — cost if wrong: signature differs from plan text.
+- Task 5: Scene API is draw_static(img)->boxes + render(t, hero)->(layer, boxes); static_layer()/dynamic_layer()/boxes()/frame()/roi() are provided by the base class on top of those two — one render path means boxes can never disagree with pixels — cost if wrong: custom scenes written against the plan's wording need a rename.
+- Task 5: SplitCompare shows both cards dimmed from frame 0 and lights each on cue (plan said "appear per side") — avoids an empty first frame on a 7 s scene — cost if wrong: a reveal that hides the second option until its cue is not available.
+- Task 5: every FlowDiagram node uses the smallest label size any node needs — mixed sizes read as hierarchy — cost if wrong: one long label shrinks all nodes.
+- Task 5: demo fixture chart changed to gbm seed 61 (rises then draws down) so the "Drawdown" annotation sits on a real drawdown — cost if wrong: none (test fixture).
+- Task 6: joined video is build/<slug>-<mode>-clean-<hash8>.mp4 (plan: no hash) and its path is recorded in manifest steps — the only way to both re-render after an edit and never overwrite an output — cost if wrong: build/ accumulates old joins until the user clears it.
+- Task 6: ffmpeg writes <name>.part with -y and the finished file is renamed into place; `-n` is not used — -n cannot coexist with recovering from an interrupted .part; a complete file is never rewritten because its name is its content hash — cost if wrong: differs from the literal `-n` in the spec.
+- Task 6: `cc render --no-audio` (smoke only) previews visuals before `cc tts`, and it plus `--scenes` are not recorded as a finished step — Milestone A needs a visual preview before audio exists — cost if wrong: one extra flag.
+- Task 6: manifest.mark_step stores the episode fingerprint itself; next_step treats a step whose fingerprint differs as not done — cost if wrong: any timeline edit (even audio-only) asks for the chain to be re-run (cheap: unchanged scenes are reused).
+- Task 7: `cc probe` renders the smoke video itself (scene files are reused by `cc render --mode smoke`) — freezedetect needs a video and the spec applies it to the smoke render — cost if wrong: probe takes as long as a smoke render the first time.
+- Task 7: hero-vs-control is measured inside the bounding box of what the hero changes, at the best of five moments, and that box must cover >= 2% of the frame (spec: "ROI MAD >= 10 and changed >= 25%") — a template-wide ROI makes 25% unreachable for a line chart or one node of four; the 2% floor stops a speck passing — cost if wrong: a hero that is prominent only briefly, between samples, is failed/passed on five samples.
+- Task 7: dark_blueprint passes motion on full-frame MAD >= 5 OR the ROI rule — a dark title card changes ~1 MAD full-frame and could never pass — cost if wrong: dark scenes are held to the lighter of the two rules.
+- Task 7: templates changed so the hero is a real area, not a thin stroke: highlighter band behind the hook's key words (replaces the underline), accent-tinted fill on the active node / lit compare column / Decision Rule card, soft area fill under chart lines; histogram bins 24 -> 16 — cost if wrong: look differs from a plain-stroke style; all colours still come from the theme.
+- Task 7: a chart annotation appears at the later of its cue and the moment the curve reaches its x — an early cue otherwise labels empty space — cost if wrong: an annotation meant to foreshadow is delayed.
+- Task 7: lint.check takes an optional scene_id (plan: boxes, ctx) so problems name their scene; overlap tolerance is 3 px of shared ink — cost if wrong: none.
+- Task 8: Gemini backend uses the Interactions API (v1beta/interactions, model gemini-3.8-flash-tts) as documented on 2026-12-30; mock-tested only, no real call made — cost if wrong: first real run may need a request/response fix.
+- Task 8: the API has no numeric speed, so voice.speed != 1 is sent as a style phrase; voice.style (new, optional) is passed through — cost if wrong: pace is approximate.
+- Task 8: paid takes are kept in audio_cache/takes/ by content key — reverting wording must not cost money — cost if wrong: disk space.
+- Task 8: manifest records the backend per scene; one stub scene marks the whole episode stub — cost if wrong: none.
+- Task 8: scripts/run_tests.sh added: same full suite, test files run 4 at a time — cost if wrong: none.
+- Task 9: over-wide subtitle words are also rejected by `cc validate` — the fix changes narration, so finding it after TTS would cost a second paid take — cost if wrong: none.
+- Task 9: cues use the fewest lines that fit, split as evenly as possible (plan: only limits) — cost if wrong: none.
+- Task 9: Style B uses libass BorderStyle 4 (one box per line); BorderStyle 3 gave the bar an uneven edge under stacked Thai marks — cost if wrong: players using the .ass outside libass may draw no bar (we burn it in).
+- Task 9: `{`, `}` and backslash in narration are rejected, not escaped — cost if wrong: such text must be reworded.
+- Task 10: a numpy look-ahead limiter runs before loudnorm — linear mode is impossible when speech peaks exceed the allowed gain — cost if wrong: the sharpest peaks are softened by a few dB.
+- Task 10: an episode with silent stub narration is not normalised to -16 LUFS — effects alone would be blown up — cost if wrong: none (stub cannot be delivered).
+- Task 10: music sits 20 dB under the voice and dips 6 dB more in scenes with beat "rule" (spec gave no numbers) — cost if wrong: adjust two constants.
+- Task 10: `cc mix` / `cc subs --mode smoke` give an unrecorded half-size preview with sound — cost if wrong: one extra flag.
+- Task 10: badges get an opaque base so borders/curves never cross their text (found by viewing Milestone B) — cost if wrong: none.
+- Task 11: words the speech recogniser did not hear are notices, not failures — recognisers misspell Thai loanwords — cost if wrong: a mispronunciation relies on the user's ear at Gate 11.
+- Task 11: black is judged at pix_th 0.02, so the dark theme's own background passes — cost if wrong: a very dark grey glitch is missed.
+- Task 12: review.html embeds a half-size copy of the video (sound untouched) — one file the user can open anywhere — cost if wrong: fine detail must be judged in the real MP4.
+- Task 12: the page's own text is Thai (house rule says code in English) — the user reads this page — cost if wrong: none.
+- Task 13: a Gate 11 approval is tied to the exact version approved; any later change needs a new approval — cost if wrong: one extra question after a last-minute edit.
+- Task 13: SEO text is written by the agent into seo.json (title, description, tags); pack refuses without it and appends the cc-by music credit — the toolkit cannot author copy — cost if wrong: one more file.
+- Task 13: the clean file keeps effects and music at their mix level, without voice or subtitles — cost if wrong: none.
+- Task 14: `cc probe` records the smoke step too (it renders that video) — cost if wrong: none.
+- Task 14: the final reviewer runs on the session's model, which the user switched to themselves during this work — cost if wrong: a stronger model might find more.
+- Task 14: a chart from a file may be labelled Illustrative (was rejected) — simulated results saved to CSV had no honest label — cost if wrong: a real backtest could be under-described as a simulation, never the reverse.
+- Task 14: words changed but same vo_in recording = warning, not an error — small wording edits may keep a good take — cost if wrong: an ignored warning lets a wrong recording through to the Gate 11 review.
+- Task 14: subtitles cut at "|" before spaces, even if that makes one more cue — reads by phrase — cost if wrong: slightly shorter cues.
+- Final: reviewer's minors M1-M7 fixed in the same pass instead of deferred — the user asked to polish details and each is one a user would hit — cost if wrong: a larger diff than the review strictly required
+- Final: real Gemini response shape not judged — stays mock-tested and listed as pending — cost if wrong: the first real call fails with a named error, the paid bytes are kept
+- Final: faster-whisper check on real speech — mismatches stay notices — cost if wrong: a mispronunciation is only caught by the user's listen at Gate 11
+- Final: pitch range rejects without an override — rejected takes are now kept and reusable after fixing voice.gender — cost if wrong: an unusual voice needs the range edited in the toolkit
+- Final: Tier 2 highlight times stay estimates — documented as such — cost if wrong: highlights lead or lag speech slightly
+- Final: gate approval rests on the agent's honesty — cc cannot tell who typed yes; SKILL.md tells it to wait — cost if wrong: an agent could self-approve
+- Final: any toolkit or data change re-renders every scene — safe over fast — cost if wrong: minutes of extra rendering
+- Final: review.html checked in Chromium only — cost if wrong: a Safari/Firefox difference shows at Gate 11

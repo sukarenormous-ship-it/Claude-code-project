@@ -56,6 +56,12 @@ by its test suite and a full Gate 2-12 run of the 34-second demo episode:
 | Pronunciation check with `faster-whisper` | Tested with a stand-in; the package is not installed |
 | Tier 1 word timing inside `cc subs` | Not wired in. Needs an episode timed with `MFA Thai` through the toolkit |
 
+## Changes in 2026-12-30.8
+
+- Shorter silence between scenes (0.55 s, was 1.05 s), so narration runs on like one person talking.
+- `SplitCompare` lists can appear item by item as they are spoken (`items_at`).
+- Script pacing rules for spoken Thai and for English terms.
+
 ## Changes in 2026-12-30.7
 
 - `cc validate` checks the shape of `timeline.json` first: wrong types, unknown or missing fields,

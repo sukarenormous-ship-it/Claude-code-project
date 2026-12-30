@@ -191,6 +191,11 @@ def _check_props(s: dict, ep_dir: Path) -> list[Problem]:
         for i, r in enumerate(props.get("reveal") or []):
             if r["side"] not in ("left", "right"):
                 add(f"props.reveal[{i}].side", f"{r['side']!r} is not a side; choose one of: left, right")
+                continue
+            items = (props.get(r["side"]) or {}).get("items") or []
+            if r.get("items_at") and len(r["items_at"]) != len(items):
+                add(f"props.reveal[{i}].items_at", f"has {len(r['items_at'])} times for {len(items)} items; "
+                                                   "give one time per item")
 
     elif tpl == "EndCard":
         lines = props.get("title_lines")

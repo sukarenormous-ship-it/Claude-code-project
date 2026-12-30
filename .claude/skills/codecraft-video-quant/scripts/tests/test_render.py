@@ -148,8 +148,8 @@ def test_status_reports_stale_steps(tmp_path):
 
 def test_still_accepts_the_time_format_of_the_review_page(tmp_path, capsys):
     ep = mini(tmp_path)
-    assert render.still_main([str(ep), "--at", "00:01.3"]) == 0
-    assert "t001300" in capsys.readouterr().out
+    assert render.still_main([str(ep), "--at", "00:00.8"]) == 0
+    assert "s01-t000800" in capsys.readouterr().out
 
 
 def test_two_renders_at_once_do_not_share_a_part_file(tmp_path, monkeypatch):

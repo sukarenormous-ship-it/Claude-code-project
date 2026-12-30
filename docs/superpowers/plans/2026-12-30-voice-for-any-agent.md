@@ -28,7 +28,21 @@
 - `faster-whisper` อ่านไฟล์เองแล้วพังกับ PyAV รุ่นใหม่ ต้องถอดเสียงด้วย ffmpeg แล้วส่ง array 16 kHz
 - พากย์ตอนตัวอย่างครบ 8 ฉาก (41 วินาที) ใช้เวลา 4.5 นาที ถอดเสียงกลับมาได้ถูกคำทุกฉาก รวม `1,000` และ `34%` (คะแนนตรงดิบ 0.74–1.00) ส่วนที่ไม่ตรงมีแค่คำพ้องเสียง (กฎ/กด) กับศัพท์อังกฤษที่ถอดเป็นตัวอังกฤษ
 - เสียงผู้ชายที่ออกแบบไว้อยู่ในเกณฑ์ (126–133 Hz) เสียงผู้หญิงแบบแรกแหลมเกินเกณฑ์ 255 Hz ในบางฉาก จึงต้องคัดเสียงอ้างอิงที่ค่ากลางราว 185–220 Hz
+- โมเดลพูดผิดได้จริง: จากเสียงผู้หญิงแบบที่สอง 8 take พบ 1 take พูดเพ้อเกินบทหลายวินาที และ 1 take ตกคำแรก การถอดเสียงทั้งประโยคจับทั้งสองได้
+- การถอดเสียงทั้งประโยค **จับคำท้ายที่หายไม่ได้** (ผู้ใช้ได้ยิน "โชค" แต่ระบบเดาเป็น "โชคดี") การถอดเฉพาะ 1.3 วินาทีสุดท้ายแยกต่างหากได้ "โชค" ตรงกับผู้ใช้
 - revision ที่ทดลอง: `openbmb/VoxCPM2` `7936080b41163874f38610f46f438e2c0757f9fd` · `mobiuslabsgmbh/faster-whisper-large-v3-turbo` `0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf`
+
+**ผลฟังจากผู้ใช้ (2026-12-30) ซึ่งเป็นข้อกำหนดของแผนนี้:**
+
+1. คำอังกฤษให้ออกสำเนียงอังกฤษ → ส่งตัวอังกฤษให้โมเดล ห้ามสะกดเป็นไทย ("นอยส์" ถูกอ่านเป็น "นอย")
+2. ห้ามตกคำท้ายประโยค → ตรวจต้นและท้าย take แยกจากกลางประโยค
+3. ต้องลื่นเหมือนคนคุยกัน ไม่ใช่อ่านหนังสือ → บทเดิมเว้นวรรคทุกวลีตามซับ โมเดลจึงหยุด 12 ครั้งใน 13 วินาที (8.3 อักษร/วินาที) บทภาษาพูดที่เว้นวรรคเฉพาะตอนหายใจ กับคำสั่งสไตล์แบบคุยกัน ลื่นขึ้น
+
+ผลรอบสองหลังแก้ตามนี้ (เสียงผู้ชาย ครบ 8 ฉาก): ช่วงเงียบในประโยคลดจาก 22% เหลือ 14% ของเวลาพูด ช่วงเงียบระหว่างฉากลดจาก 1.05 เหลือ 0.55 วินาที ตัดเฉพาะคำ "noise" ออกมาให้ระบบฟังแบบอังกฤษได้ "noise" และท้ายประโยคฉาก 6 ได้ "แค่โชคดีด้วยเหมือนกัน" ครบ สิ่งที่ทำให้ได้ผล:
+
+- สร้างเสียงอ้างอิงด้วยคำสั่งสไตล์แบบคุยกันก่อน แล้วให้ทุกฉากพูดตามคลิปนั้น คลิปอ้างอิงที่อ่านแข็งทำให้ทุกฉากแข็งตาม
+- ใส่คำสั่งสไตล์แยกในแต่ละฉากโดยใช้แค่ `reference_wav_path` ทำให้ระดับเสียงแกว่งข้ามฉาก (126–180 Hz) จึงใช้ `prompt_wav_path` + `prompt_text` กับทุกฉาก (เหลือ 139–151 Hz)
+- คำอังกฤษที่ตามด้วยคำไทยทันทียังถูกกลืนได้ เรียงประโยคใหม่เป็น "หรือที่เรียกว่า noise มา" แล้วชัด
 
 ตัวเลือกที่ตัดออก: `edge-tts` (สิทธิ์ใช้เชิงพาณิชย์ไม่ชัดเจน), MMS-TTS และ F5-TTS ต้นฉบับ (ห้ามใช้เชิงพาณิชย์), OmniVoice (หน้าโมเดลไม่ระบุสัญญาอนุญาต), VachanaTTS (ยังไม่ได้ทดลอง)
 
@@ -39,6 +53,7 @@
 - รุ่นล็อกตายตัว: `voxcpm==2.0.3`, `torch==2.9.*`, `torchaudio==2.9.*` และ revision ของโมเดลทั้งสองเป็น commit hash
 - เสียงอ้างอิงต้องสร้างจากโมเดล ห้ามโคลนเสียงคนจริงเว้นแต่เป็นเสียงผู้ใช้เองและผู้ใช้สั่ง
 - ทุกคำสั่ง: exit `0` ผ่าน, `1` ไม่ผ่านเกณฑ์, `2` ใช้ผิดหรือขาดของ และมี `--json`
+- บทที่ส่งให้โมเดล: `|` หายไปโดยไม่กลายเป็นวรรค วรรคจริงคือจังหวะหายใจ คำอังกฤษและตัวเลขคงรูปเดิม `pronunciation_map.json` ใช้กับ backend `local` เฉพาะคำที่ฟังแล้วผิดจริง
 - เสียงที่ผู้ใช้ฟังแล้วต้องไม่เปลี่ยนเอง: seed คงที่ เก็บทุก take ใน `audio_cache/takes/`
 
 ## Review Focus
@@ -46,8 +61,8 @@
 1. **เครื่อง RAM หรือดิสก์ไม่พอ** → บอกก่อนดาวน์โหลด ไม่ใช่พังกลางทาง (Task 1)
 2. **การติดตั้งหรือการพากย์ถูกตัดกลางคัน** (AI หลายตัวจำกัดเวลาคำสั่ง) → รันซ้ำแล้วทำต่อ ฉากที่เสร็จแล้วไม่ทำใหม่ (Task 1, 2)
 3. **โมเดลพูดตกคำหรือพูดเกิน** → ต้องจับได้ด้วยการถอดเสียง และลองใหม่เอง (Task 3)
-4. **ไฟล์เสียงจากบริการอื่นเป็น mp3/m4a หรือชื่อไม่ตรงฉาก** → รับได้ หรือบอกชื่อที่ถูก (Task 4)
-5. **AI ที่ไม่ใช่ Claude เปิด skill** → หา `cc.py` เจอโดยไม่มีตัวแปร `CLAUDE_SKILL_DIR` (Task 5)
+4. **ไฟล์เสียงจากบริการอื่นเป็น mp3/m4a หรือชื่อไม่ตรงฉาก** → รับได้ หรือบอกชื่อที่ถูก (Task 5)
+5. **AI ที่ไม่ใช่ Claude เปิด skill** → หา `cc.py` เจอโดยไม่มีตัวแปร `CLAUDE_SKILL_DIR` (Task 6)
 
 ## File Structure
 
@@ -59,7 +74,7 @@
 | `scripts/codecraft/voice_worker.py` (ใหม่) | รันใน venv เท่านั้น: รับงาน JSON ทีละบรรทัด พูดหรือถอดเสียง |
 | `scripts/codecraft/tts.py` | backend `local`, ใบบทพากย์, รับไฟล์หลายนามสกุล |
 | `scripts/codecraft/qc.py` | ใช้ตัวถอดเสียงของ `voice.py` แทนของเดิม |
-| `assets/voices/{female,male}.wav` + `.json` (ใหม่) | เสียงประจำช่อง: คลิปอ้างอิง, ข้อความในคลิป, ที่มา, สัญญาอนุญาต |
+| `assets/voices/{female,male}.wav` + `.json` (`male` เก็บไว้แล้ว) | เสียงประจำช่อง: คลิปอ้างอิง, ข้อความในคลิป, ที่มา, สัญญาอนุญาต |
 
 ---
 
@@ -84,7 +99,7 @@
 - Consumes: `voice.home()`, `VoiceUnavailable`
 - Produces: `voice.speak(jobs: list[dict]) -> Iterator[tuple[str, Path]]` โดย job = `{"id", "text", "ref_wav", "ref_text", "seed", "out"}` โหลดโมเดลครั้งเดียวต่อการรัน และคืนผลทีละฉากทันทีที่เสร็จ
 
-- [ ] **Step 1: เขียน test ที่ fail** (ใช้ worker ปลอมที่เขียน WAV) — `test_local_backend_speaks_every_scene_with_one_model_load`, `test_finished_scenes_survive_a_crash_on_a_later_scene` (ฉาก 3 ล้ม → s01, s02 บันทึกแล้ว และรันซ้ำทำแค่ s03 เป็นต้นไป), `test_changing_the_reference_clip_makes_takes_stale` (digest ของคลิปอยู่ใน cache key), `test_unknown_voice_name_lists_the_choices`, `test_channel_voices_sit_well_inside_their_pitch_range` (ผู้หญิง 185–220 Hz, ผู้ชาย 105–140 Hz), `test_not_installed_says_how_to_install` (exit 2 มี `cc voice setup`), `test_local_retake_uses_the_next_seed_and_is_free` (ไม่ต้อง `--confirm-paid`)
+- [ ] **Step 1: เขียน test ที่ fail** (ใช้ worker ปลอมที่เขียน WAV) — `test_local_backend_speaks_every_scene_with_one_model_load`, `test_finished_scenes_survive_a_crash_on_a_later_scene` (ฉาก 3 ล้ม → s01, s02 บันทึกแล้ว และรันซ้ำทำแค่ s03 เป็นต้นไป), `test_changing_the_reference_clip_makes_takes_stale` (digest ของคลิปอยู่ใน cache key), `test_unknown_voice_name_lists_the_choices`, `test_channel_voices_sit_well_inside_their_pitch_range` (ผู้หญิง 185–220 Hz, ผู้ชาย 105–150 Hz), `test_not_installed_says_how_to_install` (exit 2 มี `cc voice setup`), `test_local_retake_uses_the_next_seed_and_is_free` (ไม่ต้อง `--confirm-paid`)
 - [ ] **Step 2: รัน** `python3 -m pytest scripts/tests/test_tts.py -q` — Expected: FAIL `'local' is not allowed`
 - [ ] **Step 3: เขียน** worker เรียก `VoxCPM.generate(text, cfg_value=2.0, inference_timesteps=10, prompt_wav_path, prompt_text, reference_wav_path)` หลัง `torch.manual_seed(seed)` โหลดด้วย `load_denoiser=False, optimize=False` seed แรกคือ 7 · `assets/voices/*.json` = `{"text", "gender", "made_with": "VoxCPM2", "license": "Apache-2.0", "description"}`
 - [ ] **Step 4: รัน** test เดิม แล้วพากย์ตอน demo จริง — Expected: PASS และ `cc validate` exit 0
@@ -95,15 +110,25 @@
 **Files:** Modify `voice_worker.py`, `voice.py`, `tts.py`, `qc.py`, `tests/test_tts.py`, `tests/test_qc.py`
 
 **Interfaces:**
-- Produces: `voice.listen(wavs: list[Path]) -> list[str]`, `voice.match(want: str, heard: str) -> float` (0–1 นับเฉพาะตัวอักษรและเลข ตัดวรรณยุกต์ออก และถือว่า `กฎ/กด` เสียงเดียวกัน)
+- Produces: `voice.listen(wavs: list[Path]) -> list[str]`, `voice.edges_ok(want: str, head: str, tail: str) -> bool`, `voice.pauses(wav: Path) -> list[float]` (ช่วงเงียบ ≥ 0.12 วินาทีในประโยค), `voice.match(want: str, heard: str) -> float` (0–1 นับเฉพาะตัวอักษรและเลข ตัดวรรณยุกต์ออก และถือว่า `กฎ/กด` เสียงเดียวกัน)
 
-- [ ] **Step 1: เขียน test ที่ fail** — `test_match_ignores_spacing_and_homophones` (`"กฎที่ชนะ"` กับ `"กดที่ชนะ"` ≥ 0.95), `test_match_sees_a_dropped_phrase` (หายหนึ่งวลีจากสี่ < 0.85), `test_low_match_is_retried_with_a_new_seed` (ลองไม่เกิน 3 take เก็บ take ที่ตรงที่สุด), `test_still_low_after_three_takes_is_reported_not_hidden` (exit 1 พิมพ์ข้อความที่ต้องการคู่กับที่ได้ยิน และแนะนำ `pronunciation_map.json`), `test_english_terms_do_not_count_against_a_take` (`"โอเวอร์ฟิตติ้ง"` ได้ยินเป็น `"Overfitting"`)
+- [ ] **Step 1: เขียน test ที่ fail** — `test_match_ignores_spacing_and_homophones` (`"กฎที่ชนะ"` กับ `"กดที่ชนะ"` ≥ 0.95), `test_match_sees_a_dropped_phrase` (หายหนึ่งวลีจากสี่ < 0.85), `test_low_match_is_retried_with_a_new_seed` (ลองไม่เกิน 3 take เก็บ take ที่ตรงที่สุด), `test_still_low_after_three_takes_is_reported_not_hidden` (exit 1 พิมพ์ข้อความที่ต้องการคู่กับที่ได้ยิน และแนะนำ `pronunciation_map.json`), `test_english_terms_do_not_count_against_a_take` (`"noise"` ได้ยินเป็น `"นอยซ์"`), `test_dropped_last_word_is_caught` (ทั้งประโยคถอดได้ครบ แต่ท้าย 1.3 วินาทีได้ `"กฎที่แค่โชค"` → ลอง take ใหม่), `test_dropped_first_word_is_caught`, `test_choppy_take_is_reported` (ช่วงเงียบในประโยคเกิน 22% ของเวลาพูด → เตือนให้แก้วรรคในบท)
 - [ ] **Step 2: รัน** — Expected: FAIL `has no attribute 'match'`
 - [ ] **Step 3: เขียน** ใช้โมเดล `large-v3-turbo` int8 รับ array 16 kHz จาก ffmpeg เกณฑ์ผ่าน `0.85` หลังตัดคำใน `pronunciation_map.json` ออกจากทั้งสองฝั่ง
 - [ ] **Step 4: รัน** test เดิมและทั้งชุด — Expected: PASS
 - [ ] **Step 5: Commit**
 
-### Task 4: ใบบทพากย์สำหรับ AI ที่รันคำสั่งไม่ได้
+### Task 4: บทภาษาพูดแทนบทอ่าน
+
+**Files:** Modify `timeline.py` (`spoken_text`), `references/audio.md`, `tests/test_timeline.py` (กติกาเขียนบทพูดอยู่ใน `references/narrative.md` แล้ว)
+
+- [ ] **Step 1: เขียน test ที่ fail** — `test_cue_breaks_are_not_pauses` (`"กฎที่ | แค่โชคดี"` → `"กฎที่แค่โชคดี"`), `test_break_beside_english_or_a_number_keeps_one_space` (`"แค่ | noise"` → `"แค่ noise"`)
+- [ ] **Step 2: รัน** `python3 -m pytest scripts/tests/test_timeline.py -q` — Expected: FAIL (มีวรรคเกิน)
+- [ ] **Step 3: แก้ `spoken_text`** และให้ `audio.md` ชี้ไปที่ Script pacing ใน `narrative.md`
+- [ ] **Step 4: รันทั้งชุด** — Expected: PASS
+- [ ] **Step 5: Commit**
+
+### Task 5: ใบบทพากย์สำหรับ AI ที่รันคำสั่งไม่ได้
 
 **Files:** Modify `tts.py`, `tests/test_tts.py`
 
@@ -116,7 +141,7 @@
 - [ ] **Step 4: รัน** test เดิม — Expected: PASS
 - [ ] **Step 5: Commit**
 
-### Task 5: ให้ AI ทุกค่ายหา skill เจอ
+### Task 6: ให้ AI ทุกค่ายหา skill เจอ
 
 **Files:** Create `.agents/skills/codecraft-video-quant` (symlink ไป `.claude/skills/codecraft-video-quant`), `AGENTS.md`, `scripts/tests/test_docs.py` · Modify `SKILL.md`, `references/audio.md`, `references/subtitles-thai.md`, `references/registry.md`
 
@@ -132,9 +157,9 @@
 
 - เวลารายคำจาก Whisper สำหรับ highlight ซับ (ทำต่อได้ เพราะ Task 3 มีตัวถอดเสียงแล้ว)
 - โคลนเสียงผู้ใช้เอง: โครงสร้างรองรับ (เพิ่มคลิปใน `assets/voices/`) แต่ทำเมื่อผู้ใช้สั่ง
-- ทดสอบบน Codex และ Gemini CLI จริง: เครื่องนี้ไม่มีสองตัวนั้น Task 5 ทดสอบได้แค่ agent ที่ไม่มีตัวแปรของ Claude
+- ทดสอบบน Codex และ Gemini CLI จริง: เครื่องนี้ไม่มีสองตัวนั้น Task 6 ทดสอบได้แค่ agent ที่ไม่มีตัวแปรของ Claude
 
 ## สิ่งที่ผู้ใช้ต้องเลือก
 
-1. เสียงประจำช่อง: ผู้หญิงหรือผู้ชาย (ฟังจากคลิปตัวอย่างสองเสียง)
+1. เสียงประจำช่อง: ผู้หญิงหรือผู้ชาย (มีคลิปเสียงผู้ชายให้ฟังแล้ว เสียงผู้หญิงยังต้องทำใหม่ด้วยวิธีรอบสอง)
 2. ตกลงให้ `local` เป็นค่าเริ่มต้น ซึ่งดาวน์โหลดราว 9 GB ครั้งแรกในแต่ละเครื่อง หรือให้ใช้ `gemini` เป็นหลัก

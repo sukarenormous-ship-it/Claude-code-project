@@ -32,7 +32,7 @@ ADVICE = {                          # what can be done depends on what the templ
     "EndCard": "An EndCard holds about 10 s: shorten its narration, or move part of it into another scene.",
     "FlowDiagram": f"Add a step or badge tied to the narration. {_SPLIT}",
     "ChartReveal": f"Add an annotation, or let the reveal run longer. {_SPLIT}",
-    "SplitCompare": f"Reveal the second side later, or add items. {_SPLIT}",
+    "SplitCompare": f"Give each item its own time with items_at, or reveal the second side later. {_SPLIT}",
     "MetricCallout": f"Add a caption, or start the number later with \"at\". {_SPLIT}",
     "External": "Use a clip that keeps moving, or a shorter scene.",
 }

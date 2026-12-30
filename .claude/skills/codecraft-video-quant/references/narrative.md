@@ -39,4 +39,11 @@ Confirm the choice with the user at Gate 3. Set it in `TitleHook.props.opening`.
   650–800 Thai words.
 - Treat this as a drafting budget only. Real scene durations come from the generated WAVs
   (`cc tts`), never from an estimate.
+- Write speech, not prose. Read each line aloud: join sentences with spoken connectors
+  (เนี่ย, ก็, แหละ, เลย, นะครับ / นะคะ), as if telling a friend.
+- In `tts_text`, put a space only where a speaker would breathe. Every space becomes a pause;
+  spacing by subtitle phrase makes the voice sound read out.
+- Keep English terms in English letters (`noise`, not `นอยส์`) so they get an English accent.
+- Do not end a scene on a short key word. Put one or two light words after it, or the voice may
+  swallow it: `กฎที่แค่โชคดีด้วยเหมือนกัน`, not `กฎที่แค่โชคดี`.
 - Give a short Thai gloss the first time an English Quant term appears.

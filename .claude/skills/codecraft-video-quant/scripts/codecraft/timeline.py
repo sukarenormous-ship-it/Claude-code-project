@@ -15,8 +15,8 @@ from .theme import FORMATS, THEMES
 
 # Silence before and after the voice inside each scene, in seconds. The lead-in
 # lets the picture settle before speech; the hold stops cuts landing on a word.
-LEAD_IN = 0.35
-HOLD = 0.7
+LEAD_IN = 0.2
+HOLD = 0.35
 
 TEMPLATE_NAMES = ("TitleHook", "FlowDiagram", "ChartReveal", "SplitCompare",
                   "MetricCallout", "EndCard", "External")
@@ -109,6 +109,8 @@ def iter_times(scene: dict):
                 p = f"{path}.{k}"
                 if k in ("at", "from", "to", "until"):
                     yield p, v
+                elif k == "items_at":
+                    yield from ((f"{p}[{i}]", x) for i, x in enumerate(v or []))
                 else:
                     yield from walk(v, p)
         elif isinstance(node, list):
