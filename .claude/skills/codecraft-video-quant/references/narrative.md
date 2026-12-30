@@ -66,7 +66,15 @@ Long: opening (belief, question) → part 1 origin (where from, what it measures
 part 2 use (how people really use it, then the turn) → part 3 test (pass mark, each result, the total, the
 objection) → close (what can be said, three questions).
 
-The template gives the order, not the sentences: write each line as a Thai would tell it to a friend.
+The template is the minimum for a belief that can be tested, not a form every topic must fit. Judging the fit
+is your job:
+
+- Before writing, ask of each beat: does this topic have it, and does the viewer need it here? Then ask what this
+  topic needs that the template lacks (a formula, a risk, a story, who should not use it) and add it.
+- A beat that does not fit is changed or replaced, not filled with empty words. A topic with nothing to test takes
+  another structure altogether.
+- At Gate 2 tell the user what you changed from the template and why, in a line or two.
+- Write each line as a Thai would tell it to a friend; the brackets are places for ideas, not for words.
 
 ## Length
 
