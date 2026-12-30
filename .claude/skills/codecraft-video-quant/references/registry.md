@@ -34,6 +34,7 @@ one as it is built; see "Pending verification".
 | AI-drawn numeric charts | Content |
 | Unattributed return claims | Content |
 | `final.mp4` as an output name; silent overwrite | Delivery |
+| Stub TTS audio in a delivered file | Delivery |
 
 ## Pending verification
 

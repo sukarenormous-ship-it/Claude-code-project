@@ -256,7 +256,7 @@ def test_custom_scene_loads_from_episode_file(tmp_path):
 **Files:** Create `render.py`, `fingerprint.py`, `scripts/tests/test_render.py` · Modify `cc.py` (`still`, `render`)
 
 **Interfaces — Produces:**
-- `fingerprint.compute(ep_dir) -> str` (sha256 ของ `codecraft/*.py` + fonts + timeline + data)
+- `fingerprint.compute(ep_dir) -> str` (sha256 ของ `codecraft/*.py` + fonts + timeline + `custom_scenes.py` + data)
 - `render.scene_hash(spec: dict, ctx: Ctx) -> str` (8 hex)
 - `render.render_scene(ep_dir, scene_id, mode) -> Path` → `build/scenes/<mode>/sNN-<hash8>.mp4`
 - `render.render_episode(ep_dir, mode, only: list[str] | None) -> Path` → `build/<slug>-<mode>-clean.mp4`
@@ -370,7 +370,7 @@ def test_manifest_records_tier_2():
 ```
 
 - [ ] **Step 2:** รัน → FAIL
-- [ ] **Step 3:** เขียน module · burn ด้วย `ass=<file>:shaping=complex:fontsdir=<assets/fonts>` · เว้น `timing_source` ไว้ให้ Tier 1 เสียบภายหลัง
+- [ ] **Step 3:** เขียน module · burn ด้วย `ass=<file>:shaping=complex:fontsdir=<assets/fonts>` · เพิ่ม `cc still --video` (ดึงเฟรมจากวิดีโอที่ burn ซับล่าสุดด้วย `ffmpeg -ss` แทนการ render) · เว้น `timing_source` ไว้ให้ Tier 1 เสียบภายหลัง
 - [ ] **Step 4:** รัน test → PASS แล้ว **ดูเฟรมจริง 3 เฟรม** ว่าสระ/วรรณยุกต์ในซับถูกต้อง
 - [ ] **Step 5:** Commit
 

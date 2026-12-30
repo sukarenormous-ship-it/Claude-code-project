@@ -26,8 +26,9 @@ An episode built on `stub` audio is marked in `manifest.json`, and `cc pack` ref
 
 **Before any `gemini` run:**
 
-1. `cc tts --dry-run` prints which scenes would be sent and their character count. Give the
-   user that figure; this is the cost to confirm.
+1. Gate 3 settles whether a paid backend may be used at all. The exact amount is confirmed
+   here: `cc tts --dry-run` prints which scenes would be sent and their character count. Give
+   the user that figure and wait.
 2. `GEMINI_API_KEY` must be set in the environment. If it is missing, ask the user to add it
    in their environment settings. Never ask them to paste a key into the chat.
 3. Run `cc tts --confirm-paid` only after the user agrees to that run. A later re-take after a

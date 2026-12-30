@@ -42,7 +42,7 @@ add decoration.
 `960×540` for `T-Q2`) to check layout, pacing, and legibility before the full-size render.
 
 **Fingerprint lock:** `probe.json` stores a hash of the toolkit code, fonts, theme,
-`timeline.json`, and chart data. `cc render --mode full` refuses to run when the current hash
+`timeline.json`, `custom_scenes.py`, and chart data. `cc render --mode full` refuses to run when the current hash
 differs. Re-run `cc probe` after any change.
 
 ## Gate 10 — final QC
@@ -76,7 +76,7 @@ For each note:
 
 The gate passes when the user says there are no more notes. "Looks good" about one fix is
 approval of that fix only; ask whether anything else remains. Then record it with
-`cc gate approve 11`.
+`cc gate approve 11 --note "<their words>"`.
 
 ## Gate 12 — delivery pack
 
