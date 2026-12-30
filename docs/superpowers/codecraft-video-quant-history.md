@@ -29,6 +29,13 @@ skill, one the guides and one the code, from the first idea to the voice.
 - A picture beside `timeline.json` was in no fingerprint, so a new file under the same name was not drawn again. `cc validate` asks for `external/`.
 - `audio.md` still said that audio comes before any picture, that a voice slightly too high is lowered (no such code), and gave Thai
   respellings of English terms as the example for the pronunciation map, which is what the user turned down ("ต้องอ่านเป็นสำเนียงปกติ").
+- The starter episode of `cc init` opened with a verdict (`ประโยคเปิดที่หักความเชื่อผิด`, `ความเชื่อ ≠ ความจริง`). It opens with a question now.
+- **Tried for English words inside Thai sentences** ("มันมีวิธีแก้ที่ดีกว่านี้ไหม", the user), each judged by a listener that writes sounds:
+  (1) the model's own phoneme spelling (`{OW1 V ER0 S OW1 L D}`): the last sounds were still missing; (2) the word as a sentence of its own:
+  worse; (3) the recorded words spliced into the reference recording, with the Latin spelling in its text, so the model hears the word
+  once before it speaks: the taught words came out with an English r and a last consonant in a new sentence, inside the melody and with no
+  cut, but that last sound changed between t and d from take to take (overbought: t, t, d, d; oversold: d, d, t, d), and words that were
+  not taught (`backtest`, `drawdown`) were no better. The user heard scene 2 all three ways and chose the recorded word: "เรื่องเสียง ผมชอบแบบ1".
 - Left as they are, with the reason: an approval of step 3 does not check that `cc probe` ran on this exact version, and one of step 5 not that
   `cc review` did. Both would stop only an approval the user never gave, which the note rule already forbids.
 

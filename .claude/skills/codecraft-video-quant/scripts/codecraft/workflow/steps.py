@@ -83,8 +83,8 @@ STARTER = {
                 "voice": {"backend": "stub", "model": "", "name": "", "speed": 1.0, "gender": "male"}},
     "scenes": [
         {"id": "s01", "beat": "hook", "template": "TitleHook",
-         "display_text": "ประโยคเปิด|ที่หักความเชื่อผิด", "duration": 3.0,
-         "props": {"opening": "contrarian", "headline": "ความเชื่อ\n≠ ความจริง", "emphasis": "≠ ความจริง"}},
+         "display_text": "คำถามเปิด|ที่คนดูสงสัยอยู่แล้ว", "duration": 3.0,       # a question: the answer is shown later, not announced here
+         "props": {"opening": "contrarian", "headline": "เรื่องนี้\nจริงไหม?", "emphasis": "จริงไหม?"}},
         {"id": "s02", "beat": "cta", "template": "EndCard",
          "display_text": "ประโยคปิด | และคำถามชวนคอมเมนต์", "duration": 4.0,
          "props": {"title_lines": ["ชื่อตอนบรรทัดแรก", "ชื่อตอนบรรทัดสอง"], "rule": "Decision Rule หนึ่งบรรทัด",
