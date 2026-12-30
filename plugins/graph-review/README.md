@@ -1,53 +1,53 @@
-# graph-review — skill กลางสำหรับตรวจความสัมพันธ์ด้วยกราฟ
+# graph-review — a general skill for checking relationships with a graph
 
-ตรวจโค้ด Python / JavaScript / TypeScript (ES modules, JSX, Next.js, CommonJS) ของ repo ไหนก็ได้
-โดยไม่ต้องมี config และตรวจหนังสือ HTML เมื่อมี config · ใช้ Python 3 stdlib ล้วน ไม่ต้องติดตั้งอะไร
+Checks Python / JavaScript / TypeScript code (ES modules, JSX, Next.js, CommonJS) in any repo with no config,
+and checks HTML books when a config is present · pure Python 3 stdlib, nothing to install.
 
-## ติดตั้ง
+## Install
 
-**ใน Claude Code (ทุก repo):**
+**In Claude Code (every repo):**
 ```
 /plugin marketplace add sukarenormous-ship-it/claude-code-project
 /plugin install graph-review@claude-code-project
 ```
-แล้วเรียกด้วย `/graph-review:graph-review` หรือพูดว่า "ตรวจโค้ด repo นี้ด้วยกราฟ"
+Then call it with `/graph-review:graph-review` or say "review this repo's code with the graph".
 
-**เฉพาะ repo เดียว:** ก๊อปโฟลเดอร์ `skills/graph-review` ไปไว้ที่ `.claude/skills/graph-review` ของ repo นั้น
-(repo นี้ใช้ symlink `.claude/skills/graph-review → plugins/graph-review/skills/graph-review`)
+**One repo only:** copy the `skills/graph-review` folder to `.claude/skills/graph-review` in that repo
+(this repo uses a symlink `.claude/skills/graph-review → plugins/graph-review/skills/graph-review`).
 
-**รันเองโดยไม่ผ่าน Claude:** (จากในโฟลเดอร์ของ repo ที่จะตรวจ)
+**Run it yourself without Claude:** (from inside the repo to check)
 ```bash
 S=<path>/skills/graph-review/scripts
-python3 $S/look.py ชื่อฟังก์ชัน        # ก่อนแก้: ตัวโค้ด · ใครเรียก · เทสต์ไหนเดินถึง
-python3 $S/check_change.py           # หลังแก้: ปัญหาที่เพิ่งเกิด · บรรทัดที่แก้แต่เทสต์ไม่คุม
-python3 $S/check_change.py main      # ก่อน merge: ทั้ง branch
-python3 $S/analyze_code.py           # ตรวจทั้ง repo
+python3 $S/look.py function_name     # before editing: the source · who calls it · which tests reach it
+python3 $S/check_change.py           # after editing: newly introduced problems · changed lines no test covers
+python3 $S/check_change.py main      # before merging: the whole branch
+python3 $S/analyze_code.py           # whole-repo review
 ```
-`check_change.py` รันเทสต์ของ repo กับโค้ดที่ถูกทำให้ผิดบนสำเนาชั่วคราว ถ้าเทสต์ต่อระบบจริงให้ใส่ `--no-tests`
+`check_change.py` runs the repo's tests against deliberately broken code on a temporary copy. If the tests touch real systems, add `--no-tests`.
 
-## ตรวจอะไร
+## What it checks
 
 | | |
 |---|---|
-| S1–S5 | รอยต่อของงานใหม่กับของเดิม เทียบกับ commit ก่อนเริ่มงาน |
-| C1 | import วนกัน (ไม่นับ `import type`) |
-| C2 | โค้ด/ไฟล์ที่ไม่มีใครเรียก · export ที่ไม่มีใคร import |
-| C3 | ฟังก์ชันซับซ้อนเกิน (เกณฑ์ Python และ JS/TS แยกกัน) |
-| C4 | ฟังก์ชันซ้ำ (Python) |
-| C5 · C6 | JS: ชื่อ global ชนกัน · เรียกของที่ไม่ได้ export / ไฟล์ที่ไม่มี / ยังไม่โหลด |
-| P1–P4 | สายผลิตไฟล์: วน · อินพุตหาย · ผลลัพธ์ค้าง · ไฟล์ที่ไม่มีใครใช้ |
-| B1–B8 | หนังสือ HTML: อ้างอิงลอย · หน้าที่เดินไปไม่ถึง · ศัพท์ใช้ก่อนนิยาม · ลำดับอ่าน |
+| S1–S5 | Seams between new code and existing code, compared with the commit before the work started |
+| C1 | Circular imports (`import type` not counted) |
+| C2 | Code/files nothing calls · exports nothing imports |
+| C3 | Overly complex functions (separate thresholds for Python and JS/TS) |
+| C4 | Duplicate functions (Python) |
+| C5 · C6 | JS: global name collisions · use of something not exported / a missing file / a file not loaded yet |
+| P1–P4 | File-production pipeline: cycles · missing inputs · stale outputs · files nothing uses |
+| B1–B8 | HTML books: dangling references · unreachable pages · terms used before they are defined · reading order |
 
-รายละเอียด: `skills/graph-review/SKILL.md` และ `skills/graph-review/references/`
+Details: `skills/graph-review/SKILL.md` and `skills/graph-review/references/`
 
-## เทสต์
+## Tests
 
 ```bash
 python3 -m unittest discover -s skills/graph-review/tests
 ```
 
-วัดว่า Claude เรียก skill เองไหม (มีค่าใช้จ่าย): `skills/graph-review/tests/triggers/run.py`
+Measure whether Claude invokes the skill on its own (costs money): `skills/graph-review/tests/triggers/run.py`
 
-## ที่มา
+## Credits
 
-แนวคิด “คำสั่งเดียวได้ครบ” ของ `look.py` มาจาก [codegraph](https://github.com/colbymchenry/codegraph) (MIT) โค้ดเขียนใหม่ทั้งหมด
+The "one command gives you everything" idea behind `look.py` comes from [codegraph](https://github.com/colbymchenry/codegraph) (MIT). All code is written from scratch.

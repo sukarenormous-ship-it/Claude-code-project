@@ -1,4 +1,4 @@
-"""เทสต์ ES modules / TypeScript — โปรเจกต์จำลองใน fixtures/esm ฝังข้อผิดไว้ทีละแบบ
+"""ES modules / TypeScript tests — the mock project in fixtures/esm has one planted fault of each kind
 
     python3 -m unittest discover -s <skill>/tests
 """
@@ -21,14 +21,14 @@ from jslex import js_blank, js_depths, js_scoped_locals  # noqa: E402
 FIXTURE = os.path.join(HERE, "fixtures", "esm")
 
 EXPECTED = {
-    "C1|lib/a.ts,lib/b.ts": "warn",                  # import ค่าวนกัน
-    "C2|lib/math.ts::unusedExport": "warn",          # export ที่ไม่มีใคร import
-    "C2|lib/math.ts::ONE": "warn",                   # ใช้แค่ในฟังก์ชันที่ตายแล้ว
-    "C2|lib/orphan.ts": "warn",                      # ทั้งไฟล์ไม่มีใคร import
-    "C2|lib/lazy.ts::lazyThing": "info",             # มีแต่เทสต์ (await import) เรียก
+    "C1|lib/a.ts,lib/b.ts": "warn",                  # circular value import
+    "C2|lib/math.ts::unusedExport": "warn",          # export nothing imports
+    "C2|lib/math.ts::ONE": "warn",                   # used only in a dead function
+    "C2|lib/orphan.ts": "warn",                      # nothing imports the whole file
+    "C2|lib/lazy.ts::lazyThing": "info",             # only a test (await import) calls it
     "C2|lib/math.ts::testOnly": "info",
-    "C6|lib/broken.ts|lib/math.ts#nope": "error",    # import ชื่อที่ปลายทางไม่ได้ export
-    "C6|lib/broken.ts|lib/ghost": "error",           # import ไฟล์ที่ไม่มี
+    "C6|lib/broken.ts|lib/math.ts#nope": "error",    # imports a name the target does not export
+    "C6|lib/broken.ts|lib/ghost": "error",           # imports a file that does not exist
 }
 
 
@@ -48,17 +48,17 @@ class PlantedFaults(unittest.TestCase):
         self.assertEqual(self.found, EXPECTED)
 
     def test_alive(self):
-        """ของที่ใช้จริงผ่านเส้นทางที่ตัวตรวจต้องตามให้ทัน ห้ามถูกรายงาน"""
+        """Things really used via paths the checker must follow; they must not be reported"""
         roots = self.an.roots()
         alive = gc.reachable(self.an.adj, roots)
-        for sid in ("app/page.tsx::Page",           # export default function ของหน้า Next.js
-                    "app/page.tsx::fmt",            # ชื่อซ้ำในบล็อกย่อย ไม่บังของข้างนอก
-                    "components/button.tsx::Button",  # ใช้เป็น <Button/> ใน JSX
-                    "lib/sub.ts::sub",              # ผ่าน export { sub as minus } ใน barrel
-                    "lib/sub.ts::after",            # ใช้จาก tools/cli.cjs (bin ใน package.json)
-                    "lib/math.ts::labels",          # Record<string, string> ไม่แยกเป็นสองตัวแปร
-                    "lib/math.ts::add",             # ผ่าน export * from
-                    "lib/b.ts::useA",               # ผ่าน import * as B → B.useA()
+        for sid in ("app/page.tsx::Page",           # a Next.js page's export default function
+                    "app/page.tsx::fmt",            # same name in an inner block does not shadow the outer one
+                    "components/button.tsx::Button",  # used as <Button/> in JSX
+                    "lib/sub.ts::sub",              # via export { sub as minus } in a barrel
+                    "lib/sub.ts::after",            # used from tools/cli.cjs (bin in package.json)
+                    "lib/math.ts::labels",          # Record<string, string> is not split into two variables
+                    "lib/math.ts::add",             # via export * from
+                    "lib/b.ts::useA",               # via import * as B → B.useA()
                     "lib/d.ts::dValue"):            # path alias @/lib/d
             self.assertIn(f"sym:{sid}", alive, sid)
 
@@ -66,7 +66,7 @@ class PlantedFaults(unittest.TestCase):
         self.assertFalse(any("lib/c.ts" in k for k in self.found))
 
     def test_legacy_script_is_not_a_module(self):
-        """if (typeof module …) { module.exports = … } ในสคริปต์ธรรมดา ไม่ทำให้กลายเป็น module"""
+        """if (typeof module …) { module.exports = … } in a plain script does not make it a module"""
         self.assertFalse(em.is_esm(os.path.join(FIXTURE, "legacy.js")))
         self.assertTrue(em.is_esm(os.path.join(FIXTURE, "tools", "cli.cjs")))
 

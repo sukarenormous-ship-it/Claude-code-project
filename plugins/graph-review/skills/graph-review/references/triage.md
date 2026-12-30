@@ -1,92 +1,92 @@
-# คัดกรองผลก่อนรายงาน
+# Triage results before reporting
 
-สคริปต์บอกได้แค่ว่าอะไรเชื่อมกับอะไร ส่วนการตัดสินว่าผลไหน "เป็นปัญหาจริง" ต้องอาศัยการอ่านบริบท
-**ทุกผลระดับ error และ warn ต้องผ่านขั้นนี้** ก่อนรายงานให้ผู้ใช้
+The scripts can only say what connects to what. Deciding which results are "real problems" takes reading the context.
+**Every error and warn result must go through this step** before it is reported to the user.
 
-`<skill>` ในคำสั่ง = โฟลเดอร์ที่ SKILL.md อยู่
+`<skill>` in commands = the folder SKILL.md is in
 
-## วิธีดูบริบท
+## How to see the context
 
 ```bash
-sed -n '<บรรทัด>p' docs/<ไฟล์>.html | sed 's/<[^>]*>/ /g'          # บรรทัดที่รายงาน
-python3 "<skill>/scripts/analyze.py" --where "<ศัพท์>"   # นิยามอยู่ไหน ใช้ที่ไหน ใช้เป็นคำว่าอะไร
+sed -n '<line>p' docs/<file>.html | sed 's/<[^>]*>/ /g'          # the reported line
+python3 "<skill>/scripts/analyze.py" --where "<term>"   # where it is defined, where it is used, and as what wording
 ```
 
-ดูช่อง `as` ใน JSON หรือ "เป็น …" ในผลของ `--where` ด้วย เพราะบอกว่าข้อความที่จับได้จริงเขียนว่าอะไร
+Also look at the `as` field in the JSON, or "as …" in the `--where` output: it shows the actual text that was matched.
 
-## ต้นไม้ตัดสิน (B3 เป็นผลที่ต้องคัดมากที่สุด)
+## Decision tree (B3 needs the most triage)
 
-1. **คำที่จับได้หมายถึงศัพท์นั้นจริงไหม**
-   - **ไม่** — ความหมายอื่น หรือเป็นส่วนหนึ่งของคำอื่น → ผลผิด
-     - เกิดจุดเดียว → `ignore`
-     - เกิดเป็นแบบแผนทั้งคลัง → `ignore_terms`
-2. **ผู้เขียนตั้งใจเรียกชื่อล่วงหน้าไหม** เช่น แผนที่บท สารบัญย่อ ตารางสัญลักษณ์ หรือรายการ "เล่มถัดไปจะพูดถึง"
-   - **ใช่** → `ignore` พร้อมเหตุผล
-   - ถ้าทั้งบทเป็นแบบนั้น → ใส่บทนั้นใน `preview`
-3. **มีคำชี้ไปบทที่สอนอยู่แล้ว แต่สคริปต์ไม่รู้จักคำนั้นไหม**
-   - **ใช่** → เพิ่มรูปแบบคำนั้นใน `forward_pointer` แทนการยกเว้นทีละจุด
-4. **บทนี้อธิบายศัพท์นั้นเองเป็นย่อหน้าไหม**
-   - **ใช่** → ปัญหาจริง แต่ปัญหาคือกล่องศัพท์อยู่ผิดบท → เสนอให้ย้ายศัพท์มาไว้ในกล่องของบทนี้
-5. **ใช้เฉย ๆ โดยไม่อธิบาย**
-   - → ปัญหาจริง → เสนอให้เติมคำอธิบายสั้น ๆ และคำชี้ไปบทที่สอน หรือเลี่ยงใช้คำนั้นก่อน
+1. **Does the matched word really mean that term?**
+   - **No** — another meaning, or part of another word → wrong result
+     - One spot → `ignore`
+     - A pattern across the library → `ignore_terms`
+2. **Did the author name it ahead on purpose?** E.g. a chapter map, mini contents, symbol table, or a "the next book covers" list
+   - **Yes** → `ignore` with a reason
+   - If the whole chapter is like that → put the chapter in `preview`
+3. **Is there already a pointer to the chapter that teaches it, in wording the script does not recognise?**
+   - **Yes** → add that wording pattern to `forward_pointer` instead of ignoring spot by spot
+4. **Does this chapter explain the term itself, in a paragraph?**
+   - **Yes** → real problem, but the problem is the glossary box is in the wrong chapter → propose moving the term into this chapter's box
+5. **Used in passing with no explanation**
+   - → real problem → propose adding a short explanation plus a pointer to the chapter that teaches it, or avoiding the word until then
 
-## ตัวอย่างจริงจากการรันครั้งแรก (ธันวาคม 2026)
+## Real examples from the first run (December 2026)
 
-| ผล | ตัดสิน | ทำไม |
+| Result | Verdict | Why |
 |---|---|---|
-| `B3\|theory-part4\|swap` | ผลผิด → ignore | เป็นคำว่า "var swap" ไม่ใช่ interest-rate swap ที่ pillars-part1 นิยาม |
-| `B3\|theory-part2\|discount factor` | ผลผิด → ignore | เป็นคำว่า "Stochastic Discount Factor" ซึ่งเป็น SDF ของบทนั้นเอง |
-| ทุกผลของ `spread` | ผลผิดแบบแผน → ignore_terms | ถูกนิยามว่า bid-ask แต่ในคลังใช้ทั้ง yield, pairs, valuation และ credit spread |
-| `B3\|nq-part0\|ใครอยู่อีกฝั่ง` | ตั้งใจ → ignore | เป็นแผนที่ 8 สถานีในบทนำ |
-| theory-part1 ทั้งบท | ตั้งใจ → preview | บทนี้บอกเองว่าเป็น "ภาพรวมทั้งสนามที่เล่ม A และ B จะพาเดินจนครบ" |
-| `B3\|math-part6\|stationary` | ปัญหาจริง (กล่องผิดบท) | กล่อง 🚶 ของ math-part6 อธิบาย stationary เต็ม ๆ แต่ศัพท์ไปอยู่ในกล่องของ math-part9 |
-| `B3\|math-part1\|Delta` | ปัญหาจริง | เขียน "Delta ≈ 0.5 (option ATM)" ไว้ในบทที่ 1 โดยไม่อธิบาย ทั้งที่สอนในบทที่ 3 |
-| `B3\|math-part2\|Delta` | ตั้งใจ → info อัตโนมัติ | ครั้งแรกที่ใช้มี "จะกางเต็มใน Part III" ต่อท้าย |
+| `B3\|theory-part4\|swap` | wrong → ignore | It is "var swap", not the interest-rate swap defined in pillars-part1 |
+| `B3\|theory-part2\|discount factor` | wrong → ignore | It is "Stochastic Discount Factor", that chapter's own SDF |
+| Every `spread` result | wrong by pattern → ignore_terms | Defined as bid-ask, but the library uses it for yield, pairs, valuation and credit spread too |
+| `B3\|nq-part0\|ใครอยู่อีกฝั่ง` | intentional → ignore | It is the 8-station map in the intro chapter |
+| All of theory-part1 | intentional → preview | The chapter says itself that it is an overview of the whole field books A and B will cover |
+| `B3\|math-part6\|stationary` | real problem (box in wrong chapter) | The 🚶 box in math-part6 explains stationary in full, but the term sits in math-part9's box |
+| `B3\|math-part1\|Delta` | real problem | "Delta ≈ 0.5 (option ATM)" is written in chapter 1 with no explanation, though it is taught in chapter 3 |
+| `B3\|math-part2\|Delta` | intentional → automatic info | The first use is followed by "จะกางเต็มใน Part III" (a forward pointer) |
 
-## สิ่งที่ห้ามทำ
+## Never
 
-- ห้ามยกเว้นทั้งการตรวจ (เช่น `B3|*`) เพื่อให้รายงานสะอาด ข้อยกเว้นต้องเจาะจงและมีเหตุผลเสมอ
-- ห้ามสรุปว่าเป็นปัญหาจากข้อความรายงานอย่างเดียว เพราะสคริปต์ไม่รู้ความหมาย
-- ห้ามเลือกแทนผู้เขียนในเรื่องที่เป็นการตัดสินใจเชิงออกแบบ เช่น ทั้งเล่มไม่มีลิงก์ไปบทถัดไป หรือเล่มไม่มีหน้าสารบัญ ให้ถามผู้ใช้
+- Never ignore a whole check (e.g. `B3|*`) to get a clean report. Ignores must always be specific and have a reason.
+- Never conclude something is a problem from the report text alone; the scripts do not know meaning.
+- Never choose for the author on design decisions, e.g. the whole book has no next-chapter links, or a book has no contents page. Ask the user.
 
 ---
 
-## คัดกรองผลของโค้ด
+## Triage of code results
 
 ```bash
-sed -n '<a>,<b>p' <ไฟล์>                                    # อ่านตัวฟังก์ชันจริง
-grep -rn "<ชื่อ>" --include=*.py --include=*.js --include=*.html .   # ก่อนสรุปว่าโค้ดตาย ต้องค้นชื่อทั้ง repo
-python3 "<skill>/scripts/analyze_code.py" --changed <ไฟล์>:<a>-<b>   # ใครเรียก เทสต์ไหนถึง
+sed -n '<a>,<b>p' <file>                                    # read the actual function body
+grep -rn "<name>" --include=*.py --include=*.js --include=*.html .   # search the whole repo for the name before calling code dead
+python3 "<skill>/scripts/analyze_code.py" --changed <file>:<a>-<b>   # who calls it, which tests reach it
 ```
 
-| การตรวจ | ถามตัวเองก่อนตัดสิน |
+| Check | Ask yourself before judging |
 |---|---|
-| C2 | ชื่อนี้ถูกเรียกแบบที่กราฟมองไม่เห็นไหม — HTML ที่ไม่อยู่ใน `html_entries`, เครื่องมือภายนอก, ตาราง dispatch ด้วยสตริง, เรียกจาก CLI ด้วยชื่อ · ถ้าใช่ → `entrypoints` หรือ `ignore` · ถ้าไม่ → เสนอลบ (ยังไม่ลบเอง) |
-| C2 export (info) | เป็น API ที่ตั้งใจเผื่อไว้ให้หน้าอื่น/อนาคตไหม — ถามผู้ใช้ |
-| C3 | ทางแยกมาจากงานหลายขั้นต่อกัน (แยกฟังก์ชันได้) หรือจาก state machine จริง (lexer/parser — `ignore` พร้อมเหตุผล) |
-| C4 | ซ้ำในไฟล์เดียวกัน → แทบเป็นปัญหาจริงเสมอ · ข้ามไฟล์ใน `tools/` → สคริปต์อาจตั้งใจให้รันเดี่ยวได้ ถามผู้ใช้ก่อนเสนอดึงเป็นโมดูลกลาง |
-| C6 | เปิดดูว่าโมดูลถูกเติม property ทีหลัง (`Mod.x = …`) หรือใช้ `window.x` ไหม — ตัวตรวจไม่เห็นแบบนั้น |
-| P3 | การแก้โค้ด (comment ไม่นับแล้ว) เปลี่ยนผลจริงไหม — ถ้าสคริปต์มี `--check` ให้แนะนำรันก่อน (ต้องมีข้อมูลใน `$NQ_DATA_DIR`) · ห้ามรันสคริปต์ที่เขียนไฟล์เองโดยไม่ได้รับคำสั่ง · พิสูจน์ได้ว่าผลเท่าเดิม → `--stamp` ใส่ตราพร้อมบอกวิธีพิสูจน์ · แก้ที่ต้นเหตุตัวเดียว ปลายน้ำในข้อความตามมาเอง |
+| C2 | Is this name called in a way the graph cannot see — HTML not in `html_entries`, external tools, string dispatch tables, called by name from a CLI? · If yes → `entrypoints` or `ignore` · If no → propose deleting (do not delete yourself yet) |
+| C2 export (info) | Is it an API kept on purpose for other pages/the future? — ask the user |
+| C3 | Do the branches come from several steps chained together (can be split into functions) or from a real state machine (lexer/parser — `ignore` with a reason)? |
+| C4 | Duplicate within one file → almost always a real problem · across files in `tools/` → the scripts may be meant to run standalone; ask the user before proposing a shared module |
+| C6 | Check whether the module gets properties added later (`Mod.x = …`) or uses `window.x` — the checker does not see those |
+| P3 | Does the code edit (comments no longer count) really change the output? — if the script has `--check`, recommend running it first (needs data in `$NQ_DATA_DIR`) · never run a script that writes files unless told to · if you can prove the output is unchanged → `--stamp` adds a stamp with the proof method · fix the single root cause; the downstream items in the message follow by themselves |
 
-### ตัวอย่างจริงจากการรันครั้งแรก (ธันวาคม 2026)
+### Real examples from the first run (December 2026)
 
-| ผล | ตัดสิน | ทำไม |
+| Result | Verdict | Why |
 |---|---|---|
-| `C4\|tools/nq_figures.py::_ema,tools/nq_figures.py::_ema_series` | ปัญหาจริง → รวมแล้ว | สองฟังก์ชันในไฟล์เดียวกัน ตัวเหมือนกันทุกบรรทัด ใช้คนละที่ (ส่วน Part 2-3 กับ Part 8) · พิสูจน์ด้วย AST และรันกับข้อมูลสังเคราะห์ว่าผลเท่าเดิม |
-| `C4\|tools/blending_figures.py::_ll_gaussian,tools/copula_figures.py::ll_gaussian` | ตั้งใจ → ignore + comment | ข้ามไฟล์ — สคริปต์ใน `tools/` รันเดี่ยวได้ ไม่ import กัน · comment ในทั้งสองไฟล์บอกให้แก้คู่กัน · ข้อยกเว้นบอกว่า "ต้องเหมือนกัน" ถ้าวันหนึ่งไม่เหมือน ข้อยกเว้นจะถูกรายงานว่าค้าง = สัญญาณว่าแก้ไม่ครบ |
-| `C2\|js/greeks.js::Greeks.rho` (info) | ตั้งใจ → ignore | export แต่ app.js ไม่เคยเรียก — Greek ตัวที่ห้าที่ควรอยู่ครบชุดในโมดูล ไม่มีต้นทุนต่อการโหลด |
-| `C2\|js/greeks.js::Greeks.calendarSpreadPnL` (info) | ปัญหาจริงอยู่ที่อื่น → แก้แล้ว | ไล่ต่อว่าใครควรเรียก: บท Calendar/Diagonal Spread ใน `js/lessons.js` ใช้ `chartType: 'timeCurve'` แต่ `renderTimeCurveChart` อ่านแค่ `strike/premium/sigma/daysToExpiry` — slider ของบทไม่มีผล และกราฟไม่ใช่ spread · โค้ดตายเป็นอาการ ไม่ใช่ตัวปัญหา · ไล่ต่อเจออีกสองบั๊ก: `normalCDF` แทน x แทนที่จะเป็น x/√2 (ราคา BS ทั้งแอปเพี้ยน) และ σ ค่าเริ่มต้น 0.25 ขณะ slider เป็น % |
-| `C3\|…/extract_code.py::js_blank` | ตั้งใจ → ignore | ตัวตัดคำแบบ state machine แยกฟังก์ชันแล้วอ่านยากกว่าเดิม |
-| `trie_pattern` โผล่ใน `--changed` ของ `load_terms` | บั๊กของตัวตรวจ → แก้สคริปต์ + fixture | ฟังก์ชันซ้อนชื่อ `build` บัง `build` ระดับโมดูล — เพิ่มการรู้จักตัวแปรท้องถิ่น และฝังกรณีนี้ใน fixtures/code |
+| `C4\|tools/nq_figures.py::_ema,tools/nq_figures.py::_ema_series` | real problem → merged | Two functions in one file, identical line for line, used in different places (Part 2-3 section vs Part 8) · proved by AST and by running on synthetic data that the output is unchanged |
+| `C4\|tools/blending_figures.py::_ll_gaussian,tools/copula_figures.py::ll_gaussian` | intentional → ignore + comment | Across files — scripts in `tools/` run standalone and do not import each other · a comment in both files says to edit them together · the ignore says "must be identical"; if one day they differ, the ignore is reported as stale = a sign the edit was incomplete |
+| `C2\|js/greeks.js::Greeks.rho` (info) | intentional → ignore | Exported but app.js never calls it — the fifth Greek, which belongs in the module's full set; no load cost |
+| `C2\|js/greeks.js::Greeks.calendarSpreadPnL` (info) | real problem was elsewhere → fixed | Traced who should have called it: the Calendar/Diagonal Spread lesson in `js/lessons.js` uses `chartType: 'timeCurve'`, but `renderTimeCurveChart` reads only `strike/premium/sigma/daysToExpiry` — the lesson's sliders had no effect and the chart was not a spread · dead code was the symptom, not the problem · tracing further found two more bugs: `normalCDF` substituted x instead of x/√2 (BS prices wrong across the app) and a default σ of 0.25 while the slider is in % |
+| `C3\|…/extract_code.py::js_blank` | intentional → ignore | A state-machine tokenizer; splitting it into functions makes it harder to read |
+| `trie_pattern` showing up in `--changed` for `load_terms` | checker bug → fixed script + fixture | A nested function named `build` shadowed the module-level `build` — added local-variable awareness and planted this case in fixtures/code |
 
-## รอบแก้ทั้งคลัง (ธันวาคม 2026) — ⚠️ 52 → 0
+## Whole-library fix round (December 2026) — ⚠️ 52 → 0
 
-| ผล | ทำอะไร |
+| Result | What was done |
 |---|---|
-| B2 เล่ม pm/arb/eye + หน้าเริ่มเล่ม math | เพิ่มหมวด "ชุดคู่มือเดิม" (`#series`) ในหน้าแรก |
-| B2 theory-part1-narrative-pilot | ignore — ร่างทดลอง ฉบับจริงลิงก์แล้ว |
-| B6 ทุกเล่ม | เพิ่ม `<nav class="next-chapter">` ท้ายบท: ถัดไป + กลับสารบัญ |
-| B4 นิยามซ้ำในเล่ม | บ้านอยู่บทแรก บทหลังเป็น `(↩ <code>บทเดิม</code>)` · บทนำ preview ชี้ไปข้างหน้า `→ <code>` · half-life สองตัวที่ต่างกันจริง → ตั้งชื่อแยก |
-| B3 ที่บทนั้นสอนเอง (outlier, stationary, autocorrelation, random walk, Gaussian copula) | ย้ายบ้านนิยามมาบทนี้ บทเดิมเป็น `↩` |
-| B3 ใช้เฉย ๆ | เติม `(เจอกันใน <code>บทที่สอน</code>)` → เหลือ info |
-| B3 คำชี้ "Part 3 จะกลับมา" ที่สคริปต์ไม่รู้จัก | เพิ่มรูปแบบใน `forward_pointer` |
+| B2 for books pm/arb/eye + the math book's start page | Added a "ชุดคู่มือเดิม" section (`#series`) to the home page |
+| B2 theory-part1-narrative-pilot | ignore — an experimental draft; the real version is linked |
+| B6 in every book | Added `<nav class="next-chapter">` at the end of each chapter: next + back to contents |
+| B4 duplicate definitions within a book | Home is the first chapter; later chapters use `(↩ <code>original chapter</code>)` · preview intro chapters point forward with `→ <code>` · two half-lives that really differ → given separate names |
+| B3 where the chapter teaches the term itself (outlier, stationary, autocorrelation, random walk, Gaussian copula) | Moved the definition's home to this chapter; the old chapter becomes `↩` |
+| B3 used in passing | Added `(เจอกันใน <code>chapter that teaches it</code>)` → drops to info |
+| B3 pointer "Part 3 จะกลับมา" that the script did not recognise | Added the pattern to `forward_pointer` |

@@ -1,7 +1,7 @@
-"""ทดสอบการสร้างกราฟหนังสือและการตรวจ B1–B8 บนหนังสือจำลองที่ฝังข้อผิดไว้ (fixtures/book)
+"""Tests graph building and checks B1–B8 on a mock book with planted faults (fixtures/book)
 
-ทุกข้อผิดที่ฝังต้องถูกจับ "ตรงตัว" และต้องไม่มีผลอื่นโผล่มา — ถ้าแก้ตัวตรวจแล้วผลเปลี่ยน
-ให้ตัดสินว่าผลใหม่ถูกหรือผิดก่อนแก้ EXPECTED
+Every planted fault must be caught "exactly" and no other finding may appear — if you change a checker and the findings change,
+decide whether the new finding is right or wrong before editing EXPECTED
 
     python3 -m unittest discover -s <skill>/tests
 """
@@ -20,19 +20,19 @@ FIXTURE = os.path.join(HERE, "fixtures", "book", "graph-review.json")
 
 EXPECTED = {
     # key: severity
-    "B1|bk-part1|bk-part9": "error",          # <code> อ้างบทที่ไม่มีไฟล์
-    "B1|bk-part1|missing.html": "error",      # <a href> ไปไฟล์ที่ไม่มี
-    "B1|bk-part1|bk-part2#nope": "warn",      # anchor ที่หน้าปลายทางไม่มี
-    "B2|orphan": "warn",                      # วง orphan↔orphan2 ไม่มีทางเข้า — รายงานทางเข้าเดียว
-    "B2|book:bk": "warn",                     # bk-part4 ไม่มีใครลิงก์มา
-    "B3|bk-part1|Beta Term": "warn",          # ใช้ก่อนบทที่นิยาม
-    "B3|bk-part1|Gamma Term": "info",         # ใช้ก่อน แต่มี "เจอกันใน" ชี้ไปข้างหน้า
-    "B4|Alpha Term": "warn",                  # นิยามซ้ำในเล่มเดียวกัน
-    "B5|bk-part2|Delta Term": "info",         # อยู่ในกล่องศัพท์แต่ไม่อยู่ในเนื้อบท
-    "B6|bk-part2|bk-part3": "warn",           # ไม่มีลิงก์ไปบทถัดไป
+    "B1|bk-part1|bk-part9": "error",          # <code> refers to a chapter with no file
+    "B1|bk-part1|missing.html": "error",      # <a href> to a file that does not exist
+    "B1|bk-part1|bk-part2#nope": "warn",      # anchor the target page lacks
+    "B2|orphan": "warn",                      # orphan↔orphan2 cycle has no way in — one entrance reported
+    "B2|book:bk": "warn",                     # nothing links to bk-part4
+    "B3|bk-part1|Beta Term": "warn",          # used before the chapter that defines it
+    "B3|bk-part1|Gamma Term": "info",         # used early, but "เจอกันใน" points forward
+    "B4|Alpha Term": "warn",                  # defined twice in the same book
+    "B5|bk-part2|Delta Term": "info",         # in the glossary box but not in the chapter body
+    "B6|bk-part2|bk-part3": "warn",           # no link to the next chapter
     "B6|bk-part3|bk-part4": "warn",
-    "B6|toc|bk-part4": "info",                # ไม่อยู่ในสารบัญ
-    "B7|bk-part4": "info",                    # ไม่มีกล่องศัพท์
+    "B6|toc|bk-part4": "info",                # not in the table of contents
+    "B7|bk-part4": "info",                    # no glossary box
 }
 
 
@@ -68,8 +68,8 @@ class PlantedFaults(unittest.TestCase):
 
     def test_impact_of_changing_a_chapter(self):
         impact = self.an.impact(["bk-part3.html"])["bk-part3"]
-        self.assertEqual(list(impact["refers"]), ["index"])                       # สารบัญลิงก์มาหน้านี้
-        self.assertEqual(impact["terms"], {"bk-part1": ["Beta Term", "Gamma Term"]})  # ใช้ศัพท์ของหน้านี้
+        self.assertEqual(list(impact["refers"]), ["index"])                       # the contents page links to this page
+        self.assertEqual(impact["terms"], {"bk-part1": ["Beta Term", "Gamma Term"]})  # uses this page's terms
 
 
 class GlossaryParsing(unittest.TestCase):
@@ -82,7 +82,7 @@ class GlossaryParsing(unittest.TestCase):
                       if any(s == stem for s, *_ in t["defined_at"]))
 
     def test_dots_inside_a_definition_are_not_terms(self):
-        # "Alpha Term = นิยาม · มีจุดคั่น · ในนิยาม" ต้องได้ศัพท์เดียว
+        # "Alpha Term = นิยาม · มีจุดคั่น · ในนิยาม" must yield a single term
         self.assertEqual(self.defined_in("bk-part1"), ["Alpha Term", "คำไทยยาวพอ"])
 
     def test_red_and_white_tier_format(self):
@@ -131,18 +131,18 @@ class Matching(unittest.TestCase):
     def test_thai_word_split_by_inline_tag(self):
         body = eb.BodyText("<p>คำไทย<strong>ยาวพอ</strong> &amp; ต่อ</p>", [])
         self.assertIn("คำไทยยาวพอ & ต่อ", body.text)
-        self.assertTrue(body.text.startswith("\n"))  # <p> กลายเป็นขอบย่อหน้า
+        self.assertTrue(body.text.startswith("\n"))  # <p> becomes a paragraph edge
         i = body.text.index("&")
         self.assertEqual(body.orig(i), "<p>คำไทย<strong>ยาวพอ</strong> ".__len__())
 
 
 class Ignores(unittest.TestCase):
     def test_ignore_with_glob_and_stale_rule(self):
-        rules = [{"key": "B7|*", "reason": "ทดสอบ"}, {"key": "B9|ไม่มี", "reason": "ค้าง"}]
+        rules = [{"key": "B7|*", "reason": "test"}, {"key": "B9|none", "reason": "stale"}]
         _, _, findings, skipped, stale = run_fixture(ignore=rules)
         self.assertNotIn("B7|bk-part4", {f["key"] for f in findings})
         self.assertEqual([f["key"] for f in skipped], ["B7|bk-part4"])
-        self.assertEqual([r["key"] for r in stale], ["B9|ไม่มี"])
+        self.assertEqual([r["key"] for r in stale], ["B9|none"])
 
 
 if __name__ == "__main__":

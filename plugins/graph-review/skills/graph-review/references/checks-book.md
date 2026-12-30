@@ -1,123 +1,128 @@
-# การตรวจหนังสือ B1–B8
+# Book checks B1–B8
 
-สารบัญ: กราฟคืออะไร · B1 อ้างอิงลอย · B2 หน้าที่ไปไม่ถึง · B3 ใช้ศัพท์ก่อนบทที่นิยาม · B4 ศัพท์นิยามซ้ำ · B5 ศัพท์ในกล่องไม่อยู่ในเนื้อบท · B6 ลำดับอ่าน · B7 บทไม่มีกล่องศัพท์ · B8 ผลกระทบของการแก้ (`--changed`)
+Contents: What the graph is · B1 Dangling reference · B2 Unreachable page · B3 Term used before the chapter that defines it · B4 Term defined more than once · B5 Glossary-box term not in the chapter body · B6 Reading order · B7 Chapter without a glossary box · B8 Impact of an edit (`--changed`)
 
-## สรุปทุกข้อ
+## Summary of all checks
 
-| รหัส | ตรวจอะไร | ระดับ |
+| Code | What it checks | Level |
 |---|---|---|
-| B1 | อ้างอิงลอย: `href` หรือ `<code>ชื่อบท</code>` ที่ไม่มีไฟล์และไม่อยู่ในรายชื่อเล่มภายนอก · anchor `#id` ที่หน้าปลายทางไม่มี | error · warn |
-| B2 | หน้าที่เดินลิงก์จาก `roots` ไปไม่ถึง (รายงานเฉพาะ "ทางเข้า" ของแต่ละกลุ่ม) | warn |
-| B3 | ใช้ศัพท์ก่อนบทที่
+| B1 | Dangling reference: an `href` or `<code>chapter-name</code>` with no file and not a listed external book · an anchor `#id` the target page lacks | error · warn |
+| B2 | Page unreachable by links from `roots` (only the "entrance" of each group is reported) | warn |
+| B3 | Term used before the chapter that defines it (info if the first use has a forward pointer nearby) | warn · info |
+| B4 | Term defined in more than one chapter (warn within one book, info across books) | warn · info |
+| B5 | Glossary-box term not found in the chapter body | info |
+| B6 | Adjacent chapters in the reading order with no link from one to the next · chapter not in the contents page | warn · info |
+| B7 | Chapter without a glossary box (B3–B5 cannot check it) | info |
+| B8 | Impact of an edit: which pages to recheck (`--changed`) | — |
 
-ทุกการตรวจทำงานบนกราฟเดียวกัน ที่ `extract_book.py` สร้างขึ้น
+Every check runs on the same graph, built by `extract_book.py`.
 
-## กราฟคืออะไร
+## What the graph is
 
-**โหนด**
+**Nodes**
 
-| โหนด | คืออะไร |
+| Node | What it is |
 |---|---|
-| `page:<stem>` | ไฟล์ `.html` ใน `docs/` บทของเล่มมี `book` และ `order` (ลำดับอ่าน เริ่มที่ 0) |
-| `term:<ชื่อ>` | ศัพท์จากกล่อง `📖 ศัพท์ใหม่ในตอนนี้` ศัพท์ที่มีชื่อเรียกร่วมกันรวมเป็นโหนดเดียว (union-find) |
-| `ext:<stem>` | เล่มภายนอกตาม `external` ใน config |
-| `missing:<…>` | ปลายทางที่ไม่มีอยู่จริง |
-| `file:<…>` | ไฟล์ที่มีจริงแต่อยู่นอก `docs/` |
+| `page:<stem>` | `.html` file in `docs/`. A book's chapters have `book` and `order` (reading order, starting at 0) |
+| `term:<name>` | Term from the `📖 ศัพท์ใหม่ในตอนนี้` box. Terms that share an alias merge into one node (union-find) |
+| `ext:<stem>` | External book per `external` in config |
+| `missing:<…>` | Target that does not exist |
+| `file:<…>` | File that exists but lies outside `docs/` |
 
-**เส้น**
+**Edges**
 
-| เส้น | หมายถึง |
+| Edge | Meaning |
 |---|---|
-| `links_to` | `<a href>` ที่คลิกได้ |
-| `refers_to` | `<code>stem</code>` ที่หน้าตาเหมือนชื่อบท |
-| `defines` | บท → ศัพท์ในกล่องของบทนั้น |
-| `mentions` | หน้า → ศัพท์ที่ปรากฏในเนื้อหน้า |
+| `links_to` | Clickable `<a href>` |
+| `refers_to` | `<code>stem</code>` that looks like a chapter name |
+| `defines` | Chapter → term in that chapter's box |
+| `mentions` | Page → term that appears in the page body |
 
-### อ่านกล่องศัพท์
+### Reading the glossary box
 
-รองรับสามรูปแบบ:
+Three formats are supported:
 
-1. `<strong>คำ</strong> = นิยาม · …` ใช้ใน math, pillars และ nq นิยามมี `·` อยู่ข้างในได้ เพราะใช้แท็ก strong เป็นขอบของศัพท์
-2. `🔴 <strong>ป้าย:</strong> คำ (นิยาม) · …` ใช้ใน theory และ pillars
-3. `⚪ <strong>คำอื่นไว้เปิดอ้างอิง:</strong> คำ · คำ` เป็นชั้น `reference` ซึ่ง B5 ไม่ตรวจ
+1. `<strong>term</strong> = definition · …` Used in math, pillars and nq. The definition may contain `·`, because the strong tags mark the term's boundaries
+2. `🔴 <strong>label:</strong> term (definition) · …` Used in theory and pillars
+3. `⚪ <strong>คำอื่นไว้เปิดอ้างอิง:</strong> term · term` The `reference` tier, which B5 does not check
 
-**ชื่อเรียก (alias) ของศัพท์**
-- วงเล็บใน `<strong>` นับเป็นชื่อเรียกเมื่อเป็นตัวย่อหรือคำแปลอีกภาษาล้วน ๆ เช่น `(IV)` หรือ `(base rate)` แต่ `(ของ edge)` ไม่นับ
-- `a/b` แยกเป็นสองชื่อ แต่ `Local/Stochastic Vol` กลายเป็น `Local Vol` กับ `Stochastic Vol`
-- `a/b/c` ถือเป็นรายการ ไม่แยก
+**Aliases of a term**
+- Parentheses inside `<strong>` count as an alias when they hold an abbreviation or a pure translation in the other language, e.g. `(IV)` or `(base rate)`; `(ของ edge)` does not count
+- `a/b` splits into two names, but `Local/Stochastic Vol` becomes `Local Vol` and `Stochastic Vol`
+- `a/b/c` is treated as a list and not split
 
-### จับการใช้ศัพท์
+### Matching term uses
 
-- **ส่วนที่ไม่นับ:** `<code>`, `<pre>`, `<head>`, กล่องที่ชื่อขึ้นต้นด้วย 📖 · 🧭 เส้นทางอ่าน · 📚 · 🔗, `.pq` และ footer "จบ Part" (ตั้งได้ใน `mentions` ของ config)
-- **แท็กในเนื้อ:** แท็ก inline (`<strong>`, `<abbr>` …) ถูกลบทิ้ง คำไทยที่มีแท็กคั่นกลางจึงยังจับได้ ส่วนแท็กระดับบล็อกกลายเป็นขอบย่อหน้า
-- **ภาษาอังกฤษ:** ต้องตรงขอบคำ ตัวย่อที่มีตัวใหญ่ ≥ 2 ตัว (GARCH, VaR) จับแบบตรงตัวพิมพ์ คำอื่นไม่สนตัวพิมพ์ ชื่อต้องมีตัวอักษรอย่างน้อย `min_latin` ตัว (ค่าเริ่มต้น 3) ตัวย่อ 2 ตัวอย่าง IV และ ES จึงไม่ถูกจับ เพราะชนกับเลขโรมัน
-- **ภาษาไทย:** ไม่มีขอบคำให้ตรวจ จึงพึ่งความยาวขั้นต่ำ `min_thai` (ค่าเริ่มต้น 4)
-- **ศัพท์ซ้อน:** นับทั้งสองศัพท์ เช่น "Gaussian copula" นับเป็นการใช้ "copula" ด้วย
+- **Not counted:** `<code>`, `<pre>`, `<head>`, boxes whose title starts with 📖 · 🧭 เส้นทางอ่าน · 📚 · 🔗, `.pq` and the "จบ Part" footer (configurable in config `mentions`)
+- **Tags in the body:** Inline tags (`<strong>`, `<abbr>` …) are removed, so a Thai word with a tag in the middle still matches. Block-level tags become paragraph edges
+- **English:** Must match at word boundaries. Abbreviations with ≥ 2 capitals (GARCH, VaR) match case-sensitively; other words ignore case. A name needs at least `min_latin` letters (default 3), so 2-letter abbreviations like IV and ES are not matched, because they collide with Roman numerals
+- **Thai:** No word boundaries to check, so it relies on the minimum length `min_thai` (default 4)
+- **Nested terms:** Both terms count, e.g. "Gaussian copula" also counts as a use of "copula"
 
 ---
 
-## B1 อ้างอิงลอย — error / warn
+## B1 Dangling reference — error / warn
 
-- **นิยาม:** เส้น `links_to` หรือ `refers_to` ที่ชี้ไปโหนด `missing:` ให้ระดับ error ส่วน `links_to` ที่มี `#anchor` ซึ่งหน้าปลายทางไม่มี `id` หรือ `name` นั้นให้ระดับ warn
-- **ระวังผลผิด:** `<code>` ถือเป็นการอ้างบทเมื่อชื่อเป็นไฟล์ที่มีจริง หรือตรงกับ `external` หรือลงท้ายแบบบท (`-partN`, `-chN`) เท่านั้น ถ้าเป็นเล่มที่อยู่ repo อื่น ให้เพิ่มลงใน `external` แทนการยกเว้นทีละจุด
-- **วิธีแก้:** แก้ชื่อไฟล์ หรือเอาการอ้างออก
+- **Definition:** A `links_to` or `refers_to` edge pointing to a `missing:` node is an error. A `links_to` with an `#anchor` for which the target page has no such `id` or `name` is a warn
+- **Watch for false positives:** `<code>` counts as a chapter reference only when the name is an existing file, matches `external`, or ends like a chapter (`-partN`, `-chN`). If it is a book in another repo, add it to `external` instead of ignoring each spot
+- **Fix:** Correct the file name, or remove the reference
 
-## B2 หน้าที่ไปไม่ถึง — warn
+## B2 Unreachable page — warn
 
-- **นิยาม:** หน้าที่ BFS ตามเส้น `links_to` จาก `roots` ไปไม่ถึง
-- **ลดรายงานซ้ำ:**
-  - หา SCC ของหน้าที่หลงทั้งหมด แล้วรายงานเฉพาะ SCC ที่ไม่มีหน้าหลงอื่นลิงก์เข้ามา ("ทางเข้า") พร้อมบอกว่าลิงก์ทางเข้านั้นหน้าเดียวจะเปิดทางไปได้อีกกี่หน้า
-  - บทเดี่ยวของเล่มเดียวกันรวมเป็นผลเดียวต่อเล่ม (`B2|book:<id>`)
-- **วิธีแก้:** ลิงก์หน้าทางเข้าจากหน้าแรก หรือทำหน้าสารบัญของเล่ม
-- **ถ้าตั้งใจ:** หน้าที่ตั้งใจไม่ลิงก์ เช่น ไฟล์ pilot หรือร่าง ให้ยกเว้นพร้อมเหตุผล
+- **Definition:** A page that BFS along `links_to` edges from `roots` cannot reach
+- **Fewer duplicate reports:**
+  - Finds the SCCs of all unreachable pages, then reports only the SCCs that no other unreachable page links into (the "entrances"), saying how many more pages a link to that one entrance would open
+  - Lone chapters of the same book merge into one finding per book (`B2|book:<id>`)
+- **Fix:** Link the entrance page from the first page, or make a contents page for the book
+- **If intended:** For a page deliberately left unlinked, e.g. a pilot or draft file, ignore it with a reason
 
-## B3 ใช้ศัพท์ก่อนบทที่นิยาม — warn / info
+## B3 Term used before the chapter that defines it — warn / info
 
-- **นิยาม:** ในเล่มเดียวกัน ถ้าบทลำดับที่ j มีเส้น `mentions` ไปศัพท์ที่บทแรกซึ่งนิยามศัพท์นั้นอยู่ลำดับ k และ j < k ก็นับเป็น B3
-- **ระดับ:** ถ้าครั้งแรกที่ใช้มีคำชี้ไปข้างหน้า (`forward_pointer` ใน config เช่น "เจอกันใน", "จะกางเต็มใน Part III", "(เล่ม 2 · …)") อยู่ในย่อหน้าเดียวกันภายใน 150 ตัวอักษร จะลดเป็น info
-- **ไม่ตรวจ:** บทใน `preview` ของเล่ม ซึ่งเป็นบทนำที่ตั้งใจเล่าล่วงหน้าทั้งเล่ม เช่น theory-part1
-- **ผลผิดที่พบบ่อย:**
-  - คำเดียวกันแต่คนละความหมาย เช่น spread, skew, "Discount Factor" ใน "Stochastic Discount Factor", "var swap"
-  - ตารางสัญลักษณ์
-  - แผนที่หรือสารบัญย่อในบทนำ
-- **ถ้าเป็นปัญหาจริง แก้ได้สามทาง:**
-  - เติมคำอธิบายสั้น ๆ ตอนใช้ครั้งแรก พร้อมคำชี้ไปบทที่สอน
-  - ถ้าบทนี้สอนศัพท์นั้นจริง (มีย่อหน้าอธิบาย) ให้ย้ายศัพท์มาอยู่ในกล่องของบทนี้
-  - เลี่ยงใช้คำนั้นก่อนถึงบทที่สอน
+- **Definition:** Within one book, if the chapter at position j has a `mentions` edge to a term whose first defining chapter is at position k, and j < k, it counts as B3
+- **Level:** If the first use has a forward pointer (`forward_pointer` in config, e.g. "เจอกันใน", "จะกางเต็มใน Part III", "(เล่ม 2 · …)") in the same paragraph within 150 characters, it drops to info
+- **Not checked:** Chapters in the book's `preview`: intro chapters that deliberately preview the whole book, e.g. theory-part1
+- **Common false positives:**
+  - Same word, different meaning, e.g. spread, skew, "Discount Factor" in "Stochastic Discount Factor", "var swap"
+  - Symbol tables
+  - A map or mini contents in an intro chapter
+- **If it is a real problem, three fixes:**
+  - Add a short explanation at the first use, with a pointer to the chapter that teaches it
+  - If this chapter really teaches the term (it has an explanatory paragraph), move the term into this chapter's box
+  - Avoid the word until the chapter that teaches it
 
-## B4 ศัพท์นิยามซ้ำ — warn / info
+## B4 Term defined more than once — warn / info
 
-- **นิยาม:** โหนดศัพท์ที่มีเส้น `defines` จากมากกว่าหนึ่งบท ถ้าอยู่ในเล่มเดียวกันให้ warn เพราะผิด Write Once ถ้าข้ามเล่มให้ info เพราะแต่ละเล่มอ่านแยกกันได้
-- **ระวังผลผิด:** union-find รวมศัพท์ที่มีชื่อเรียกร่วมกัน ถ้าศัพท์สองตัวที่ต่างกันจริงถูกรวม ให้ดู `--where` ก่อนสรุป
-- **วิธีแก้:** เก็บนิยามไว้ที่บทแรกที่สอน ส่วนบทหลังใช้ `<code>บทเดิม</code>` อ้างแทน
-- **รายการชี้บ้าน:** ถ้าอยากให้คำยังอยู่ในกล่องของบทหลัง (เช่นเป็นคำหลักของบทนั้น) ให้เขียนคำชี้ไว้ในรายการ
-  `คำ (↩ <code>บทเดิม</code> — …)` หรือในบทนำที่เล่าล่วงหน้า `คำ (… → <code>บทที่สอนเต็ม</code>)`
-  รายการที่มี `↩ <code>` หรือ `→ <code>` ไม่นับเป็นนิยาม (ไม่เข้า B3–B5)
-- คำในแท็ก `<nav>` (ลิงก์บทถัดไป/สารบัญ) ไม่นับเป็นการใช้ศัพท์ เพราะเป็นป้ายนำทาง ไม่ใช่เนื้อบท
+- **Definition:** A term node with `defines` edges from more than one chapter. Within one book it is a warn, because it breaks Write Once. Across books it is an info, because each book can be read on its own
+- **Watch for false positives:** union-find merges terms that share an alias. If two genuinely different terms were merged, check `--where` before concluding
+- **Fix:** Keep the definition in the first chapter that teaches it; later chapters refer to it with `<code>original-chapter</code>`
+- **Home-pointer items:** To keep the term in a later chapter's box (e.g. it is a key term of that chapter), write a pointer in the item:
+  `term (↩ <code>original-chapter</code> — …)`, or in an intro chapter that previews ahead, `term (… → <code>chapter-that-teaches-it</code>)`
+  Items containing `↩ <code>` or `→ <code>` do not count as definitions (excluded from B3–B5)
+- Words inside `<nav>` tags (next-chapter/contents links) do not count as term uses, because they are navigation labels, not chapter body
 
-## B5 ศัพท์ในกล่องไม่อยู่ในเนื้อบท — info
+## B5 Glossary-box term not in the chapter body — info
 
-- **นิยาม:** ศัพท์ชั้น core ที่มีเส้น `defines` จากบท p แต่ไม่มีเส้น `mentions` จาก p ศัพท์ที่ชื่อสั้นเกินจะจับได้น่าเชื่อถือจะถูกข้าม
-- **ผลผิด:** เนื้อบทใช้รูปย่อของชื่อ เช่น "Sortino" แทน "Sortino ratio"
-- **สัญญาณที่น่าสนใจ:** ถ้า B5 ของบท p เกิดคู่กับ B3 ที่ใช้ศัพท์เดียวกันในบทก่อนหน้า มักแปลว่ากล่องศัพท์อยู่ผิดบท (ตัวอย่าง: ราคาใช้สิทธิ์ ใน nq-part5 กับ nq-part6)
+- **Definition:** A core-tier term with a `defines` edge from chapter p but no `mentions` edge from p. Terms whose names are too short to match reliably are skipped
+- **False positive:** The body uses a shortened form of the name, e.g. "Sortino" instead of "Sortino ratio"
+- **A signal worth noting:** If a B5 for chapter p comes paired with a B3 that uses the same term in an earlier chapter, the glossary box is usually in the wrong chapter (example: ราคาใช้สิทธิ์ in nq-part5 and nq-part6)
 
-## B6 ลำดับอ่าน — warn / info
+## B6 Reading order — warn / info
 
-- **นิยาม:**
-  - ลำดับอ่านมาจาก `order` ใน config หรือจากลำดับลิงก์ในหน้า `order_from` ถ้าไม่มีทั้งสองอย่างจะเรียงตามชื่อไฟล์แบบ natural sort
-  - คู่บทติดกัน (k, k+1) ที่ไม่มีเส้น `links_to` จาก k ไป k+1 ให้ระดับ warn
-  - ถ้าทั้งเล่มไม่มีลิงก์ระหว่างบทติดกันเลย จะรวมเป็นผลเดียว `B6|book:<id>`
-  - บทที่ไม่อยู่ในสารบัญให้ระดับ info
-- **ข้อควรรู้:** ลำดับอ่านไม่จำเป็นต้องตรงกับเลขไฟล์ เช่น math อ่าน 1, 2, 3, 6, 7, 4, 5, …
+- **Definition:**
+  - Reading order comes from `order` in config, or from the order of links in the `order_from` page. With neither, chapters sort by file name in natural sort
+  - An adjacent chapter pair (k, k+1) with no `links_to` edge from k to k+1 is a warn
+  - If the whole book has no links between adjacent chapters, they merge into one finding `B6|book:<id>`
+  - A chapter not in the table of contents is an info
+- **Good to know:** Reading order need not match the file numbers, e.g. math reads 1, 2, 3, 6, 7, 4, 5, …
 
-## B7 บทไม่มีกล่องศัพท์ — info
+## B7 Chapter without a glossary box — info
 
-บอกว่า B3–B5 ครอบคลุมบทไหนไม่ได้ ถ้าจะให้ตรวจได้ ให้เพิ่มกล่องศัพท์ตาม `knowledge-book`
+Tells you which chapters B3–B5 cannot cover. To make them checkable, add a glossary box per `knowledge-book`
 
-## B8 ผลกระทบของการแก้ (`--changed`)
+## B8 Impact of an edit (`--changed`)
 
-สำหรับหน้าที่แก้ P จะรายงานสองกลุ่ม:
-- หน้าที่มีเส้น `links_to` หรือ `refers_to` มาหา P
-- หน้าที่มีเส้น `mentions` ไปศัพท์ที่ P นิยาม
+For an edited page P, it reports two groups:
+- Pages with a `links_to` or `refers_to` edge to P
+- Pages with a `mentions` edge to a term P defines
 
-ระยะ 1 ก้าวพอ เพราะคำถามคือ "ต้องกลับไปอ่านหน้าไหนอีก" ไม่ใช่การไล่ทั้งกราฟ
+One hop is enough, because the question is "which other pages must I re-read", not a walk of the whole graph

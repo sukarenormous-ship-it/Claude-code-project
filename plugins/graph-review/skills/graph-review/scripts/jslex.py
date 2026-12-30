@@ -1,9 +1,9 @@
-"""ตัวตัดคำ JS/TS แบบเบา ใช้ร่วมกันระหว่าง extract_code (สคริปต์ธรรมดา) และ extract_esm (ES modules)
-ไม่ parse เต็ม: ลบ comment/สตริง/regex แบบตำแหน่งไม่เลื่อน แล้วจับรูปแบบด้วย regex ตามระดับการซ้อนวงเล็บ"""
+"""Light JS/TS lexer shared by extract_code (plain scripts) and extract_esm (ES modules)
+No full parse: blanks comments/strings/regexes without shifting positions, then matches patterns with regexes by bracket nesting depth"""
 
 import re
 
-# ไฟล์เทสต์: Python (test_x.py, x_test.py) และ JS/TS (x.test.ts, x.spec.js, tests/…, __tests__/…, e2e/…)
+# Test files: Python (test_x.py, x_test.py) and JS/TS (x.test.ts, x.spec.js, tests/…, __tests__/…, e2e/…)
 TEST_FILE = re.compile(r"(^|/)(test_[^/]*|[^/]*_test)\.py$"
                        r"|[._](test|spec)\.[cm]?[jt]sx?$|(^|/)(tests?|__tests__|e2e)/.*\.[cm]?[jt]sx?$")
 
@@ -15,13 +15,13 @@ IDENT = r"[A-Za-z_$][\w$]*"
 
 
 def js_blank(src, keep_strings=False, jsx=False):
-    """ลบ comment (และเนื้อสตริง/regex ถ้า keep_strings=False) แทนด้วยช่องว่าง ตำแหน่งไม่เลื่อน
-    โค้ดใน ${…} ของ template string ยังอยู่ · คืน (โค้ด, [เนื้อสตริง])
-    jsx=True (ไฟล์ .tsx/.jsx): </tag> ไม่ใช่ regex และ ' " ที่ติดตัวอักษร (don't) เป็นข้อความ ไม่ใช่สตริง"""
+    """Replace comments (and string/regex contents if keep_strings=False) with spaces; positions do not shift
+    Code inside a template string's ${…} is kept · returns (code, [string contents])
+    jsx=True (.tsx/.jsx files): </tag> is not a regex, and a ' " touching a letter (don't) is text, not a string"""
     out = list(src)
     strings = []
     i, n = 0, len(src)
-    stack = []  # ระดับปีกกาของ ${ ที่เปิดอยู่
+    stack = []  # brace depth of each open ${
     depth = 0
     prev = ""
 
@@ -96,7 +96,7 @@ def js_blank(src, keep_strings=False, jsx=False):
 
 
 def _ts_non_null(src, i, prev):
-    """x!/y ของ TS (non-null แล้วหาร) ไม่ใช่ regex — ! ที่ตามหลังชื่อหรือวงเล็บปิด"""
+    """TS x!/y (non-null then divide) is not a regex — a ! following a name or closing bracket"""
     if prev != "!":
         return False
     j = src.rfind("!", 0, i) - 1
@@ -106,7 +106,7 @@ def _ts_non_null(src, i, prev):
 
 
 def js_depths(code):
-    """ระดับการซ้อน {} [] () ก่อนถึงอักขระแต่ละตัว (นับรวมทุกชนิด)"""
+    """Nesting depth of {} [] () before each character (all kinds counted together)"""
     out = [0] * (len(code) + 1)
     d = 0
     for i, c in enumerate(code):
@@ -120,7 +120,7 @@ def js_depths(code):
 
 
 def js_close(code, i):
-    """ตำแหน่งหลังวงเล็บที่ปิดวงเล็บเปิดที่ i"""
+    """Position just after the bracket that closes the one opened at i"""
     d = 0
     for j in range(i, len(code)):
         if code[j] in "{[(":
@@ -133,7 +133,7 @@ def js_close(code, i):
 
 
 def js_stmt_end(code, start):
-    """ท้ายประโยคที่เริ่มที่ start: ; ที่ระดับเดียวกัน หรือขึ้นบรรทัดที่ประโยคจบได้แล้ว"""
+    """End of the statement starting at start: a ; at the same depth, or a newline where the statement can already end"""
     d = 0
     last = ""
     for j in range(start, len(code)):
@@ -157,8 +157,8 @@ def js_stmt_end(code, start):
 
 JS_DECL = re.compile(rf"(?<![\w$.])(?:(?:async\s+)?function\s*\*?\s*({IDENT})\s*\(|class\s+({IDENT})"
                      rf"|(?:const|let|var)\s+({IDENT})\s*=(?!=))")
-TS_RET = r"(?:\s*:\s*[^=;{}]+?)?"   # ชนิดค่าที่คืนของ TS: (a: number): number =>
-PARENS = r"\([^()]*(?:\([^()]*\)[^()]*)*\)"   # พารามิเตอร์ที่มีวงเล็บซ้อนได้หนึ่งชั้น: (a = f(), cb: (x) => y)
+TS_RET = r"(?:\s*:\s*[^=;{}]+?)?"   # TS return type: (a: number): number =>
+PARENS = r"\([^()]*(?:\([^()]*\)[^()]*)*\)"   # parameters with up to one level of nested parens: (a = f(), cb: (x) => y)
 JS_FN_VALUE = re.compile(rf"\s*(?:async\b\s*)?(?:<[^<>()]*>\s*)?(?:function\b|{PARENS}{TS_RET}\s*=>|{IDENT}\s*=>)")
 JS_IIFE = re.compile(r"\s*\(\s*(?:async\b\s*)?(?:function\b[^{]*|\(\s*\)\s*=>\s*)\{")
 JS_IDENT = re.compile(rf"(?<![\w$.])({IDENT})")
@@ -172,8 +172,8 @@ JS_NESTED_FN = re.compile(rf"\bfunction\s*\*?\s*({IDENT})\s*\(")
 
 
 def js_locals(code, start, end, own_name):
-    """ชื่อที่ฟังก์ชันผูกเอง: พารามิเตอร์ (ของตัวเองและ callback ข้างใน) const/let/var และฟังก์ชันซ้อน
-    ใช้กันไม่ให้ตัวแปรท้องถิ่นชื่อ delta ถูกนับเป็นการเรียกฟังก์ชัน delta ของโมดูล"""
+    """Names the function binds itself: parameters (its own and inner callbacks'), const/let/var, and nested functions
+    Keeps a local variable named delta from counting as a call to the module's delta function"""
     seg = code[start:end]
     out = set()
     for m in JS_LOCAL_DECL.finditer(seg):
@@ -187,7 +187,7 @@ def js_locals(code, start, end, own_name):
 
 
 def _block_of(code, pos, lo):
-    """ช่วง { … } ที่ซ้อนในสุดซึ่งครอบ pos (ไม่ออกนอก lo) — ไม่มีคืน None"""
+    """Innermost { … } span enclosing pos (never before lo) — None if there is none"""
     d = 0
     for j in range(pos - 1, lo - 1, -1):
         c = code[j]
@@ -216,8 +216,8 @@ def _expr_end(code, i):
 
 
 def js_scoped_locals(code, start, end, own_name):
-    """ตัวแปรท้องถิ่นพร้อมขอบเขต: [(ชื่อ, ต้น, ท้าย)] — const/let/var และฟังก์ชันซ้อนมีผลในบล็อก { } ที่ประกาศ
-    พารามิเตอร์มีผลทั้งตัวฟังก์ชัน · ใช้แทน js_locals เมื่อฟังก์ชันใหญ่มีตัวแปรชื่อเดียวกับของระดับบนในบางบล็อก"""
+    """Local variables with their scopes: [(name, start, end)] — const/let/var and nested functions apply within their declaring { } block
+    Parameters apply to the whole function body · used instead of js_locals when a large function has a variable named like a top-level thing in only some blocks"""
     out = []
     for m in JS_LOCAL_DECL.finditer(code, start, end):
         block = _block_of(code, m.start(), start) or (start, end)

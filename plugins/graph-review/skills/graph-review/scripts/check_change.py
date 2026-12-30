@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""หลังแก้โค้ด: มีปัญหาอะไรเพิ่งเกิด และบรรทัดไหนที่แก้แล้วไม่มีเทสต์คุม
+"""After editing code: which problems were newly introduced, and which changed lines no test covers
 
-    python3 <skill>/scripts/check_change.py             # งานที่ยังไม่ commit · ถ้า commit หมดแล้วเทียบ branch หลัก
-    python3 .../check_change.py main                    # เทียบ commit/branch ที่ระบุ
-    python3 .../check_change.py --no-tests              # เฉพาะกราฟ ไม่รันเทสต์ (เร็ว)
-    python3 .../check_change.py --budget 180             # งานใหญ่: ให้เวลามากขึ้น
+    python3 <skill>/scripts/check_change.py             # uncommitted work · if all committed, compares with the main branch
+    python3 .../check_change.py main                    # compare with the given commit/branch
+    python3 .../check_change.py --no-tests              # graph only, no test run (fast)
+    python3 .../check_change.py --budget 180             # big change: allow more time
 
-1. ปัญหาที่เพิ่งเกิด (seam.py): import พัง/วน โค้ดที่ไม่มีใครเรียก route ที่ไม่มี ฯลฯ — เฉพาะที่ไม่มีใน BASE
-2. ใส่บั๊กเล็ก ๆ ในบรรทัดที่แก้ บนสำเนาชั่วคราว แล้วรันเทสต์ที่กราฟบอกว่าเดินถึง (mutate.py)
-รหัสออก 1 เมื่อมีปัญหาระดับ error ที่เพิ่งเกิด · รายละเอียดและวิธีคัดกรอง: references/checks-change.md
+1. Newly introduced problems (seam.py): broken/circular imports, code nothing calls, missing routes, etc. — only those not in BASE
+2. Plants small bugs in the changed lines, on a temporary copy, then runs the tests the graph says reach them (mutate.py)
+Exit code 1 when a newly introduced problem is error level · details and triage: references/checks-change.md
 """
 
 import argparse
@@ -32,22 +32,22 @@ def git(repo, *args):
 
 
 def default_base(repo):
-    """(commit, คำอธิบาย): มีงานค้าง → HEAD · ไม่มี → จุดที่แยกจาก branch หลัก"""
+    """(commit, description): uncommitted work → HEAD · none → the fork point from the main branch"""
     if git(repo, "status", "--porcelain"):
-        return "HEAD", "งานที่ยังไม่ commit"
+        return "HEAD", "uncommitted work"
     head = git(repo, "rev-parse", "HEAD")
     names = [git(repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD"), "origin/main", "origin/master", "main", "master"]
     for name in filter(None, names):
         mb = git(repo, "merge-base", "HEAD", name)
         if mb and mb != head:
-            return mb, f"ตั้งแต่แยกจาก {name}"
+            return mb, f"since branching from {name}"
     if git(repo, "rev-parse", "--verify", "-q", "HEAD~1"):
-        return "HEAD~1", "commit ล่าสุด"
-    raise SystemExit("หาจุดเทียบไม่ได้ — ระบุ commit หรือ branch เอง")
+        return "HEAD~1", "last commit"
+    raise SystemExit("no base found — pass a commit or branch")
 
 
 def plan(repo, base, cfg, an):
-    """บั๊กที่จะลองใส่ พร้อมเทสต์ของแต่ละจุด · และจุดที่ไม่มีเทสต์เดินถึงเลย"""
+    """Bugs to plant, with the tests for each point · and the points no test reaches at all"""
     changes = ac.diff_ranges(repo, base, [os.path.relpath(r, repo) for r in cfg["_roots"]])
     known = an.known_files()
     items, untested, tests_of = [], {}, {}
@@ -69,7 +69,7 @@ def plan(repo, base, cfg, an):
                     if ac.file_of(t) not in files:
                         files.append(ac.file_of(t))
                 tests_of[seeds] = files
-            sym = next((ac.qual_of(s) for s in sorted(seeds) if s.startswith("sym:")), "") or "โค้ดระดับไฟล์"
+            sym = next((ac.qual_of(s) for s in sorted(seeds) if s.startswith("sym:")), "") or "file-level code"
             m.update(file=rel, symbol=sym, tests=tests_of[seeds])
             if m["tests"]:
                 items.append(m)
@@ -82,27 +82,27 @@ def plan(repo, base, cfg, an):
 
 def show_problems(found, show_all):
     shown = [f for f in found if f["severity"] != "info" or show_all]
-    # S4 ซ้ำกับส่วนที่สอง ซึ่งบอกละเอียดกว่า
+    # S4 duplicates part 2, which is more detailed
     shown = [f for f in shown if f["check"] != "S4"]
-    print(f"\n1) ปัญหาที่เพิ่งเกิด ({len(shown)})" + ("" if shown else " — ไม่พบ ✓"))
+    print(f"\n1) Newly introduced problems ({len(shown)})" + ("" if shown else " — none found ✓"))
     for f in sorted(shown, key=lambda f: (RANK[f["severity"]], f["check"], f["key"])):
         print(f"  {ICON[f['severity']]} {f['file']}:{f['line']}  {f['message']}")
     hidden = sum(f["severity"] == "info" for f in found)
     if hidden and not show_all:
-        print(f"  ℹ️ อีก {hidden} ข้อเป็นข้อมูลประกอบ (จุดที่ของใหม่แตะของเดิม ฯลฯ) — --all เพื่อดู")
+        print(f"  ℹ️ {hidden} more are informational (where new code touches existing code, etc.) — --all to see them")
 
 
 def show_tests(repo, res, untested, limit):
-    print("\n2) บรรทัดที่แก้ เทสต์คุมไหม")
+    print("\n2) Changed lines: covered by a test?")
     for u in untested[:limit]:
-        print(f"  ⚠️ {u['file']}:{u['line']}  {u['symbol']} — ไม่มีเทสต์ไหนเดินถึง")
+        print(f"  ⚠️ {u['file']}:{u['line']}  {u['symbol']} — no test reaches it")
     for rel, lines in res["not_loaded"].items():
-        print(f"  ⚠️ {rel}:{min(lines)}  ไม่มีเทสต์ไหนรันไฟล์นี้ (ทำให้พังทั้งไฟล์แล้วเทสต์ยังผ่าน)")
+        print(f"  ⚠️ {rel}:{min(lines)}  no test runs this file (breaking the whole file still passes the tests)")
     ran = res["killed"] + len(res["survived"])
     if ran:
-        print(f"  ใส่บั๊ก {ran} จุดใน {res['seconds']} วิ: เทสต์จับได้ {res['killed']} · ไม่รู้ตัว {len(res['survived'])}")
+        print(f"  planted {ran} bugs in {res['seconds']}s: caught by tests {res['killed']} · undetected {len(res['survived'])}")
     elif res["total"] == 0 and not untested:
-        print("  ไม่มีโค้ดที่ลองใส่บั๊กได้ในส่วนที่แก้")
+        print("  no code in the changed part where a bug can be planted")
     cache = {}
 
     def code(rel, line):
@@ -111,46 +111,46 @@ def show_tests(repo, res, untested, limit):
                 cache[rel] = fh.read().splitlines()
         return cache[rel][line - 1].strip()[:100]
 
-    groups = {}  # ฟังก์ชัน → บรรทัด → บั๊กที่รอด
+    groups = {}  # function → line → surviving bugs
     for s in res["survived"]:
         if s["strong"]:
             groups.setdefault((s["file"], s["symbol"]), {}).setdefault(s["line"], []).append(s["what"])
     shown = 0
     for (rel, sym), by_line in sorted(groups.items(), key=lambda kv: -sum(map(len, kv[1].values()))):
         n, tried = sum(map(len, by_line.values())), res["tried"][f"{rel}::{sym}"]
-        print(f"  ⚠️ {rel}  {sym} — ใส่บั๊ก {tried} จุด เทสต์ไม่รู้ตัว {n}"
-              + (" (เทสต์เดินผ่านแต่ไม่ได้ตรวจผลของส่วนนี้เลย)" if n == tried > 2 else ""))
+        print(f"  ⚠️ {rel}  {sym} — planted {tried} bugs, undetected {n}"
+              + (" (tests pass through but never check this part's result)" if n == tried > 2 else ""))
         for line, whats in sorted(by_line.items()):
             if shown < limit:
                 print(f"       {line}: {' · '.join(dict.fromkeys(whats))}  ▸ {code(rel, line)}")
             shown += 1
     if shown > limit:
-        print(f"  … อีก {shown - limit} บรรทัด (--limit {shown})")
+        print(f"  … {shown - limit} more lines (--limit {shown})")
     weak = [s for s in res["survived"] if not s["strong"]]
     if weak:
-        print(f"  ℹ️ ค่าตรงขอบพอดี (< กับ <=) ไม่มีเทสต์คุม {len(weak)} จุด: "
+        print(f"  ℹ️ exact boundary values (< vs <=) not covered by a test, {len(weak)} points: "
               + ", ".join(f"{s['file']}:{s['line']}" for s in weak[:6]) + (" …" if len(weak) > 6 else ""))
     if res["not_run"]:
-        print(f"  ยังไม่ได้ลอง {res['not_run']} จาก {res['total']} จุด (ครบเวลาหรือจำนวน — เพิ่มด้วย --budget/--max)"
-              " · เวลาส่วนใหญ่ให้โค้ดคำนวณ")
+        print(f"  {res['not_run']} of {res['total']} points not tried yet (time or count limit reached — raise with --budget/--max)"
+              " · most of the time goes to calculation code")
     for t, names in res["partly_red"].items():
-        print(f"  ❗ {t} มี {len(names)} ข้อที่ล้มอยู่ก่อน (ใช้ข้อที่เหลือตัดสิน): {', '.join(n[:70] for n in names[:3])}")
+        print(f"  ❗ {t} has {len(names)} tests already failing (the rest are used to judge): {', '.join(n[:70] for n in names[:3])}")
     if res["red_tests"]:
-        print(f"  ❗ เทสต์ที่ไม่ผ่านตั้งแต่ก่อนใส่บั๊ก จึงไม่ได้ใช้ตัดสิน: {', '.join(res['red_tests'][:6])}"
-              " (ล้มจริง หรือพึ่งไฟล์ที่ git ไม่ได้ติดตาม)")
+        print(f"  ❗ tests already failing before any bug was planted, so not used to judge: {', '.join(res['red_tests'][:6])}"
+              " (really failing, or relying on files git does not track)")
     if res["unknown_tests"]:
-        print(f"  ❗ ไม่ได้ใช้ (ไม่รู้วิธีรัน ช้าเกิน หรือเป็นตัวช่วยของเทสต์อื่น): {', '.join(res['unknown_tests'][:6])}")
+        print(f"  ❗ not used (unknown how to run, too slow, or a helper of another test): {', '.join(res['unknown_tests'][:6])}")
     if res["no_green_test"]:
-        print(f"  ❗ {res['no_green_test']} จุดไม่มีเทสต์ที่ใช้ตัดสินได้เลย")
+        print(f"  ❗ {res['no_green_test']} points have no test usable to judge them")
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="ตรวจงานที่เพิ่งแก้: ปัญหาใหม่ + บรรทัดที่เทสต์ไม่คุม")
+    ap = argparse.ArgumentParser(description="Check the work just edited: new problems + lines no test covers")
     ap.add_argument("base", nargs="?")
-    ap.add_argument("--no-tests", action="store_true", help="ไม่รันเทสต์")
-    ap.add_argument("--budget", type=float, default=45, help="วินาทีสูงสุดของส่วนที่รันเทสต์ (45)")
-    ap.add_argument("--max", type=int, default=400, help="จำนวนบั๊กสูงสุด (400)")
-    ap.add_argument("--jobs", type=int, help="จำนวนที่รันพร้อมกัน (ไม่เกิน 4 ตัวเป็นค่าเริ่ม)")
+    ap.add_argument("--no-tests", action="store_true", help="do not run tests")
+    ap.add_argument("--budget", type=float, default=45, help="max seconds for the test-running part (45)")
+    ap.add_argument("--max", type=int, default=400, help="max number of bugs (400)")
+    ap.add_argument("--jobs", type=int, help="parallel runs (default: up to 4)")
     ap.add_argument("--limit", type=int, default=15)
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--json")
@@ -159,13 +159,13 @@ def main(argv=None):
     base, why = (a.base, "") if a.base else default_base(repo)
     found, cfg, st, an = seam.run(repo, base)
     found, skipped, _ = apply_ignores(found, cfg)
-    print(f"graph-review check-change — ใหม่ {sum(s == 'new' for s in st.values())} ไฟล์ · "
-          f"แก้ {sum(s == 'changed' for s in st.values())} ไฟล์ เทียบ {base[:12]}" + (f" ({why})" if why else ""))
+    print(f"graph-review check-change — new files {sum(s == 'new' for s in st.values())} · "
+          f"changed files {sum(s == 'changed' for s in st.values())} vs {base[:12]}" + (f" ({why})" if why else ""))
     show_problems(found, a.all)
     items, untested = plan(repo, base, cfg, an)
     res = None
     if a.no_tests:
-        print(f"\n2) ข้ามการรันเทสต์ (--no-tests) · มี {len(items)} จุดที่ลองได้")
+        print(f"\n2) Test run skipped (--no-tests) · {len(items)} points could be tried")
     else:
         res = mutate.run(repo, ec.tracked_files(repo), items, a.jobs, a.budget, a.max)
         show_tests(repo, res, untested, a.limit)
@@ -175,5 +175,5 @@ def main(argv=None):
 
 if __name__ == "__main__":
     if hasattr(signal, "SIGPIPE"):
-        signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # … | head ปิดท่อก่อน ไม่ใช่ข้อผิดพลาด
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # … | head closing the pipe early is not an error
     sys.exit(main())

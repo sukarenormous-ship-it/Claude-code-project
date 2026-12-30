@@ -1,29 +1,29 @@
-# รูปแบบไฟล์
+# File formats
 
-สารบัญ: config — `graph-review.json` · graph.json — `extract_book.py --out` หรือ `analyze.py --graph` · findings.json — `analyze.py --json` · config ส่วน `code` — ใช้โดย `analyze_code.py` · graph.json ของโค้ด — `analyze_code.py --graph` หรือ `extract_code.py --out`
+Contents: config — `graph-review.json` · graph.json — `extract_book.py --out` or `analyze.py --graph` · findings.json — `analyze.py --json` · config `code` section — used by `analyze_code.py` · graph.json for code — `analyze_code.py --graph` or `extract_code.py --out`
 
 ## config — `graph-review.json`
 
-สคริปต์หาเองจากโฟลเดอร์ปัจจุบันขึ้นไปถึงราก git (ไม่ข้ามออกนอก repo) ตามลำดับ:
-`graph-review.json` → `.graph-review.json` → `.claude/graph-review.json` → `tools/graph-review.json` · หรือส่ง `--config`
-ตรวจโค้ดไม่ต้องมี config · ตรวจหนังสือต้องมี
+Scripts find it themselves, from the current folder up to the git root (never leaving the repo), in this order:
+`graph-review.json` → `.graph-review.json` → `.claude/graph-review.json` → `tools/graph-review.json` · or pass `--config`
+Code checks need no config · book checks need one
 
-path ทั้งหมดนับจากโฟลเดอร์ที่ไฟล์ config อยู่ ทุกคีย์ที่ขึ้นต้นด้วย `_` เป็นคำอธิบาย สคริปต์ไม่อ่าน
+All paths are relative to the folder holding the config file. Every key starting with `_` is a comment; scripts do not read it.
 
-| คีย์ | ความหมาย |
+| Key | Meaning |
 |---|---|
-| `docs_dir` | โฟลเดอร์หนังสือ |
-| `extra_dirs` | โฟลเดอร์อื่นที่ `<code>stem</code>` ชี้ไปได้ เช่น root ที่มี `payoff-builder.html` |
-| `roots` | หน้าเริ่มของ B2 |
-| `books[]` | `id`, `title`, `chapters` (regex ของ stem), `order_from` (หน้าสารบัญที่ใช้ลำดับลิงก์เป็นลำดับอ่าน) หรือ `order` (ลิสต์ stem), `preview` (บทที่ B3 ไม่ตรวจ) |
-| `external[]` | `pattern` (regex ของ stem) และ `note` สำหรับเล่มที่อยู่นอก repo |
-| `glossary.box_title` | ชื่อกล่องศัพท์ |
-| `chapter_like` | regex ของ stem ที่ถือว่าเป็นชื่อบท ใช้ตัดสินว่า `<code>` ไหนเป็นการอ้างบท |
-| `mentions` | `min_latin`, `min_thai`, `exclude_tags`, `exclude_box_titles` (ขึ้นต้นด้วย), `exclude_classes`, `exclude_regex`, `forward_pointer` (regex), `pointer_window` |
-| `ignore_terms[]` | `term` และ `reason` — ชื่อเรียกที่ไม่ใช้จับการใช้ศัพท์ |
-| `ignore[]` | `key` (รองรับ glob `*`) และ `reason` — ผลที่ยกเว้น |
+| `docs_dir` | Book folder |
+| `extra_dirs` | Other folders `<code>stem</code>` may point into, e.g. the root holding `payoff-builder.html` |
+| `roots` | Start pages for B2 |
+| `books[]` | `id`, `title`, `chapters` (stem regex), `order_from` (TOC page whose link order is the reading order) or `order` (list of stems), `preview` (chapters B3 does not check) |
+| `external[]` | `pattern` (stem regex) and `note`, for volumes outside the repo |
+| `glossary.box_title` | Title of the glossary box |
+| `chapter_like` | Stem regex treated as a chapter name; decides which `<code>` is a chapter reference |
+| `mentions` | `min_latin`, `min_thai`, `exclude_tags`, `exclude_box_titles` (starts-with), `exclude_classes`, `exclude_regex`, `forward_pointer` (regex), `pointer_window` |
+| `ignore_terms[]` | `term` and `reason` — names not used to match term usage |
+| `ignore[]` | `key` (supports glob `*`) and `reason` — findings to ignore |
 
-## graph.json — `extract_book.py --out` หรือ `analyze.py --graph`
+## graph.json — `extract_book.py --out` or `analyze.py --graph`
 
 ```json
 {
@@ -51,49 +51,49 @@ path ทั้งหมดนับจากโฟลเดอร์ที่ไ
 {
   "findings": [{"check": "B3", "severity": "error|warn|info", "key": "B3|nq-part0|...",
                 "file": "docs/nq-part0.html", "line": 31, "message": "...", "evidence": {}}],
-  "ignored": [{"...": "ผลที่ตรงกับ ignore", "ignored_because": "reason"}],
+  "ignored": [{"...": "a finding that matches ignore", "ignored_because": "reason"}],
   "stale_ignores": [{"key": "...", "reason": "..."}],
-  "impact": {"<stem ที่แก้>": {"<stem ที่กระทบ>": ["เหตุผล", "..."]}}
+  "impact": {"<edited stem>": {"<affected stem>": ["reason", "..."]}}
 }
 ```
 
-**รูปแบบ key** (ใช้เขียน `ignore`):
+**Key format** (for writing `ignore`):
 
-| การตรวจ | รูปแบบ key |
+| Check | Key format |
 |---|---|
-| B1 | `B1\|<ต้นทาง>\|<ปลายทาง[#anchor]>` |
-| B2 | `B2\|<stem>` หรือ `B2\|book:<id>` |
-| B3 | `B3\|<บทที่ใช้>\|<ชื่อศัพท์>` |
-| B4 | `B4\|<ชื่อศัพท์>` |
-| B5 | `B5\|<บท>\|<ชื่อศัพท์>` |
-| B6 | `B6\|<บท>\|<บทถัดไป>` หรือ `B6\|book:<id>` หรือ `B6\|toc\|<บท>` |
-| B7 | `B7\|<บท>` |
+| B1 | `B1\|<source>\|<target[#anchor]>` |
+| B2 | `B2\|<stem>` or `B2\|book:<id>` |
+| B3 | `B3\|<using chapter>\|<term name>` |
+| B4 | `B4\|<term name>` |
+| B5 | `B5\|<chapter>\|<term name>` |
+| B6 | `B6\|<chapter>\|<next chapter>` or `B6\|book:<id>` or `B6\|toc\|<chapter>` |
+| B7 | `B7\|<chapter>` |
 
 ---
 
-## config ส่วน `code` — ใช้โดย `analyze_code.py`
+## config `code` section — used by `analyze_code.py`
 
-| คีย์ | ความหมาย |
+| Key | Meaning |
 |---|---|
-| `roots` | โฟลเดอร์/ไฟล์โค้ดที่อ่าน (`.py .js .mjs .cjs .jsx .ts .tsx .mts .cts` · ไม่นับ `.d.ts`) · ไม่ใส่ = ทั้ง repo · ใน git repo อ่านเฉพาะไฟล์ที่ git รู้จัก (เคารพ `.gitignore`) |
-| `repo_root` | รากที่ใช้ทำ path สัมพัทธ์ · ไม่ใส่ = รากของ git ที่ config อยู่ |
-| `exclude` | ชื่อโฟลเดอร์ที่ข้าม (ค่าตั้งต้นรวม `fixtures`, `node_modules`, `__pycache__`, `dist`, `build`, `.next`, `coverage`, `vendor`) |
-| `html_entries` | หน้าที่โหลด JS ด้วย `<script src>` — ให้ลำดับโหลดแก่ C5/C6 และ inline handler แก่ C2 · ไม่ใส่ = หาหน้า `.html` ที่มี `<script src>` ชี้ไฟล์ใน repo เอง |
-| `entry_files` | glob ของไฟล์ ES module ที่ถูกเรียกจากนอกกราฟ (เพิ่มจากที่หาเอง) — export ทุกตัวถือว่าถูกใช้ ไฟล์ไม่ถูกรายงานว่าไม่มีใคร import |
-| `entrypoints` | glob ของ `ไฟล์::ชื่อ` ที่ถือเป็นราก (ถูกเรียกจากนอกกราฟ) |
+| `roots` | Code folders/files to read (`.py .js .mjs .cjs .jsx .ts .tsx .mts .cts` · not `.d.ts`) · omitted = whole repo · in a git repo only files git knows (respects `.gitignore`) |
+| `repo_root` | Root for relative paths · omitted = git root containing the config |
+| `exclude` | Folder names to skip (defaults include `fixtures`, `node_modules`, `__pycache__`, `dist`, `build`, `.next`, `coverage`, `vendor`) |
+| `html_entries` | Pages that load JS with `<script src>` — give C5/C6 the load order and C2 the inline handlers · omitted = auto-find `.html` pages whose `<script src>` points at files in the repo |
+| `entry_files` | Globs of ES module files called from outside the graph (added to the auto-detected ones) — every export counts as used, and the file is not reported as imported by nothing |
+| `entrypoints` | Globs of `file::name` treated as roots (called from outside the graph) |
 | `complexity` | `{"info": 11, "warn": 21}` — Python |
-| `complexity_js` | `{"info": 21, "warn": 41}` — ES module / TypeScript (นับ `&&` `\|\|` `??` ternary ด้วย) |
-| `duplicate_min_nodes` | ขนาด AST ขั้นต่ำของ C4 (ค่าตั้งต้น 40) |
-| `pipeline.feeds` | `{"ไฟล์ตัวเลข": ["หน้า (glob ได้)"]}` — หน้าที่พิมพ์ตัวเลขจากไฟล์นั้น |
-| `pipeline.declare[]` | `{"script", "writes": [glob], "reads": [glob]}` — การอ่าน/เขียนที่ path คำนวณตอนรัน |
-| `pipeline.verified[]` | `{"output", "input", "blob", "reason"}` — ตรายืนยันของ P3: อินพุตเวอร์ชันนี้ (blob จาก `git hash-object`) ให้ผลเท่าเดิม · สร้างด้วย `--stamp` · หมดอายุเองเมื่ออินพุตเปลี่ยน |
-| `pipeline.data_ext` | นามสกุลที่ P4 นับเป็นไฟล์ข้อมูล |
-| `ignore[]` | `key` (glob ได้) + `reason` — แยกจาก `ignore` ของหนังสือ |
+| `complexity_js` | `{"info": 21, "warn": 41}` — ES module / TypeScript (also counts `&&` `\|\|` `??` ternary) |
+| `duplicate_min_nodes` | Minimum AST size for C4 (default 40) |
+| `pipeline.feeds` | `{"numbers file": ["page (glob ok)"]}` — pages that print numbers from that file |
+| `pipeline.declare[]` | `{"script", "writes": [glob], "reads": [glob]}` — reads/writes whose paths are computed at runtime |
+| `pipeline.verified[]` | `{"output", "input", "blob", "reason"}` — P3 verification stamp: this input version (blob from `git hash-object`) gives the same output · create with `--stamp` · expires by itself when the input changes |
+| `pipeline.data_ext` | Extensions P4 counts as data files |
+| `ignore[]` | `key` (glob ok) + `reason` — separate from the book's `ignore` |
 
-`--root DIR … [--html PAGE …]` ใช้แทน config ได้ทั้งหมด (ไม่มี feeds/ignore)
-ไม่มี config และไม่ส่ง `--root` = ตรวจทั้ง repo ด้วยค่าตั้งต้น
+`--root DIR … [--html PAGE …]` can replace the config entirely (no feeds/ignore)
+No config and no `--root` = check the whole repo with defaults
 
-## graph.json ของโค้ด — `analyze_code.py --graph` หรือ `extract_code.py --out`
+## graph.json for code — `analyze_code.py --graph` or `extract_code.py --out`
 
 ```json
 {
@@ -120,21 +120,21 @@ path ทั้งหมดนับจากโฟลเดอร์ที่ไ
 }
 ```
 
-ชนิด `module` ที่ id ขึ้นต้นด้วย `sym:` คือโมดูล IIFE ของ JS (`const App = (() => {…})()`)
+Kind `module` with an id starting with `sym:` is a JS IIFE module (`const App = (() => {…})()`)
 
-`--json` ของรายงาน = `{"findings": [...], "skipped": [...]}` (รูปแบบ finding เดียวกับของหนังสือ)
-`--json` คู่กับ `--changed`/`--diff` = list ของ `{file, ranges, symbols, callers, transitive, tests, entry, twins, outputs, downstream, pages}`
+`--json` for the report = `{"findings": [...], "skipped": [...]}` (same finding format as the book's)
+`--json` with `--changed`/`--diff` = a list of `{file, ranges, symbols, callers, transitive, tests, entry, twins, outputs, downstream, pages}`
 
-**รูปแบบ key ของโค้ด:**
+**Key format for code:**
 
-| การตรวจ | รูปแบบ key |
+| Check | Key format |
 |---|---|
-| C1 | `C1\|<ไฟล์>,<ไฟล์>…` (เรียงตามตัวอักษร) |
-| C2 · C3 | `C2\|<ไฟล์>::<ชื่อ>` เช่น `C3\|tools/nq_qa.py::main` |
-| C4 | `C4\|<ไฟล์>::<ชื่อ>,<ไฟล์>::<ชื่อ>…` |
-| C5 | `C5\|<ชื่อ global>` |
-| C6 | `C6\|<ไฟล์>::<ผู้เรียก>\|<Mod.x>` หรือ `C6\|<หน้า>\|<ผู้ใช้>\|<ของที่ถูกใช้>` |
-| P1 | `P1\|<สคริปต์>,<สคริปต์>…` |
-| P2 | `P2\|<สคริปต์>\|<path หรือ glob>` |
-| P3 | `P3\|<ไฟล์ผลลัพธ์>` · `P3\|<หน้า>\|<ไฟล์ตัวเลข>` · `P3\|verified\|<ผลลัพธ์>\|<อินพุต>` (ตราที่ไม่ได้ใช้) |
-| P4 | `P4\|<ไฟล์>` |
+| C1 | `C1\|<file>,<file>…` (alphabetical) |
+| C2 · C3 | `C2\|<file>::<name>` e.g. `C3\|tools/nq_qa.py::main` |
+| C4 | `C4\|<file>::<name>,<file>::<name>…` |
+| C5 | `C5\|<global name>` |
+| C6 | `C6\|<file>::<caller>\|<Mod.x>` or `C6\|<page>\|<using symbol>\|<used symbol>` |
+| P1 | `P1\|<script>,<script>…` |
+| P2 | `P2\|<script>\|<path or glob>` |
+| P3 | `P3\|<output file>` · `P3\|<page>\|<numbers file>` · `P3\|verified\|<output>\|<input>` (unused stamp) |
+| P4 | `P4\|<file>` |

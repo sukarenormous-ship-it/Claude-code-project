@@ -1,271 +1,271 @@
-# การตรวจโค้ดและสายผลิตไฟล์ — นิยามทางกราฟ วิธีจับ และจุดบอด
+# Code and file-production pipeline checks — graph definitions, detection and blind spots
 
-สารบัญ: C1 import วนกัน · C2 โค้ดที่ไม่มีใครเรียก · C3 ฟังก์ชันซับซ้อนเกิน · C4 ฟังก์ชันซ้ำกัน · C5 ชื่อ global ชนกันข้ามไฟล์ (JS) · C6 JS เรียกของที่ไม่มี หรือยังไม่ได้โหลด · P1 สายผลิตไฟล์วนกัน · P2 อินพุตที่ไม่มีไฟล์และไม่มีใครผลิต · P3 ผลลัพธ์เก่ากว่าต้นทาง · P4 ไฟล์ข้อมูลที่ผลิตแล้วไม่มีใครใช้ · ผลกระทบ · ES module / TypeScript
+Contents: C1 circular import · C2 code nothing calls · C3 function too complex · C4 duplicate functions · C5 global name collision across files (JS) · C6 JS calls something missing or not yet loaded · P1 file-production pipeline cycle · P2 input with no file and nothing producing it · P3 output older than its source · P4 data file produced but never used · Impact · ES module / TypeScript
 
-## สรุปทุกข้อ
+## Summary of all checks
 
-| รหัส | ตรวจอะไร | ระดับ |
+| Code | Checks | Severity |
 |---|---|---|
-| C1 | import วนกัน (SCC) | warn · ทุกเส้นเป็น import ในฟังก์ชัน → info |
-| C2 | โค้ดที่เดินจากราก (main, เทสต์, โค้ดระดับไฟล์, หน้า HTML, ไฟล์ entry ของ framework) ไปไม่ถึง · ES module ที่ไม่มีใคร import ทั้งไฟล์ · export ที่ไม่มีใคร import | warn · เมธอด/ชื่อในสตริง/export ที่เป็นค่า/มีแต่เทสต์เรียก → info |
+| C1 | circular import (SCC) | warn · every edge is an import inside a function → info |
+| C2 | code unreachable from the roots (main, tests, file-level code, HTML pages, framework entry files) · ES module no one imports (whole file) · export no one imports | warn · method/name in a string/value export/called only by tests → info |
 | C3 | cyclomatic complexity | Python info ≥ 11 · warn ≥ 21 · JS/TS info ≥ 21 · warn ≥ 41 |
-| C4 | ฟังก์ชันซ้ำ ต่างกันแค่ชื่อตัวแปร (hash ของ AST ที่เปลี่ยนชื่อแล้ว) | warn |
-| C5 | ชื่อ global ของ JS ชนกันข้ามไฟล์ที่โหลดในหน้าเดียวกัน (สคริปต์ธรรมดา ไม่ใช่ ES module) | warn |
-| C6 | JS เรียก `Mod.x` ที่ไม่ได้ export · ใช้ของจากไฟล์ที่โหลดทีหลังหรือไม่ได้โหลด · ES module import ชื่อที่ปลายทางไม่ได้ export หรือไฟล์ที่ไม่มี | error · warn |
-| P1 | สคริปต์ผลิตไฟล์ให้กันเป็นวง | error |
-| P2 | สคริปต์อ่านไฟล์ที่ไม่มีและไม่มีใครผลิต | warn |
-| P3 | ไฟล์ผลลัพธ์/หน้าผลิตก่อนที่สคริปต์หรือข้อมูลต้นทางจะเปลี่ยนจริง (git · Python เทียบ AST จึงไม่นับ comment) — รายงานที่ต้นเหตุพร้อมปลายน้ำ | warn |
-| P4 | ไฟล์ข้อมูลที่ผลิตแล้วไม่มีใครอ่านและไม่ได้ผูก feeds | info |
+| C4 | duplicate functions differing only in variable names (hash of the renamed AST) | warn |
+| C5 | JS global names colliding across files loaded on the same page (plain scripts, not ES modules) | warn |
+| C6 | JS calls `Mod.x` that is not exported · uses something from a file loaded later or not loaded · ES module imports a name the target does not export, or a missing file | error · warn |
+| P1 | scripts produce files for each other in a cycle | error |
+| P2 | script reads a file that does not exist and nothing produces | warn |
+| P3 | output file/page produced before its script or source data really changed (git · Python compares the AST, so comments don't count) — reported at the root cause with its downstream | warn |
+| P4 | data file produced, read by nothing and not tied to feeds | info |
 
-`analyze_code.py` สร้างกราฟสองชั้นจากโค้ดใน `code.roots` ของ config
+`analyze_code.py` builds a two-layer graph from the code in the config's `code.roots`
 
-**ชั้นโค้ด** — โหนดคือไฟล์ (`mod:`) และฟังก์ชัน/คลาส/เมธอด (`sym:<ไฟล์>::<ชื่อ>`) เส้นมี 4 ชนิด:
+**Code layer** — nodes are files (`mod:`) and functions/classes/methods (`sym:<file>::<name>`); 4 edge kinds:
 
-| เส้น | ความหมาย |
+| Edge | Meaning |
 |---|---|
-| `imports` | ไฟล์ → ไฟล์ ภายใน repo · `lazy` = import อยู่ในฟังก์ชัน |
-| `uses` | อ้างชื่อ: เรียก, ส่งเป็น callback, ใส่ในตาราง dispatch · `load` = เกิดตอนโหลดไฟล์ JS |
-| `member` | คลาส → เมธอดที่ถูกเรียกได้โดยไม่เห็นชื่อตรง ๆ (ดู C2) |
-| `loads` | หน้า HTML → ไฟล์ JS ตามลำดับ `<script src>` |
+| `imports` | file → file within the repo · `lazy` = the import is inside a function |
+| `uses` | a name reference: called, passed as a callback, put in a dispatch table · `load` = happens while the JS file loads |
+| `member` | class → method that can be called without its name appearing directly (see C2) |
+| `loads` | HTML page → JS files in `<script src>` order |
 
-**ชั้นไฟล์** — สคริปต์ `writes` ไฟล์ · ไฟล์ `reads` → สคริปต์ · บวก `pipeline.feeds` (ไฟล์ตัวเลข → หน้าที่พิมพ์ตัวเลขนั้น) และ `pipeline.declare` จาก config
+**File layer** — a script `writes` files · a file `reads` → script · plus `pipeline.feeds` (numbers file → pages that print those numbers) and `pipeline.declare` from config
 
-Python อ่านด้วย `ast` (แม่นตามไวยากรณ์) · JS/TS อ่านด้วยตัวตัดคำแบบเบา (`jslex.py`): ลบ comment/สตริง/regex ออก แล้วนับปีกกา
-ไม่มีการรันโค้ดใด ๆ
+Python is read with `ast` (syntax-accurate) · JS/TS with a lightweight tokenizer (`jslex.py`): strip comments/strings/regexes, then count braces
+No code is ever run
 
-JS แยกเป็นสองแบบ เพราะกติกาของชื่อต่างกัน:
-- **สคริปต์ธรรมดา** (`<script src>` · โมดูลแบบ IIFE `const Mod = (() => {…; return {…}})()`) — ทุกไฟล์แชร์ global เดียวกัน ลำดับโหลดมาจากหน้า HTML
-- **ES module / TypeScript / CommonJS** (`.ts .tsx .mts .cts .jsx .mjs .cjs` หรือ `.js` ที่มี `import`/`export`/`module.exports` ที่ระดับบนสุด) — ชื่อมีขอบเขตในไฟล์ ใช้ข้ามไฟล์ได้ผ่าน import เท่านั้น → ดูหัวข้อ "ES module" ท้ายไฟล์
+JS comes in two kinds, because the naming rules differ:
+- **Plain scripts** (`<script src>` · IIFE modules `const Mod = (() => {…; return {…}})()`) — every file shares one global scope; load order comes from the HTML page
+- **ES module / TypeScript / CommonJS** (`.ts .tsx .mts .cts .jsx .mjs .cjs`, or `.js` with a top-level `import`/`export`/`module.exports`) — names are scoped to the file and cross files only via import → see "ES module" at the end of this file
 
 ---
 
-## C1 import วนกัน
+## C1 circular import
 
-**กราฟ:** เส้น `imports` · **จับ:** SCC (Tarjan) ที่มีมากกว่า 1 ไฟล์
-**ระดับ:** warn · ถ้าทุกเส้นในวงเป็น import ในฟังก์ชัน (lazy) → info เพราะทำงานได้ แต่สองไฟล์ยังผูกกันแน่น
-**จุดบอด:** `importlib.import_module("x")` และ import ที่ path คำนวณตอนรัน ตามไม่ถึง
+**Graph:** `imports` edges · **Detect:** SCC (Tarjan) with more than 1 file
+**Severity:** warn · if every edge in the cycle is an import inside a function (lazy) → info, since it works but the two files stay tightly coupled
+**Blind spots:** `importlib.import_module("x")` and imports whose path is computed at runtime cannot be traced
 
-## C2 โค้ดที่ไม่มีใครเรียก
+## C2 code nothing calls
 
-**กราฟ:** reachability (BFS) จาก **ราก** ไปตามเส้น `uses`/`member`/`imports`/`loads`
-ฟังก์ชันที่เดินไปไม่ถึง = ไม่มีทางถูกรัน
+**Graph:** reachability (BFS) from the **roots** along `uses`/`member`/`imports`/`loads` edges
+A function that cannot be reached = can never run
 
-ราก (สิ่งที่รันได้เองโดยไม่ต้องมีใครเรียก):
-- โค้ดระดับไฟล์ทุกไฟล์ รวม `if __name__ == "__main__":`
-- เทสต์ (`test*` ในไฟล์ `test_*.py`) และคลาสในไฟล์เทสต์
-- ฟังก์ชันที่มี decorator — อาจถูกลงทะเบียนไว้เรียก
-- JS: โมดูล IIFE และค่าคงที่ (รันตอนโหลด) · ชื่อที่หน้า HTML เรียกใน `onclick` หรือ `<script>` ในหน้า
-- Python: ชื่อที่ `__init__.py` ส่งต่อ (`from .x import f`, `import *`) หรืออยู่ใน `__all__` — เป็น API ที่คนนอก repo เรียก · `__getattr__`/`__dir__` ระดับโมดูล
-- `code.entrypoints` ใน config (glob ของ `ไฟล์::ชื่อ`)
+Roots (things that run on their own, with no caller):
+- file-level code of every file, including `if __name__ == "__main__":`
+- tests (`test*` in `test_*.py` files) and classes in test files
+- functions with a decorator — may be registered to be called
+- JS: IIFE modules and constants (run at load) · names an HTML page calls in `onclick` or an in-page `<script>`
+- Python: names `__init__.py` re-exports (`from .x import f`, `import *`) or listed in `__all__` — an API called from outside the repo · module-level `__getattr__`/`__dir__`
+- `code.entrypoints` in config (globs of `file::name`)
 
-ชื่อของ Python ถูกตามจนถึงที่ประกาศจริง ผ่าน `__init__.py`, `import *`, `import a.b` แล้วใช้ `a.b.f` และ package ใต้ `src/`
-import ในฟังก์ชันบังชื่อระดับไฟล์ จึงตามตัวห่อแบบ `def f(): from ._impl import f` ได้ถูกตัว
-(ชื่อ package ซ้ำใน repo เดียว ใช้ตัวที่อยู่ใกล้ไฟล์ที่ import ที่สุด)
+Python names are followed to their real declaration, through `__init__.py`, `import *`, `import a.b` then `a.b.f`, and packages under `src/`
+An import inside a function shadows the file-level name, so a wrapper like `def f(): from ._impl import f` resolves to the right one
+(when a package name repeats within one repo, the one nearest the importing file is used)
 
-เส้น `member` คลาส → เมธอด มีเมื่อเข้าข้อใดข้อหนึ่ง เพราะตัวตรวจไม่รู้ชนิดของตัวแปร (`obj.render()` ไม่รู้ว่า obj เป็นคลาสไหน):
-- เป็น dunder
-- คลาสสืบทอดจากของนอก repo (framework เรียก override เอง)
-- ชื่อเมธอดถูกอ้างเป็น `.attr` ที่ไหนสักแห่ง
-- ชื่อเมธอดโผล่เป็นสตริง
+A class → method `member` edge exists when any of these holds, because the checker does not know variable types (`obj.render()`: obj's class is unknown):
+- it is a dunder
+- the class inherits from something outside the repo (the framework calls the override itself)
+- the method name is referenced as `.attr` somewhere
+- the method name appears as a string
 
-| สิ่งที่เจอ | ระดับ |
+| Found | Severity |
 |---|---|
-| ฟังก์ชัน/คลาสที่ไม่มีใครเรียก หรือมีแต่ของที่ตายแล้วเรียก (กลุ่มตาย) | warn |
-| เมธอดที่ไม่มีใครเรียก | info — อาจถูกเรียกผ่านออบเจกต์ที่ตามไม่ถึง |
-| ชื่อโผล่เป็นสตริง (`getattr`/ตาราง dispatch) | info |
-| JS: export ออกจากโมดูลแต่ไม่มีไฟล์หรือหน้าไหนใช้ | info — เป็น API สาธารณะ อาจตั้งใจเผื่อ |
-| มีแต่เทสต์ที่เรียก โค้ดจริงไม่ใช้ | info — BFS ซ้ำโดยตัดรากที่เป็นเทสต์ออก |
+| function/class nothing calls, or called only by dead code (dead group) | warn |
+| method nothing calls | info — may be called through an object that cannot be traced |
+| name appears as a string (`getattr`/dispatch table) | info |
+| JS: exported from a module but no file or page uses it | info — a public API, possibly kept on purpose |
+| called only by tests, not by production code | info — the BFS is repeated without the test roots |
 
-ฟังก์ชันข้างในโมดูล IIFE ที่ไม่ได้ export มองไม่เห็นจากนอกโมดูลจริง ๆ ผล warn ของกรณีนี้จึงแม่นที่สุด
+Functions inside an IIFE module that are not exported are truly invisible from outside the module, so warn findings for this case are the most accurate
 
-**ตัวแปรท้องถิ่นที่ชื่อชน** — ไม่นับเป็นการใช้:
-- Python: ชื่อที่ถูกกำหนดค่าที่ใดในฟังก์ชันเป็นตัวแปรท้องถิ่นทั้งฟังก์ชัน (กติกาของภาษา) เช่น ฟังก์ชันซ้อนชื่อ `build` ไม่ใช่ `build` ของโมดูล
-- JS: พารามิเตอร์ `const`/`let`/`var` และฟังก์ชันซ้อน ในฟังก์ชันเดียวกัน
+**Local variables with a clashing name** — not counted as a use:
+- Python: a name assigned anywhere in a function is local to the whole function (language rule), e.g. a nested function named `build` is not the module's `build`
+- JS: parameters, `const`/`let`/`var` and nested functions within the same function
 
-**จุดบอด:**
-- `globals()[name]`, `eval`, การเรียกผ่าน `__getattr__`
-- ชื่อที่ประกอบขึ้นตอนรัน
-- framework ที่ลงทะเบียนด้วยวิธีอื่นนอกจาก decorator → ใส่ใน `entrypoints`
+**Blind spots:**
+- `globals()[name]`, `eval`, calls via `__getattr__`
+- names assembled at runtime
+- frameworks that register by means other than a decorator → add to `entrypoints`
 
-## C3 ฟังก์ชันซับซ้อนเกิน
+## C3 function too complex
 
-**นิยาม:** McCabe cyclomatic complexity = จำนวนเส้นทางอิสระใน control-flow graph (E − N + 2)
-= 1 + จุดแตกแขนง ได้แก่ `if`, `for`, `while`, `except`, `assert`, `and`/`or` แต่ละตัว, comprehension แต่ละชั้นและแต่ละ `if` ในนั้น, `match case`, นิพจน์ `x if c else y`
+**Definition:** McCabe cyclomatic complexity = number of independent paths in the control-flow graph (E − N + 2)
+= 1 + branch points: `if`, `for`, `while`, `except`, `assert`, each `and`/`or`, each comprehension level and each `if` in it, `match case`, the expression `x if c else y`
 
-ความหมายในทางปฏิบัติ คือจำนวนเทสต์ขั้นต่ำที่ครอบทุกทางแยก
-ฟังก์ชันซ้อนคิดแยกเป็นของตัวเอง (`f.<g>`) ไม่บวกเข้าฟังก์ชันนอก
+In practice: the minimum number of tests that cover every branch
+Nested functions are counted on their own (`f.<g>`), not added to the outer function
 
-**ระดับ:** ใช้ขอบเกรดของ radon — ℹ️ ≥ 11 (เกรด C) · ⚠️ ≥ 21 (เกรด D ขึ้นไป) · ปรับได้ที่ `code.complexity`
-**ตอนคัดกรอง:**
-- ฟังก์ชันที่เป็น state machine จริง (lexer, parser) → `ignore` พร้อมเหตุผลได้
-- ฟังก์ชันที่ทำหลายเรื่องต่อกัน → เสนอแยกเป็นขั้น
+**Severity:** uses radon's grade boundaries — ℹ️ ≥ 11 (grade C) · ⚠️ ≥ 21 (grade D and up) · adjustable in `code.complexity`
+**When triaging:**
+- a function that is a genuine state machine (lexer, parser) → `ignore` with a reason is fine
+- a function doing several things in sequence → suggest splitting it into steps
 
-**JS/TS (ES module):** นับคำ `if for while case catch && || ??` และ `? :` ในตัวฟังก์ชันระดับบนสุด (แบบ ESLint)
-React component ที่แสดงผลตามเงื่อนไข (`{x && <A/>}`) ได้ค่าสูงกว่าโค้ด Python ที่ยาวเท่ากันมาก
-จึงใช้เกณฑ์แยก `code.complexity_js` = ℹ️ ≥ 21 · ⚠️ ≥ 41 · ฟังก์ชันซ้อนใน component ไม่แยกออก (นับรวมใน component)
-**สคริปต์ JS ธรรมดา:** ยังไม่วัด
+**JS/TS (ES module):** counts the tokens `if for while case catch && || ??` and `? :` in top-level function bodies (ESLint-style)
+A React component that renders conditionally (`{x && <A/>}`) scores far higher than Python code of the same length,
+so a separate threshold applies: `code.complexity_js` = ℹ️ ≥ 21 · ⚠️ ≥ 41 · functions nested in a component are not split out (counted in the component)
+**Plain JS scripts:** not measured yet
 
-## C4 ฟังก์ชันซ้ำกัน
+## C4 duplicate functions
 
-**จับ:** เอาตัวฟังก์ชันไปทำ AST แล้วเปลี่ยนชื่อตัวแปรและพารามิเตอร์เป็น v0, v1 … ตามลำดับที่พบ (alpha-renaming)
-ตัด docstring และ type annotation ออก แล้ว hash ผลลัพธ์ · hash ตรงกัน = โครงสร้างเหมือนกันทุกบรรทัด
-นับเฉพาะฟังก์ชันที่ AST มีอย่างน้อย `duplicate_min_nodes` โหนด (ค่าตั้งต้น 40) เพื่อตัด getter สั้น ๆ
+**Detect:** parse the function body to an AST and rename variables and parameters to v0, v1 … in order of appearance (alpha-renaming)
+Strip docstrings and type annotations, then hash the result · equal hashes = identical structure on every line
+Only functions whose AST has at least `duplicate_min_nodes` nodes (default 40) count, to drop short getters
 
-**ระดับ:** warn — แก้บั๊กที่หนึ่งแล้วอีกที่จะยังพัง · `--changed` จะเตือนถึงสำเนาให้ด้วย
-**จุดบอด:**
-- เหมือนกัน "เกือบ" ทุกบรรทัด (ต่างหนึ่งบรรทัด) จับไม่ได้
-- ชื่อฟังก์ชันที่ถูกเรียกต่างกันนับเป็นโครงสร้างต่างกัน
-- ใช้กับ Python เท่านั้น
+**Severity:** warn — a bug fixed in one stays broken in the other · `--changed` also warns about the copies
+**Blind spots:**
+- "almost" identical (one line differs) is not caught
+- different called-function names count as different structure
+- Python only
 
-**ตอนคัดกรอง:** สคริปต์ใน `tools/` ตั้งใจให้รันเดี่ยวได้ การก๊อปข้ามไฟล์อาจเป็นการเลือก
-- ถ้าใช่ → `ignore` พร้อมเหตุผล
-- ถ้าซ้ำในไฟล์เดียวกัน → แทบเป็นปัญหาจริงเสมอ
+**When triaging:** scripts in `tools/` are meant to run standalone; copying across files may be a deliberate choice
+- if so → `ignore` with a reason
+- if the duplicate is within one file → almost always a real problem
 
-## C5 ชื่อ global ชนกันข้ามไฟล์ (JS)
+## C5 global name collision across files (JS)
 
-ไฟล์ JS ที่โหลดด้วย `<script>` ธรรมดาแชร์ global เดียวกัน: `function x` ที่ประกาศในสองไฟล์ ตัวที่โหลดทีหลังจะทับตัวแรกเงียบ ๆ
-`const`/`let` ซ้ำกันจะเกิด SyntaxError ตอนโหลด
-**ระดับ:** warn · รายงานเฉพาะคู่ที่ถูกโหลดพร้อมกันในหน้าเดียว (ถ้า config มี `html_entries`)
+JS files loaded with a plain `<script>` share one global scope: when `function x` is declared in two files, the one loaded later silently overwrites the first
+A duplicate `const`/`let` raises a SyntaxError at load
+**Severity:** warn · reports only pairs loaded together on one page (if config has `html_entries`)
 
-## C6 JS เรียกของที่ไม่มี หรือยังไม่ได้โหลด
+## C6 JS calls something missing or not yet loaded
 
-| สิ่งที่เจอ | ระดับ |
+| Found | Severity |
 |---|---|
-| `Mod.name` แต่โมดูล IIFE `Mod` ไม่ได้ `return {name}` → TypeError ตอนรัน | error |
-| `<script src>` ชี้ไฟล์ที่ไม่มี | error |
-| ตอนโหลดไฟล์ (โค้ดระดับไฟล์ หรือในตัว IIFE) ใช้ของจากไฟล์ที่หน้านั้นโหลด**ทีหลัง** → ReferenceError | error |
-| ใช้ของจากไฟล์ที่หน้านั้นไม่ได้โหลดเลย | error ถ้าใช้ตอนโหลด · warn ถ้าอยู่ในฟังก์ชัน (พังเมื่อถูกเรียก) |
+| `Mod.name` but the IIFE module `Mod` does not `return {name}` → TypeError at runtime | error |
+| `<script src>` points to a missing file | error |
+| at file load (file-level code, or inside the IIFE body) uses something from a file the page loads **later** → ReferenceError | error |
+| uses something from a file the page does not load at all | error if used at load · warn if inside a function (breaks when called) |
 
-ลำดับโหลดมาจาก `code.html_entries`
-การใช้ข้ามไฟล์ภายในฟังก์ชันไม่ผิด แม้ไฟล์นั้นโหลดทีหลัง เพราะตอนฟังก์ชันถูกเรียก ทุกไฟล์โหลดครบแล้ว
+Load order comes from `code.html_entries`
+Cross-file use inside a function is fine even if that file loads later, because by the time the function is called every file has loaded
 
-**จุดบอด:**
+**Blind spots:**
 - `window.x = …`
-- โมดูลที่ประกอบ object ทีละ property (`Mod.x = function…`)
+- modules that build their object one property at a time (`Mod.x = function…`)
 
-## P1 สายผลิตไฟล์วนกัน
+## P1 file-production pipeline cycle
 
-**กราฟ:** สคริปต์ A → สคริปต์ B เมื่อ A เขียนไฟล์ที่ B อ่าน · **จับ:** SCC → error เพราะไม่มีลำดับรันที่ได้ผลนิ่ง
-สคริปต์ที่อ่านไฟล์ผลของตัวเองแล้วเขียนทับ (เช่น `--check` เทียบกับของเดิม) เป็น "อัปเดตในที่" ไม่นับเป็นวง
-`--order` พิมพ์ลำดับรันจาก topological sort (Kahn)
+**Graph:** script A → script B when A writes a file B reads · **Detect:** SCC → error, because no run order gives a stable result
+A script that reads its own output file then overwrites it (e.g. `--check` comparing with the existing one) is an "in-place update", not a cycle
+`--order` prints the run order from a topological sort (Kahn)
 
-## P2 อินพุตที่ไม่มีไฟล์และไม่มีใครผลิต
+## P2 input with no file and nothing producing it
 
-สคริปต์ `open()` อ่านไฟล์ที่ไม่มีอยู่ และไม่มีสคริปต์ไหนในกราฟเขียนไฟล์นั้น → warn
-glob ที่ไม่ match อะไรเลยก็นับ
-path ที่มาจากตัวแปรแวดล้อม (`os.environ.get`) เป็นของนอก repo (`$ชื่อ`) ไม่ตรวจ
+A script `open()`s for reading a file that does not exist, and no script in the graph writes it → warn
+A glob that matches nothing counts too
+Paths from environment variables (`os.environ.get`) are outside the repo (`$NAME`) and are not checked
 
-## P3 ผลลัพธ์เก่ากว่าต้นทาง
+## P3 output older than its source
 
-**คำถาม:** อินพุตของสคริปต์ (รวมตัวสคริปต์เอง) "เปลี่ยนจริง" หลังจากผลลัพธ์ถูกผลิตครั้งล่าสุดไหม
+**Question:** did the script's inputs (including the script itself) "really change" after the output was last produced?
 
-**ขั้นที่ 1 — เวลา** (ถ้าไม่ใหม่กว่า จบ ไม่ค้าง)
-- commit ล่าสุดที่แตะไฟล์ (`git log -1`)
-- ถ้ามีการแก้ที่ยังไม่ commit → mtime
-- ไม่ใช่ git repo → mtime ล้วน
+**Step 1 — time** (if not newer, stop: not stale)
+- last commit touching the file (`git log -1`)
+- uncommitted edits → mtime
+- not a git repo → mtime only
 
-**ขั้นที่ 2 — เนื้อหา** (เฉพาะ git repo และผลลัพธ์ไม่มีการแก้ค้าง)
-- เอาอินพุตเวอร์ชันที่อยู่ใน commit ล่าสุดของผลลัพธ์ (`git show <commit>:<อินพุต>`) มาเทียบกับไฟล์ตอนนี้
-- `.py` เทียบ AST ที่ตัด docstring แล้ว → แก้ comment · docstring · การจัดบรรทัด ไม่นับว่าเปลี่ยน
-- ไฟล์อื่นเทียบไบต์ตรง ๆ
-- ผลลัพธ์มีการแก้ค้าง หรือหา commit ไม่ได้ → เชื่อเวลาอย่างเดียว
+**Step 2 — content** (git repos only, and the output has no uncommitted edits)
+- take the input version at the output's last commit (`git show <commit>:<input>`) and compare it with the file now
+- `.py` compares the AST with docstrings stripped → edits to comments · docstrings · line layout do not count as a change
+- other files compare bytes directly
+- the output has uncommitted edits, or no commit is found → trust the time alone
 
-| สิ่งที่เจอ | ระดับ | key |
+| Found | Severity | key |
 |---|---|---|
-| ผลลัพธ์ผลิตก่อนที่สคริปต์หรืออินพุตของมันจะเปลี่ยน → ต้องรันใหม่ | warn | `P3\|<ผลลัพธ์>` |
-| หน้าใน `pipeline.feeds` แก้ล่าสุดก่อนที่ไฟล์ตัวเลขต้นทางจะเปลี่ยน | warn | `P3\|<หน้า>\|<ไฟล์ตัวเลข>` |
-| ตราใน `pipeline.verified` ที่ไม่ได้ใช้แล้ว → ลบได้ | info | `P3\|verified\|<ผลลัพธ์>\|<อินพุต>` |
+| output produced before its script or inputs changed → must rerun | warn | `P3\|<output>` |
+| a page in `pipeline.feeds` last edited before its source numbers file changed | warn | `P3\|<page>\|<numbers file>` |
+| a stamp in `pipeline.verified` no longer used → can be removed | info | `P3\|verified\|<output>\|<input>` |
 
-**รายงานที่ต้นเหตุ:** ไล่สคริปต์ตามลำดับ topological (มีวงก็ยุบ SCC ก่อน)
-- ผลลัพธ์แรกที่ค้างได้ warn หนึ่งข้อ ข้อความรวมปลายน้ำไว้ในตัว: สคริปต์ที่ต้องรันต่อ และหน้าที่ใช้ตัวเลขชุดนั้น
-- ผลลัพธ์ปลายน้ำ และหน้าที่รับตัวเลขจากผลลัพธ์ที่ค้าง ไม่รายงานซ้ำ (แก้ต้นเหตุแล้วรันตามลำดับก็หายทั้งสาย)
-- finding มีฟิลด์ `script`, `newer`, `downstream`, `outputs`, `pages` ให้ใช้ต่อใน `--json`
+**Reported at the root cause:** scripts are walked in topological order (cycles are collapsed to SCCs first)
+- the first stale output gets one warn whose message includes the downstream: scripts to run next and pages using those numbers
+- downstream outputs, and pages fed by a stale output, are not reported again (fix the root cause, run in order, and the whole chain clears)
+- the finding has fields `script`, `newer`, `downstream`, `outputs`, `pages` for further use in `--json`
 
-ถ้าสคริปต์มี `--check` ข้อความจะแนะนำให้ใช้ตรวจก่อน
+If the script has `--check`, the message suggests using it to check first
 
-### ตรายืนยัน — การแก้ที่พิสูจน์แล้วว่าไม่เปลี่ยนผล
+### Verification stamps — edits proven not to change the result
 
-refactor ที่เปลี่ยนโค้ดจริงแต่ผลเท่าเดิม (เช่น รวมฟังก์ชันซ้ำ) จะค้างใน P3 ไปจนกว่าจะรันสคริปต์ใหม่
-ถ้ารันไม่ได้ทันที (ข้อมูลอยู่นอก repo) แต่ยืนยันได้ด้วยวิธีอื่น:
+A refactor that changes real code but not the result (e.g. merging duplicate functions) stays stale in P3 until the script is rerun
+If it cannot be run right away (the data is outside the repo) but can be verified another way:
 
-1. ยืนยันก่อน: `--check` ผ่าน หรือพิสูจน์ว่าผลเท่ากัน (เทียบ AST, รันกับข้อมูลทดสอบ)
-2. `analyze_code.py --stamp <ผลลัพธ์>` พิมพ์แถวสำหรับ `code.pipeline.verified`
-3. แก้ `reason` ให้บอกว่ายืนยันด้วยวิธีไหน และยังไม่ได้ยืนยันอะไร แล้ววางใน config
+1. Verify first: `--check` passes, or prove the result is equal (compare ASTs, run on test data)
+2. `analyze_code.py --stamp <output>` prints the rows for `code.pipeline.verified`
+3. Edit `reason` to say how it was verified and what was not verified, then paste into config
 
-ตราผูกกับ blob (`git hash-object`) ของอินพุต:
-- อินพุตถูกแก้อีก → blob ไม่ตรง → ตราหมดอายุ P3 กลับมา พร้อมหมายเหตุ "ตราเป็นของอินพุตเวอร์ชันก่อน"
-- รันสคริปต์และ commit ผลลัพธ์ใหม่แล้ว → ตราไม่ได้ใช้ → info ให้ลบ
+A stamp is bound to the input's blob (`git hash-object`):
+- the input is edited again → blob mismatch → the stamp expires and P3 returns, with the note "the stamp in pipeline.verified is for an earlier input version"
+- the script is run and the new output committed → the stamp is unused → info to remove it
 
-ห้ามใช้ตราแทนการยืนยัน: ถ้ายังไม่ได้พิสูจน์ ให้ปล่อย P3 ไว้หรือรันสคริปต์
+Never use a stamp in place of verification: if it is not proven, leave P3 standing or run the script
 
-**จุดบอด:**
-- ข้อมูลนอก repo (`$NQ_DATA_DIR`) ไม่มีเวลาให้เทียบ — ข้อมูลดิบเปลี่ยน P3 ไม่รู้
-- ถ้าผลลัพธ์มีการแก้ค้างอยู่ ใช้เวลาอย่างเดียว (แก้ comment ในสคริปต์ช่วงนั้นก็นับว่าใหม่กว่า)
-- เทียบ AST ไม่รู้ว่าการแก้โค้ดจริงเปลี่ยนผลหรือไม่ — แค่บอกว่ามีโค้ดเปลี่ยน
+**Blind spots:**
+- data outside the repo (`$NQ_DATA_DIR`) has no time to compare — P3 does not notice raw data changing
+- if the output has uncommitted edits, only time is used (a comment edit in the script during that window also counts as newer)
+- the AST comparison cannot tell whether a real code change alters the result — only that code changed
 
-## P4 ไฟล์ข้อมูลที่ผลิตแล้วไม่มีใครใช้
+## P4 data file produced but never used
 
-ไฟล์ `.json/.csv/.parquet/.pkl/.npz` ที่มีสคริปต์เขียน แต่ไม่มีสคริปต์อ่าน และไม่อยู่ใน `pipeline.feeds` → info
-ส่วนใหญ่แปลว่าลืมผูก feeds ไว้ (P3 จึงตรวจความสดของหน้าไม่ได้)
+A `.json/.csv/.parquet/.pkl/.npz` file that a script writes, but no script reads and that is not in `pipeline.feeds` → info
+Usually means feeds was not set up (so P3 cannot check the page's freshness)
 
-## ผลกระทบ — `--changed ไฟล์[:a-b]` / `--diff BASE`
+## Impact — `--changed file[:a-b]` / `--diff BASE`
 
-- **ชั้นโค้ด:** reverse BFS จากฟังก์ชันที่คาบช่วงบรรทัดที่แก้
-  - ระยะ 1 = ผู้เรียกตรง (ถ้าเปลี่ยนพารามิเตอร์หรือค่าที่คืน ต้องแก้ที่นี่)
-  - ไกลกว่านั้น = กระทบต่อเนื่อง
-  - โหนดเทสต์ที่เดินถึง = เทสต์ที่ควรรัน
-  - ไม่มีเทสต์ไหนถึง → เตือน
-  - ย้อนผ่านเส้น คลาส→เมธอด ด้วย เพราะใครสร้างออบเจกต์ของคลาสก็อาจเรียกเมธอดนั้น
-- **สำเนา (C4)** ของฟังก์ชันที่แก้ จะถูกเตือนให้แก้ตาม
-- **ชั้นไฟล์:** สคริปต์ที่แก้ → ไฟล์ที่ต้องผลิตใหม่ → สคริปต์ปลายน้ำ → หน้าที่รับตัวเลข (BFS ตามเส้น writes/reads/feeds)
-- `--diff BASE` อ่านช่วงบรรทัดจาก `git diff -U0 BASE`
-  - รวมการแก้ที่ยังไม่ commit และไฟล์ใหม่ที่ยังไม่ `git add` (นับทั้งไฟล์)
-  - ข้ามไฟล์ที่ไม่ใช่โค้ดและไม่อยู่ในสายผลิต
+- **Code layer:** reverse BFS from the functions overlapping the changed line ranges
+  - distance 1 = direct callers (if parameters or the return value change, update these)
+  - farther = transitive impact
+  - test nodes reached = tests to run
+  - no test reaches it → warning
+  - also goes back through class→method edges, since whoever creates an object of the class may call that method
+- **Copies (C4)** of a changed function trigger a warning to change them too
+- **File layer:** changed script → files to produce again → downstream scripts → pages that receive the numbers (BFS along writes/reads/feeds edges)
+- `--diff BASE` reads line ranges from `git diff -U0 BASE`
+  - includes uncommitted edits and new files not yet `git add`ed (counted as whole file)
+  - skips files that are not code and not in the pipeline
 
 ---
 
 ## ES module / TypeScript
 
-**เส้นที่สร้าง:**
-- `import {a as b} from "./x"` · `import d from` · `import * as ns from` · `import "./side-effect"` · `import("./lazy")` · `require("./x")` → เส้น `imports` ไฟล์ → ไฟล์ และชื่อที่ผูกไว้ชี้ไปที่ symbol จริงของปลายทาง
-- `export * from` · `export {a as b} from` (barrel) — ตามต่อจนถึงไฟล์ที่ประกาศจริง
-- `ns.x` ของ `import * as ns` ชี้ไปที่ `x` ของไฟล์นั้น
-- `import type` / `import {type X}` → เส้น `lazy` (หายตอนคอมไพล์) ไม่นับใน C1
-- `export default function F` ได้ symbol ชื่อ `F` · `export default <นิพจน์>` ได้ symbol ชื่อ `default`
-- `const a = 1, b = () => …` ประกาศหลายตัวในประโยคเดียว แยกเป็นหลาย symbol (คอมมาใน `Record<K, V>` ไม่นับ)
-- `module.exports = {a, b}` · `exports.x = …` เป็น export แบบ CommonJS
+**Edges built:**
+- `import {a as b} from "./x"` · `import d from` · `import * as ns from` · `import "./side-effect"` · `import("./lazy")` · `require("./x")` → an `imports` edge file → file, and the bound name points to the target's real symbol
+- `export * from` · `export {a as b} from` (barrel) — followed through to the file with the real declaration
+- `ns.x` of `import * as ns` points to that file's `x`
+- `import type` / `import {type X}` → `lazy` edge (erased at compile time), not counted in C1
+- `export default function F` gives a symbol named `F` · `export default <expression>` gives a symbol named `default`
+- `const a = 1, b = () => …` declaring several in one statement becomes several symbols (commas in `Record<K, V>` don't count)
+- `module.exports = {a, b}` · `exports.x = …` are CommonJS exports
 
-**หา path ของ import:**
-- relative (`./x`, `../y`) · `paths` + `baseUrl` ใน `tsconfig.json`/`jsconfig.json` (อ่าน JSONC: comment และ , ท้ายได้ · `*` อยู่กลาง path ได้ · alias ที่เจาะจงกว่าชนะ)
-- `<script src="/x.js">` ใน HTML หาจากโฟลเดอร์ของหน้าขึ้นไปถึงราก repo รวม `public/`
-- ลองนามสกุล `.ts .tsx .js .jsx .mjs .cjs .mts .cts .json` และ `index.*` ของโฟลเดอร์ · `./x.js` ที่จริงเป็น `x.ts` ก็หาเจอ
-- ชื่อ package (`react`, `next/link`) = ของนอก repo ไม่ตรวจ
-- ไฟล์ที่มีอยู่จริงแต่ไม่ใช่โค้ด (`.css .svg .png` …, `?url` ของ vite) ข้าม ไม่นับว่าหาย
+**Resolving import paths:**
+- relative (`./x`, `../y`) · `paths` + `baseUrl` in `tsconfig.json`/`jsconfig.json` (reads JSONC: comments and trailing , allowed · `*` may sit mid-path · the more specific alias wins)
+- `<script src="/x.js">` in HTML is searched from the page's folder up to the repo root, including `public/`
+- tries extensions `.ts .tsx .js .jsx .mjs .cjs .mts .cts .json` and the folder's `index.*` · `./x.js` that is really `x.ts` is found too
+- package names (`react`, `next/link`) = outside the repo, not checked
+- files that exist but are not code (`.css .svg .png` …, vite's `?url`) are skipped, not counted as missing
 
-**ราก (ไฟล์ entry):** export ทุกตัวของไฟล์เหล่านี้ถือว่าถูกใช้
+**Roots (entry files):** every export of these files is treated as used
 - Next.js: `app/**/{page,layout,route,loading,error,not-found,template,default,…}.tsx` · `pages/**` · `middleware` · `instrumentation`
-- `*.config.{js,ts,mjs}` · `scripts/*` · `bin/*` · `main`/`index`/`server`/`cli` ที่ราก หรือใน `src/`
-- path ที่ `package.json` (`main`, `module`, `bin`, `exports`, `scripts`) และไฟล์ config อื่น (`wrangler.toml`, `vite.config` …) อ้างถึง
-- เทสต์: `*.test.*` · `*.spec.*` · ไฟล์ใน `tests/`, `test/`, `__tests__/`, `e2e/`
-- ไฟล์ที่ไม่มี export เลย หรือขึ้นต้นด้วย `#!` = สคริปต์ที่รันเอง
-- เพิ่มเองได้: `code.entry_files` (glob ของ path)
+- `*.config.{js,ts,mjs}` · `scripts/*` · `bin/*` · `main`/`index`/`server`/`cli` at the root or in `src/`
+- paths referenced by `package.json` (`main`, `module`, `bin`, `exports`, `scripts`) and other config files (`wrangler.toml`, `vite.config` …)
+- tests: `*.test.*` · `*.spec.*` · files in `tests/`, `test/`, `__tests__/`, `e2e/`
+- files with no export at all, or starting with `#!` = self-running scripts
+- add your own: `code.entry_files` (path globs)
 
-| สิ่งที่เจอ | การตรวจ | ระดับ |
+| Found | Check | Severity |
 |---|---|---|
-| ไฟล์ module ที่ไม่มีใคร import และไม่ใช่ entry | C2 `C2\|<ไฟล์>` | warn |
-| export ฟังก์ชัน/คลาสที่ไม่มีไฟล์ไหน import และในไฟล์ก็ไม่ใช้ | C2 | warn · ถ้าเป็นค่า (const object) หรือชื่อโผล่เป็นสตริง → info |
-| import `{x}` แต่ปลายทางไม่ได้ export `x` (ตามผ่าน barrel แล้ว) | C6 `C6\|<ไฟล์>\|<ปลายทาง>#x` | error |
-| import ไฟล์ที่ไม่มี หรือ alias ใน tsconfig ไม่ตรง | C6 `C6\|<ไฟล์>\|<path>` | error |
-| ไฟล์ import กันเป็นวง (ไม่นับ `import type`) | C1 | warn |
+| module file no one imports and that is not an entry | C2 `C2\|<file>` | warn |
+| exported function/class no file imports and its own file does not use | C2 | warn · if it is a value (const object) or the name appears as a string → info |
+| import `{x}` but the target does not export `x` (after following barrels) | C6 `C6\|<file>\|<target>#x` | error |
+| import of a missing file, or a tsconfig alias that does not match | C6 `C6\|<file>\|<path>` | error |
+| files import each other in a cycle (`import type` not counted) | C1 | warn |
 
-**ตัวแปรท้องถิ่น:** พารามิเตอร์ (รวม destructure) มีผลทั้งฟังก์ชัน · `const`/`let`/`var` และฟังก์ชันซ้อนมีผลเฉพาะบล็อก `{ }` ที่ประกาศ
-ดังนั้น `const fmt` ในบล็อก `if` ไม่บัง `fmt` ระดับไฟล์ที่ใช้ข้างนอกบล็อก
+**Local variables:** parameters (including destructuring) apply to the whole function · `const`/`let`/`var` and nested functions apply only to the `{ }` block that declares them
+So a `const fmt` in an `if` block does not shadow a file-level `fmt` used outside the block
 
-**JSX/TS ที่ตัวตัดคำต้องระวัง (มีเทสต์ทุกข้อ):** `</div>` และ `<X/>` ไม่ใช่ regex · `don't` ในข้อความ JSX ไม่ใช่สตริง ·
-`x!/2` (non-null แล้วหาร) ไม่ใช่ regex · return type แบบ object `(): {a: number} => …` ไม่ใช่ตัวฟังก์ชัน
+**JSX/TS the tokenizer must handle with care (each has a test):** `</div>` and `<X/>` are not regexes · `don't` in JSX text is not a string ·
+`x!/2` (non-null then divide) is not a regex · an object return type `(): {a: number} => …` is not a function body
 
-**จุดบอด:**
-- re-export ผ่านตัวแปร (`export const api = {a, b}` แล้วเรียก `api.a`) — นับ `api` ว่าถูกใช้ ไม่ไล่ต่อถึง `a`
-- import ที่ path คำนวณตอนรัน (`import(\`./${name}\`)`) · alias ของ bundler ที่ไม่ได้อยู่ใน tsconfig (webpack/vite `resolve.alias`)
-- ไม่รู้ชนิด: `obj.method()` ไม่รู้ว่าเป็นเมธอดของคลาสไหน — เมธอดของคลาสจึงเป็น info
-- C4 (โค้ดซ้ำ) ยังไม่ทำกับ JS/TS
+**Blind spots:**
+- re-export through a variable (`export const api = {a, b}` then calling `api.a`) — `api` counts as used, `a` is not followed
+- imports whose path is computed at runtime (`import(\`./${name}\`)`) · bundler aliases not in tsconfig (webpack/vite `resolve.alias`)
+- no type knowledge: `obj.method()` could belong to any class — so class methods are info
+- C4 (duplicate code) is not done for JS/TS yet

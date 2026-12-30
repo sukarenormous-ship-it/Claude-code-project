@@ -1,4 +1,4 @@
-"""เทสต์ seam.py — สร้าง git repo จำลองสองช่วงเวลา แล้วฝังรอยต่อที่ผิดไว้ทีละแบบ"""
+"""Tests for seam.py — builds a mock git repo at two points in time, then plants one wrong seam of each kind"""
 
 import os
 import subprocess
@@ -52,7 +52,7 @@ class Seam(unittest.TestCase):
         run("init", "-q")
         run("add", "-A")
         run("commit", "-qm", "before")
-        write(root, AFTER)  # ยังไม่ commit: ต้องนับเป็นของใหม่ด้วย
+        write(root, AFTER)  # not committed yet: must count as new code too
         found, _, cls.status, _ = seam.run(root, "HEAD")
         cls.got = {f["key"]: f["severity"] for f in found}
 
@@ -63,8 +63,8 @@ class Seam(unittest.TestCase):
     def test_edges_across(self):
         self.assertIn("S2|app/page.tsx|app/lab.tsx", self.got)
         self.assertIn("S2|app/lab.tsx|lib/plain.ts", self.got)
-        self.assertNotIn("S2|app/page.tsx|lib/store.ts", self.got, "ของเดิมกับของเดิมไม่ใช่รอยต่อ")
-        self.assertIn("S2|lib/user.ts|lib/plain.ts|new", self.got, "ฟังก์ชันใหม่ในไฟล์เดิมก็เป็นของใหม่")
+        self.assertNotIn("S2|app/page.tsx|lib/store.ts", self.got, "existing-to-existing is not a seam")
+        self.assertIn("S2|lib/user.ts|lib/plain.ts|new", self.got, "a new function in an existing file is new code too")
 
     def test_complexity_is_only_info(self):
         self.assertEqual(self.got["S1|C3|lib/knot.py::knot"], "info")
@@ -77,7 +77,7 @@ class Seam(unittest.TestCase):
 
     def test_untested(self):
         self.assertIn("S4|app/api/lonely/route.ts::GET", self.got)
-        self.assertNotIn("S4|lib/plain.ts::plain", self.got, "มีเทสต์เดินถึงแล้ว")
+        self.assertNotIn("S4|lib/plain.ts::plain", self.got, "a test already reaches it")
 
     def test_css(self):
         self.assertEqual({k for k in self.got if k.startswith("S5|")}, {"S5|app/lab.css|.card b"})

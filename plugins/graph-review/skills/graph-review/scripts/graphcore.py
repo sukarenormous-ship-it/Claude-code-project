@@ -1,16 +1,16 @@
-"""อัลกอริทึมกราฟที่ graph-review ใช้ — stdlib ล้วน ไม่ต้องติดตั้งอะไรเพิ่ม
+"""Graph algorithms used by graph-review — pure stdlib, nothing to install
 
-กราฟทุกตัวในไฟล์นี้แทนด้วย adjacency dict: {โหนด: iterable ของโหนดปลายทาง}
-โหนดที่เป็นแค่ปลายทาง (ไม่มีคีย์ของตัวเอง) ถือว่ามีอยู่และไม่มีเส้นออก
+Every graph in this file is an adjacency dict: {node: iterable of target nodes}
+A node that is only a target (no key of its own) exists and has no outgoing edges
 
-ทุกฟังก์ชันเขียนแบบวนลูป (ไม่ recursive) เพื่อไม่ชน recursion limit บนกราฟใหญ่
+Every function is iterative (not recursive) so large graphs do not hit the recursion limit
 """
 
 from collections import deque
 
 
 def nodes_of(adj):
-    """โหนดทั้งหมด ทั้งที่เป็นคีย์และที่โผล่เป็นปลายทาง เรียงตามที่พบครั้งแรก"""
+    """All nodes, both keys and those appearing as targets, in order of first appearance"""
     seen = {}
     for u, vs in adj.items():
         seen.setdefault(u, None)
@@ -20,7 +20,7 @@ def nodes_of(adj):
 
 
 def reverse(adj):
-    """กลับทิศทุกเส้น"""
+    """Reverse every edge"""
     rev = {u: [] for u in nodes_of(adj)}
     for u, vs in adj.items():
         for v in vs:
@@ -29,7 +29,7 @@ def reverse(adj):
 
 
 def reachable(adj, roots):
-    """โหนดทั้งหมดที่เดินไปถึงได้จาก roots (รวม roots เอง) — BFS"""
+    """All nodes reachable from roots (including the roots) — BFS"""
     seen = set()
     queue = deque()
     for r in roots:
@@ -46,9 +46,9 @@ def reachable(adj, roots):
 
 
 def strongly_connected_components(adj):
-    """SCC แบบ Tarjan (วนลูป) คืน list ของ list โดยแต่ละ SCC เรียงตามลำดับที่พบ
+    """Tarjan SCC (iterative); returns a list of lists, each SCC in discovery order
 
-    SCC ที่มีมากกว่า 1 โหนด หรือโหนดเดียวที่มีเส้นวนเข้าตัวเอง = วงจร
+    An SCC with more than 1 node, or a single node with a self-loop = a cycle
     """
     index = {}
     low = {}
@@ -99,7 +99,7 @@ def strongly_connected_components(adj):
 
 
 def cycles(adj):
-    """เฉพาะ SCC ที่เป็นวงจรจริง (มากกว่า 1 โหนด หรือมีเส้นเข้าหาตัวเอง)"""
+    """Only SCCs that are real cycles (more than 1 node, or a self-loop)"""
     out = []
     for comp in strongly_connected_components(adj):
         if len(comp) > 1 or comp[0] in adj.get(comp[0], ()):
@@ -108,17 +108,17 @@ def cycles(adj):
 
 
 class CycleError(ValueError):
-    """topological sort ทำไม่ได้เพราะกราฟมีวงจร — .cycles บอกว่าวงไหน"""
+    """Topological sort is impossible because the graph has cycles — .cycles says which"""
 
     def __init__(self, found):
-        super().__init__(f"กราฟมีวงจร {len(found)} วง")
+        super().__init__(f"graph has {len(found)} cycle(s)")
         self.cycles = found
 
 
 def topological_order(adj):
-    """เรียงโหนดให้ทุกเส้น u→v มี u มาก่อน v (Kahn) — ถ้ามีวงจรโยน CycleError
+    """Order nodes so every edge u→v has u before v (Kahn) — raises CycleError if there is a cycle
 
-    เมื่อมีหลายโหนดพร้อมกัน เลือกตามลำดับที่พบใน adj เพื่อให้ผลคงที่
+    When several nodes are ready at once, pick by order of appearance in adj so the result is stable
     """
     nodes = nodes_of(adj)
     position = {n: i for i, n in enumerate(nodes)}
@@ -144,9 +144,9 @@ def topological_order(adj):
 
 
 def longest_path_lengths(adj):
-    """สำหรับ DAG: ความยาว (จำนวนเส้น) ของเส้นทางยาวที่สุดที่ *มาถึง* แต่ละโหนด
+    """For a DAG: length (edge count) of the longest path *arriving at* each node
 
-    ใช้วัด "ต้องรู้กี่ชั้นก่อนถึงแนวคิดนี้" เมื่อเส้นคือ prerequisite → concept
+    Measures "how many layers must be known before this concept" when edges are prerequisite → concept
     """
     depth = {}
     for u in topological_order(adj):
@@ -157,9 +157,9 @@ def longest_path_lengths(adj):
 
 
 def articulation_points(adj):
-    """จุดตัด (articulation point) ของกราฟเมื่อมองแบบไม่มีทิศทาง
+    """Articulation points of the graph viewed as undirected
 
-    ลบโหนดนี้ออกแล้วกราฟแตกเป็นชิ้นมากขึ้น = คอขวดของการเชื่อมโยง
+    Removing such a node splits the graph into more pieces = a connectivity bottleneck
     """
     und = {n: set() for n in nodes_of(adj)}
     for u, vs in adj.items():

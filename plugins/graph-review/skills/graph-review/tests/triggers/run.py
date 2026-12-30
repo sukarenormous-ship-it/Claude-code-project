@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""วัดว่า Claude เรียก skill นี้เองไหม เมื่อผู้ใช้ไม่ได้เอ่ยชื่อ — รันทุกครั้งที่แก้ description
+"""Measure whether Claude invokes this skill on its own when the user does not name it — run after every description change
 
     python3 run.py --repo ~/my-app --func matchLevels --file lib/levels.ts --other lib/plans.ts [--models sonnet,opus] [--reps 2]
 
-ใช้คำสั่ง `claude -p` (มีค่าใช้จ่ายตามการใช้งานจริง) กับ **สำเนา** ของ repo ในโฟลเดอร์ชั่วคราว
-หยุดแต่ละรอบทันทีที่เรียก skill หรือเรียกเครื่องมืออื่นครบ 6 ครั้ง · ไม่อยู่ใน unit test เพราะผลไม่แน่นอนทุกครั้ง
+Uses `claude -p` (billed by actual usage) on a **copy** of the repo in a temporary folder.
+Each run stops as soon as the skill is invoked or 6 other tool calls are made · not in the unit tests because results vary run to run
 """
 
 import argparse
@@ -70,8 +70,8 @@ def main():
             got = list(ex.map(one, jobs))
     for g in got:
         print(f"{'✓' if g['hit'] == g['want'] else '✗'} {g['model']:7} {g['id']:16} "
-              f"{'เรียก skill' if g['hit'] else 'ไม่เรียก'}  {','.join(g['calls'])}")
-    for want, name in ((True, "ควรเรียกและเรียก"), (False, "ไม่ควรเรียกแต่เรียก")):
+              f"{'invoked' if g['hit'] else 'not invoked'}  {','.join(g['calls'])}")
+    for want, name in ((True, "should invoke, did"), (False, "should not invoke, did")):
         part = [g for g in got if g["want"] is want]
         print(f"{name}: {sum(g['hit'] for g in part)}/{len(part)}")
 
