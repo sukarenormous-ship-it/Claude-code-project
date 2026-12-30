@@ -7,8 +7,8 @@ episode. A technique not listed as verified is unproven: probe it before relying
 
 | Technique | Verified |
 |---|---|
-| Modular episode build with `probe` / `measure` / `fingerprint` | date not recorded |
-| `--reuse`-style re-render of failed scenes only | date not recorded |
+| Probe, motion measurement, and fingerprint lock before full render | date not recorded |
+| Re-rendering only the failed scenes | date not recorded |
 | `PIL + RAQM` + `Kanit` | date not recorded |
 | Mixed-font fallback `Noto Sans Thai + Inter + DejaVu Sans` | 2026-12-30 |
 | `Light Editorial` and `Dark Blueprint` static frames | 2026-12-30 |
@@ -42,7 +42,7 @@ one as it is built; see "Pending verification".
 | Bundled toolkit (`scripts/cc.py`) | Not built yet. Plan: `docs/superpowers/plans/2026-12-30-codecraft-video-toolkit.md` |
 | Animated `FlowDiagram` and `ChartReveal` scenes | ROI MAD and `freezedetect` results from the first episode's `cc probe` |
 | `gemini` TTS backend | A real take generated with the user's key, F0 in range |
-| Tier 1 word timing inside `cc subs` | An episode timed with `MFA Thai` |
+| Tier 1 word timing inside `cc subs` | Not wired in. Needs an episode timed with `MFA Thai` through the toolkit |
 
 ## Changes in 2026-12-30.5
 

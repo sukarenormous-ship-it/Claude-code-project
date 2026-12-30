@@ -6,10 +6,11 @@ Read at Gate 3 (style lock), Gate 4 (`cc shaping`), and Gate 8 (`cc subs`).
 
 | Format | Style | Look |
 |---|---|---|
-| `T-Q1` Shorts | **A / P** — active-word pop | Current word highlighted in `#0284C7` or `#D97706` |
+| `T-Q1` Shorts | **A** — active-word pop | Current word highlighted in the accent blue (`accent`) or amber (`warn`) |
 | `T-Q2` 5-minute | **B** — clean subtitle bar | One bar, no per-word highlight |
 
-Confirm style and highlight colour with the user at Gate 3. Set `episode.subtitle_style`.
+Confirm style and highlight colour with the user at Gate 3. Set `episode.subtitle_style` and
+`episode.subtitle_highlight`.
 
 ## Fonts and shaping
 
@@ -20,10 +21,10 @@ Confirm style and highlight colour with the user at Gate 3. Set `episode.subtitl
 - Burned subtitles use an `.ass` file through the `ass` filter with complex shaping:
 
   ```bash
-  ffmpeg -i clean.mp4 -vf "ass=subs.ass:shaping=complex:fontsdir=<fonts_dir>" ...
+  ffmpeg -i mixed.mp4 -vf "ass=subs.ass:shaping=complex:fontsdir=${CLAUDE_SKILL_DIR}/assets/fonts" -c:a copy ...
   ```
 
-  `cc subs` builds the `.ass` and runs this command.
+  `cc subs` builds the `.ass` and runs this command on the mixed video.
 - **Banned for Thai:** `ffmpeg drawtext`, and the `subtitles=` filter.
 
 ## Thai glyph test (every episode)
@@ -45,16 +46,20 @@ After `cc subs`, check the same marks on real frames from the video.
 - Write standard English Quant terms in `display_text`; add a brief Thai gloss on first
   appearance.
 - Thai has no spaces between words. Put a space or `|` in `display_text` where a cue may
-  break. `|` is removed from the rendered text.
+  break. A "word" for the 4-word limit is one such piece. `|` and `[#marker]` tags are never
+  shown or spoken.
 
 ## Timing tiers
 
 | Tier | For | Method |
 |---|---|---|
-| **1** — production | Word-level Style A / P | `MFA Thai`, cross-checked with `sherpa-onnx` |
+| **1** — production | Word-level Style A | `MFA Thai`, cross-checked with `sherpa-onnx` |
 | **2** — fast, zero setup | Style B on 5-minute videos | Exact per-scene `sNN.wav` duration + short sentence split (`≤ 2` clauses), timed by syllable / character weight, or by `faster-whisper` |
 
-`cc subs` records the tier it used in `manifest.json`. Style A / P on Tier 2 timing is an
-approximation: tell the user at Gate 3 and offer Tier 1 or Style B instead.
+`cc subs` uses Tier 2 and records it in `manifest.json`. Tier 1 is not wired into `cc subs`
+yet ([registry.md](registry.md)).
 
-Run `mfa version` to see whether Tier 1 is available. If it is missing, use Tier 2.
+Style A on Tier 2 timing is an approximation: the highlight can lead or lag the voice by a
+fraction of a word. Tell the user at Gate 3 and offer the choice: Style A as an approximation,
+or Style B. If this only surfaces after Gate 3, stop and ask again; do not switch style
+silently.

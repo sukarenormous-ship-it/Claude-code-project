@@ -24,7 +24,9 @@ page, trust the validator's message.
     "format": "T-Q1",
     "theme": "light_editorial",
     "subtitle_style": "A",
-    "voice": {"backend": "gemini", "name": "<voice>", "speed": 1.0, "gender": "female"}
+    "subtitle_highlight": "accent",
+    "voice": {"backend": "gemini", "model": "<model id>", "name": "<voice>", "speed": 1.0, "gender": "female"},
+    "bgm": {"file": "bgm/track.mp3", "license": "cc0", "source": "<url>"}
   },
   "scenes": [ ... ]
 }
@@ -35,7 +37,10 @@ page, trust the validator's message.
 | `format` | `T-Q1` (1080×1920) or `T-Q2` (1920×1080). Both 30 fps |
 | `theme` | `light_editorial` (default) or `dark_blueprint` |
 | `subtitle_style` | `A` (active-word pop) or `B` (clean bar) |
+| `subtitle_highlight` | Style A only: `accent` or `warn` |
 | `voice.backend` | `gemini`, `file`, or `stub` — see [audio.md](audio.md) |
+| `voice.model`, `voice.name`, `voice.speed` | As agreed with the user at Gate 3. `model` is not used by `file` or `stub` |
+| `bgm` | Optional. `license` is `cc0` or `cc-by` (then add `"attribution"`) |
 | `voice.gender` | `male` or `female`; selects the F0 check range |
 
 ## Scene fields
@@ -43,7 +48,7 @@ page, trust the validator's message.
 | Field | Required | Meaning |
 |---|---|---|
 | `id` | yes | `s01`, `s02`, … unique, in play order |
-| `beat` | yes | `hook`, `mechanism`, `tradeoff`, `rule`, `cta` |
+| `beat` | yes | `hook`, `mechanism`, `tradeoff`, `rule`, `cta`, `summary` |
 | `template` | yes | A template name, `External`, or `custom:ClassName` |
 | `display_text` | yes, except silent scenes | Narration as shown in subtitles. May contain `[#marker]` and `\|` |
 | `tts_text` | no | Spoken form. Defaults to `display_text` with markers removed and `pronunciation_map.json` applied |
@@ -62,12 +67,19 @@ Every `at` in `props` or `sfx` is scene-relative and takes one of:
 | `"end-0.5"` | 0.5 seconds before the scene ends |
 
 Prefer markers for anything that must land on a spoken word: they survive a re-generated
-voice take. `|` in `display_text` marks a place where a subtitle cue may break; it is not shown.
+voice take. Marker times come from the subtitle timing tier, so on Tier 2 they are estimates
+from the scene's audio length ([subtitles-thai.md](subtitles-thai.md)).
+
+`|` in `display_text` marks a place where a subtitle cue may break. `|` and `[#marker]` tags
+are never shown or spoken.
+
+The last scene must use template `EndCard`.
 
 ## Template props
 
-Every text prop accepts `\n` for a forced line break. `tone` is one of `accent`, `do`, `warn`,
-`risk` ([visual-system.md](visual-system.md)).
+Every text prop accepts `\n` for a forced line break. Templates size text to fit its box, so
+shorter copy renders larger. `tone` is one of `accent`, `do`, `warn`, `risk`
+([visual-system.md](visual-system.md)).
 
 ### `TitleHook`
 
@@ -87,8 +99,8 @@ Every text prop accepts `\n` for a forced line break. `tone` is one of `accent`,
 | `edges` | `[["data", "signal"], ...]` |
 | `steps` | `[{"at": "#signal", "activate": "signal", "packet": ["data", "signal"], "badge": {"text": "...", "tone": "warn"}}]` |
 
-Each step activates one node (others dim), optionally sends a packet along an edge, and
-optionally pins a badge to the node.
+Each step must `activate` one node (the others dim). `packet` and `badge` are optional. A
+badge stays on its node until the scene ends, or until `"until": <time>` inside the badge.
 
 ### `ChartReveal`
 
@@ -144,6 +156,7 @@ See [render-encode.md](render-encode.md).
 |---|---|
 | `sim` | `"Illustrative / ข้อมูลจำลอง"` |
 | `file` from a real backtest | `{"range": "2018-01 – 2024-12", "assumptions": "fee 0.1%, slippage 1 tick"}` |
+| `file` with other real data | `{"source": "SET index, daily close", "range": "2018-01 – 2024-12"}` |
 
 `cc validate` rejects a chart or metric with no source label, and a `sim` chart with any other label.
 

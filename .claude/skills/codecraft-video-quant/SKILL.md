@@ -38,37 +38,47 @@ renders, measures, and checks it. Never re-implement what a `cc.py` command alre
 ## Toolkit
 
 All commands run as `python3 "${CLAUDE_SKILL_DIR}/scripts/cc.py" <command> <episode_dir>`
-(written `cc <command>` below). Each has `--help`.
+(written `cc <command>` below). Each has `--help`. `cc preflight` takes no episode folder.
 
-**If `scripts/cc.py` does not exist, the toolkit is not built yet.** Stop and tell the user;
-the build plan is `docs/superpowers/plans/2026-12-30-codecraft-video-toolkit.md`. Do not
-hand-write a replacement pipeline inside an episode.
+**If `scripts/cc.py` does not exist, the toolkit is not built yet.** Stop, tell the user, and
+offer to build it from the plan at `docs/superpowers/plans/2026-12-30-codecraft-video-toolkit.md`
+(path from the repository root). Do not hand-write a replacement pipeline inside an episode.
 
 **Start of every session, and after any context compaction:** run `cc status`. It prints the
 approved gates, completed scenes, and the next command from `manifest.json`. Trust it over
-memory.
+memory. With no episode folder it lists the episodes under `videos/`.
+
+Helper commands, usable at any gate:
+
+| Command | Use |
+|---|---|
+| `cc gate approve <n> --note "<what they approved>"` | Record a user approval of a **STOP** gate |
+| `cc still --at <episode_seconds>` or `--scene <id> --t <scene_seconds>` | Render one frame to look at |
+| `cc scene-api` | Print the contract for a custom scene |
 
 ## Workflow
 
 | Gate | Do | Passes when | Read first |
 |---|---|---|---|
-| 0. Preflight | `cc preflight` | exit 0 (RAQM, fonts, ffmpeg libass/harfbuzz, disk) | [registry.md](references/registry.md) |
-| 1. Brief | Answer the 3 viewer questions: which misconception hooks them / which mechanism and trade-off they learn / which Decision Rule they take away | all 3 answered in Thai | [narrative.md](references/narrative.md) |
-| 2. Plan & storyboard — **STOP** | Pick format (`T-Q1` or `T-Q2`) and theme (`Light Editorial` default). Draft storyboard: scene · time · speech · diagram/chart · keywords · motion · SFX | user approves the storyboard | [narrative.md](references/narrative.md) |
-| 3. Pre-prod locks — **STOP** | Confirm opening, subtitle style and colour, TTS source, and any paid-generation cost | user confirms all four | [subtitles-thai.md](references/subtitles-thai.md), [audio.md](references/audio.md) |
-| 4. Asset prep | `cc init`, write `timeline.json`, then `cc shaping` and `cc tts` | glyph test clean; every scene has a WAV and a measured duration | [timeline-schema.md](references/timeline-schema.md), [audio.md](references/audio.md) |
+| 0. Preflight | `cc preflight` | exit 0 (RAQM, fonts, ffmpeg libass/harfbuzz, disk). It also reports which subtitle timing tier is available | [registry.md](references/registry.md) |
+| 1. Brief | `cc init <episode_dir>`, then answer the 3 viewer questions: which misconception hooks them / which mechanism and trade-off they learn / which Decision Rule they take away | all 3 answered in Thai | [narrative.md](references/narrative.md) |
+| 2. Plan & storyboard — **STOP** | Pick format (`T-Q1` or `T-Q2`) and theme (`Light Editorial` default). Draft storyboard, with the proposed opening: scene · time · speech · diagram/chart · keywords · motion · SFX | user approves storyboard, format, and theme | [narrative.md](references/narrative.md), [visual-system.md](references/visual-system.md) |
+| 3. Pre-prod locks — **STOP** | Confirm opening, subtitle style and highlight colour, TTS source (backend, voice, speed), and any paid-generation cost | user confirms all four | [subtitles-thai.md](references/subtitles-thai.md), [audio.md](references/audio.md) |
+| 4. Asset prep | Write `timeline.json`, then `cc shaping` (view the image) and `cc tts` | glyph test clean; every scene has a WAV and a measured duration | [timeline-schema.md](references/timeline-schema.md), [visual-system.md](references/visual-system.md), [subtitles-thai.md](references/subtitles-thai.md), [audio.md](references/audio.md) |
 | 5. Build | `cc validate` | exit 0 | [timeline-schema.md](references/timeline-schema.md) |
 | 6. Probe & smoke | `cc probe`, then `cc render --mode smoke`. View `contact_sheet.jpg` and `peak.jpg` | lint clean, ROI motion thresholds met, 0 freezes | [qc-gates.md](references/qc-gates.md) |
 | 7. Full render & mix | `cc render --mode full`, then `cc mix` | fingerprint matches probe; loudness within target | [render-encode.md](references/render-encode.md), [audio.md](references/audio.md) |
 | 8. Subtitles | `cc subs`. Inspect Thai vowels and tone marks on real frames | no collisions, no tofu, cue widths within limit | [subtitles-thai.md](references/subtitles-thai.md) |
-| 9. End card | `EndCard` scene is in the timeline and rendered | Decision Rule, title, CTA, comment question present | [visual-system.md](references/visual-system.md) |
+| 9. End card | `cc still --scene <end card id> --t <its last second>` on the subtitled video and view it | Decision Rule, 2-line title, CTA, and comment question all visible and clear of the subtitle band | [visual-system.md](references/visual-system.md) |
 | 10. Final QC | `cc qc` | exit 0 | [qc-gates.md](references/qc-gates.md) |
-| 11. Review loop — **STOP** | `cc review`, give the user `review.html`. Fix **only failed scenes**: edit their timeline entries, then `cc render --mode full --scenes <ids>` | user reports no remaining notes | [qc-gates.md](references/qc-gates.md) |
-| 12. Delivery pack — **STOP** | `cc pack` | user gives an explicit publish command | [qc-gates.md](references/qc-gates.md) |
+| 11. Review loop — **STOP** | `cc review`, give the user `review.html`, and ask them to listen once on headphones. Fix **only failed scenes**, following the review-loop steps in the reference | user says there are no remaining notes | [qc-gates.md](references/qc-gates.md) |
+| 12. Delivery pack — **STOP** | `cc pack`, add dated lines to [registry.md](references/registry.md) for anything this episode proved or banned, then hand over `deliver/` | the pack is written. Then stop: the user publishes. This skill never uploads | [qc-gates.md](references/qc-gates.md) |
 
 Gates without **STOP** are self-checks: advance when the pass condition holds, and report the
-result in Thai. A failing gate is fixed and re-run, never skipped. Record a user approval with
-`cc gate approve <n> --note "<what they approved>"`.
+result in Thai. A failing gate is fixed and re-run, never skipped.
+
+After **any** edit to `timeline.json`, data, or `custom_scenes.py`: `cc tts` if spoken words
+changed, then `cc probe` (it runs `cc validate` first), then render.
 
 ## Episode folder
 
@@ -78,9 +88,11 @@ One folder per episode, e.g. `videos/ep01-backtest-vs-live/`. It holds data and 
 |---|---|
 | `timeline.json` | Single source of truth: scenes, `tts_text`, `display_text`, props, cues, SFX |
 | `manifest.json` | Cross-session state: approved gates, theme, hashes, completed scenes, subtitle tier |
-| `audio_cache/` | Per-scene WAVs keyed by `SHA-256(tts_text, voice, speed, model)` |
+| `audio_cache/` | Per-scene WAVs (`s01.wav`, …). A scene is regenerated only when `SHA-256(tts_text, voice, speed, model)` changes |
+| `vo_in/` | Human VO files, when `voice.backend` is `file` |
+| `bgm/`, `sources.json` | Background music and the licence record of every sound |
 | `data/` | Chart arrays (`.csv` / `.npy`) with their source noted in the timeline |
-| `custom_scenes.py` | Only when no template fits (see [render-encode.md](references/render-encode.md)) |
+| `custom_scenes.py`, `external/` | Only when no template fits: custom scene classes, or MP4s from Manim (see [render-encode.md](references/render-encode.md)) |
 | `build/` | Scene MP4s, probes, contact sheets, `review.html` (regenerable) |
 | `deliver/` | Versioned final pack |
 
@@ -92,14 +104,15 @@ One folder per episode, e.g. `videos/ep01-backtest-vs-live/`. It holds data and 
   (`DO / DON'T`), `MetricCallout`, `EndCard`. Covers cards, flows, splits, and
   equity / drawdown / distribution charts with exact Thai typography.
 - **Manim:** only for math derivations, vectors / matrices, or 3D plots. Export the scene MP4
-  and reference it with template `External`.
+  and reference it with template `External` ([render-encode.md](references/render-encode.md)).
 - **Remotion:** only for a multi-episode series that needs a shared React component library.
 
 ## Always banned
 
-Thai text through `ffmpeg drawtext` or the `subtitles=` filter · `silenceremove` on VO ·
-`areverse` · `-shortest` · split lighting · looping or breathing glow · neon / disco ·
-AI-drawn numeric charts · unattributed return claims · stub TTS in a delivered file.
+Thai text through `ffmpeg drawtext` or the `subtitles=` filter · same-colour stroke on bold
+Thai text · `silenceremove` on VO · `areverse` · `-shortest` · `adelay` for VO placement ·
+ALAC audio · split lighting · looping or breathing glow · neon / disco · AI-drawn numeric
+charts · unattributed return claims · stub TTS in a delivered file.
 Full list with dates: [registry.md](references/registry.md).
 
 ## Common mistakes
@@ -108,7 +121,7 @@ Full list with dates: [registry.md](references/registry.md).
 |---|---|
 | Editing scene durations by hand after changing a line | Re-run `cc tts`; durations come from the WAV |
 | Timing a cue in seconds against narration | Anchor it to a `[#marker]` in `display_text` |
-| Re-rendering the whole episode for one fix | `cc render --mode full --scenes s03,s07` |
+| Re-rendering the whole episode for one fix | `cc probe`, then `cc render --mode full --scenes s03,s07` |
 | Changing code or timeline after `cc probe`, then rendering | Re-run `cc probe`; the fingerprint must match |
 | Adding motion to raise a full-frame score on Light Editorial | Thresholds apply to the ROI, not the whole frame |
 | Opening many probe frames one by one | View `contact_sheet.jpg` once |

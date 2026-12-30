@@ -8,9 +8,10 @@ Audio is generated before any picture. Scene length follows the voice, never the
 
 - `cc tts` generates `audio_cache/sNN.wav` for each scene from `tts_text`, after applying
   `videos/pronunciation_map.json` (e.g. `"Backtest": "แบ็คเทสต์"`, `"Sharpe Ratio": "ชาร์ป เรโช"`,
-  `"Overfitting": "โอเวอร์ฟิตติ้ง"`).
-- Cache key: `SHA-256(tts_text, voice, speed, model)`. Editing one line regenerates only that
-  scene.
+  `"Overfitting": "โอเวอร์ฟิตติ้ง"`). The map applies to every `tts_text`, written by hand or
+  defaulted. Create the file on the first episode; add a term whenever a take mispronounces it.
+- A scene is regenerated only when `SHA-256(tts_text after mapping, voice, speed, model)`
+  changes. Editing one line, or one map entry, regenerates only the scenes it touches.
 - It measures each WAV and writes the exact scene duration into `timeline.json`.
 - It checks the median F0 of each take: male `85–155 Hz`, female `165–255 Hz`. A take outside
   the range of the chosen voice is rejected.
@@ -23,13 +24,27 @@ Audio is generated before any picture. Scene length follows the voice, never the
 
 An episode built on `stub` audio is marked in `manifest.json`, and `cc pack` refuses it.
 
+**Before any `gemini` run:**
+
+1. `cc tts --dry-run` prints which scenes would be sent and their character count. Give the
+   user that figure; this is the cost to confirm.
+2. `GEMINI_API_KEY` must be set in the environment. If it is missing, ask the user to add it
+   in their environment settings. Never ask them to paste a key into the chat.
+3. Run `cc tts --confirm-paid` only after the user agrees to that run. A later re-take after a
+   script change is a new run and needs a new go-ahead.
+
+The voice name, `model`, and `speed` are the ones agreed with the user at Gate 3 and stored in
+`episode.voice`.
+
 ## SFX and BGM
 
 - SFX: clean UI / tech sounds (`soft click`, `tick`, `pop`, `data blip`), **12–15 dB below
   the VO**. Place them on the motion they belong to.
-- BGM: ambient electronic or lo-fi, low and steady, dipping on key punchlines.
+- BGM: optional. Ambient electronic or lo-fi, low and steady, dipping on key punchlines. The
+  user supplies the file; set it in `episode.bgm`.
 - Licence: `license == 'cc0'`, or attributed CC BY, from Openverse (20 requests/min, 200/day).
-  Record every file in `sources.json`.
+  `cc mix` writes `sources.json` in the episode folder from the timeline; every sound needs a
+  licence and a source there.
 - Fallback: `cc mix` synthesises micro UI clicks and blips with `numpy`
   (`"source": "numpy_synth"` in `sources.json`). Never synthesise room tone or speech.
 
@@ -40,7 +55,9 @@ An episode built on `stub` audio is marked in `manifest.json`, and `cc pack` ref
 - 48 kHz, frame-accurate placement.
 - Pre-delay VO by padding the WAV itself. Do not use `adelay` in the mix graph.
 - Never `silenceremove` on VO. Never `areverse`. Never `-shortest`.
-- 2-pass `loudnorm`: `-16 LUFS`, `TP -2.5`. Verify the second pass reports `linear=true`.
+- 2-pass `loudnorm` with targets `-16 LUFS` and `TP -2.5`. Verify the second pass reports
+  `linear=true`.
 - Audio codec **AAC 256k**. Verify with `ffprobe`. Never ship ALAC.
-- After AAC encode: true peak `≤ -2.0 dBTP`; hiss in silences above 6 kHz `< -50 dBFS`.
-- Listen once on headphones before Gate 11.
+- Measured again after AAC encode (which raises peaks slightly): true peak `≤ -2.0 dBTP`;
+  hiss in silences above 6 kHz `< -50 dBFS`.
+- The user listens once on headphones at Gate 11.

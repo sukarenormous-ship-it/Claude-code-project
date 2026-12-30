@@ -1,6 +1,7 @@
 # Rendering, encoding, and custom scenes
 
-Read at Gate 7, and before writing `custom_scenes.py` or any manual ffmpeg command.
+Read at Gate 7, and at Gate 4 before using template `External`, writing `custom_scenes.py`,
+or running any manual ffmpeg command.
 
 ## Grid
 
@@ -9,8 +10,9 @@ Read at Gate 7, and before writing `custom_scenes.py` or any manual ffmpeg comma
 | `T-Q1` Shorts | `1080×1920 @ 30 fps` | `≥ 400 px` |
 | `T-Q2` 5-minute landscape | `1920×1080 @ 30 fps` | `≥ 200 px` |
 
-When mixing in AI footage: lock the source at `720×1280 @ 24 fps`, hash-lock the takes, and
-enforce pixel-exact face protection with an `assert`.
+Only if the user supplies AI-generated footage to mix in: keep the source at
+`720×1280 @ 24 fps`, record a checksum of each approved take, and assert that pixels inside
+face regions are unchanged by any overlay. Bring it in through template `External`.
 
 ## Encoding standard
 

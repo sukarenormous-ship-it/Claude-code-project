@@ -178,7 +178,7 @@ def test_tone_mark_stacks_above_vowel():
 - `manifest.read(ep_dir) -> dict`, `manifest.update(ep_dir, **fields)`, `manifest.approve(ep_dir, gate: int, note: str)`
 
 - [ ] **Step 1: test ก่อน** — กฎละ 1 test ชื่อ `test_rejects_<rule>` แต่ละอัน assert ว่า `Problem.scene_id` และ `field` ถูกต้อง:
-  `duplicate_scene_id` · `unknown_template` · `unknown_tone` · `chart_without_source_label` · `sim_chart_with_non_illustrative_label` · `metric_without_source_label` · `endcard_title_lines_not_2` · `marker_used_but_not_defined` (Review Focus 5) · `duplicate_marker` (Review Focus 5) · `missing_wav` · `duration_differs_from_wav_by_more_than_1_frame` · `tts_hash_stale` (Review Focus 2) · `missing_data_file` · `flow_step_activates_unknown_node` · `edge_to_unknown_node`
+  `duplicate_scene_id` · `last_scene_not_endcard` · `unknown_template` · `unknown_tone` · `chart_without_source_label` · `sim_chart_with_non_illustrative_label` · `metric_without_source_label` · `endcard_title_lines_not_2` · `marker_used_but_not_defined` (Review Focus 5) · `duplicate_marker` (Review Focus 5) · `missing_wav` · `duration_differs_from_wav_by_more_than_1_frame` · `tts_hash_stale` (Review Focus 2) · `missing_data_file` · `flow_step_activates_unknown_node` · `edge_to_unknown_node`
   และ `test_demo_fixture_is_valid`, `test_resolve_at`:
 
 ```python
@@ -190,7 +190,7 @@ def test_marker_times_are_monotonic_and_inside_voiced_span():
 ```
 
 - [ ] **Step 2:** รัน → FAIL
-- [ ] **Step 3:** เขียน module ตาม schema ใน `references/timeline-schema.md` · `cc init <dir> --format T-Q1 --theme light_editorial` เขียน starter timeline + manifest · `cc status` พิมพ์ gate ที่อนุมัติแล้ว, ฉากที่เสร็จ, และคำสั่งถัดไป
+- [ ] **Step 3:** เขียน module ตาม schema ใน `references/timeline-schema.md` · `cc init <dir> [--format T-Q1] [--theme light_editorial]` สร้างโฟลเดอร์ + starter timeline + manifest (รันได้ตั้งแต่ Gate 1 เพื่อให้มีที่บันทึกการอนุมัติ) · `cc status <dir>` พิมพ์ gate ที่อนุมัติแล้ว, ฉากที่เสร็จ, และคำสั่งถัดไป · `cc status` ไม่ใส่โฟลเดอร์ = แสดงรายชื่อตอนใต้ `videos/` · `cc gate approve <n>` รับเฉพาะ STOP gate (2, 3, 11)
 - [ ] **Step 4:** รัน test → PASS
 - [ ] **Step 5:** Commit
 
@@ -247,7 +247,7 @@ def test_custom_scene_loads_from_episode_file(tmp_path):
 ```
 
 - [ ] **Step 2:** รัน → FAIL
-- [ ] **Step 3:** เขียน 6 template ตาม props ใน `timeline-schema.md` และ motion vocabulary ใน `visual-system.md` (active 100% + accent border, inactive 40–55%, `ramp` 6 in / 4 out, glow `blur 10–14`, `alpha 60–90` เฉพาะ active node / ปลายเส้น) · `cc scene-api` พิมพ์ docstring ของ `Scene` + ตัวอย่าง custom scene 1 อัน
+- [ ] **Step 3:** เขียน 6 template ตาม props ใน `timeline-schema.md` (รวม badge `until`) และ motion vocabulary ใน `visual-system.md` · ขนาดตัวอักษรเลือกอัตโนมัติจากขั้นขนาดคงที่ ให้ใหญ่สุดที่พอดีกล่อง ถ้าขั้นเล็กสุดยังล้นให้ raise `TextOverflow` (active 100% + accent border, inactive 40–55%, `ramp` 6 in / 4 out, glow `blur 10–14`, `alpha 60–90` เฉพาะ active node / ปลายเส้น) · `cc scene-api` พิมพ์ docstring ของ `Scene` + ตัวอย่าง custom scene 1 อัน
 - [ ] **Step 4:** รัน test → PASS
 - [ ] **Step 5:** Commit
 
@@ -272,10 +272,11 @@ def test_changing_one_scene_rerenders_only_it():
 def test_partial_file_is_not_reused(tmp_path): # Review Focus 3: วางไฟล์ .part และไฟล์ 0 byte → ถูก render ใหม่
 def test_full_refuses_without_matching_probe(): # exit 1, ข้อความบอกให้รัน cc probe
 def test_never_overwrites_existing_output():
+def test_still_at_episode_time_maps_to_right_scene():   # --at 12.4 → ฉากและ t เดียวกับ --scene/--t
 ```
 
 - [ ] **Step 2:** รัน → FAIL
-- [ ] **Step 3:** เขียน: `multiprocessing.Pool(min(4, cpu))` ฉากละ worker, ส่ง raw `rgb24` เข้า stdin ของ ffmpeg, เขียน `.part` แล้ว `os.replace`, ต่อด้วย `ffmpeg -f concat -safe 0 -c copy`
+- [ ] **Step 3:** `cc still` รับ `--scene <id> --t <วินาทีในฉาก>` หรือ `--at <วินาทีในตอน>` · เขียน: `multiprocessing.Pool(min(4, cpu))` ฉากละ worker, ส่ง raw `rgb24` เข้า stdin ของ ffmpeg, เขียน `.part` แล้ว `os.replace`, ต่อด้วย `ffmpeg -f concat -safe 0 -c copy`
 - [ ] **Step 4:** รัน test → PASS
 - [ ] **Step 5:** Commit
 
@@ -302,7 +303,7 @@ def test_contact_sheet_has_3_columns_per_scene():
 ```
 
 - [ ] **Step 2:** รัน → FAIL
-- [ ] **Step 3:** เขียน module · เกณฑ์ตาม `qc-gates.md` (Light Editorial ใช้ ROI, dark full-frame ใช้ `MAD ≥ 5`)
+- [ ] **Step 3:** เขียน module · `cc probe` เรียก `validate` ก่อนเสมอ และหยุดถ้าไม่ผ่าน · เกณฑ์ตาม `qc-gates.md` (`light_editorial` ใช้ ROI, `dark_blueprint` ใช้ full-frame `MAD ≥ 5`)
 - [ ] **Step 4:** รัน test → PASS
 - [ ] **Step 5: Milestone A** — รัน `cc validate && cc probe && cc render --mode smoke` กับ `ep00-demo` แล้ว **เปิดดู `contact_sheet.jpg` และ `peak.jpg` ด้วยตา** ส่งภาพให้ผู้ใช้ดู
 - [ ] **Step 6:** Commit
@@ -334,10 +335,13 @@ def test_file_backend_missing_wav_names_scene():
 def test_stub_backend_marks_manifest():      # manifest["tts_backend"] == "stub"
 def test_duration_is_frame_snapped():        # duration * 30 เป็นจำนวนเต็ม
 def test_gemini_backend_request_shape(monkeypatch):   # mock HTTP เท่านั้น
+def test_dry_run_lists_scenes_and_char_count_without_calling_backend():
+def test_gemini_without_confirm_paid_exits_2 / test_gemini_without_api_key_exits_2_with_instructions
+def test_changing_pronunciation_map_entry_regenerates_only_affected_scenes():
 ```
 
 - [ ] **Step 2:** รัน → FAIL
-- [ ] **Step 3:** เขียน module · ก่อนเขียน backend `gemini` ให้เปิดเอกสาร Gemini TTS ฉบับปัจจุบันเพื่อยืนยัน endpoint, ชื่อ model และรูปแบบ response (ห้ามเขียนจากความจำ) · backend นี้พิมพ์จำนวนตัวอักษรที่จะส่งและต้องมี `--confirm-paid` ถึงจะเรียกจริง
+- [ ] **Step 3:** เขียน module · ก่อนเขียน backend `gemini` ให้เปิดเอกสาร Gemini TTS ฉบับปัจจุบันเพื่อยืนยัน endpoint, ชื่อ model และรูปแบบ response (ห้ามเขียนจากความจำ) · backend นี้ต้องมี `--confirm-paid` ถึงจะเรียกจริง · `cc tts --dry-run` พิมพ์ฉากที่จะส่งและจำนวนตัวอักษร · cache key คิดจากข้อความ **หลัง** ใช้ pronunciation map · อ่าน `voice.model` จาก timeline
 - [ ] **Step 4:** รัน test → PASS
 - [ ] **Step 5:** Commit
 
@@ -359,7 +363,7 @@ def test_cue_never_wider_than_limit():       # 790 px (T-Q1), 1200 px (T-Q2) ว
 def test_overwide_part_fails_naming_scene_and_text():
 def test_shorts_cue_has_at_most_4_words():
 def test_pipe_and_markers_absent_from_rendered_text():
-def test_style_a_emits_per_word_highlight / test_style_b_emits_plain_bar
+def test_style_a_emits_per_word_highlight_in_chosen_tone / test_style_b_emits_plain_bar
 def test_burn_changes_pixels_only_in_band():  # เทียบเฟรมก่อนและหลัง burn
 def test_burn_keeps_audio_stream_identical():
 def test_manifest_records_tier_2():
@@ -395,7 +399,7 @@ def test_command_lines_contain_no_banned_filters():  # silenceremove, areverse, 
 ```
 
 - [ ] **Step 2:** รัน → FAIL
-- [ ] **Step 3:** เขียน module · BGM เป็น optional (`episode.bgm.file`) มี duck ตรง punchline
+- [ ] **Step 3:** เขียน module · BGM เป็น optional (`episode.bgm`) มี duck ตรง punchline · `sources.json` เขียนที่โฟลเดอร์ตอน
 - [ ] **Step 4:** รัน test → PASS
 - [ ] **Step 5: Milestone B** — `ep00-demo` ครบเสียง (stub) + ซับ เล่นได้ทั้งเรื่อง
 - [ ] **Step 6:** Commit
@@ -433,7 +437,8 @@ def test_command_lines_contain_no_banned_filters():  # silenceremove, areverse, 
 - [ ] **Step 1: test ก่อน**
 
 ```python
-def test_refuses_when_qc_not_passed / test_refuses_stub_audio / test_refuses_unapproved_stop_gate
+def test_refuses_when_qc_not_passed / test_refuses_stub_audio
+def test_refuses_when_gate_2_3_or_11_unapproved():
 def test_second_pack_writes_v2_and_keeps_v1():
 def test_clean_file_has_no_subtitle_pixels_and_no_vo():
 def test_log_checksums_match_files():

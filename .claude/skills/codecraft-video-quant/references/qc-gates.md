@@ -10,25 +10,36 @@ Read at Gate 6 (`cc probe`, smoke), Gate 10 (`cc qc`), Gate 11 (`cc review`), Ga
 |---|---|
 | `contact_sheet.jpg` | View once. Start / mid / end frame of every scene on one image |
 | `peak.jpg` | View at phone width. It must read in a ~3-second glance |
-| `lint.json` | Text off-frame, overlapping boxes, content inside the subtitle band, text too small |
+| `lint.json` | Text off-frame, overlapping text, content inside the subtitle band, text smaller than 2.2% of the frame's short side |
 | `probe.json` | Motion scores per scene, and the fingerprint |
 
-To look at one moment closely: `cc still --scene s03 --t 1.2`.
+`cc probe` runs `cc validate` first. To look at one moment closely:
+`cc still --scene s03 --t 1.2` (seconds into the scene) or `cc still --at 12.4` (seconds into
+the episode, as review notes give them).
 
 **Motion thresholds**
 
 | Check | Threshold | Applies to |
 |---|---|---|
-| ROI motion | `ROI MAD ≥ 8`, or `changed_pixels ≥ 3%`, inside the active diagram / chart zone | Light Editorial |
-| Full-frame motion | `MAD ≥ 5` | Dark full-frame scenes |
+| ROI motion | `ROI MAD ≥ 8`, or `changed_pixels ≥ 3%`, inside the active diagram / chart zone | theme `light_editorial` |
+| Full-frame motion | `MAD ≥ 5` | theme `dark_blueprint` |
 | Hero vs control (hero element toggled off, same time and seed) | ROI `MAD ≥ 10` **and** `changed ≥ 25%` | every scene with a hero element |
 | Freezes | `freezedetect n=0.001 d=3.5` reports `0` | smoke render |
+
+MAD is the mean absolute pixel difference (0–255) between a scene's start, mid, and end
+frames. The ROI is the zone each template reports for its diagram or chart. Every template
+animates its own hero element (the active node and packet, the curve, the number, the
+revealed column); you do not declare it. `peak.jpg` is the frame with the most on screen.
 
 Light Editorial keeps about 60–70% clean whitespace. Do **not** add visual noise to raise a
 full-frame score; the ROI is what is measured.
 
-**Two-tier smoke test:** `cc render --mode smoke` renders low-res (`960×540` or `640×360`
-equivalent for the format) to check layout, pacing, and legibility before the full-size render.
+When a scene fails the ROI or freeze check, it is holding still for too long. Add a step,
+reveal, or annotation tied to something the narration says, or split the scene in two. Never
+add decoration.
+
+**Two-tier smoke test:** `cc render --mode smoke` renders at half size (`540×960` for `T-Q1`,
+`960×540` for `T-Q2`) to check layout, pacing, and legibility before the full-size render.
 
 **Fingerprint lock:** `probe.json` stores a hash of the toolkit code, fonts, theme,
 `timeline.json`, and chart data. `cc render --mode full` refuses to run when the current hash
@@ -46,23 +57,31 @@ differs. Re-run `cc probe` after any change.
 - when `faster-whisper` is installed: transcribes each scene's audio and lists words that
   differ from `display_text` (catches TTS mispronunciation). Skipped with a notice otherwise
 
-Still done by a person: listen on headphones for pitch and hiss; confirm chart numbers
-against the source data.
+Not checked by `cc qc`: compare every number shown in a chart or metric against its source
+data yourself before Gate 11; the user listens on headphones for pitch and hiss at Gate 11.
 
 ## Gate 11 — review loop
 
 `cc review` writes `build/review.html`, an offline viewer. The user pauses, presses **Capture
-(`t`)**, and copies notes shaped `[timestamp | scene_id | note]`.
+(`t`)**, and copies notes shaped `[timestamp | scene_id | note]`. The timestamp is episode time.
 
 For each note:
-1. `cc still --scene <id> --t <t>` and look at the frame before changing anything.
-2. Edit only that scene's entry in `timeline.json` (re-run `cc tts` if the words changed).
+1. `cc still --at <timestamp>` and look at the frame before changing anything. If the note
+   could mean either the scene text or the subtitle, ask the user which.
+2. Edit only that scene's entry in `timeline.json` (re-run `cc tts` if spoken words changed).
+   Templates size text to fit its box: to make text larger, shorten the copy, add `\n`, or
+   use fewer items.
 3. `cc probe`, then `cc render --mode full --scenes <ids>`. Unchanged scenes are reused.
 4. `cc mix`, `cc subs`, `cc qc`, `cc review` again.
 
+The gate passes when the user says there are no more notes. "Looks good" about one fix is
+approval of that fix only; ask whether anything else remains. Then record it with
+`cc gate approve 11`.
+
 ## Gate 12 — delivery pack
 
-`cc pack` writes `deliver/`:
+Run `cc pack` once Gate 11 is approved. Each run writes the next version number into
+`deliver/`:
 
 - `<slug>-vN.mp4` — final
 - `<slug>-vN-clean.mp4` — no subtitles, no VO
@@ -70,5 +89,5 @@ For each note:
 - SEO text (title, description, tags) in Thai
 - production log with checksums
 
-It refuses when QC has not passed, when audio is `stub`, or when a STOP gate is unapproved.
-After packing, wait for an explicit publish command.
+It refuses when QC has not passed, when audio is `stub`, or when Gate 2, 3, or 11 is
+unapproved. After packing, stop. Publishing is the user's action; this skill never uploads.

@@ -1,12 +1,13 @@
 # Visual system: palette, motion, lighting, end card
 
-Read at Gate 2 when choosing a theme, and whenever writing scene props or a custom scene.
+Read at Gate 2 when choosing a theme, at Gate 4 when writing scene props or a custom scene,
+and at Gate 9 for the end card.
 The toolkit already applies everything here to the six templates; these rules matter when
 you choose props, colours (`tone`), or write `custom_scenes.py`.
 
 ## Colour palettes
 
-| Role | `tone` value | **Light Editorial** *(default)* | **Dark Blueprint** *(alt)* |
+| Role | `tone` value | **Light Editorial** *(default)* — `light_editorial` | **Dark Blueprint** *(alt)* — `dark_blueprint` |
 |---|---|---|---|
 | Background | — | `#F8FAFC` | `#0F172A` |
 | Grid / card border | — | `#E2E8F0` (dot grid) | `#1E293B` (line grid) |
