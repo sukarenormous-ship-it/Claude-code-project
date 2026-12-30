@@ -25,6 +25,7 @@ JUDGE_WORDS = ("ครึ่ง", "เท่าตัว", "สองเท่�
                "การันตี", "แน่นอน", "ทุกครั้ง", "เสมอ", "ไม่มีทางขาดทุน", "ไม่มีวันขาดทุน", "ชัวร์", "รับประกัน")
 JUDGE_RE = re.compile("|".join(map(re.escape, JUDGE_WORDS)) + r"|\d\s*เท่า|(?:หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|สิบ|ร้อย|พัน|หมื่น|แสน|ล้าน)\s*(?:เปอร์เซ็นต์|%)")
 # Props that steer the drawing and are never read by the viewer.
+STATE = ("build", "facts", "state.json")
 NOT_SHOWN = {"at", "from", "to", "until", "id", "tone", "emphasis_tone", "layout", "opening", "chart", "side",
              "items_at", "activate", "packet", "edges", "file", "x", "y", "data", "reveal", "series_tone",
              "emphasis", "count_up"}
@@ -346,17 +347,15 @@ def check_evidence(ep_dir: Path | str, offline: bool = False, refetch: bool = Fa
                 or len(_squash(ev.get("passage", ""))) < MIN_PASSAGE:
             continue
         cid, scene = c["id"], c["scenes"][0]
-        if offline:
-            state = "offline"
-        else:
-            key = f"page:{ev['url']}:{hashlib.sha256(ev['passage'].encode()).hexdigest()[:16]}"
-            state = evidence.remembered(ep_dir, key, lambda: evidence.find_passage(ev["url"], ev["passage"]), refetch)
+        key = f"page:{ev['url']}:{hashlib.sha256(ev['passage'].encode()).hexdigest()[:16]}"
+        state = evidence.remembered(ep_dir, key, None if offline else lambda: evidence.find_passage(ev["url"], ev["passage"]),
+                                    refetch and not offline)
         if state == "absent":
             out.append(Finding("block", scene, f"{cid}:passage", f"{ev['url']} does not contain the passage quoted for {cid}; "
                                "quote the page exactly, or find a source that says it",
                                f"หน้า {ev['url']} ไม่มีข้อความที่อ้างสำหรับ «{c['says']}»"))
         elif state != "found":
-            why = "pages were not opened (--offline)" if offline else "the tool could not read the page (blocked, a PDF, or needs a browser)"
+            why = "pages were not opened (--offline)" if state is None else "the tool could not read the page (blocked, a PDF, or needs a browser)"
             out.append(Finding("judge", scene, cid, f"source not confirmed: {why}: {ev['url']}",
                                f"ยังไม่ได้ยืนยันแหล่งอ้างอิงของ «{c['says']}» เพราะโปรแกรมเปิดหน้านี้ไม่ได้: {ev['url']}"))
     return out
@@ -508,12 +507,161 @@ def check_review(ep_dir: Path | str) -> list[Finding]:
     return out
 
 
+def inputs_digest(ep_dir: Path | str) -> str:
+    """Everything a content check reads. Timing, audio and layout are not part of it."""
+    ep_dir, h = Path(ep_dir), hashlib.sha256()
+    h.update(json.dumps([[s["id"], viewer_text(s)] for s in T.load(ep_dir)["scenes"]], ensure_ascii=False).encode())
+    folders = {"data"}
+    for name in ("facts.json", "facts-review.json", "seo.json"):
+        path = ep_dir / name
+        h.update(name.encode() + b"\0" + (path.read_bytes() if path.is_file() else b"-") + b"\0")
+    try:
+        for c in load(ep_dir).get("claims") or []:
+            refs = [*(c.get("evidence") or {}).values(), *(c.get("numbers") or {}).values()]
+            folders |= {Path(str(x).partition("#")[0]).parent.as_posix() for x in refs if isinstance(x, str) and "/" in x and "://" not in x}
+    except (FactsError, AttributeError, TypeError):
+        pass
+    for name in sorted(folders):
+        if (ep_dir / name).is_dir() and (ep_dir / name).resolve().is_relative_to(ep_dir.resolve()):
+            h.update(name.encode() + evidence.folder_digest(ep_dir / name).encode())
+    return h.hexdigest()
+
+
 def run(ep_dir: Path | str, offline: bool = False, refetch: bool = False) -> list[Finding]:
-    """Every finding: the episode's own files, its evidence, then the reviewer."""
+    """Every finding: the episode's own files, its evidence, then the reviewer. Stores the result and writes facts.md."""
+    ep_dir = Path(ep_dir)
     found = check(ep_dir)
-    if any(f.scene == "facts.json" for f in found):
-        return found                                    # the file itself is wrong; nothing else can be trusted
-    return found + check_evidence(ep_dir, offline, refetch) + check_review(ep_dir)
+    if not any(f.scene == "facts.json" for f in found):         # if the file itself is wrong, nothing else can be trusted
+        found = found + check_evidence(ep_dir, offline, refetch) + check_review(ep_dir)
+    path = ep_dir.joinpath(*STATE)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"inputs": inputs_digest(ep_dir), "findings": [f.__dict__ for f in found]},
+                               ensure_ascii=False, indent=1), encoding="utf-8")
+    report(ep_dir, found)
+    return found
+
+
+def _tie(ep_dir: Path, f: Finding) -> str:
+    """An acceptance holds only for this finding about this wording."""
+    try:
+        scene = _digests(ep_dir).get(f.scene) or ""
+    except FactsError:
+        scene = ""
+    if f.scene == "seo.json" and (ep_dir / "seo.json").is_file():
+        scene = hashlib.sha256((ep_dir / "seo.json").read_bytes()).hexdigest()
+    return hashlib.sha256((scene + "\0" + f.message).encode()).hexdigest()[:16]
+
+
+def _accepted(ep_dir: Path) -> dict:
+    from .manifest import read
+    return read(ep_dir).get("facts_accepted") or {}
+
+
+def unaccepted(ep_dir: Path | str, findings: list[Finding]) -> list[Finding]:
+    """Blocking findings the user has not accepted in their current form."""
+    ep_dir, ok = Path(ep_dir), _accepted(Path(ep_dir))
+    return [f for f in findings if f.level == "block" and (ok.get(f.claim_id) or {}).get("tie") != _tie(ep_dir, f)]
+
+
+def blockers(ep_dir: Path | str) -> list[Finding]:
+    """What stops Gate 2, a real voice, the full render and the delivery pack. Reads the last `cc facts` run."""
+    ep_dir = Path(ep_dir)
+    if not (ep_dir / "facts.json").is_file():
+        return [Finding("block", "episode", "no-facts", f"the script has had no content check: write facts.json ({GUIDE}), "
+                        "then run `cc facts <episode_dir>`")]
+    path = ep_dir.joinpath(*STATE)
+    state = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+    if not state or state.get("inputs") != inputs_digest(ep_dir):
+        why = "no content check has been run on this script" if not state else \
+            "the script, its claims, its data, its title text or its review changed since the last content check"
+        return [Finding("block", "episode", "stale", f"{why}; run `cc facts <episode_dir>`")]
+    return unaccepted(ep_dir, [Finding(**f) for f in state["findings"]])
+
+
+def refusal(ep_dir: Path | str, what: str) -> str | None:
+    """The message for a step that must not run while the content check is open, or None."""
+    if not (found := blockers(ep_dir)):
+        return None
+    lines = [f"{what} refused: the content check has {len(found)} open finding(s):", *[f"  {f}" for f in found[:5]]]
+    return "\n".join(lines + ["Fix them and run `cc facts <episode_dir>`. Only the user can accept one as it is "
+                              "(`cc facts <episode_dir> accept <id> --note \"<their words>\"`)."])
+
+
+def accept(ep_dir: Path | str, finding_id: str, note: str) -> None:
+    """Record that the user accepts one blocking finding as it stands."""
+    from . import manifest
+    ep_dir = Path(ep_dir)
+    found = blockers(ep_dir)
+    if any(f.claim_id in ("stale", "no-facts") for f in found):
+        raise ReviewError(found[0].message)
+    if finding_id.endswith("unreviewed") or any(f.claim_id == finding_id and f.scene == "facts.json" for f in found):
+        raise ReviewError("this cannot be accepted: it is missing work, not a judgement. An unreviewed scene needs a reviewer "
+                          "(`cc facts <episode_dir> brief`); the user may be that reviewer and answer the brief themselves")
+    match = [f for f in found if f.claim_id == finding_id]
+    if not match:
+        raise ReviewError(f"{finding_id!r} is not an open finding; open ones are: {', '.join(f.claim_id for f in found) or 'none'}")
+    ok = _accepted(ep_dir)
+    ok[finding_id] = {"note": note, "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                      "tie": _tie(ep_dir, match[0]), "finding": match[0].message}
+    manifest.update(ep_dir, facts_accepted=ok)
+    state = json.loads(ep_dir.joinpath(*STATE).read_text(encoding="utf-8"))
+    report(ep_dir, [Finding(**f) for f in state["findings"]])
+
+
+def record(ep_dir: Path | str) -> dict:
+    """What the delivery log keeps: the claims, who reviewed them, and what the user accepted."""
+    ep_dir = Path(ep_dir)
+    if not (ep_dir / "facts.json").is_file():
+        return {}
+    review = ep_dir / "facts-review.json"
+    return {**load(ep_dir), "review": json.loads(review.read_text(encoding="utf-8")).get("scenes", {}) if review.is_file() else {},
+            "accepted": _accepted(ep_dir)}
+
+
+def report(ep_dir: Path | str, findings: list[Finding]) -> Path:
+    """facts.md: one page in Thai for the user to read beside the storyboard."""
+    ep_dir = Path(ep_dir)
+    ok, still = _accepted(ep_dir), unaccepted(ep_dir, findings)
+    taken = [f for f in findings if f.level == "block" and f not in still]
+    judge = [f for f in findings if f.level == "judge"]
+    line = lambda f: f"- **{f.scene}** {f.thai or f.message}"
+    try:
+        facts = load(ep_dir)
+    except FactsError:
+        facts = {}
+    out = [f"# ผลตรวจเนื้อหา: {T.load(ep_dir)['episode'].get('title', '')}", "",
+           f"ต้องแก้ {len(still)} ข้อ · ให้คุณตัดสิน {len(judge)} ข้อ", "",
+           "การตรวจนี้ลดข้อผิดพลาด แต่ไม่รับประกันว่าเนื้อหาถูกทั้งหมด ผู้ตรวจเป็น AI และพลาดได้", "",
+           f"## ต้องแก้ก่อนไปต่อ ({len(still)})", "", *(map(line, still) if still else ["ไม่มี"]), ""]
+    if taken:
+        out += ["### ข้อที่คุณยอมรับไว้แล้ว", "", *[f"{line(f)} (คุณบอกว่า: {ok[f.claim_id]['note']})" for f in taken], ""]
+    out += [f"## ให้คุณตัดสิน ({len(judge)})", "", *(map(line, judge) if judge else ["ไม่มี"]), "",
+            "## ผู้เขียนระบุว่าไม่ต้องมีแหล่งอ้างอิง", ""]
+    free = exemptions(ep_dir) if facts else []
+    out += [f"- **{where}** «{what}» เหตุผลของผู้เขียน: {why}" for where, what, why in free] or ["ไม่มี"]
+    out += ["", "## ผ่านแล้ว", ""]
+    flagged = {f.claim_id.split(":")[0] for f in findings} | {f.claim_id for f in findings}
+    passed = []
+    for c in facts.get("claims") or []:
+        ev = c.get("evidence") or {}
+        src = ev.get("url") or " และ ".join(ev[k] for k in ("script", "data") if ev.get(k))
+        bad_script = ev.get("script") and f"rerun:{ev['script']}" in flagged
+        if c.get("kind") in ("computed", "sourced") and c.get("id") not in flagged and not bad_script:
+            how = "พบข้อความที่อ้างในหน้านี้" if c["kind"] == "sourced" else "ตัวเลขตรงกับข้อมูล" + (" และรันซ้ำได้ผลเดิม" if ev.get("script") else "")
+            passed.append(f"- **{', '.join(c.get('scenes') or [])}** «{c.get('says')}» ที่มา: {src} ({how})")
+    out += passed or ["ไม่มี"]
+    out += ["", "## ใครตรวจ", ""]
+    review = ep_dir / "facts-review.json"
+    who: dict[tuple, list[str]] = {}
+    for sid, e in (json.loads(review.read_text(encoding="utf-8")).get("scenes", {}) if review.is_file() else {}).items():
+        who.setdefault((e.get("by"), bool(e.get("independent"))), []).append(sid)
+    for (by, independent), ids in who.items():
+        kind = "ผู้ตรวจอิสระ ไม่ได้เขียนบทนี้" if independent else "ผู้เขียนบทตรวจงานตัวเอง น่าเชื่อถือน้อยกว่าผู้ตรวจอิสระ"
+        out.append(f"- {by} ({kind}): ฉาก {', '.join(ids)}")
+    out += [] if who else ["ยังไม่มีผู้ตรวจ"]
+    path = ep_dir / "facts.md"
+    path.write_text("\n".join(out) + "\n", encoding="utf-8")
+    return path
 
 
 def _safe(ep_dir: Path, ref: str):
@@ -532,29 +680,32 @@ def _starter(ep_dir: Path) -> str:
     return "\n".join(lines)
 
 
-def _report(findings: list[Finding], as_json: bool) -> int:
-    blocks = [f for f in findings if f.level == "block"]
+def _print(ep: Path, findings: list[Finding], as_json: bool) -> int:
+    still = unaccepted(ep, findings)
     for f in findings:
-        print(f"{f.level.upper():5} {f}")
-    print(f"facts: {'PASS' if not blocks else f'{len(blocks)} to fix'}, {sum(f.level == 'judge' for f in findings)} for the user to judge")
+        label = "FIX" if f in still else "ok'd" if f.level == "block" else f.level.upper()
+        print(f"{label:5} {f}")
+    print(f"facts: {'PASS' if not still else f'{len(still)} to fix'}, {sum(f.level == 'judge' for f in findings)} for the user to judge")
     if as_json:
-        print(json.dumps({"ok": not blocks, "findings": [f.__dict__ for f in findings]}, ensure_ascii=False))
-    return 1 if blocks else 0
+        print(json.dumps({"ok": not still, "findings": [f.__dict__ for f in findings]}, ensure_ascii=False))
+    return 1 if still else 0
 
 
 def facts_main(argv: list[str]) -> int:
-    """cc facts <episode_dir> [brief | import <answer file> --by <name> (--independent | --self)] [--offline] [--json]"""
+    """cc facts <episode_dir> [brief | import <answer> --by <name> (--independent | --self) | accept <id> --note "..."]"""
     ap = argparse.ArgumentParser(prog="cc facts", description="Check the episode's claims: every number against its "
                                  "data, every claim against its source, and the script by an independent reviewer.",
-                                 epilog="brief: write the reviewer's work order. import: store the reviewer's answer.")
+                                 epilog="brief: write the reviewer's work order. import: store the reviewer's answer. "
+                                 "accept: record that the user accepts one finding as it stands.")
     ap.add_argument("episode_dir")
-    ap.add_argument("action", nargs="?", default="check", choices=("check", "brief", "import"))
-    ap.add_argument("target", nargs="?", help="import: the file holding the reviewer's answer")
+    ap.add_argument("action", nargs="?", default="check", choices=("check", "brief", "import", "accept"))
+    ap.add_argument("target", nargs="?", help="import: the file holding the reviewer's answer. accept: the finding's id")
     ap.add_argument("--scenes", help="brief: comma-separated scene ids, to re-check only what changed")
     ap.add_argument("--by", help="import: who reviewed (a model or a person)")
     who = ap.add_mutually_exclusive_group()
     who.add_argument("--independent", action="store_true", help="import: the reviewer did not write the script and did not see the writing session")
     who.add_argument("--self", action="store_true", dest="own", help="import: the writer checked their own work (shown to the user as weaker)")
+    ap.add_argument("--note", help="accept: what the user said, in their words")
     ap.add_argument("--offline", action="store_true", help="do not open source pages; they are reported as not confirmed")
     ap.add_argument("--refetch", action="store_true", help="open every source page again instead of using the remembered answer")
     ap.add_argument("--json", action="store_true", help="print one JSON line with the result")
@@ -571,8 +722,18 @@ def facts_main(argv: list[str]) -> int:
                 print("usage: cc facts <episode_dir> import <answer file> --by <who reviewed> (--independent | --self)")
                 return 2
             import_review(ep, Path(a.target).read_text(encoding="utf-8"), a.by, a.independent)
-            return _report(check_review(ep), a.json)
-        return _report(run(ep, a.offline, a.refetch), a.json)
+            return _print(ep, check_review(ep), a.json)
+        if a.action == "accept":
+            if not a.target or not (a.note or "").strip():
+                print('usage: cc facts <episode_dir> accept <finding id> --note "<what the user said>"\n'
+                      "Only the user accepts a finding. Ask them; never accept on their behalf.")
+                return 2
+            accept(ep, a.target, a.note)
+            print(f"accepted {a.target}. facts.md updated.")
+            return 0
+        code = _print(ep, run(ep, a.offline, a.refetch), a.json)
+        print(f"report for the user: {ep / 'facts.md'}")
+        return code
     except ReviewError as e:
         print(e)
         return 2

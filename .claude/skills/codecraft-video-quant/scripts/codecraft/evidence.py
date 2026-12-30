@@ -129,9 +129,11 @@ def find_passage(url: str, passage: str, timeout: float = PAGE_SECONDS) -> str:
 
 
 def remembered(ep_dir: Path | str, key: str, make, fresh: bool = False):
-    """make() once per key; the answer is kept in build/facts/evidence.json."""
+    """make() once per key; the answer is kept in build/facts/evidence.json. With no make, only what is already known."""
     path = Path(ep_dir) / "build" / "facts" / "evidence.json"
     known = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    if make is None:
+        return known.get(key)
     if fresh or key not in known:
         known[key] = make()
         path.parent.mkdir(parents=True, exist_ok=True)

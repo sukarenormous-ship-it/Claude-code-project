@@ -155,3 +155,11 @@ def test_pack_main(ep, capsys):
 def test_tags_must_be_a_list(ep):
     (ep / "seo.json").write_text(json.dumps({**SEO, "tags": "#quant"}))
     refused(ep, "tags", "list")
+
+
+def test_delivery_log_keeps_claims_verdicts_and_accepts(ep):
+    (ep / "facts.json").write_text(json.dumps({"claims": [{"id": "c1", "scenes": ["s01"], "says": "x", "kind": "advice", "why": "y"}]}))
+    (ep / "facts-review.json").write_text(json.dumps({"scenes": {"s01": {"by": "r", "independent": True, "verdicts": []}}}))
+    edit_manifest(ep, lambda m: m.update(facts_accepted={"s01:5%": {"note": "ผู้ใช้รับทราบ"}}))
+    log = json.loads(next(pack.run(ep).glob("*-v1-log.json")).read_text(encoding="utf-8"))["facts"]
+    assert log["claims"][0]["id"] == "c1" and log["review"]["s01"]["by"] == "r" and log["accepted"]["s01:5%"]["note"] == "ผู้ใช้รับทราบ"

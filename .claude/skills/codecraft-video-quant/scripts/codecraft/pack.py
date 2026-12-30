@@ -10,7 +10,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import fingerprint, manifest, render, scenes, sound
+from . import facts, fingerprint, manifest, render, scenes, sound
 from . import timeline as T
 
 
@@ -44,6 +44,8 @@ def seo_text(seo: dict, bgm: dict | None) -> str:
 
 def check(ep_dir: Path) -> dict:
     """Everything that must be true before packing. Returns the files to pack, or raises PackRefused."""
+    if why := facts.refusal(ep_dir, "pack"):
+        raise PackRefused(why)
     m = manifest.read(ep_dir)
     if m.get("tts_backend", "stub") == "stub":
         raise PackRefused("some narration is silent stub audio; make the real voice with `cc tts`")
@@ -93,6 +95,7 @@ def run(ep_dir: Path | str) -> Path:
                "approved_gates": m["approved_gates"], "steps": m["steps"], "tts_backend": m.get("tts_backend"),
                "subtitles": m.get("subtitles"),
                "sources": json.loads((ep_dir / "sources.json").read_text(encoding="utf-8")),
+               "facts": facts.record(ep_dir),
                "files": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(out.iterdir())}}
         (out / f"{base}-log.json").write_text(json.dumps(log, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         for p in sorted(out.iterdir()):

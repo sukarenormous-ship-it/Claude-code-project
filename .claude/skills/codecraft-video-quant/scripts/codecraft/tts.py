@@ -324,6 +324,11 @@ def tts_main(argv: list[str]) -> int:
     if unknown := [s for s in [*(only or []), *(retake or [])] if s not in ids]:
         print(f"unknown scene id(s): {', '.join(unknown)}; scenes are: {', '.join(ids)}")
         return 2
+    if backend != "stub" and not a.dry_run:      # a real voice costs money or the user's time: the script must be checked first
+        from . import facts
+        if why := facts.refusal(ep, "narration"):
+            print(why + "\nA silent `stub` voice still works for layout and timing.")
+            return 1
     if a.dry_run:
         jobs = plan(ep, only, retake)
         chars, paid = sum(len(j["text"]) for j in jobs), sum(len(j["text"]) for j in jobs if j["paid"])

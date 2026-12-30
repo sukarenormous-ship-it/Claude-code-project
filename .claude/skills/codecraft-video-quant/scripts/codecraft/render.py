@@ -185,6 +185,11 @@ def render_main(argv: list[str]) -> int:
     if a.no_audio and a.mode == "full":
         print("--no-audio is for smoke previews; a full render needs the final audio durations (run `cc tts`).")
         return 2
+    if a.mode == "full":
+        from . import facts
+        if why := facts.refusal(ep, "full render"):
+            print(why + "\n`cc render --mode smoke` still works for previews.")
+            return 1
     started = fingerprint.compute(ep) if (ep / "timeline.json").is_file() else ""
     problems = validate(ep, require_audio=not a.no_audio)
     if problems:

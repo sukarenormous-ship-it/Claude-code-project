@@ -340,3 +340,161 @@ def test_who_checked_is_recorded(tmp_path):
     ep, _ = reviewed(tmp_path, flag="--self")
     entry = json.loads((ep / "facts-review.json").read_text(encoding="utf-8"))["scenes"]["s01"]
     assert entry["by"] == "reviewer-1" and entry["independent"] is False
+
+
+# ---------------------------------------------------------------- the report and the gates
+
+from codecraft import manifest                                   # noqa: E402
+from helpers import mini                                         # noqa: E402
+
+gate = pytest.mark.facts_gate
+
+
+def checked(ep):
+    return cc.main(["facts", str(ep), "--offline"])
+
+
+def wrong_number(tmp_path):
+    ep = numbered(tmp_path, said="21%")
+    cc.main(["facts", str(ep), "brief"])
+    (tmp_path / "ok.json").write_text(json.dumps(reply()), encoding="utf-8")
+    cc.main(["facts", str(ep), "import", str(tmp_path / "ok.json"), "--by", "r", "--independent"])
+    assert checked(ep) == 1
+    return ep
+
+
+@gate
+def test_a_clean_check_opens_the_gates(tmp_path):
+    ep = demo(tmp_path)
+    assert checked(ep) == 0 and facts.blockers(ep) == []
+
+
+@gate
+def test_an_episode_never_checked_is_blocked(tmp_path):
+    (f,) = facts.blockers(demo(tmp_path))
+    assert "cc facts" in f.message
+    ep = demo(tmp_path / "bare")
+    (ep / "facts.json").unlink()
+    (f,) = facts.blockers(ep)
+    assert "facts.json" in f.message and "fact-check.md" in f.message
+
+
+@gate
+def test_an_edit_after_the_check_blocks_until_it_is_checked_again(tmp_path):
+    ep = demo(tmp_path)
+    checked(ep)
+    retime(ep, lambda t: _s(t, "s04").update(display_text="ค่าธรรมเนียม | กับ slippage | กินกำไรไปเกือบหมด"))
+    (f,) = facts.blockers(ep)
+    assert "changed" in f.message and "cc facts" in f.message
+    (ep / "seo.json").write_text("{}")
+    retime(ep, lambda t: _s(t, "s04").update(display_text="ค่าธรรมเนียม | กับ slippage | กินกำไรไปได้เป็นสิบเปอร์เซ็นต์"))
+    assert facts.blockers(ep) != []                      # the title text is new too
+
+
+@gate
+def test_retiming_does_not_ask_for_a_new_check(tmp_path):
+    ep = demo(tmp_path)
+    checked(ep)
+    retime(ep, lambda t: [s.update(duration=8.0, tts_hash="x") for s in t["scenes"]])
+    assert facts.blockers(ep) == []
+
+
+@gate
+def test_gate_2_is_refused_while_a_claim_is_wrong(tmp_path, capsys):
+    ep = wrong_number(tmp_path)
+    assert cc.main(["gate", str(ep), "approve", "2", "--note", "ok"]) == 1
+    assert "21%" in capsys.readouterr().out and "2" not in manifest.read(ep)["approved_gates"]
+    assert cc.main(["gate", str(ep), "approve", "3", "--note", "ok"]) == 0     # other gates are not about content
+    good = demo(tmp_path / "good")
+    checked(good)
+    assert cc.main(["gate", str(good), "approve", "2", "--note", "ok"]) == 0
+
+
+@gate
+@pytest.mark.parametrize("command", [["tts"], ["render", "--mode", "full"], ["pack"]])
+def test_real_voice_full_render_and_pack_are_refused_with_the_reason(tmp_path, capsys, command):
+    ep = wrong_number(tmp_path)
+    retime(ep, lambda t: t["episode"]["voice"].update(backend="file"))
+    assert cc.main([command[0], str(ep), *command[1:]]) == 1
+    out = capsys.readouterr().out
+    assert "21%" in out and "cc facts" in out
+
+
+@gate
+def test_stub_voice_and_previews_still_work(tmp_path, capsys):
+    ep = mini(tmp_path, audio=False)
+    assert facts.blockers(ep) != []
+    assert cc.main(["tts", str(ep)]) == 0
+    assert cc.main(["render", str(ep), "--mode", "smoke"]) == 0
+    assert cc.main(["still", str(ep), "--scene", "s01", "--t", "0.5"]) == 0
+    assert cc.main(["tts", str(ep), "--dry-run"]) == 0
+
+
+@gate
+def test_accepted_claim_no_longer_blocks_until_its_scene_changes(tmp_path, capsys):
+    ep = wrong_number(tmp_path)
+    assert cc.main(["facts", str(ep), "accept", "s04:21%"]) == 2                      # the user's words are required
+    assert cc.main(["facts", str(ep), "accept", "s04:99%", "--note", "x"]) == 2 and "s04:21%" in capsys.readouterr().out
+    assert cc.main(["facts", str(ep), "accept", "s04:21%", "--note", "ตั้งใจปัดขึ้น ผู้ใช้รับทราบ"]) == 0
+    assert facts.blockers(ep) == [] and checked(ep) == 0
+    assert cc.main(["gate", str(ep), "approve", "2", "--note", "ok"]) == 0
+    report = (ep / "facts.md").read_text(encoding="utf-8")
+    assert "ตั้งใจปัดขึ้น ผู้ใช้รับทราบ" in report
+    retime(ep, lambda t: _s(t, "s04")["props"].update(caption="จาก fee + slippage ต่อปี"))
+    cc.main(["facts", str(ep), "brief", "--scenes", "s04"])
+    (tmp_path / "again.json").write_text(json.dumps(reply(checked=["s04"])), encoding="utf-8")
+    cc.main(["facts", str(ep), "import", str(tmp_path / "again.json"), "--by", "r", "--independent"])
+    assert checked(ep) == 1 and [f.claim_id for f in facts.blockers(ep)] == ["s04:21%"]
+
+
+@gate
+def test_what_cannot_be_judged_cannot_be_accepted(tmp_path, capsys):
+    ep = demo(tmp_path)
+    (ep / "facts-review.json").unlink()
+    assert checked(ep) == 1
+    assert cc.main(["facts", str(ep), "accept", "unreviewed", "--note", "ข้ามไปก่อน"]) == 2
+    assert "reviewer" in capsys.readouterr().out
+
+
+def test_report_puts_what_the_user_must_decide_first(tmp_path):
+    ep, _ = reviewed(tmp_path, reply([PARTLY, WRONG], [OMIT]))
+    checked(ep)
+    report = (ep / "facts.md").read_text(encoding="utf-8")
+    order = [report.index(h) for h in ("## ต้องแก้", "## ให้คุณตัดสิน", "## ผู้เขียนระบุว่าไม่ต้องมีแหล่งอ้างอิง", "## ผ่านแล้ว", "## ใครตรวจ")]
+    assert order == sorted(order)
+    fix, judge = report[order[0]:order[1]], report[order[1]:order[2]]
+    assert "คำแนะนำกลับด้านกับบนจอ" in fix and "ขึ้นกับว่าเทรดถี่แค่ไหน" in judge and "กราฟนี้คือผลเทรดจริง" in judge
+    assert "ไม่รับประกัน" in report and "reviewer-1" in report and "ผู้ตรวจอิสระ" in report
+
+
+def test_report_says_when_the_writer_checked_their_own_work(tmp_path):
+    ep, _ = reviewed(tmp_path, flag="--self")
+    checked(ep)
+    assert "ผู้เขียนบทตรวจงานตัวเอง" in (ep / "facts.md").read_text(encoding="utf-8")
+
+
+def test_report_lists_every_exemption(tmp_path):
+    ep = ep_with(tmp_path, edit=lambda f: (f["claims"].remove(claim(f, "c5")), f.update(no_claims={"s05": "ซ้ำกับฉากปิด"})))
+    checked(ep)
+    part = (ep / "facts.md").read_text(encoding="utf-8").split("## ผู้เขียนระบุว่าไม่ต้องมีแหล่งอ้างอิง")[1].split("## ผ่านแล้ว")[0]
+    for text in ("ตัวเลขสมมติประกอบตัวอย่าง", "12", "ซ้ำกับฉากปิด", "ผลย้อนหลังไม่รวมต้นทุนจริง"):
+        assert text in part, text
+
+
+def test_report_lists_claims_with_their_sources_as_passed(tmp_path):
+    ep = numbered(tmp_path)
+    checked(ep)
+    passed = (ep / "facts.md").read_text(encoding="utf-8").split("## ผ่านแล้ว")[1]
+    assert "กินกำไรไปราว 12%" in passed and "data/summary.json" in passed
+
+
+@gate
+def test_status_points_to_cc_facts_before_gate_2(tmp_path):
+    ep = demo(tmp_path)
+    manifest.write(ep, {"approved_gates": {}, "steps": {}})
+    assert "cc facts" in manifest.next_step(ep) and "Gate 2" in manifest.next_step(ep)
+    checked(ep)
+    assert "storyboard.md" in manifest.next_step(ep) and "facts.md" in manifest.next_step(ep)
+    manifest.approve(ep, 2, "ok")
+    retime(ep, lambda t: _s(t, "s04").update(display_text="ค่าธรรมเนียม | กับ slippage | กินกำไรไปเกือบหมด"))
+    assert "cc facts" in manifest.next_step(ep)

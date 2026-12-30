@@ -42,6 +42,10 @@ def update(ep_dir: Path | str, **fields) -> dict:
     return m
 
 
+class Refused(Exception):
+    """An approval that cannot be recorded yet."""
+
+
 class ChangedDuringRun(Exception):
     """The episode was edited while a step ran, so its result belongs to neither version."""
 
@@ -72,6 +76,10 @@ def current_output(ep_dir: Path | str, step: str) -> Path | None:
 def approve(ep_dir: Path | str, gate: int, note: str) -> None:
     if gate not in STOP_GATES:
         raise ValueError(f"gate {gate} is not a STOP gate; only {STOP_GATES} are approved by the user")
+    if gate == 2:               # the storyboard is approved together with its content check
+        from . import facts
+        if why := facts.refusal(ep_dir, "Gate 2 approval"):
+            raise Refused(why)
     m = read(ep_dir)
     m["approved_gates"][str(gate)] = {"note": note, "at": _now()}
     if gate == 11:          # approves one exact cut: any later change needs a new look
@@ -89,8 +97,12 @@ def next_step(ep_dir: Path | str) -> str:
     ep_dir = Path(ep_dir)
     m, tl = read(ep_dir), T.load(ep_dir)
     gates = m["approved_gates"]
+    from . import facts
+    if open_ := facts.blockers(ep_dir):
+        return f"{'Gate 2: ' if '2' not in gates else ''}content check: `cc facts {ep_dir}` ({open_[0].message})"
     if "2" not in gates:
-        return f"Gate 2: write storyboard.md, show the user, and wait. After they say yes: `cc gate {ep_dir} approve 2 --note ...`"
+        return (f"Gate 2: write storyboard.md and run `cc facts`; show the user storyboard.md and facts.md, and wait. "
+                f"After they say yes: `cc gate {ep_dir} approve 2 --note ...`")
     if "3" not in gates:
         return ("Gate 3: ask the user to confirm opening, subtitle style and colour, TTS source, paid backend. "
                 f"After they say yes: `cc gate {ep_dir} approve 3 --note ...`")
@@ -192,5 +204,8 @@ def gate_main(argv: list[str]) -> int:
     except ValueError as e:
         print(e)
         return 2
+    except Refused as e:
+        print(e)
+        return 1
     print(f"gate {a.gate} approved. next: {next_step(a.episode_dir)}")
     return 0
