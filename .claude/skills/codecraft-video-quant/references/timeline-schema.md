@@ -181,7 +181,7 @@ See [render-encode.md](render-encode.md).
 `x` is optional: the first and last value are written under the chart (every bar's, when they fit).
 `sim` is `gbm` (a price path; `params`: `mu`, `sigma` per year, `n` days, `s0` start) or `returns_normal`
 (`n` random returns with mean `mu` and spread `sigma`; use with `distribution`). `distribution` bins the
-values itself. `bars` draws one bar per row, without category names under them.
+values itself. `bars` draws one bar per row.
 
 A `source_label` object is shown as `source · range · assumptions`.
 
