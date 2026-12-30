@@ -12,9 +12,10 @@ from codecraft.drawing.core import Ctx
 from codecraft.drawing.theme import FORMATS, THEMES
 from codecraft.episode import fingerprint, timeline as T
 from codecraft.facts import claims
+from codecraft.paths import ART_DIR
 from codecraft.validate import validate
 from codecraft.video import lint
-from helpers import mini, scene
+from helpers import edit, mini, scene
 
 LABEL = {"range": "ม.ค. 1970 – ธ.ค. 2026", "assumptions": "20 วันทำการ ไม่รวมปันผล fee และ slippage"}
 MARKETS = ("S&P 500", "Nasdaq 100", "Nikkei 225", "ทองคำ", "Bitcoin", "TDEX", "PTT", "AOT")
@@ -161,6 +162,18 @@ def test_end_card_takes_a_shared_picture(tmp_path):
     assert validate(ep) == []
     s = scene(T.load(ep), "s06")
     assert any(b.id == "picture" for b in scenes.build_scene(s, T.make_ctx(T.load(ep), ep, 0.5)).boxes(0.0))
+
+
+def test_a_picture_of_the_episode_lives_where_a_new_one_would_be_drawn_again(tmp_path):
+    """A picture beside timeline.json was drawn once and never again: only data/ and external/ are watched for changes."""
+    ep = mini(tmp_path, mutate=lambda tl: scene(tl, "s06")["props"].update(picture="owl.png"))
+    (ep / "owl.png").write_bytes((ART_DIR / "owl-ok.png").read_bytes())
+    (problem,) = validate(ep)
+    assert "external/" in problem.message and "owl.png" in problem.message
+    (ep / "external").mkdir(exist_ok=True)
+    (ep / "owl.png").rename(ep / "external" / "owl.png")
+    edit(ep, lambda tl: scene(tl, "s06")["props"].update(picture="external/owl.png"))
+    assert validate(ep) == []
 
 
 # ---- indicator lines on a price chart ----

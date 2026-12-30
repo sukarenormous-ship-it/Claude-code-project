@@ -122,6 +122,26 @@ def test_file_backend_missing_wav_names_scene(tmp_path):
     assert "s04" in str(e.value) and "vo_in/s04.wav" in str(e.value)
 
 
+def test_the_silent_voice_never_replaces_a_real_one(tmp_path):
+    """Going back to `stub` to try new words turned every finished scene into silence, the unedited ones too."""
+    ep = file_episode(tmp_path)
+    narration.synthesize(ep)
+    real = (ep / "audio_cache" / "s02.wav").read_bytes()
+    edit(ep, set_voice(backend="stub"))
+    with pytest.raises(wav.TTSError) as e:
+        narration.synthesize(ep)
+    assert "s02" in str(e.value) and "--no-audio" in str(e.value) and (ep / "audio_cache" / "s02.wav").read_bytes() == real
+    (ep / "audio_cache" / "s02.wav").rename(ep / "s02-kept.wav")              # a scene with no recording is still drafted
+    assert narration.synthesize(ep, ["s02"]) == ["s02"]
+
+
+def test_scenes_and_retakes_asked_for_together_are_both_done():
+    """`--scenes s01 --retake s03` used to speak s01 only: the retake was dropped without a word."""
+    assert narration._chosen("s01", "s03", ["s01", "s02", "s03"], "local") == (["s01", "s03"], ["s03"])
+    assert narration._chosen(None, "s03", ["s01", "s03"], "local") == (["s03"], ["s03"])
+    assert narration._chosen("s01", None, ["s01", "s03"], "local") == (["s01"], None)
+
+
 def test_stub_backend_marks_manifest(tmp_path):
     ep = demo(tmp_path)
     narration.synthesize(ep)
@@ -213,6 +233,13 @@ def test_gemini_http_error_names_scene_and_status(tmp_path, monkeypatch):
     with pytest.raises(wav.TTSError) as e:
         narration.synthesize(ep, only=["s01"], confirm_paid=True)
     assert "s01" in str(e.value) and "400" in str(e.value) and "invalid_request" in str(e.value)
+
+
+def test_dry_run_shows_the_words_as_the_local_voice_gets_them(tmp_path, capsys):
+    """"RSI 70" went to the voice as digits, and nothing showed it before the take was spoken."""
+    ep = demo(tmp_path, lambda tl: (set_voice(backend="local")(tl), scene(tl, "s01").update(display_text="เกิน 70 ต้องขาย")))
+    assert narration.tts_main([str(ep), "--dry-run", "--scenes", "s01"]) == 0
+    assert "เกินเจ็ดสิบ" in capsys.readouterr().out
 
 
 def test_dry_run_lists_scenes_and_char_count_without_calling_backend(tmp_path, monkeypatch, capsys):

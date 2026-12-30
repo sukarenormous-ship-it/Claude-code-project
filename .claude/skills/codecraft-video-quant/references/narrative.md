@@ -4,7 +4,7 @@ Read at step 1 (topic) and step 2 (script).
 
 ## Contents
 
-[Format presets](#format-presets) · [Testing a belief: the channel's own story](#testing-a-belief-the-channels-own-story) · [Length](#length) · [Five-beat pattern](#five-beat-pattern) · [Openings](#openings) · [Script pacing](#script-pacing) · [Words the channel uses](#words-the-channel-uses) · [Talk like a kind teacher](#talk-like-a-kind-teacher) · [Thai that a Thai would say](#thai-that-a-thai-would-say) · [Claims the viewer can trust](#claims-the-viewer-can-trust)
+[Format presets](#format-presets) · [Who is speaking](#who-is-speaking) · [Testing a belief: the channel's own story](#testing-a-belief-the-channels-own-story) · [Length](#length) · [Five-beat pattern](#five-beat-pattern) · [Openings](#openings) · [Script pacing](#script-pacing) · [A finished script](#a-finished-script) · [Words the channel uses](#words-the-channel-uses) · [Talk like a kind teacher](#talk-like-a-kind-teacher) · [Thai that a Thai would say](#thai-that-a-thai-would-say) · [Claims the viewer can trust](#claims-the-viewer-can-trust)
 
 ## Format presets
 
@@ -12,6 +12,38 @@ Read at step 1 (topic) and step 2 (script).
 |---|---|---|---|
 | `T-Q1` | Short explainer | 45–70 s for one idea, over two minutes for a tested belief with two sides ([Length](#length)) · `1080×1920 @ 30 fps` | Contrarian Hook (3 s) → Flow + Case → Gain vs Trade-off → `DO / DON'T` → CTA |
 | `T-Q2` | Long deep-dive | 2.5–6 min · `1920×1080 @ 30 fps` | Hook (15–20 s) → **3 Acts** (each: Hook → Mechanism / Chart → Trade-off → Rule) → Summary + End Card |
+
+## Who is speaking
+
+The same person in every video, whatever the topic: **a kind teacher with a researcher's habits.** The user's words (2026-12-30): a kind
+teacher who wants you to understand easily, whose thinking and telling rest on research discipline: hypotheses, everything has where it
+comes from, or can be weighed, measured or proven, with mathematics and statistics used at the right depth. And never the word quant
+about the maker.
+
+| The teacher: how it is told | The researcher: what is told |
+|---|---|
+| A Thai telling a friend who has just started; says `ผม`; speaks to the viewer | The question, and what would count as yes, before the answer |
+| Something from daily life before the hard idea | Every number with what it is compared with, its period, and where it comes from |
+| Grants why people believe it, and looks after the person who does | How many things were tried, and what luck alone would give |
+| The answer first, then the number | No more than was measured; what was not tested is said |
+| A term stays in English when that is how people say it, explained once | What cannot be measured is told as an opinion, or left out |
+| Says when they are not sure yet (`ผมยังไม่กล้าเชื่อนะครับ`) | Every result with how many cases it rests on |
+
+The left column alone is a friendly video that proves nothing; the right alone is a report read aloud. The left is
+[Talk like a kind teacher](#talk-like-a-kind-teacher) and [Thai that a Thai would say](#thai-that-a-thai-would-say); the right is
+[Testing a belief](#testing-a-belief-the-channels-own-story) and [Claims the viewer can trust](#claims-the-viewer-can-trust).
+A topic with nothing to test has the same person: what it is and where it comes from, one worked case in round numbers, what it is
+compared with, and when it misleads.
+
+**The right depth.** The work is done in full in the data script; the video tells as much of it as this viewer needs to trust the answer,
+and no more. A method or a term that the script has no time to explain is depth for show: explain it or leave it out. How much a Short
+and a long video tell is in the table under [A Short is not the long video cut down](#testing-a-belief-the-channels-own-story).
+
+**Three things hold a script together** (the user agreed, 2026-12-30):
+
+- Before the first line, write one sentence: `ดูจบแล้ว คนดูจะเข้าใจว่า…`. What does not serve it goes into another video.
+- Scenes join with `แต่`, `เพราะ`, `เลย`, `ทีนี้`. Where only `แล้วก็` fits, the story is not moving: reorder or cut.
+- The voice gives the meaning; the screen gives the number or the picture. The screen never repeats the sentence.
 
 ## Testing a belief: the channel's own story
 
@@ -75,7 +107,10 @@ as plainly as one that fails. When the data does not support the angle you start
 |---|---|---|
 | Spine | belief → origin → how people use it → the turn → test → objection → conclusion | belief → why people believe it → **the viewer guesses** → answer → "what about others?" → conclusion → question |
 | Ways of using it | all the common ones | one |
-| Origin and formula | told | one sentence |
+| Origin and formula | told, with a small worked example in round numbers (`ขึ้นรวม 8 บาท ลงรวม 2 บาท RSI ก็คือ 80`) | one sentence on what it looks at |
+| The method of the test | a picture from daily life, then how the test was set up and why | the picture from daily life only (`100 คนที่ไม่ดู RSI`) |
+| Names of methods | only one the viewer could look up and use (`out-of-sample`), with what it means | none |
+| What stays open | its own scene | one line |
 | Numbers spoken | one comparison a scene | one comparison a side, plus the chance figure when it decides the result |
 | The turn (two pictures) | yes | left out; the guess does its job |
 | Pass mark | spoken in its own scene | spoken just before the guess |
@@ -139,6 +174,9 @@ One pass per Short. One pass per act in a 5-minute video. Timings are for a 45 s
 | 4. Decision Rule | 28–38 s | Crisp `DO / DON'T` on when to use and when to avoid | `SplitCompare` |
 | 5. Next step / CTA | 38–45 s | Deep-dive question, or a tool / method comparison prompt | `EndCard` |
 
+The same person tells this pattern ([Who is speaking](#who-is-speaking)): beat 1 is a question or something the viewer has seen, never a verdict the
+video has not yet shown, and each gain and cost in beat 3 carries its number and where it comes from.
+
 ## Openings
 
 For the five-beat pattern (a tested belief opens with `AskHook`). Say in `script.md` which one you chose. Set it in `TitleHook.props.opening`.
@@ -159,10 +197,30 @@ For the five-beat pattern (a tested belief opens with `AskHook`). Say in `script
 - Treat this as a drafting budget only. Real scene durations come from the generated WAVs
   (`cc tts`), never from an estimate.
 - Put a space only where a speaker would breathe: every space becomes a pause. A subtitle break inside a breath is a `|` with no
-  space beside it (`เพราะ 100 คน|ที่ไม่ดู RSI เมื่อกี้ |ก็มีราวๆ 17 คน`: one pause).
+  space beside it (`เพราะ 100 คน|ที่ไม่ดู RSI เมื่อกี้ |ก็มีราวๆ 17 คน`: one pause). The space that Thai writing puts beside a number or an
+  English word is not one of these: write it as usual (`100 คน`, `ดู RSI`).
 - Keep English terms in English letters (`noise`, not `นอยส์`) so they get an English accent.
 - Do not end a scene on a short key word. Put one or two light words after it, or the voice may
   swallow it: `กลยุทธ์ที่แค่โชคดีด้วยเหมือนกัน`, not `กลยุทธ์ที่แค่โชคดี`.
+
+## A finished script
+
+Step 2 is where a script is cheap to change. After it come a review of every scene, the pictures, and about ten seconds of work for
+every second of voice. So before the user is asked, answer each line below at the end of `script.md`, with yes or with what is
+missing, and show them that list with the script:
+
+1. One sentence says what the viewer will understand; one question is asked first and answered last; the angle is the one the data gave.
+2. Every number is in `data/*.json` or on a quoted page, written in digits (the toolkit writes them out for the voice), with its period and its condition in the same scene.
+3. Before any result: what is measured, on what, since when, compared with what, and the pass mark.
+4. Each result stands beside its comparison and the number of cases it rests on, spoken or on screen.
+5. Luck is dealt with: how many of 100 do as well, how many things were tried, how many luck alone would pass.
+6. The conclusion is no wider than the test; both sides are told; what was left out or not tested is said in a scene.
+7. Told, not written ([Talk like a kind teacher](#talk-like-a-kind-teacher)); the speaker claims no title and asks for no trust.
+8. Every English term is in the glossary, explained where it is first said, and the voice has a way to say it ([audio.md](audio.md)).
+9. Read aloud once, as the voice will say it: no number, year or term a speaker would stumble on, no scene ending on its key word, a space only where the speaker breathes.
+10. With it: the length estimated at the voice's pace ([Script pacing](#script-pacing)), what differs from the template and why, and what the fresh reader stumbled on ([The second pass](#the-second-pass)). A draft that fails lines 1 to 7 is rewritten before any reader sees it.
+
+A topic with nothing to test answers 3 to 5 with "nothing to test" and says what it shows instead.
 
 ## Words the channel uses
 

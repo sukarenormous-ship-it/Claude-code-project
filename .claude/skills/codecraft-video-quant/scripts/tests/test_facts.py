@@ -432,6 +432,7 @@ def test_the_storyboard_is_refused_while_a_claim_is_wrong(tmp_path, capsys):
     assert cc.main(["gate", str(ep), "approve", "2", "--note", "ok"]) == 0     # the script is a draft in words; its check comes with the scenes
     good = demo(tmp_path / "good")
     checked(good)
+    steps.approve(good, 2, "ok")
     assert cc.main(["gate", str(good), "approve", "3", "--note", "ok"]) == 0
 
 
@@ -443,6 +444,23 @@ def test_real_voice_full_render_and_pack_are_refused_with_the_reason(tmp_path, c
     assert cc.main([command[0], str(ep), *command[1:]]) == 1
     out = capsys.readouterr().out
     assert "21%" in out and "cc facts" in out
+
+
+@gate
+def test_a_real_voice_waits_for_the_users_yes_to_the_words(tmp_path, capsys):
+    """A clip was voiced, 25 minutes of work each time, and then its script was rewritten three times: the content check was clean,
+    and nothing asked whether the user had said yes to the words."""
+    ep = demo(tmp_path)
+    assert checked(ep) == 0
+    retime(ep, lambda t: t["episode"]["voice"].update(backend="file"))
+    assert cc.main(["tts", str(ep)]) == 1
+    out = capsys.readouterr().out
+    assert "approve 3" in out and "stub" in out and not (ep / "audio_cache" / "s01.wav").is_file()
+    assert cc.main(["tts", str(ep), "--dry-run"]) == 0 and "approve 3" in capsys.readouterr().out
+    steps.approve(ep, 2, "ok")
+    assert cc.main(["gate", str(ep), "approve", "3", "--note", "ok"]) == 0
+    assert decisions.unapproved(ep) is None
+    assert cc.main(["tts", str(ep)]) == 1 and "approve 3" not in capsys.readouterr().out      # now it only lacks the recordings
 
 
 @gate
@@ -462,6 +480,7 @@ def test_accepted_claim_no_longer_blocks_until_its_scene_changes(tmp_path, capsy
     assert cc.main(["facts", str(ep), "accept", "s04:99%", "--note", "x"]) == 2 and "s04:21%" in capsys.readouterr().out
     assert cc.main(["facts", str(ep), "accept", "s04:21%", "--note", "ตั้งใจปัดขึ้น ผู้ใช้รับทราบ"]) == 0
     assert decisions.blockers(ep) == [] and checked(ep) == 0
+    steps.approve(ep, 2, "ok")
     assert cc.main(["gate", str(ep), "approve", "3", "--note", "ok"]) == 0
     report = (ep / "facts.md").read_text(encoding="utf-8")
     assert "ตั้งใจปัดขึ้น ผู้ใช้รับทราบ" in report
@@ -512,10 +531,21 @@ def test_report_lists_claims_with_their_sources_as_passed(tmp_path):
     assert "กินกำไรไปราว 12%" in passed and "data/summary.json" in passed
 
 
+def test_a_yes_is_recorded_only_for_something_the_user_could_have_seen(tmp_path, capsys):
+    """The storyboard was approved with no script approved, and the script with none written: the voice then spoke words nobody had finished."""
+    ep = demo(tmp_path)
+    (ep / "script.md").unlink()
+    assert cc.main(["gate", str(ep), "approve", "2", "--note", "ok"]) == 1 and "script.md" in capsys.readouterr().out
+    (ep / "script.md").write_text("บท", encoding="utf-8")
+    assert cc.main(["gate", str(ep), "approve", "3", "--note", "ok"]) == 1 and "approve 2" in capsys.readouterr().out
+    assert manifest.read(ep)["approved_gates"] == {}
+    assert cc.main(["gate", str(ep), "approve", "2", "--note", "ok"]) == 0 and cc.main(["gate", str(ep), "approve", "3", "--note", "ok"]) == 0
+
+
 @gate
 def test_status_asks_for_the_script_then_the_check_then_the_storyboard(tmp_path):
     ep = demo(tmp_path)
-    manifest.write(ep, {"approved_gates": {}, "steps": {}})
+    (ep / "script.md").unlink()
     assert steps.next_step(ep).startswith("Step 2: write script.md")
     (ep / "script.md").write_text("x")
     assert steps.next_step(ep).startswith("Step 2: show script.md")            # written, and still waiting for a yes
@@ -763,6 +793,20 @@ def test_words_changed_after_the_storyboard_was_approved_need_the_users_yes_agai
     assert decisions.blockers(ep) == []
 
 
+@gate
+def test_a_reworded_scene_waits_for_its_yes_and_the_others_do_not(tmp_path):
+    """One reworded scene stopped the voice of every scene, and the message offered an acceptance that is always refused."""
+    ep = demo(tmp_path)
+    checked(ep)
+    assert all(cc.main(["gate", str(ep), "approve", n, "--note", "ok"]) == 0 for n in "23")
+    retime(ep, lambda t: _s(t, "s04")["props"].update(caption="จาก fee + slippage ต่อปี"))
+    cc.main(["facts", str(ep), "brief", "--scenes", "s04"])
+    send(ep, tmp_path, reply(checked=["s04"]), brief="brief-s04.md")
+    assert checked(ep) == 1 and decisions.refusal(ep, "narration", scenes=["s02"]) is None
+    why = decisions.refusal(ep, "narration", scenes=["s04"])
+    assert "approve 3" in why and "accept" not in why
+
+
 def test_fixing_where_a_number_comes_from_asks_for_no_new_render(tmp_path):
     ep = numbered(tmp_path)
     (ep / "data" / "gen.py").write_text("print(1)\n")
@@ -806,6 +850,19 @@ def test_dry_run_says_that_the_real_run_would_be_refused(tmp_path, capsys):
     ep = wrong_number(tmp_path)
     retime(ep, lambda t: t["episode"]["voice"].update(backend="file"))
     assert cc.main(["tts", str(ep), "--dry-run"]) == 0 and "21%" in capsys.readouterr().out
+
+
+def test_a_moved_pause_keeps_the_review_and_the_yes():
+    """A space in what is spoken is only where the speaker breathes. Moving one asked for a new reviewer and a new yes from the user."""
+    a = {"id": "s05", "display_text": "เพราะ 100 คน ที่ไม่ดู RSI เมื่อกี้ก็มีราวๆ 17 คน", "props": {"headline": "17 จาก 100"}}
+    b = {**a, "display_text": "เพราะ 100 คนที่ไม่ดู RSI เมื่อกี้ |ก็มีราวๆ 17 คน"}
+    assert claims.viewer_words(a) == claims.viewer_words(b) and reviewer.scene_digest(a, []) == reviewer.scene_digest(b, [])
+    for other in ({**b, "display_text": b["display_text"].replace("17", "71")}, {**b, "props": {"headline": "17จาก 100"}}):      # a word, or the screen
+        assert reviewer.scene_digest(b, []) != reviewer.scene_digest(other, [])
+    two, one = {"id": "s02", "display_text": "ดูที่ 70 30 ก็ได้ หรือ back test ก่อน"}, {"id": "s02", "display_text": "ดูที่ 7030 ก็ได้ หรือ backtest ก่อน"}
+    assert claims.viewer_words(two) != claims.viewer_words(one)                    # between two numbers or two English words it is not a pause
+    assert claims.viewer_words(two) == claims.viewer_words({**two, "display_text": "ดูที่  70 30 ก็ได้หรือ back  test ก่อน"})
+    assert claims.viewer_words(two) == ["ดูที่70 30ก็ได้หรือback testก่อน"]                 # and every letter and digit is still there
 
 
 def test_the_same_words_drawn_by_another_template_keep_their_review():

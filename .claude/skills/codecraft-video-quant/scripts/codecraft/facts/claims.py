@@ -56,12 +56,18 @@ def viewer_text(scene: dict) -> list[tuple[str, str]]:
     return out
 
 
+_PAUSE = re.compile(r"([0-9A-Za-z]?)\s+(?=([0-9A-Za-z]?))")      # between two numbers or English words a space parts them: "70 30", "back test"
+
+
 def viewer_words(scene: dict) -> list[str]:
-    """The same words in the same order, without where they are written: another template or prop name changes nothing for the viewer."""
+    """The same words in the same order, without where they are written: another template or prop name changes nothing for the viewer.
+    Nor does a pause: a space in what is spoken is where the speaker breathes, and moving one needs no new review."""
     fields = dict(viewer_text(scene))
-    if "".join(fields.get("tts_text", "").split()) == "".join(fields.get("display_text", "").split()):
+    said = {k: _PAUSE.sub(lambda m: m[1] + (" " if m[1] and m[2] else ""), fields[k].strip()) for k in ("display_text", "tts_text") if k in fields}
+    if said.get("tts_text") == said.get("display_text"):
+        said.pop("tts_text", None)
         fields.pop("tts_text", None)
-    return list(fields.values())
+    return list({**fields, **said}.values())
 
 
 def load(ep_dir: Path | str) -> dict:

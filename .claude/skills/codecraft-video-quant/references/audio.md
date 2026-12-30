@@ -2,24 +2,26 @@
 
 Read at step 3 (which voice, and its cost), step 4 (`cc tts`), and step 5 (`cc mix`).
 
-Audio is generated before any picture. Scene length follows the voice, never the reverse.
+The real voice comes after the user's yes to the words and the pictures (step 3). Before it, the silent `stub` voice gives each scene a
+length from its script. Scene length follows the voice, never the reverse, so `cc probe` runs again once the real voice exists.
 
 ## Per-scene TTS
 
 - `cc tts` generates `audio_cache/sNN.wav` for each scene from `tts_text`, after applying
-  `videos/pronunciation_map.json` (e.g. `"Backtest": "แบ็คเทสต์"`, `"Sharpe Ratio": "ชาร์ป เรโช"`,
-  `"Overfitting": "โอเวอร์ฟิตติ้ง"`). The map applies to every `tts_text`, written by hand or
-  defaulted. Create the file on the first episode; add a term whenever a take mispronounces it.
+  `videos/pronunciation_map.json`: the channel's list of words written another way for the voice, for a Thai word it misreads or a
+  sign it cannot read (`"ฯลฯ": "และอื่นๆ"`). The map applies to every `tts_text`, written by hand or defaulted.
+  **Never respell an English term in Thai letters** (`"overbought": "โอเวอร์บอต"`): the voice then says it with a Thai accent, and the
+  channel's owner wants the normal English one. English terms stay in Latin letters; one the voice says badly is recorded once (below).
 - A scene is regenerated only when `SHA-256(tts_text after mapping, voice, speed, model, style)`
   changes. Editing one line, or one map entry, regenerates only the scenes it touches.
 - It measures each WAV and writes the exact scene duration into `timeline.json`, every run, so a
   duration edited by hand is put right. If a cue then falls outside its scene, it says which.
 - It checks the median F0 of each take: male `85–155 Hz`, female `165–255 Hz`. A take outside
-  the range of the chosen voice is rejected. A generated voice only slightly too high is lowered instead.
+  the range of the chosen voice is rejected.
 - **It listens to every take** and writes `heard_at` into `timeline.json`: when each `[#marker]` and each subtitle break is
   really spoken. Pictures, sounds and subtitles follow those times. A line starting `CHECK` names an English word that was heard as
   another word (`overbought` as `overboard`), or Thai words that seem to be missing (`ไม่[ได้]แปลว่า`), when none of the 3 takes was right.
-  Listen, then `--retake`, or respell the word in `pronunciation_map.json`. A missing `ไม่` turns the meaning around: never let one pass.
+  Listen, then `--retake`; a Thai word may be respelled in `pronunciation_map.json`, an English one is recorded (below). A missing `ไม่` turns the meaning around: never let one pass.
 - **The channel's voice** was chosen by the user by ear, from three speakers saying the same line. A `local` take keeps that voice as it was
   spoken: only the silence at both ends goes, a stop inside a line is at most 0.3 s, and every take gets the same level (`voice/trim.py`).
   Add no speed, pitch, tone or noise filter on top: every one tried brought out hiss or echo.

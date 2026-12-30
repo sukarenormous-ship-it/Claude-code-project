@@ -62,12 +62,11 @@ def reapproval(ep_dir: Path | str) -> list[Finding]:
     if "3" not in m.get("approved_gates", {}) or not isinstance(was, dict):
         return []
     now = wording(ep_dir)
-    if not (changed := sorted(s for s in {*was, *now} if was.get(s) != now.get(s))):
-        return []
-    return [Finding("block", "episode", "approval", f"the words of {', '.join(changed)} changed after the user approved step 3. "
+    return [Finding("block", sid, "approval", f"the words of {sid} changed after the user approved step 3. "
                     "Tell them exactly what changed, show the new frames and facts.md, and after their yes: "
                     '`cc gate <episode_dir> approve 3 --note "<their words>"`',
-                    f"คำในฉาก {', '.join(changed)} เปลี่ยนไปหลังจากคุณอนุมัติ storyboard แล้ว ต้องให้คุณดูและอนุมัติอีกครั้ง")]
+                    f"คำในฉาก {sid} เปลี่ยนไปหลังจากคุณอนุมัติ storyboard แล้ว ต้องให้คุณดูและอนุมัติอีกครั้ง")
+            for sid in sorted(s for s in {*was, *now} if was.get(s) != now.get(s))]       # one a scene: the others can go on
 
 
 def tie(ep_dir: Path, f: Finding) -> str:
@@ -83,6 +82,15 @@ def tie(ep_dir: Path, f: Finding) -> str:
 
 def accepted(ep_dir: Path) -> dict:
     return read(ep_dir).get("facts_accepted") or {}
+
+
+def unapproved(ep_dir: Path | str) -> str | None:
+    """A real voice takes the user's time or money, so it waits for their yes to the words: the step 3 approval. None once they gave it."""
+    m = read(ep_dir)
+    if "3" in m.get("approved_gates", {}) and isinstance(m.get("facts_approved"), dict):
+        return None
+    return ("narration refused: the user has not said yes to these words yet (step 3). Show them build/probe/storyboard.jpg and "
+            'facts.md; after their yes: `cc gate <episode_dir> approve 3 --note "<their words>"`')
 
 
 def unaccepted(ep_dir: Path | str, findings: list[Finding]) -> list[Finding]:
@@ -113,6 +121,8 @@ def refusal(ep_dir: Path | str, what: str, approving: bool = False, scenes: list
                       and (not scenes or f.scene in (*scenes, "episode"))]):
         return None
     lines = [f"{what} refused: the content check has {len(found)} open finding(s):", *[f"  {f}" for f in found[:5]]]
+    if all(f.claim_id == "approval" for f in found):             # nothing to fix or to accept: it waits for the user's look
+        return "\n".join(lines)
     return "\n".join(lines + ["Fix them and run `cc facts <episode_dir>`. Only the user can accept one as it is "
                               "(`cc facts <episode_dir> accept <id> --note \"<their words>\"`)."])
 

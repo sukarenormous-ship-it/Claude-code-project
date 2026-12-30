@@ -78,7 +78,7 @@ For each note:
    could mean either the scene text or the subtitle, ask the user which.
 2. Edit only that scene's entry in `timeline.json`. If words or numbers the viewer meets changed:
    update `facts.json`, `cc facts brief --scenes <id>`, a reviewer, `cc facts import`
-   ([fact-check.md](fact-check.md)); then `cc tts` if spoken words changed.
+   ([fact-check.md](fact-check.md)); then the user's yes to the new words (`cc gate <episode_dir> approve 3`), and `cc tts` if spoken words changed.
    Templates size text to fit its box: to make text larger, shorten the copy, add `\n`, or
    use fewer items.
 3. `cc probe`, then `cc render --mode full`. Unchanged scenes are reused. (`--scenes <ids>` renders

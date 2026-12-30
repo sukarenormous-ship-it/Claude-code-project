@@ -13,6 +13,7 @@ import numpy as np
 
 from ..drawing.theme import FORMATS
 from ..episode import timeline as T
+from ..episode.manifest import read
 from ..episode.takes import file_digest, heard_words, plan, record_take, remember_words, take_path
 from ..facts import decisions
 from ..validate import validate
@@ -168,6 +169,11 @@ def synthesize(ep_dir: Path | str, only: list[str] | None = None, confirm_paid: 
                             "download), or set voice.backend to \"file\" and put recordings in vo_in/.")
     cache = ep_dir / "audio_cache"
     cache.mkdir(parents=True, exist_ok=True)
+    made_by = read(ep_dir).get("tts_backends", {})
+    if backend == "stub" and (real := [j["id"] for j in jobs if made_by.get(j["id"], "stub") != "stub" and (cache / f"{j['id']}.wav").is_file()]):
+        raise TTSError(f"{', '.join(real)} already {'has' if len(real) == 1 else 'have'} a real voice, and the silent `stub` voice would replace it with "
+                       "silence. To look at pictures without sound: `cc probe --no-audio`, `cc render --mode smoke --no-audio`. To draft new words "
+                       "in silence, first move those recordings out of audio_cache/ (the user decides what is deleted)")
     done = _speak_local(ep_dir, jobs, voice, retake or []) if backend == "local" and jobs else []
     for j in jobs if backend != "local" else []:
         sid, final, source = j["id"], cache / f"{j['id']}.wav", None
@@ -225,11 +231,11 @@ def tts_main(argv: list[str]) -> int:
     if a.dry_run:
         _show_plan(backend, plan(ep, only, retake), a.json)
     if backend != "stub":                        # a real voice costs money or the user's time: the script must be checked first
-        why = decisions.refusal(ep, "narration", scenes=only)
+        why = decisions.refusal(ep, "narration", scenes=only) or decisions.unapproved(ep)
         if why and a.dry_run and not a.json:
             print(f"NOTE  the real run would stop here: {why}")
         elif why and not a.dry_run:
-            print(why + "\nA silent `stub` voice still works for layout and timing.")
+            print(why + "\nA new episode still gets its lengths from the silent `stub` voice; one that already has a voice is looked at with `cc probe --no-audio`.")
             return 1
     if a.dry_run:
         return 0
@@ -260,7 +266,7 @@ def _chosen(scenes: str | None, retakes: str | None, ids: list[str], backend: st
         raise ValueError("--retake is for generated voices. Put the new recording in vo_in/ and run `cc tts`.")
     if unknown := [s for s in [*(only or []), *(retake or [])] if s not in ids]:
         raise ValueError(f"unknown scene id(s): {', '.join(unknown)}; scenes are: {', '.join(ids)}")
-    return only or retake, retake
+    return [*(only or []), *(r for r in retake or [] if r not in (only or []))] or None, retake
 
 
 def _show_plan(backend: str, jobs: list[dict], as_json: bool) -> None:
@@ -270,8 +276,8 @@ def _show_plan(backend: str, jobs: list[dict], as_json: bool) -> None:
         print(json.dumps({"backend": backend, "scenes": [{"id": j["id"], "chars": len(j["text"]), "paid": j["paid"]} for j in jobs],
                           "chars": chars, "paid_chars": paid}))
         return
-    for j in jobs:
-        print(f"  {j['id']}  {len(j['text']):>4} chars  {'PAID' if j['paid'] else 'free'}  {j['text']}")
+    for j in jobs:           # the local voice is sent its numbers in words: show those, so a misread number is caught before it is spoken
+        print(f"  {j['id']}  {len(j['text']):>4} chars  {'PAID' if j['paid'] else 'free'}  {transcript.spoken(j['text']) if backend == 'local' else j['text']}")
     print(f"{len(jobs)} scene(s), {chars} characters, backend {backend}; paid characters: {paid}")
 
 

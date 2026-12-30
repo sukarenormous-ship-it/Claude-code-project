@@ -11,6 +11,7 @@ from ..drawing import draw, text
 from ..drawing.core import Box, Ctx
 from ..drawing.theme import ILLUSTRATIVE, rgb
 from ..episode import timeline as T
+from ..episode.fingerprint import VISUAL_DIRS
 from ..episode.shape import TEXT
 from ..paths import ART_DIR
 
@@ -40,7 +41,7 @@ def art_image(scene, prop: str, name: str, max_w: int, max_h: int) -> Image.Imag
     """The picture cropped to its ink and sized to fit the box."""
     path = art_path(scene.ctx.ep_dir, name)
     if not path.is_file():
-        raise SceneError(f"[{scene.id}] props.{prop}: {name} not found; put a PNG in the episode folder, or use one of: "
+        raise SceneError(f"[{scene.id}] props.{prop}: {name} not found; put a PNG in the episode's external/ folder, or use one of: "
                          + ", ".join(f"art:{p.stem}" for p in sorted(ART_DIR.glob("*.png"))))
     pic = Image.open(path).convert("RGBA")
     pic = pic.crop(pic.getbbox())
@@ -51,6 +52,9 @@ def art_image(scene, prop: str, name: str, max_w: int, max_h: int) -> Image.Imag
 def picture_problems(ep_dir, path: str, name: str | None):
     if name and not art_path(ep_dir, name).is_file():
         yield path, f"{name} not found: neither a file in the episode folder nor one of the skill's own pictures (assets/art, \"art:<name>\")"
+    elif name and not name.startswith("art:") and Path(name).parts[0] not in VISUAL_DIRS:
+        yield path, (f"{name} is outside {' and '.join(d + '/' for d in VISUAL_DIRS)}, the folders watched for changes: a new picture "
+                     f"under that name would not be drawn again. Move it to external/ and write external/{Path(name).name}")
 
 
 def says_where_from(label) -> bool:

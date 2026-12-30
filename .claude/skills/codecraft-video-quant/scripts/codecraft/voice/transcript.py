@@ -17,8 +17,8 @@ WORD_RE = re.compile(r"[A-Za-z]+(?:&[A-Za-z]+)*")
 # what a number counts, or is counted out of: said in one breath with it
 _UNITS = ("จาก|ใน|ถึง|ปุ๊บ|คน|ตัว|ใบ|ข้อ|ขั้น|แบบ|อัน|ชุด|กลุ่ม|คู่|เส้น|จุด|ไม้|หุ้น|กองทุน|ตลาด|หน่วย|สัญญา|รอบ|ครั้ง|เท่า|"
           "วินาที|นาที|ชั่วโมง|วัน|สัปดาห์|เดือน|ไตรมาส|ปี|ร้อย|พัน|หมื่น|แสน|ล้าน|บาท|ดอลลาร์|เหรียญ|เปอร์เซ็นต์")
-# `keep`: a number inside an English name ("S&P 500") is read well as written; a year is not ("1970" came out "เจ็ดสุบ")
-_SAY_RE = re.compile(rf"(?P<keep>[A-Za-z][A-Za-z&]* \d[\d,]*(?![\d.%]))"
+# `keep`: the number in a name written with & ("S&P 500") is read well as written. After any other English word it is not ("RSI 70"), nor is a year
+_SAY_RE = re.compile(rf"(?P<keep>[A-Za-z]+(?:&[A-Za-z]+)+ \d[\d,]*(?![\d.%]))"
                      rf"|(?:(?<=[\u0e01-\u0e4e]) )?(?P<number>{T.NUMBER_RE.pattern})(?: (?={_UNITS}))?")
 
 _RANGE = re.compile(r"(?<=\d)-(?=\d)")          # "0 ถึง 100" comes back from the listener as "0-100", the dash often a word of its own

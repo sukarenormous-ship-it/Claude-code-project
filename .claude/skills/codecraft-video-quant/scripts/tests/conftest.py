@@ -18,8 +18,9 @@ local.HOME = Path(__file__).parent / "no-voice-here"
 
 # Most tests build episodes with no fact check, so the content gate is off for the whole run
 # (module-scoped fixtures included) and a test turns it back on with @pytest.mark.facts_gate.
-_REAL_BLOCKERS = decisions.blockers
+_REAL_BLOCKERS, _REAL_UNAPPROVED = decisions.blockers, decisions.unapproved
 decisions.blockers = lambda ep_dir: []
+decisions.unapproved = lambda ep_dir: None
 
 
 def pytest_configure(config):
@@ -30,3 +31,4 @@ def pytest_configure(config):
 def _content_gate(request, monkeypatch):
     if "facts_gate" in request.keywords:
         monkeypatch.setattr(decisions, "blockers", _REAL_BLOCKERS)
+        monkeypatch.setattr(decisions, "unapproved", _REAL_UNAPPROVED)

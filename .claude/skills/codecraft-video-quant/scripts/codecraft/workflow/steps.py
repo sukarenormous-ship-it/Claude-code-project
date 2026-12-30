@@ -21,10 +21,16 @@ class Refused(Exception):
 def approve(ep_dir: Path | str, gate: int, note: str) -> None:
     if gate not in STOP_GATES:
         raise ValueError(f"step {gate} needs no approval; the user approves only steps {STOP_GATES}")
-    if gate == 3:               # the storyboard is approved together with its content check
+    m = read(ep_dir)
+    if gate == 2 and not (Path(ep_dir) / "script.md").is_file():
+        raise Refused("step 2 approval refused: there is no script.md the user could have read. Write it and finish it "
+                      "(references/narrative.md, \"A finished script\"), show it, and record their yes after that")
+    if gate == 3:               # the storyboard is approved together with its content check, and after the script
+        if "2" not in m["approved_gates"]:
+            raise Refused("step 3 approval refused: the script has no yes yet. Show the user script.md first; after their yes: "
+                          '`cc gate <episode_dir> approve 2 --note "<their words>"`')
         if why := decisions.refusal(ep_dir, "step 3 approval", approving=True):
             raise Refused(why)
-    m = read(ep_dir)
     if gate == 3:
         m["facts_approved"] = decisions.wording(ep_dir)     # the words the user said yes to
     m["approved_gates"][str(gate)] = {"note": note, "at": timestamp()}

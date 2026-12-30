@@ -8,7 +8,7 @@ description: >-
   สคริปต์วิดีโอ, พากย์เสียง / TTS, ซับไตเติล, or to revise, re-render, QC, or package an
   episode; or mentions Codecraft, timeline.json, or an episode folder under videos/.
 metadata:
-  version: 2026-12-30.24
+  version: 2026-12-30.25
   base: codecraft-video (2026-12-17)
 ---
 
@@ -77,14 +77,14 @@ Helper commands, usable at any step:
 
 ## Workflow
 
-Six steps. The user looks three times, at the steps marked **✅**: show the output, ask, and wait.
+Six steps. The user looks three times, at the steps marked **✅**, and listens once at step 4: show the output, ask, and wait.
 
 | Step | Do | Done when | Read first |
 |---|---|---|---|
 | 1. Topic | `cc preflight` once a session, `cc init <episode_dir>`. Choose the belief to test and test it on real data before writing a word: `cc prices`, then a data script: for a buy or sell signal it holds only the rule and calls `codecraft.signals`; for anything else (a ratio, a cost, a portfolio) it works the numbers out itself, under the same rules: decide what to measure first, compare with doing nothing special, and check the main numbers with a second piece of code | the result is in `data/*.json`, and it, not your first idea, decides the angle | [narrative.md](references/narrative.md), [fact-check.md](references/fact-check.md); [example-rsi.md](references/example-rsi.md) for a belief to test |
-| 2. Script **✅** | `script.md`: a table with one row a scene (what is heard, what is on screen, where each number comes from), as in [example-rsi.md](references/example-rsi.md). Say how long it should run at the real voice's pace, and what differs from the template and why. Before the user sees it, a fresh agent reads the Thai alone and you fix what it stumbled on ([The second pass](references/narrative.md#the-second-pass)) | the user approves the words | [narrative.md](references/narrative.md) |
+| 2. Script **✅** | `script.md`: a table with one row a scene (what is heard, what is on screen, where each number comes from), as in [example-rsi.md](references/example-rsi.md). Say how long it should run at the real voice's pace, and what differs from the template and why. Before the user sees it, a fresh agent reads the Thai alone and you fix what it stumbled on ([The second pass](references/narrative.md#the-second-pass)) | every line of [A finished script](references/narrative.md#a-finished-script) is answered at the end of `script.md`, and the user approves the words | [narrative.md](references/narrative.md) |
 | 3. Storyboard **✅** | Write `timeline.json` with the real scenes, voice `stub` (silent). `cc validate --no-audio`, `cc shaping`, `cc tts`, `cc probe`. Write `facts.json`, `cc facts`; an independent reviewer checks every scene once (`brief`, `import`), then only the scenes you changed once more. Show the user `build/probe/storyboard.jpg` (each scene once, its words below; more than 8 scenes: `storyboard_2.jpg` too), `facts.md` with your advice on each `ให้คุณตัดสิน` item, anything reworded since step 2, and ask which voice to use | `cc facts` and `cc probe` exit 0; the user approves pictures, content check and voice | [timeline-schema.md](references/timeline-schema.md), [visual-system.md](references/visual-system.md), [fact-check.md](references/fact-check.md) |
-| 4. Voice | Set `episode.voice`, then `cc tts`: it speaks, listens back, and times every `[#marker]` and subtitle break from the real voice | exit 0; every `CHECK` line listened to or read, and retaken when wrong | [audio.md](references/audio.md) |
+| 4. Voice | Set `episode.voice`. Speak the hardest scenes first: `cc tts --scenes <ids>` for one with a year, one with a decimal or a percent, and each one with an English term this voice has not said in a clip before. Send those to the user and ask them to listen. After their yes, `cc tts` for the rest: it speaks, listens back, and times every `[#marker]` and subtitle break from the real voice | exit 0; every `CHECK` line listened to or read, and retaken when wrong; the user has heard the hardest scenes | [audio.md](references/audio.md) |
 | 5. Clip **✅** | `cc probe`, `cc render --mode full`, `cc mix`, `cc subs`, `cc qc`, `cc review`. Look at real frames for Thai marks and at the last second of the end card. Give the user the video and `build/review.html`; ask them to watch once with sound | `cc qc` exits 0; the user has no more notes | [qc-gates.md](references/qc-gates.md), [subtitles-thai.md](references/subtitles-thai.md) |
 | 6. Hand over | `seo.json`, `cc facts` (title and description too), `cc pack`; a dated line in [registry.md](references/registry.md) for anything proved or banned | `deliver/` is written. Stop: the user publishes. This skill never uploads | [qc-gates.md](references/qc-gates.md) |
 
@@ -95,9 +95,16 @@ only the user's own words.
 
 Checks between the user's looks are yours: fix what fails, run it again, never skip it, and report in Thai.
 
+**The words are finished before the voice starts.** A real voice is the slow step (15 minutes for an 88 s Short) and with a paid voice the
+dear one, so every doubt about a sentence is settled in text, at step 2 or 3. The toolkit keeps the order: `approve 2` needs `script.md`,
+`approve 3` needs the script's yes and a clear content check, and a real voice needs `approve 3`. Until then scenes get their length from the
+silent `stub` voice. Once a scene has a real voice, `stub` refuses to replace it: look at pictures with `cc probe --no-audio`.
+
 **If a fix changes what the user approved** (a scene added or removed, narration or a number reworded), update
 `facts.json`, run `cc facts` (a changed scene needs a new review: `cc facts brief --scenes <ids>`), tell the user exactly
-what changed, and wait for their yes before the full render: `cc gate <episode_dir> approve 3` again.
+what changed, and wait for their yes before the voice of that scene and the full render: `cc gate <episode_dir> approve 3` again.
+The other scenes do not wait (`cc tts --scenes <ids>`). A pause moved in the narration (a space or `|`) is not a change of words:
+it needs no review and no new yes.
 
 **If scene ids change** (a scene inserted or moved), run `cc tts` at once: audio is stored by id. With
 `voice.backend` `file`, rename the recordings in `vo_in/` first.

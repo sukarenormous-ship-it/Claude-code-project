@@ -25,7 +25,7 @@ page, trust the validator's message.
     "theme": "light_editorial",
     "subtitle_style": "A",
     "subtitle_highlight": "accent",
-    "voice": {"backend": "local", "model": "", "name": "", "speed": 1.0, "gender": "male"},
+    "voice": {"backend": "stub", "model": "", "name": "", "speed": 1.0, "gender": "male"},
     "bgm": {"file": "bgm/track.mp3", "license": "cc0", "source": "<url>"}
   },
   "scenes": [ ... ]

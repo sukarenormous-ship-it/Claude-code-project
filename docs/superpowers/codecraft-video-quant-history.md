@@ -2,6 +2,36 @@
 
 Why the skill is the way it is, newest first. The skill itself does not read this file; what holds today is in its `references/`.
 
+## Changes in 2026-12-30.25
+
+"ผมอยากให้ skill มีการจัดการเรื่องการเขียนบทให้เรียบร้อย สมบูรณ์ก่อนจะผ่านไปถึงขั้นลงเสียงพากย์ เพราะมันจะได้ไม่สิ้นเปลือง token หากบทผิด" and
+"คุณครูต้องมีความเป็น quant โดยไม่ต้องประกาศคำว่า quant ออกมา … ทุกอย่างต้องมีที่มาที่ไป หรือชั่งตวงวัดหรือพิสูจน์ได้ … และใช้ให้ถูกระดับลึกตื้นหนาบาง" (the user).
+The RSI Short had been voiced three times, 15 to 25 minutes each, while its words were still changing. Two fresh agents then read the whole
+skill, one the guides and one the code, from the first idea to the voice.
+
+- **Nothing asked whether the user had said yes before a real voice ran.** `cc tts` only looked at the content check. It now waits for the
+  step 3 approval, `approve 3` waits for the script's yes, and `approve 2` waits for `script.md`.
+- **Step 2 never said what a finished script is.** `narrative.md` has the list now ("A finished script"): ten lines answered at the end of
+  `script.md` before the user is asked.
+- **Who is speaking** was spread over the guides as rules. It is one section now, from the user's own words: a kind teacher with a researcher's
+  habits, the left column how it is told and the right what is told, and how deep a Short and a Long go.
+- **The user first heard a script after the whole clip was voiced.** Step 4 speaks the hardest scenes first (a year, a decimal, a new English
+  term), the user listens, then the rest. This is what the user asked for by hand on the RSI clip ("ผมขอฟังตัวอย่างที่เสร็จก่อนได้ไหม").
+- **A moved pause cost a new review and a new yes.** A space in the narration was part of the mark a review and an approval are tied to. It is
+  not any more, except between two numbers or two English words, where it parts them ("70 30"). Reviews stored before this version are tied
+  to the old mark: such an episode is reviewed once more.
+- **Going back to `stub` wiped finished narration**: every scene's real WAV became silence. `stub` now refuses a scene that has a real voice.
+- **"RSI 70" went to the voice as digits.** A number after any English word was left as written, to keep "S&P 500". Only a name with `&` keeps
+  its digits now, and `cc tts --dry-run` prints the words as the local voice gets them.
+- One reworded scene stopped `cc tts --scenes` for every other scene, and the refusal offered an acceptance that is always refused. The
+  finding is one a scene now, and the message asks only for the user's look.
+- `--scenes s01 --retake s03` spoke s01 and dropped the retake without a word.
+- A picture beside `timeline.json` was in no fingerprint, so a new file under the same name was not drawn again. `cc validate` asks for `external/`.
+- `audio.md` still said that audio comes before any picture, that a voice slightly too high is lowered (no such code), and gave Thai
+  respellings of English terms as the example for the pronunciation map, which is what the user turned down ("ต้องอ่านเป็นสำเนียงปกติ").
+- Left as they are, with the reason: an approval of step 3 does not check that `cc probe` ran on this exact version, and one of step 5 not that
+  `cc review` did. Both would stop only an approval the user never gave, which the note rule already forbids.
+
 ## Changes in 2026-12-30.24
 
 "ผมว่าน้ำเสียงไม่นุ่ม เท่าตอนฟังเสียง9 และยังมีเสียงสะท้อนหรือเสียงรบกวนแทรก" and "คำว่า oversold มันสะดุด" (the user, about the whole clip).
