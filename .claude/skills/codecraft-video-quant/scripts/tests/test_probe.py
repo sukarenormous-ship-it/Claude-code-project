@@ -173,3 +173,12 @@ def test_fixture_layout_is_lint_clean_in_both_formats():
             sc = scenes.build_scene(spec, ctx)
             for t in (0.0, sc.dur / 2, sc.dur - 1 / 30):
                 assert lint.check(sc.boxes(t), ctx, spec["id"]) == [], (fmt, spec["id"], t)
+
+
+def test_probe_also_counts_as_the_smoke_step(tmp_path):
+    # probe renders the smoke video itself, so status must not ask for it again
+    ep = mini(tmp_path)
+    manifest.approve(ep, 2, "ok"); manifest.approve(ep, 3, "ok")
+    assert probe.probe_main([str(ep), "--json"]) == 0
+    assert manifest.current_output(ep, "smoke").name.count("smoke") == 1
+    assert "render --mode full" in manifest.next_step(ep)

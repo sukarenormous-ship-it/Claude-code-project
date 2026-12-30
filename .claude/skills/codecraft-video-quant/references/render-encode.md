@@ -21,13 +21,13 @@ face regions are unchanged by any overlay. Bring it in through template `Externa
 ```
 -c:v libx264 -preset fast -crf 17 -profile:v high -g 60
 -vf scale=out_color_matrix=bt709,format=yuv420p
--movflags +faststart -n
+-movflags +faststart
 ```
 
 - `-g 60` is a 2-second GOP at 30 fps.
-- `-n` means no silent overwrite. Scene files are named by content hash
-  (`build/scenes/s03-<hash8>.mp4`), so a changed scene gets a new name and an unchanged scene
-  is reused. This is what makes `--scenes` re-renders cheap.
+- No silent overwrite. Every file is written as `.part` and renamed when complete, and named by
+  content hash (`build/scenes/full/s03-<hash8>.mp4`), so a changed scene gets a new name and an
+  unchanged scene is reused. A manual ffmpeg command uses `-n`.
 - Audio: **AAC 256k**. Verify with `ffprobe`. Never ship ALAC.
 - Scenes render in parallel with `≤ 4` workers, then join with `ffmpeg -f concat -c copy`.
 
@@ -51,7 +51,7 @@ Rules for custom drawing code:
   with `alpha_composite()`. Never draw `alpha < 255` directly onto the background.
 - Take colours from the theme by role (`accent`, `do`, `warn`, `risk`). No literal hex values.
 - Draw text only through the toolkit text helper, so Thai shaping and mixed-font fallback apply.
-- Report every text and shape box from `boxes(t)`, so layout lint can see it.
+- Return every text and shape box you draw from `draw_static` and `render`, so layout lint can see it.
 - Keep content out of the reserved bottom band.
 
 ## Manim and other external scenes

@@ -16,8 +16,8 @@ Confirm style and highlight colour with the user at Gate 3. Set `episode.subtitl
 
 - First choice: `Kanit Bold / ExtraBold` drawn through `PIL + RAQM`
   (`features.check('raqm') == True`; the toolkit fails fast when it is `False`).
-- Fallback when Kanit is unavailable: run-split mixed fonts — `Noto Sans Thai` for Thai,
-  `Inter` for Latin and digits, `DejaVu Sans` for symbols (`≠ → · •`). This prevents `□` tofu.
+- Kanit and `DejaVu Sans` are bundled in `assets/fonts/`. Symbols Kanit lacks (`✓ ✗ σ`) switch to
+  DejaVu Sans; a character in neither font is an error, never a silent `□`.
 - Burned subtitles use an `.ass` file through the `ass` filter with complex shaping:
 
   ```bash

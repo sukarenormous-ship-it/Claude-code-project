@@ -153,3 +153,13 @@ def test_words_too_wide_for_a_subtitle_are_caught_before_tts(tmp_path):
     ep = demo(tmp_path, mut("s02", lambda s: s.update(display_text="สั้น " + word)))
     hits = [p for p in validate(ep, require_audio=False) if p.scene_id == "s02"]
     assert any(p.field == "display_text" and word in p.message for p in hits)
+
+
+def test_status_prints_gate_commands_that_work_as_written(tmp_path):
+    import re
+    ep = demo(tmp_path)
+    for gate in ("2", "3"):
+        hint = manifest.next_step(ep)
+        args = re.search(r"`cc gate (.+?) --note", hint).group(1).split()
+        assert args == [str(ep), "approve", gate]
+        assert manifest.gate_main([*args, "--note", "ok"]) == 0

@@ -40,7 +40,8 @@ page, trust the validator's message.
 | `subtitle_highlight` | Style A only: `accent` or `warn` |
 | `voice.backend` | `gemini`, `file`, or `stub` — see [audio.md](audio.md) |
 | `voice.model`, `voice.name`, `voice.speed` | As agreed with the user at Gate 3. `model` is not used by `file` or `stub` |
-| `bgm` | Optional. `license` is `cc0` or `cc-by` (then add `"attribution"`) |
+| `voice.style` | Optional, `gemini` only: delivery in words, e.g. `"calm, clear teacher"` |
+| `bgm` | Optional. `file`, `license`, and `source` are all required. `license` is `cc0` or `cc-by` (then add `"attribution"`) |
 | `voice.gender` | `male` or `female`; selects the F0 check range |
 
 ## Scene fields
@@ -71,7 +72,9 @@ voice take. Marker times come from the subtitle timing tier, so on Tier 2 they a
 from the scene's audio length ([subtitles-thai.md](subtitles-thai.md)).
 
 `|` in `display_text` marks a place where a subtitle cue may break. `|` and `[#marker]` tags
-are never shown or spoken.
+are never shown or spoken. `cc validate` fails when a piece between breaks is too wide for one
+subtitle line: fix it before `cc tts`, because the change alters the narration. `{`, `}`, and `\`
+cannot be shown.
 
 The last scene must use template `EndCard`.
 

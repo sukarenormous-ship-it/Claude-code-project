@@ -18,11 +18,15 @@ Audio is generated before any picture. Scene length follows the voice, never the
 
 | Backend (`episode.voice.backend`) | Use | Cost |
 |---|---|---|
-| `gemini` | Google AI Studio, Gemini Flash TTS. Needs `GEMINI_API_KEY` | **Paid: confirm with the user first** |
+| `gemini` | Google AI Studio, model `gemini-3.8-flash-tts` (supports Thai; the `-lite` model does not). Needs `GEMINI_API_KEY` | **Paid: confirm with the user first** |
 | `file` | Human VO. Put `sNN.wav` files in `vo_in/` | none |
 | `stub` | Silent placeholders sized from the script, for layout work before the voice exists | none |
 
-An episode built on `stub` audio is marked in `manifest.json`, and `cc pack` refuses it.
+The Gemini API has no numeric speed: `voice.speed` and `voice.style` are sent as a description of
+the delivery, so pace is approximate. Paid takes are kept in `audio_cache/takes/`; going back to
+earlier wording reuses them at no cost.
+
+An episode with any `stub` audio is marked in `manifest.json`, and `cc pack` refuses it.
 
 **Before any `gemini` run:**
 
@@ -41,7 +45,8 @@ The voice name, `model`, and `speed` are the ones agreed with the user at Gate 3
 
 - SFX: clean UI / tech sounds (`soft click`, `tick`, `pop`, `data blip`), **12–15 dB below
   the VO**. Place them on the motion they belong to.
-- BGM: optional. Ambient electronic or lo-fi, low and steady, dipping on key punchlines. The
+- BGM: optional. Ambient electronic or lo-fi, 20 dB below the VO, dipping 6 dB more during scenes
+  with beat `rule`. The
   user supplies the file; set it in `episode.bgm`.
 - Licence: `license == 'cc0'`, or attributed CC BY, from Openverse (20 requests/min, 200/day).
   `cc mix` writes `sources.json` in the episode folder from the timeline; every sound needs a
@@ -56,7 +61,7 @@ The voice name, `model`, and `speed` are the ones agreed with the user at Gate 3
 - 48 kHz, frame-accurate placement.
 - Pre-delay VO by padding the WAV itself. Do not use `adelay` in the mix graph.
 - Never `silenceremove` on VO. Never `areverse`. Never `-shortest`.
-- 2-pass `loudnorm` with targets `-16 LUFS` and `TP -2.5`. Verify the second pass reports
+- A gentle peak limiter first, so one fixed gain is enough, then 2-pass `loudnorm` with targets `-16 LUFS` and `TP -2.5`. Verify the second pass reports
   `linear=true`.
 - Audio codec **AAC 256k**. Verify with `ffprobe`. Never ship ALAC.
 - Measured again after AAC encode (which raises peaks slightly): true peak `≤ -2.0 dBTP`;

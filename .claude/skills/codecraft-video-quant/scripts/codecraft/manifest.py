@@ -80,17 +80,18 @@ def next_step(ep_dir: Path | str) -> str:
     m, tl = read(ep_dir), T.load(ep_dir)
     gates = m["approved_gates"]
     if "2" not in gates:
-        return "Gate 2: write storyboard.md, show the user, then `cc gate approve 2 --note ...`"
+        return f"Gate 2: write storyboard.md, show the user, then `cc gate {ep_dir} approve 2 --note ...`"
     if "3" not in gates:
         return ("Gate 3: confirm opening, subtitle style and colour, TTS source, paid backend; "
-                "then `cc gate approve 3 --note ...`")
+                f"then `cc gate {ep_dir} approve 3 --note ...`")
     from .validate import validate
     if any(p.field in ("audio", "duration", "tts_hash") for p in validate(ep_dir)):
         return "Gate 4: `cc tts` (some scenes have no audio, or their narration changed)"
     current = fingerprint.compute(ep_dir)
     for name in STEPS:
         if name == "pack" and not gate_ok(ep_dir, 11):
-            return "Gate 11: give the user build/review.html; when they have no more notes, `cc gate approve 11 --note ...`"
+            return ("Gate 11: give the user build/review.html; when they have no more notes, "
+                    f"`cc gate {ep_dir} approve 11 --note ...`")
         if name not in m["steps"]:
             return f"`{STEP_COMMAND[name]}`"
         if m["steps"][name].get("fingerprint") != current:

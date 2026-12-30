@@ -226,6 +226,7 @@ def probe_main(argv: list[str]) -> int:
         return 1
     if result["pass"] and not a.no_audio:
         manifest.mark_step(ep, "probe")
+        manifest.mark_step(ep, "smoke", output=result["smoke"])
     out_dir = ep / "build" / "probe"
     if a.json:
         print(json.dumps({"pass": result["pass"], "failures": result["failures"],

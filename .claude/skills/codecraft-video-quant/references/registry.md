@@ -17,8 +17,17 @@ episode. A technique not listed as verified is unproven: probe it before relying
 | 2-pass `loudnorm` | date not recorded |
 | Openverse CC0 sourcing | date not recorded |
 
-These were verified with the earlier per-episode scripts. The bundled toolkit re-proves each
-one as it is built; see "Pending verification".
+Rows without a date came from the earlier per-episode scripts. Proven with the bundled toolkit
+by its test suite and a full Gate 2-12 run of the 34-second demo episode:
+
+| Technique | Verified |
+|---|---|
+| `cc.py` toolkit, Gates 2-12 end to end (test-tone voice) | 2026-12-30 |
+| All six templates, animated: motion thresholds met and 0 freezes, both themes, both formats | 2026-12-30 |
+| `PIL + RAQM` + bundled `Kanit`; `DejaVu Sans` for missing symbols | 2026-12-30 |
+| `.ass` with `shaping=complex`, styles A and B; drawn width matches measured width within 5% | 2026-12-30 |
+| Limiter, then 2-pass `loudnorm` in linear mode: -16 LUFS, true peak under -2 dBTP after AAC | 2026-12-30 |
+| Scene reuse by content hash; interrupted renders are detected and redone | 2026-12-30 |
 
 ## Banned
 
@@ -28,6 +37,7 @@ one as it is built; see "Pending verification".
 | Looping or breathing glow; neon / disco | Visual |
 | `ffmpeg drawtext` and the `subtitles=` filter on Thai text | Typography |
 | Same-colour stroke on bold Thai text | Typography |
+| `.ass` `BorderStyle=3` behind Thai text (use 4) | Typography |
 | `silenceremove` on VO; `areverse`; `-shortest` | Audio |
 | `adelay` in the mix graph for VO placement | Audio |
 | ALAC audio in a delivered file | Audio |
@@ -40,10 +50,19 @@ one as it is built; see "Pending verification".
 
 | Item | Needed proof |
 |---|---|
-| Bundled toolkit (`scripts/cc.py`) | Not built yet. Plan: `docs/superpowers/plans/2026-12-30-codecraft-video-toolkit.md` |
-| Animated `FlowDiagram` and `ChartReveal` scenes | ROI MAD and `freezedetect` results from the first episode's `cc probe` |
-| `gemini` TTS backend | A real take generated with the user's key, F0 in range |
+| `gemini` TTS backend | Written from the 2026-12-30 API docs and tested against a fake server only. Needs one real take with the user's key, F0 in range |
+| Loudness and pitch checks on a human or Gemini voice | Tested on synthetic voice-like tones. Needs the first real narration |
+| Pronunciation check with `faster-whisper` | Tested with a stand-in; the package is not installed |
+| A full 5-minute `T-Q2` episode | Templates and subtitles checked at 16:9; no full-length run yet |
 | Tier 1 word timing inside `cc subs` | Not wired in. Needs an episode timed with `MFA Thai` through the toolkit |
+
+## Changes in 2026-12-30.6
+
+- Toolkit built: `scripts/cc.py` and `scripts/codecraft/`, with tests (`bash scripts/run_tests.sh`).
+- Episode folder comes first in every command, including `cc gate <episode_dir> approve <n>`.
+- `cc probe` makes the smoke render. A re-render after a fix is `cc render --mode full`.
+- Gate 11 approves one exact version. `cc pack` needs `seo.json`.
+- Banned: `.ass` `BorderStyle=3` for the Style B bar (uneven edge under stacked Thai marks).
 
 ## Changes in 2026-12-30.5
 

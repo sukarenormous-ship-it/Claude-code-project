@@ -22,9 +22,9 @@ the episode, as review notes give them).
 | Check | Threshold | Applies to |
 |---|---|---|
 | ROI motion | `ROI MAD ≥ 8`, or `changed_pixels ≥ 3%`, inside the active diagram / chart zone | theme `light_editorial` |
-| Full-frame motion | `MAD ≥ 5` | theme `dark_blueprint` |
-| Hero vs control (hero element toggled off, same time and seed) | ROI `MAD ≥ 10` **and** `changed ≥ 25%` | every scene with a hero element |
-| Freezes | `freezedetect n=0.001 d=3.5` reports `0` | smoke render |
+| Full-frame motion | `MAD ≥ 5`, or the ROI rule above | theme `dark_blueprint` |
+| Hero vs control (hero element toggled off, same time and seed) | ROI `MAD ≥ 10` **and** `changed ≥ 25%` | every scene with a hero element; measured inside the box it changes, which must cover ≥ 2% of the frame |
+| Freezes | `freezedetect n=0.001 d=3.5` reports `0` | the smoke render `cc probe` makes |
 
 MAD is the mean absolute pixel difference (0–255) between a scene's start, mid, and end
 frames. The ROI is the zone each template reports for its diagram or chart. Every template
@@ -71,23 +71,28 @@ For each note:
 2. Edit only that scene's entry in `timeline.json` (re-run `cc tts` if spoken words changed).
    Templates size text to fit its box: to make text larger, shorten the copy, add `\n`, or
    use fewer items.
-3. `cc probe`, then `cc render --mode full --scenes <ids>`. Unchanged scenes are reused.
+3. `cc probe`, then `cc render --mode full`. Unchanged scenes are reused. (`--scenes <ids>` renders
+   only a preview of those scenes; `cc mix` still needs the whole episode.)
 4. `cc mix`, `cc subs`, `cc qc`, `cc review` again.
 
 The gate passes when the user says there are no more notes. "Looks good" about one fix is
 approval of that fix only; ask whether anything else remains. Then record it with
-`cc gate approve 11 --note "<their words>"`.
+`cc gate <episode_dir> approve 11 --note "<their words>"`. It approves that exact version: any later
+change needs a new look.
 
 ## Gate 12 — delivery pack
+
+Write `seo.json` in the episode folder, in Thai:
+`{"title": "...", "description": "...", "tags": ["..."]}`. Credit for `cc-by` music is added for you.
 
 Run `cc pack` once Gate 11 is approved. Each run writes the next version number into
 `deliver/`:
 
 - `<slug>-vN.mp4` — final
-- `<slug>-vN-clean.mp4` — no subtitles, no VO
-- thumbnail
-- SEO text (title, description, tags) in Thai
-- production log with checksums
+- `<slug>-vN-clean.mp4` — no subtitles, no VO; effects and music stay
+- `<slug>-vN-thumb.jpg` — the last frame of the first scene
+- `<slug>-vN-seo.txt`
+- `<slug>-vN-log.json` — approvals, sources, and checksums
 
 It refuses when QC has not passed, when audio is `stub`, or when Gate 2, 3, or 11 is
 unapproved. After packing, stop. Publishing is the user's action; this skill never uploads.
