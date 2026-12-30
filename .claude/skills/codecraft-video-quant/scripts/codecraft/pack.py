@@ -30,6 +30,8 @@ def load_seo(ep_dir: Path) -> dict:
         raise PackRefused(f"seo.json is not valid JSON ({e}); {need}")
     if empty := [k for k in ("title", "description", "tags") if not seo.get(k)]:
         raise PackRefused(f"seo.json has no {', '.join(empty)}; {need}")
+    if not isinstance(seo["tags"], list) or not all(isinstance(t, str) for t in seo["tags"]):
+        raise PackRefused(f"seo.json: tags must be a list of words; {need}")
     return seo
 
 
@@ -69,6 +71,7 @@ def _clean(ep_dir: Path, video: Path, mixed: Path, out: Path, tmp: Path) -> None
 def run(ep_dir: Path | str) -> Path:
     """Write the next version into deliver/ and return that folder. Earlier versions are never touched."""
     ep_dir = Path(ep_dir)
+    started = fingerprint.compute(ep_dir)
     files, seo = check(ep_dir), load_seo(ep_dir)
     tl, m = T.load(ep_dir), manifest.read(ep_dir)
     slug = tl["episode"]["slug"]
@@ -94,7 +97,7 @@ def run(ep_dir: Path | str) -> Path:
         (out / f"{base}-log.json").write_text(json.dumps(log, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         for p in sorted(out.iterdir()):
             render.publish(p, deliver / p.name)
-    manifest.mark_step(ep_dir, "pack", output=f"deliver/{base}.mp4")
+    manifest.mark_step(ep_dir, "pack", started, output=f"deliver/{base}.mp4")
     return deliver
 
 

@@ -150,3 +150,8 @@ def test_pack_main(ep, capsys):
     assert manifest.next_step(ep).startswith("Gate 12 done")
     edit_manifest(ep, lambda m: m["approved_gates"].pop("11"))
     assert pack.pack_main([str(ep)]) == 1
+
+
+def test_tags_must_be_a_list(ep):
+    (ep / "seo.json").write_text(json.dumps({**SEO, "tags": "#quant"}))
+    refused(ep, "tags", "list")

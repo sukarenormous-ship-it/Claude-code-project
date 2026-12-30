@@ -36,7 +36,9 @@ def write_wav(path: Path, seconds: float, sr: int = 48000, freq: float = 0.0) ->
 def record_takes(ep: Path) -> None:
     """Tell the manifest that each scene's WAV was made from its current words."""
     from codecraft import manifest, timeline as T
-    manifest.update(ep, tts_made_from={s["id"]: s.get("tts_hash") for s in T.load(ep)["scenes"]})
+    tl = T.load(ep)
+    manifest.update(ep, tts_made_from={s["id"]: s.get("tts_hash") for s in tl["scenes"]},
+                    tts_backends={s["id"]: tl["episode"]["voice"]["backend"] for s in tl["scenes"]})
 
 
 def mini(tmp_path: Path, wav_seconds: float = 0.4, audio: bool = True, mutate=None) -> Path:

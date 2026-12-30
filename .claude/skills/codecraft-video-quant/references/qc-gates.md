@@ -15,7 +15,7 @@ Read at Gate 6 (`cc probe`, smoke), Gate 10 (`cc qc`), Gate 11 (`cc review`), Ga
 
 `cc probe` runs `cc validate` first. To look at one moment closely:
 `cc still --scene s03 --t 1.2` (seconds into the scene) or `cc still --at 12.4` (seconds into
-the episode, as review notes give them).
+the episode) or `--at 01:12.4`, as review notes give them.
 
 **Motion thresholds**
 
@@ -34,9 +34,9 @@ revealed column); you do not declare it. `peak.jpg` is the frame with the most o
 Light Editorial keeps about 60–70% clean whitespace. Do **not** add visual noise to raise a
 full-frame score; the ROI is what is measured.
 
-When a scene fails the ROI or freeze check, it is holding still for too long. Add a step,
-reveal, or annotation tied to something the narration says, or split the scene in two. Never
-add decoration.
+When a scene fails, the message says what its template can do about it. In general it is holding
+still for too long: add a step, reveal, or annotation tied to something the narration says, or split
+the scene in two. Never add decoration.
 
 **Two-tier smoke test:** `cc render --mode smoke` renders at half size (`540×960` for `T-Q1`,
 `960×540` for `T-Q2`) to check layout, pacing, and legibility before the full-size render.

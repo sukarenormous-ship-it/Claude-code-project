@@ -144,3 +144,23 @@ def test_status_reports_stale_steps(tmp_path):
     assert "render --mode smoke" in manifest.next_step(ep)
     edit(ep, lambda tl: scene(tl, "s06")["props"].update(cta="แก้ทีหลัง"))
     assert "cc probe" in manifest.next_step(ep)                         # the timeline changed since the probe
+
+
+def test_still_accepts_the_time_format_of_the_review_page(tmp_path, capsys):
+    ep = mini(tmp_path)
+    assert render.still_main([str(ep), "--at", "00:01.3"]) == 0
+    assert "t001300" in capsys.readouterr().out
+
+
+def test_two_renders_at_once_do_not_share_a_part_file(tmp_path, monkeypatch):
+    ep, parts = mini(tmp_path), []
+    monkeypatch.setattr(render, "_run_ffmpeg", lambda args, feed=None: parts.append(args[-1]))
+    monkeypatch.setattr(render, "frame_count", lambda p: 10 ** 6)
+    tl = T.load(ep)
+    ctx = T.make_ctx(tl, ep, 0.5)
+    monkeypatch.setattr(render, "n_frames", lambda s, f: 10 ** 6)
+    monkeypatch.setattr(render, "publish", lambda a, b: None)
+    for pid in (11, 22):
+        monkeypatch.setattr(render.os, "getpid", lambda pid=pid: pid)
+        render._encode_scene(tl["scenes"][0], ctx, "smoke", render.scene_path(ep, tl["scenes"][0], ctx, "smoke"))
+    assert parts[0] != parts[1]

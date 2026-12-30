@@ -88,9 +88,14 @@ def publish(part: Path, final: Path) -> None:
     os.replace(part, final)
 
 
+def part_path(final: Path) -> Path:
+    """Where to build `final` before publish(): one name per process, so a leftover worker cannot spoil it."""
+    return final.with_name(f"{final.name}.{os.getpid()}.part")
+
+
 def _encode_scene(spec: dict, ctx, mode: str, out: Path) -> None:
     n = n_frames(spec, ctx.fps)
-    part = out.with_name(out.name + ".part")
+    part = part_path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     x264 = ["-c:v", "libx264", *MODES[mode]["x264"], *ENCODE, "-r", str(ctx.fps), "-an", "-f", "mp4", str(part)]
     if spec.get("template") == "External":
@@ -147,7 +152,7 @@ def render_episode(ep_dir: Path | str, mode: str, only: list[str] | None = None,
     if frame_count(out) != total:
         listing = paths[specs[0]["id"]].parent / f"concat-{tag}.txt"
         listing.write_text("".join(f"file '{n}'\n" for n in names), encoding="utf-8")
-        part = out.with_name(out.name + ".part")
+        part = part_path(out)
         _run_ffmpeg(["-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy",
                      "-movflags", "+faststart", "-f", "mp4", str(part)])
         if frame_count(part) != total:
@@ -180,6 +185,7 @@ def render_main(argv: list[str]) -> int:
     if a.no_audio and a.mode == "full":
         print("--no-audio is for smoke previews; a full render needs the final audio durations (run `cc tts`).")
         return 2
+    started = fingerprint.compute(ep) if (ep / "timeline.json").is_file() else ""
     problems = validate(ep, require_audio=not a.no_audio)
     if problems:
         print(f"timeline has {len(problems)} problem(s); nothing rendered:")
@@ -204,7 +210,7 @@ def render_main(argv: list[str]) -> int:
     report["seconds"] = round(time.time() - t0, 1)
     preview = bool(only) or a.no_audio
     if not preview:
-        manifest.mark_step(ep, a.mode, output=str(out.relative_to(ep)))
+        manifest.mark_step(ep, a.mode, started, output=str(out.relative_to(ep)))
     if a.json:
         print(json.dumps(report, ensure_ascii=False))
     else:
@@ -230,7 +236,7 @@ def still(ep_dir: Path | str, scene_id: str | None = None, t: float | None = Non
     t = min(max(0.0, float(t)), sc.dur - 1 / ctx.fps)
     out = ep_dir / "build" / "stills" / f"{spec['id']}-t{round(t * 1000):06d}.png"
     out.parent.mkdir(parents=True, exist_ok=True)
-    part = out.with_name(out.name + ".part")
+    part = part_path(out)
     sc.frame(t).save(part, "PNG")
     publish(part, out)
     return out
@@ -238,14 +244,19 @@ def still(ep_dir: Path | str, scene_id: str | None = None, t: float | None = Non
 
 def still_main(argv: list[str]) -> int:
     """cc still <episode_dir> (--at <episode s> | --scene <id> --t <scene s>) [--video]"""
+    def clock(value):
+        try:
+            return T.parse_clock(value)
+        except ValueError as e:
+            raise argparse.ArgumentTypeError(str(e))
     ap = argparse.ArgumentParser(prog="cc still", description="Save one frame as a PNG so you can look at it. "
                                  "Drawn straight from the timeline unless --video is given.")
     ap.add_argument("episode_dir")
-    ap.add_argument("--at", type=float, help="time in the episode, seconds")
+    ap.add_argument("--at", type=clock, help="time in the episode: seconds, or MM:SS.s as in the review notes")
     ap.add_argument("--scene", help="scene id (with --t)")
-    ap.add_argument("--t", type=float, help="time inside --scene, seconds")
+    ap.add_argument("--t", type=clock, help="time inside --scene, seconds")
     ap.add_argument("--video", action="store_true",
-                    help="grab the frame from the latest subtitled video instead (shows the burned-in subtitles)")
+                    help="grab the frame from the current subtitled video instead (shows the burned-in subtitles)")
     a = ap.parse_args(argv)
     if (a.at is None) == (a.scene is None) or (a.scene is not None and a.t is None):
         print("give either --at <episode seconds>, or --scene <id> together with --t <seconds in that scene>")

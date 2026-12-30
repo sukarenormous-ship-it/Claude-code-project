@@ -8,7 +8,7 @@ import json
 import tempfile
 from pathlib import Path
 
-from . import manifest, render
+from . import fingerprint, manifest, render
 from . import timeline as T
 
 TEMPLATE = Path(__file__).with_name("review.html")
@@ -40,7 +40,7 @@ def build(ep_dir: Path | str, video: Path) -> Path:
     for k, v in fields.items():
         page = page.replace(k, v)
     out = ep_dir / "build" / "review.html"
-    part = out.with_name(out.name + ".part")
+    part = render.part_path(out)
     part.write_text(page, encoding="utf-8")
     render.publish(part, out)
     return out
@@ -53,12 +53,13 @@ def review_main(argv: list[str]) -> int:
     ap.add_argument("--json", action="store_true", help="print a short machine-readable result")
     a = ap.parse_args(argv)
     ep = Path(a.episode_dir)
+    started = fingerprint.compute(ep)
     video = manifest.current_output(ep, "qc")
     if video is None:
         print("no video that passed QC matches the current timeline. Run `cc qc` first.")
         return 1
     out = build(ep, video)
-    manifest.mark_step(ep, "review", output=str(out.relative_to(ep)))
+    manifest.mark_step(ep, "review", started, output=str(out.relative_to(ep)))
     if a.json:
         print(json.dumps({"output": str(out), "video": str(video)}))
     else:

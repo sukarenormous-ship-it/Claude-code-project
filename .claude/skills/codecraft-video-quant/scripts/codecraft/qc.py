@@ -8,7 +8,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import manifest, probe, render, scenes, sound, subs
+from . import fingerprint, manifest, probe, render, scenes, sound, subs
 from . import timeline as T
 from .core import Problem
 from .theme import FORMATS
@@ -138,6 +138,7 @@ def qc_main(argv: list[str]) -> int:
     ap.add_argument("--json", action="store_true", help="print a short machine-readable result")
     a = ap.parse_args(argv)
     ep = Path(a.episode_dir)
+    started = fingerprint.compute(ep)
     video = manifest.current_output(ep, "subs")
     if video is None:
         print("no subtitled video matches the current timeline. Run `cc subs` first.")
@@ -147,11 +148,11 @@ def qc_main(argv: list[str]) -> int:
     result = {"pass": ok, "video": str(video.relative_to(ep)), "problems": [str(p) for p in r["problems"]],
               "notices": r["notices"], "measured": r["measured"]}
     out = ep / "build" / "qc.json"
-    part = out.with_name(out.name + ".part")
+    part = render.part_path(out)
     part.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     render.publish(part, out)
     if ok:
-        manifest.mark_step(ep, "qc", output=str(video.relative_to(ep)))
+        manifest.mark_step(ep, "qc", started, output=str(video.relative_to(ep)))
     if a.json:
         print(json.dumps(result, ensure_ascii=False))
     else:

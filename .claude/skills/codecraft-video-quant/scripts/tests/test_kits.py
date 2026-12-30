@@ -177,3 +177,43 @@ def test_bar_height_agrees_with_the_axis_and_negative_bars_hang_from_zero():
     for i, v in enumerate(y):
         rows = np.flatnonzero(ink[:, i * 100 + 50])
         assert abs(rows[0] - row(max(v, 0))) <= 1.5 and abs(rows[-1] - row(min(v, 0))) <= 1.5
+
+
+@pytest.mark.parametrize("y", [[5, -8, 3, -12, 6, 2], [-1, -5, -3], [100, 50, 75]])
+def test_every_bar_reads_its_own_value_on_the_axis(y):         # review C1
+    from codecraft.core import Ctx
+    ctx = Ctx(W=600, H=400, fps=30, theme=THEMES["light_editorial"], band=0, scale=1.0)
+    y, area = np.asarray(y, float), (0, 20, 600, 380)
+    lay = Image.new("RGBA", (600, 400), (0, 0, 0, 0))
+    chart_kit.draw_bars(lay, area, np.arange(len(y)), y, 1.0, (255, 0, 0), ctx)
+    ink, (lo, hi), slot = np.asarray(lay)[..., 3] > 0, chart_kit.y_range(y, True), 600 / len(y)
+    for i, v in enumerate(y):
+        rows = np.flatnonzero(ink[:, int((i + 0.5) * slot)])
+        read = lambda row: lo + (380 - row) / 360 * (hi - lo)
+        far = read(rows[0] if v > 0 else rows[-1])
+        assert abs(far - v) < (hi - lo) * 0.01
+
+
+def test_excel_csv_with_bom_loads(tmp_path):
+    (tmp_path / "a.csv").write_text("\ufeffequity,d\n1,a\n2,b\n", encoding="utf-8")
+    assert load_series({"file": "a.csv", "y": "equity"}, tmp_path)[1].tolist() == [1, 2]
+
+
+def test_unknown_x_column_is_an_error(tmp_path):
+    (tmp_path / "a.csv").write_text("d,equity\na,1\nb,2\n")
+    with pytest.raises(ChartDataError, match="nope"):
+        load_series({"file": "a.csv", "x": "nope", "y": "equity"}, tmp_path)
+    assert chart_kit.load_labels({"file": "a.csv", "x": "d", "y": "equity"}, tmp_path) == ["a", "b"]
+
+
+def test_drawdown_of_cumulative_profit_explains_what_it_needs():
+    with pytest.raises(ChartDataError, match="above 0"):
+        drawdown(np.array([0.0, 5.0, 3.0]))
+
+
+def test_badge_text_is_visible_to_overlap_lint():               # review I3
+    from codecraft import lint
+    lay = draw.layer(CTX)
+    boxes = [draw.badge(lay, (100, 100), "Overfitting", CTX, "risk", box_id="a"),
+             draw.badge(lay, (140, 110), "Slippage", CTX, "warn", box_id="b")]
+    assert [p.field for p in lint.check(boxes, CTX, "s01")] == ["overlap"]

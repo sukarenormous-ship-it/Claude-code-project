@@ -195,3 +195,9 @@ def test_smoke_preview_of_mix_and_subs_is_not_recorded(tmp_path):
     assert subs.subs_main([str(ep), "--mode", "smoke"]) == 0
     assert manifest.read(ep)["steps"] == {}
     assert subs.latest_video(ep).name.count("smoke") == 1
+
+
+def test_noisy_recording_fails_the_mix(tmp_path):                # review I4: the pauses between scenes are digital silence
+    ep = voiced_mini(tmp_path, noise=0.02)
+    with pytest.raises(sound.SoundError, match="hiss"):
+        sound.mix(ep, render.render_episode(ep, "smoke"))

@@ -209,6 +209,11 @@ class TitleHook(Scene):
             if emph is not None:
                 self.marks.append((i, emph))
 
+    def _sweep_t(self, i: int) -> float:
+        """When the highlighter reaches line i. In a long hook it waits, so the picture never stands still for long."""
+        own = self._line_t(i) + 0.25
+        return own if self.late or self.opening == "broken_chart" else max(own, min(self.dur - 3.3, 3.0))
+
     def _line_t(self, i: int) -> float:
         return 0.5 + 0.6 * self.late.index(i) if i in self.late else 0.0
 
@@ -262,7 +267,7 @@ class TitleHook(Scene):
         if hero:
             pad = ctx.px(16)
             for i, b in self.marks:                    # the highlighter sweeps in behind the key words
-                u = ease_out((t - self._line_t(i) - 0.25) / 0.5)
+                u = ease_out((t - self._sweep_t(i)) / 0.5)
                 if u > 0:
                     band = draw.layer(ctx)
                     right = b.x0 - pad + round((b.x1 - b.x0 + 2 * pad) * u)
@@ -416,13 +421,15 @@ class ChartReveal(Scene):
         self.kind = p.get("chart", "equity")
         try:
             x, y = chart_kit.load_series(p.get("data") or {}, ctx.ep_dir)
+            self.xlabels = chart_kit.load_labels(p.get("data") or {}, ctx.ep_dir)
+            self.pct = self.zero = self.kind == "drawdown"
+            if self.kind == "drawdown":
+                y = chart_kit.drawdown(y)
         except (chart_kit.ChartDataError, KeyError, FileNotFoundError) as e:
             raise SceneError(f"[{self.id}] props.data: {e}")
-        self.pct = self.zero = False
-        if self.kind == "drawdown":
-            y, self.pct, self.zero = chart_kit.drawdown(y), True, True
-        elif self.kind == "distribution":
+        if self.kind == "distribution":
             x, y = chart_kit.histogram(y)
+            self.xlabels = [f"{v:.3g}" for v in (x[0], x[-1])]
             self.zero = True
         elif self.kind == "bars":
             self.zero = True
@@ -431,10 +438,12 @@ class ChartReveal(Scene):
         self.colour = tone(ctx.theme, p.get("series_tone") or ("risk" if self.kind == "drawdown" else "accent"))
         portrait = ctx.H > ctx.W
         title_h = ctx.px(150)
-        height = (y1 - y0) - title_h - ctx.px(90)
+        self.below = ctx.px(22) + (ctx.px(50) if self.xlabels else 0)      # from the baseline to the source label
+        foot = ctx.px(68) + self.below
+        height = (y1 - y0) - title_h - foot
         if portrait:
             height = min(height, int((x1 - x0) * 0.95))
-        top = y0 + title_h + ((y1 - y0) - title_h - ctx.px(90) - height) // 2
+        top = y0 + title_h + ((y1 - y0) - title_h - foot - height) // 2
         self.plot = (x0 + ctx.px(130), top, x1 - ctx.px(30), top + height)
         self.t0 = self.at((p.get("reveal") or {}).get("from"), 0.3)
         self.t1 = max(self.t0 + 0.1, self.at((p.get("reveal") or {}).get("to"), "end-1.0"))
@@ -481,9 +490,11 @@ class ChartReveal(Scene):
             px, lines = self.fit("title", p["title"], x1 - x0, ctx.px(150), (84, 72, 64, 56, 48))
             boxes.append(text.draw_text(img, (x0, y0), "\n".join(lines), px, self.col("text"), "bold", box_id="title"))
         boxes += chart_kit.draw_axes(img, self.plot, self.x, self.y, ctx, pct=self.pct, zero_based=self.zero)
+        if self.xlabels:
+            boxes += chart_kit.draw_x_labels(img, self.plot, self.xlabels, ctx, self.kind == "bars")
         px, lines = self.fit("source_label", source_label_text(p.get("source_label")),
                              self.plot[2] - self.plot[0], ctx.px(100), (30, 27, 24), "medium")
-        boxes.append(text.draw_text(img, (self.plot[0], self.plot[3] + ctx.px(22)), "\n".join(lines), px,
+        boxes.append(text.draw_text(img, (self.plot[0], self.plot[3] + self.below), "\n".join(lines), px,
                                     self.col("text2"), "medium", box_id="source_label"))
         return boxes
 
@@ -540,6 +551,14 @@ class SplitCompare(Scene):
             self.rects = {"left": (x0, y0, x0 + w, y1), "right": (x0 + w + gap, y0, x1, y1)}
         times = {r.get("side"): self.at(r.get("at"), 0.0) for r in (p.get("reveal") or [])}
         self.side_t = {"left": times.get("left", 0.3), "right": times.get("right", self.dur * 0.45)}
+        title_w = min(r[2] - r[0] for r in self.rects.values()) - 2 * ctx.px(40)
+        self.title_px = min(self.fit(f"{s}.title", str((p.get(s) or {}).get("title", "")), title_w,
+                                     text.text_block_height(1, ctx.px(76)), (76, 68, 60, 54, 48, 42))[0]
+                            for s in ("left", "right"))
+        for s in ("left", "right"):
+            name = str((p.get(s) or {}).get("title", ""))
+            if "\n" in name or text.measure(name, self.title_px, "extrabold")[0] > title_w:
+                raise SceneError(f"[{self.id}] props.{s}.title: {name!r} must fit on one line; shorten it")
         for size in self.ITEM_SIZES:            # one size for both cards, so neither side shouts
             px, self.plan = ctx.px(size), {}
             try:
@@ -568,8 +587,8 @@ class SplitCompare(Scene):
         def paint(lay):
             b = draw.card(lay, r, ctx, border=colour, border_w=6 if lit else 4,
                           fill=draw.tint(self.col("card"), colour, self.LIT_TINT) if lit else None)
-            px = ctx.px(76)
-            tb = text.draw_text(lay, (r[0] + ctx.px(40), r[1] + ctx.px(24)), str(col.get("title", "")), px,
+            px = self.title_px
+            tb = text.draw_text(lay, (r[0] + ctx.px(40), r[1] + ctx.px(24) + round((ctx.px(76) - px) * 0.75)), str(col.get("title", "")), px,
                                 colour + (255,), "extrabold", box_id=f"{side}.title")
             return [replace(b, id=side), tb]
         return self.sprite(("card", side, lit), paint)
@@ -631,18 +650,21 @@ class MetricCallout(Scene):
         self.caption_t = max(0.0, min(max(self.count_end + 0.25, self.dur - 3.2), self.count_end + 2.5, self.dur - 0.5))
         h = y1 - y0
         # the number must leave room for the metric name above it and the caption below it
-        max_px = min((0.42 * h - ctx.px(110)) / 0.95, (0.58 * h - ctx.px(250)) / 0.75)
+        portrait = ctx.H > ctx.W
+        mid = 0.42 if portrait else 0.47
+        max_px = min((mid * h - ctx.px(110 if portrait else 90)) / 0.95,
+                     ((1 - mid) * h - ctx.px(250 if portrait else 190)) / 0.75)
         # while counting, "0.0" can be wider than the final "1.1": it is right-aligned, so it must fit to the left too
         seen = {final} | ({self._fmt(self._counted(u / 60)) for u in range(61)} if p.get("count_up") else set())
         def fits(px):
             nw, uw = text.measure(final, px, "extrabold")[0], text.measure(self.unit, round(px * 0.45), "bold")[0]
             widest = max(text.measure(s, px, "extrabold")[0] for s in seen)
             return px <= max_px and nw + uw + 2 * (widest - nw) <= w * 0.9
-        self.px = next((ctx.px(s) for s in (420, 360, 320, 280, 240, 200, 170, 140, 110) if fits(ctx.px(s))), ctx.px(110))
+        self.px = next((ctx.px(s) for s in (420, 360, 320, 280, 260, 240, 220, 200, 170, 140, 110) if fits(ctx.px(s))), ctx.px(110))
         self.unit_px = round(self.px * 0.45)
         nw, uw = text.measure(final, self.px, "extrabold")[0], text.measure(self.unit, self.unit_px, "bold")[0]
         gap = ctx.px(14) if self.unit else 0
-        self.cy = y0 + int((y1 - y0) * 0.42)
+        self.cy = y0 + int((y1 - y0) * mid)
         self.num_right = (x0 + x1) // 2 + (nw + gap + uw) // 2 - uw - gap
         self.num_w, self.gap = nw, gap
 
@@ -697,9 +719,12 @@ class MetricCallout(Scene):
         return lay, boxes
 
     def roi(self):
-        x0, _, x1, _ = self.area
-        return self._pad((x0, self.cy - round(self.px * 0.9), x1, self.cy + round(self.px * 0.75) + self.ctx.px(260)),
-                         self.ctx.px(20))
+        # the number and its caption, not the empty page beside them
+        half = max(self.num_w + self.gap + self.ctx.px(200), (self.area[2] - self.area[0]) // 2 if self.ctx.H > self.ctx.W
+                   else self.ctx.px(420))
+        cx = (self.area[0] + self.area[2]) // 2
+        return self._pad((cx - half, self.cy - round(self.px * 0.9), cx + half,
+                          self.cy + round(self.px * 0.75) + self.ctx.px(260)), self.ctx.px(20))
 
 
 # --------------------------------------------------------------------------- EndCard

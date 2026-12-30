@@ -42,9 +42,18 @@ def update(ep_dir: Path | str, **fields) -> dict:
     return m
 
 
-def mark_step(ep_dir: Path | str, name: str, **info) -> None:
+class ChangedDuringRun(Exception):
+    """The episode was edited while a step ran, so its result belongs to neither version."""
+
+
+def mark_step(ep_dir: Path | str, name: str, started: str | None = None, **info) -> None:
+    """Record a finished step. `started` is fingerprint.compute() from before the step read anything."""
+    now = fingerprint.compute(ep_dir)
+    if started is not None and now != started:
+        raise ChangedDuringRun(f"the episode changed while `{STEP_COMMAND[name]}` ran, so the result was not recorded. "
+                               "Run it again.")
     m = read(ep_dir)
-    m["steps"][name] = {"at": _now(), "fingerprint": fingerprint.compute(ep_dir), **info}
+    m["steps"][name] = {"at": _now(), "fingerprint": now, **info}
     # a step that is redone invalidates everything after it
     for later in STEPS[STEPS.index(name) + 1:]:
         m["steps"].pop(later, None)

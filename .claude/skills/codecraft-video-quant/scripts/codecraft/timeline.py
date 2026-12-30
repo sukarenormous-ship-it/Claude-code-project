@@ -139,6 +139,21 @@ def scene_at(tl: dict, episode_t: float) -> tuple[dict, float]:
     return tl["scenes"][0], 0.0
 
 
+def parse_clock(value: str) -> float:
+    """Seconds from "83.4" or "1:23.4" (the form the review page and notes use)."""
+    parts = str(value).split(":")
+    try:
+        nums = [float(p) for p in parts]
+    except ValueError:
+        nums = []
+    if not nums or len(nums) > 3 or min(nums) < 0:
+        raise ValueError(f"cannot read time {value!r}; use seconds (83.4) or minutes:seconds (1:23.4)")
+    out = 0.0
+    for n in nums:
+        out = out * 60 + n
+    return out
+
+
 def make_ctx(tl: dict, ep_dir: Path | str, scale: float = 1.0) -> Ctx:
     f = FORMATS[tl["episode"]["format"]]
     # even dimensions: yuv420p needs them
@@ -166,14 +181,15 @@ def tts_text_for(scene: dict, mapping: dict) -> str:
     return apply_pronunciation(raw, mapping)
 
 
-def cache_key(tts_text: str, voice: str, speed: float, model: str) -> str:
-    blob = json.dumps([tts_text, voice, float(speed), model], ensure_ascii=False)
+def cache_key(tts_text: str, voice: str, speed: float, model: str, style: str = "") -> str:
+    blob = json.dumps([tts_text, voice, float(speed), model, *([style] if style else [])], ensure_ascii=False)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
 
 def expected_tts_hash(scene: dict, episode: dict, mapping: dict) -> str:
     v = episode.get("voice", {})
-    return cache_key(tts_text_for(scene, mapping), v.get("name", ""), v.get("speed", 1.0), v.get("model", ""))
+    return cache_key(tts_text_for(scene, mapping), v.get("name", ""), v.get("speed", 1.0), v.get("model", ""),
+                     v.get("style", ""))
 
 
 def snap_up(seconds: float, fps: int) -> float:

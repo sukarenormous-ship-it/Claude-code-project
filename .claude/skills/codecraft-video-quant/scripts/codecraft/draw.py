@@ -113,4 +113,4 @@ def badge(lay: Image.Image, xy, label: str, ctx: Ctx, tone_name: str, px: int = 
                                            width=ctx.px(2))
     lay.alpha_composite(pill)
     text.draw_text(lay, (x0 + pad_x, y0 + round(h * 0.5 - size * 0.75)), label, size, colour + (255,), "bold")
-    return Box(box_id, "shape", x0, y0, x0 + total, y0 + h)
+    return Box(box_id, "text", x0, y0, x0 + total, y0 + h, size)     # "text": lint must see what it covers

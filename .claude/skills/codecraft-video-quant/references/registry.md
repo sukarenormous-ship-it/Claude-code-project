@@ -27,6 +27,7 @@ by its test suite and a full Gate 2-12 run of the 34-second demo episode:
 | `PIL + RAQM` + bundled `Kanit`; `DejaVu Sans` for missing symbols | 2026-12-30 |
 | `.ass` with `shaping=complex`, styles A and B; drawn width matches measured width within 5% | 2026-12-30 |
 | Limiter, then 2-pass `loudnorm` in linear mode: -16 LUFS, true peak under -2 dBTP after AAC | 2026-12-30 |
+| A 5.4-minute, 45-scene `T-Q2` episode, Gates 4-11 (test-tone voice) | 2026-12-30 |
 | Scene reuse by content hash; interrupted renders are detected and redone | 2026-12-30 |
 
 ## Banned
@@ -53,8 +54,18 @@ by its test suite and a full Gate 2-12 run of the 34-second demo episode:
 | `gemini` TTS backend | Written from the 2026-12-30 API docs and tested against a fake server only. Needs one real take with the user's key, F0 in range |
 | Loudness and pitch checks on a human or Gemini voice | Tested on synthetic voice-like tones. Needs the first real narration |
 | Pronunciation check with `faster-whisper` | Tested with a stand-in; the package is not installed |
-| A full 5-minute `T-Q2` episode | Templates and subtitles checked at 16:9; no full-length run yet |
 | Tier 1 word timing inside `cc subs` | Not wired in. Needs an episode timed with `MFA Thai` through the toolkit |
+
+## Changes in 2026-12-30.7
+
+- `cc validate` checks the shape of `timeline.json` first: wrong types, unknown or missing fields,
+  text no font can draw, malformed markers, and chart columns that do not exist.
+- Charts show the `x` column: first and last value, or every bar's name when they fit.
+- `cc tts --retake`; paid takes are kept even when rejected; `voice.style` is part of the cache key.
+- A replaced recording or a changed voice backend is reported before anything is rendered.
+- Hiss is measured inside each narrated scene, not only in the silence the toolkit adds.
+- A step whose episode was edited while it ran is not recorded.
+- `cc still --at` takes `MM:SS.s`.
 
 ## Changes in 2026-12-30.6
 

@@ -53,7 +53,7 @@ page, trust the validator's message.
 | `template` | yes | A template name, `External`, or `custom:ClassName` |
 | `display_text` | yes, except silent scenes | Narration as shown in subtitles. May contain `[#marker]` and `\|` |
 | `tts_text` | no | Spoken form. Defaults to `display_text` with markers removed and `pronunciation_map.json` applied |
-| `duration` | written by `cc tts` | Seconds, snapped to the frame grid. Set by hand only on a silent scene |
+| `duration` | written by `cc tts` | Seconds, a whole number of frames. Set by hand only on a silent scene |
 | `props` | yes | Template-specific, below |
 | `sfx` | no | `[{"at": <time>, "name": "click" \| "tick" \| "pop" \| "blip"}]` |
 
@@ -72,7 +72,8 @@ voice take. Marker times come from the subtitle timing tier, so on Tier 2 they a
 from the scene's audio length ([subtitles-thai.md](subtitles-thai.md)).
 
 `|` in `display_text` marks a place where a subtitle cue may break. `|` and `[#marker]` tags
-are never shown or spoken. `cc validate` fails when a piece between breaks is too wide for one
+are never shown or spoken. A marker name uses only `A-Z a-z 0-9 _` (not Thai, not `-`), and markers
+go in `display_text` only. `cc validate` fails when a piece between breaks is too wide for one
 subtitle line: fix it before `cc tts`, because the change alters the narration. `{`, `}`, and `\`
 cannot be shown.
 
@@ -80,7 +81,10 @@ The last scene must use template `EndCard`.
 
 ## Template props
 
-Every text prop accepts `\n` for a forced line break. Templates size text to fit its box, so
+`cc validate` rejects a field name it does not know, a number or text of the wrong type, and any
+character the bundled fonts cannot draw (emoji included).
+
+Every text prop accepts `\n` for a forced line break, except the titles in `SplitCompare`. Templates size text to fit its box, so
 shorter copy renders larger. `tone` is one of `accent`, `do`, `warn`, `risk`
 ([visual-system.md](visual-system.md)).
 
@@ -152,8 +156,8 @@ annotation; to compare two results, use two scenes.
 ### How long a scene can hold
 
 `cc probe` fails when too little changes for 3.5 s. `EndCard` and `MetricCallout` have no steps to
-add, so keep an `EndCard` under about 10 s and a `MetricCallout` under about 7 s; split the
-narration over two scenes when it runs longer. In other templates add a step, reveal or annotation.
+add, so keep an `EndCard` under about 10 s and a `MetricCallout` under about 7 s. A `TitleHook` holds
+about 6 s. Split the narration over two scenes when it runs longer. In other templates add a step, reveal or annotation.
 `cc status <episode_dir> --times` lists scene starts and marker times.
 
 ### `External` and `custom:`
@@ -174,6 +178,7 @@ See [render-encode.md](render-encode.md).
 | `file` from a real backtest | `{"range": "2018-01 – 2024-12", "assumptions": "fee 0.1%, slippage 1 tick"}` |
 | `file` with other real data | `{"source": "SET index, daily close", "range": "2018-01 – 2024-12"}` |
 
+`x` is optional: the first and last value are written under the chart (every bar's, when they fit).
 `sim` is `gbm` (a price path; `params`: `mu`, `sigma` per year, `n` days, `s0` start) or `returns_normal`
 (`n` random returns with mean `mu` and spread `sigma`; use with `distribution`). `distribution` bins the
 values itself. `bars` draws one bar per row, without category names under them.

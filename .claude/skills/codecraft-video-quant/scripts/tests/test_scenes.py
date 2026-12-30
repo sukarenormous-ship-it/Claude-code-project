@@ -273,3 +273,35 @@ def test_short_lists_use_larger_text_and_both_cards_match():
     side = lambda *items: {"title": "ข้อดี", "tone": "do", "items": list(items)}
     short, _ = _build("SplitCompare", {"left": side("เจอกฎดีง่ายขึ้น"), "right": side("โชคดี", "ง่ายขึ้นด้วย")})
     assert short.plan["left"][0] == short.plan["right"][0] > 64
+
+
+@pytest.mark.parametrize("fmt", ["T-Q1", "T-Q2"])
+def test_card_titles_shrink_to_fit_or_fail_by_name(fmt):          # review I3
+    side = lambda title: {"title": title, "tone": "do", "items": ["ข้อหนึ่ง"]}
+    sc, ctx = _build("SplitCompare", {"left": side("สิ่งที่ควรทำก่อนลงทุน"), "right": side("DON'T")}, fmt=fmt)
+    b = next(b for b in sc._card("left").boxes if b.id == "left.title")
+    assert b.x1 <= sc.rects["left"][2] - ctx.px(30)
+    with pytest.raises(scenes.SceneError, match="left.title"):
+        _build("SplitCompare", {"left": side("สิ่งที่ควรทำก่อนลงเงินจริงทุกครั้งไม่ว่าจะมั่นใจแค่ไหนก็ตามนะครับเพื่อนๆ" * 2),
+                                "right": side("DON'T")}, fmt=fmt)
+
+
+def test_chart_shows_first_and_last_date():
+    ann = {"chart": "equity", "source_label": {"source": "x", "range": "y"}, "data": {"file": "data/equity.csv", "x": "date", "y": "equity"}}
+    sc, _ = _build("ChartReveal", ann)
+    ids = {b.id: b for b in sc.boxes(1.0)}
+    assert "xlabel0" in ids and "xlabel1" in ids and ids["xlabel0"].y1 <= ids["source_label"].y0 + 12
+
+
+def test_each_bar_is_named_when_there_is_room(tmp_path):
+    (tmp_path / "m.csv").write_text("m,r\nม.ค.,5\nก.พ.,-8\nมี.ค.,3\n", encoding="utf-8")
+    sc, _ = _build("ChartReveal", {"chart": "bars", "source_label": {"source": "x", "range": "y"},
+                                   "data": {"file": "m.csv", "x": "m", "y": "r"}}, ep_dir=tmp_path)
+    assert {f"xlabel{i}" for i in range(3)} <= {b.id for b in sc.boxes(1.0)}
+
+
+def test_long_hook_keeps_moving():
+    sc, _ = _build("TitleHook", scene(TL, "s01")["props"], dur=6.0)
+    changed = [t for t in np.arange(0.1, 6, 0.1)
+               if np.abs(np.asarray(sc.frame(t), np.int16) - np.asarray(sc.frame(t - 0.1), np.int16)).max() > 8]
+    assert max(b - a for a, b in zip([0.0, *changed], [*changed, 6.0])) < 3.5

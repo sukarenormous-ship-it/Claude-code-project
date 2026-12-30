@@ -24,6 +24,7 @@ SFX_BELOW_VO_DB = 13.5              # spec: 12-15 dB
 BGM_BELOW_VO_DB = 20.0
 BGM_DIP_DB = 6.0                    # further down during the scene that states the rule
 MAX_HISS_DB = -50.0
+QUIET_PERCENTILE = 5               # the quietest 5% of a narrated scene is taken as its background
 SILENT_VO_DB = -26.0                # stand-in level when the narration is a silent stub
 
 
@@ -192,7 +193,11 @@ def measure(path: Path | str) -> dict:
 
 
 def silence_hiss_db(ep_dir: Path | str, path: Path | str) -> float:
-    """Level above 6 kHz in the gaps between narration (effects excluded): recording hiss, in dBFS."""
+    """Steady level above 6 kHz under the voice (effects excluded): recording hiss, in dBFS.
+
+    Two places are measured: the silence between scenes, which the toolkit adds itself, and the
+    quietest moments inside each narrated scene, which is where a noisy recording shows.
+    """
     tl, x = T.load(ep_dir), _decode(Path(path))
     starts, fx = T.scene_starts(tl), [t for t, _ in sfx_events(tl)]
     worst = -120.0
@@ -208,6 +213,16 @@ def silence_hiss_db(ep_dir: Path | str, path: Path | str) -> float:
             power = np.abs(np.fft.rfft(seg * win)) ** 2
             high = power[np.fft.rfftfreq(len(seg), 1 / SR) >= 6000].sum()
             worst = max(worst, 10 * np.log10(2 * high / (len(seg) * (win ** 2).sum()) + 1e-12))
+        if s.get("display_text"):
+            size, win = 2048, np.hanning(2048)
+            voiced = x[round((a + T.LEAD_IN) * SR):round((b - T.HOLD) * SR)]
+            at = np.arange(0, len(voiced) - size, size // 2)
+            at = [i for i in at if not any(-0.4 < a + T.LEAD_IN + i / SR - t < 0.4 for t in fx)] if fx else at
+            if len(at) >= 8:
+                power = np.abs(np.fft.rfft(np.stack([voiced[i:i + size] for i in at]) * win, axis=1)) ** 2
+                high = power[:, np.fft.rfftfreq(size, 1 / SR) >= 6000].sum(axis=1)
+                floor = np.percentile(high, QUIET_PERCENTILE)
+                worst = max(worst, 10 * np.log10(2 * floor / (size * (win ** 2).sum()) + 1e-12))
     return float(worst)
 
 
@@ -258,7 +273,7 @@ def write_sources(ep_dir: Path | str) -> Path:
         rows.append({"kind": "bgm", "name": bgm["file"], **{k: bgm[k] for k in ("source", "license", "attribution")
                                                              if k in bgm}})
     out = ep_dir / "sources.json"
-    part = out.with_name(out.name + ".part")
+    part = render.part_path(out)
     part.write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     render.publish(part, out)
     return out
@@ -283,7 +298,7 @@ def mix(ep_dir: Path | str, video: Path) -> Path:
         return out
     vo = build_vo_track(ep_dir)
     track = vo + build_sfx_track(ep_dir) + build_bgm_track(ep_dir)
-    part = out.with_name(out.name + ".part")
+    part = render.part_path(out)
     with tempfile.TemporaryDirectory(dir=ep_dir / "build") as tmp:
         master, report = _master(track, Path(tmp), voiced=active_rms_db(vo) > -60)
         render._run_ffmpeg(["-y", "-i", str(video), "-i", str(master), "-map", "0:v:0", "-map", "1:a:0",
@@ -313,6 +328,7 @@ def mix_main(argv: list[str]) -> int:
     ap.add_argument("--json", action="store_true", help="print a short machine-readable result")
     a = ap.parse_args(argv)
     ep = Path(a.episode_dir)
+    started = fingerprint.compute(ep) if (ep / "timeline.json").is_file() else ""
     if problems := validate(ep):
         print(f"timeline has {len(problems)} problem(s); nothing mixed:")
         for p in problems:
@@ -329,7 +345,7 @@ def mix_main(argv: list[str]) -> int:
         return 1
     r = mix_report(out)
     if a.mode == "full":
-        manifest.mark_step(ep, "mix", output=str(out.relative_to(ep)), lufs=r["lufs"], true_peak=r["true_peak"])
+        manifest.mark_step(ep, "mix", started, output=str(out.relative_to(ep)), lufs=r["lufs"], true_peak=r["true_peak"])
     if a.json:
         print(json.dumps({"output": str(out), **r}))
     else:

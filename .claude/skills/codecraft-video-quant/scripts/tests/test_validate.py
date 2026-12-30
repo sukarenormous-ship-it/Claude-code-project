@@ -193,3 +193,58 @@ def test_status_times_lists_scene_starts_and_markers(tmp_path, capsys):
     s02 = next(s for s in tl["scenes"] if s["id"] == "s02")
     name, t = next(iter(T.marker_times(s02).items()))
     assert f"#{name} {t:.2f}" in out and f"{T.scene_starts(tl)['s03']:.2f}" in out
+
+
+def _tl(fn):
+    return lambda tl: fn(tl)
+
+
+def _s(tl, sid): return next(s for s in tl["scenes"] if s["id"] == sid)
+
+
+BAD_SHAPES = {                                                   # review I9: each once gave a traceback
+    "no_scenes": (lambda tl: tl.pop("scenes"), "scenes"),
+    "scenes_object": (lambda tl: tl.update(scenes={"s01": {}}), "scenes"),
+    "blank_text": (lambda tl: _s(tl, "s01").update(display_text="  "), "display_text"),
+    "no_id": (lambda tl: tl["scenes"][1].pop("id"), "id"),
+    "nodes_string": (lambda tl: _s(tl, "s02")["props"].update(nodes="Data, Signal"), "nodes"),
+    "steps_string": (lambda tl: _s(tl, "s02")["props"].update(steps="Data"), "steps"),
+    "sfx_string": (lambda tl: _s(tl, "s02").update(sfx="click"), "sfx"),
+    "sfx_without_at": (lambda tl: _s(tl, "s02").update(sfx=[{"name": "click"}]), "at"),
+    "left_string": (lambda tl: _s(tl, "s05")["props"].update(left="DO"), "left"),
+    "duration_string": (lambda tl: _s(tl, "s01").update(duration="7.0"), "duration"),
+    "text_list": (lambda tl: _s(tl, "s01").update(display_text=["a", "b"]), "display_text"),
+    "text_newline": (lambda tl: _s(tl, "s01").update(display_text="บรรทัดหนึ่ง\nบรรทัดสอง"), "display_text"),
+    "value_string": (lambda tl: _s(tl, "s04")["props"].update(value="1.8"), "value"),
+    "badge_string": (lambda tl: _s(tl, "s02")["props"]["steps"][0].update(badge="slippage"), "badge"),
+    "badge_no_text": (lambda tl: _s(tl, "s02")["props"]["steps"][0].update(badge={"tone": "warn"}), "text"),
+    "annotation_no_text": (lambda tl: _s(tl, "s03")["props"].update(annotations=[{"at": 1, "x": 0.5}]), "text"),
+    "annotation_date": (lambda tl: _s(tl, "s03")["props"].update(annotations=[{"at": 1, "x": "2020-03", "text": "a"}]), "x"),
+    "label_number": (lambda tl: _s(tl, "s02")["props"]["nodes"][0].update(label=2024), "label"),
+    "emoji": (lambda tl: _s(tl, "s06")["props"].update(cta="ติดตาม 🚀"), "cta"),
+    "side_case": (lambda tl: _s(tl, "s05")["props"].update(reveal=[{"at": 0.4, "side": "Left"}]), "side"),
+    "metric_label_keys": (lambda tl: _s(tl, "s04")["props"].update(source_label={"period": "2020", "note": "x"}), "source_label"),
+    "misspelt_prop": (lambda tl: _s(tl, "s04")["props"].update(captoin="x"), "captoin"),
+    "bad_marker_dash": (lambda tl: _s(tl, "s01").update(display_text="กำไรสวย [#risk-check] เทรดจริง"), "display_text"),
+    "bad_marker_thai": (lambda tl: _s(tl, "s01").update(display_text="กำไรสวย [#ความเสี่ยง] เทรดจริง"), "display_text"),
+    "marker_in_tts": (lambda tl: _s(tl, "s01").update(tts_text="กำไรสวย [#risk] เทรดจริง"), "tts_text"),
+    "chart_column": (lambda tl: _s(tl, "s03")["props"].update(source_label={"source": "x", "range": "y"},
+                     data={"file": "data/equity.csv", "x": "nope", "y": "equity"}), "data"),
+}
+
+
+@pytest.mark.parametrize("name", BAD_SHAPES)
+def test_plausible_mistake_is_named_not_a_traceback(tmp_path, name, capsys):
+    mutate, word = BAD_SHAPES[name]
+    ep = demo(tmp_path, mutate)
+    assert validate_main([str(ep), "--no-audio"]) == 1
+    out = capsys.readouterr().out
+    assert any(word in line.split(": ")[0] or word in line for line in out.splitlines()[:-1]), out
+
+
+def test_silent_scene_must_last_whole_frames(tmp_path):
+    def silent(tl):
+        s = _s(tl, "s04")
+        s.pop("display_text"), s.update(duration=2.516)
+    (p,) = validate(demo(tmp_path, silent), require_audio=False)
+    assert p.field == "duration" and "2.533" in p.message

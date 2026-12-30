@@ -8,7 +8,7 @@ description: >-
   สคริปต์วิดีโอ, พากย์เสียง / TTS, ซับไตเติล, or to revise, re-render, QC, or package an
   episode; or mentions Codecraft, timeline.json, or an episode folder under videos/.
 metadata:
-  version: 2026-12-30.6
+  version: 2026-12-30.7
   base: codecraft-video (2026-12-17)
 ---
 
@@ -46,6 +46,10 @@ Exit codes: `0` pass, `1` a check failed, `2` wrong usage or missing input.
 If a command fails or lacks something you need, fix or extend the toolkit and its tests
 (`bash scripts/run_tests.sh`). Do not hand-write a replacement pipeline inside an episode.
 
+A 5-minute episode takes minutes per step (render ≈ 2.5, probe ≈ 1, subs ≈ 2 on 4 CPUs). Run those
+in the background, or with a long timeout. If one is cut off, run it again: finished scenes are kept.
+Do not edit the episode while a step runs; the step will refuse to record its result.
+
 **Start of every session, and after any context compaction:** run `cc status`. It prints the
 approved gates, finished steps, and the next command from `manifest.json`, and says when an edit
 made a step out of date. Trust it over
@@ -57,7 +61,8 @@ Helper commands, usable at any gate:
 |---|---|
 | `cc gate <episode_dir> approve <n> --note "<what they approved>"` | Record a user approval of STOP gate 2, 3, or 11 |
 | `cc status <episode_dir> --times` | List when each scene starts and each `#marker` falls |
-| `cc still --at <episode_seconds>` or `--scene <id> --t <scene_seconds>` | Render one frame to look at. Add `--video` to take the frame from the latest subtitled video instead |
+| `cc still --at <time>` or `--scene <id> --t <scene_seconds>` | Render one frame to look at; `<time>` is seconds or `MM:SS.s`. Add `--video` to take the frame from the current subtitled video instead |
+| `cc tts --retake <ids>` | Another reading of the same words from a generated voice (a paid voice charges again) |
 | `cc scene-api` | Print the contract for a custom scene |
 | `cc probe --no-audio`, `cc render --mode smoke --no-audio` | Look at the visuals before any narration exists |
 | `cc subs --mode smoke` | Quick half-size preview with sound and subtitles |
@@ -102,7 +107,7 @@ One folder per episode, e.g. `videos/ep01-backtest-vs-live/`. It holds data and 
 | `storyboard.md` | The brief and the storyboard the user approved at Gate 2 |
 | `timeline.json` | Single source of truth: scenes, `tts_text`, `display_text`, props, cues, SFX |
 | `manifest.json` | Cross-session state: approved gates, finished steps and their fingerprints, voice backend, subtitle tier. Written by `cc` only |
-| `audio_cache/` | Per-scene WAVs (`s01.wav`, …). A scene is regenerated only when `SHA-256(tts_text, voice, speed, model)` changes |
+| `audio_cache/` | Per-scene WAVs (`s01.wav`, …). A scene is regenerated only when `SHA-256(tts_text, voice, speed, model, style)` changes |
 | `vo_in/` | Human VO files, when `voice.backend` is `file` |
 | `bgm/`, `sources.json` | Background music and the licence record of every sound |
 | `seo.json` | Thai `title`, `description`, and `tags` for the delivery pack |

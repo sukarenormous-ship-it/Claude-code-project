@@ -11,7 +11,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import FONTS_DIR, manifest, render, text
+from . import FONTS_DIR, fingerprint, manifest, render, text
 from . import timeline as T
 from .theme import FORMATS, rgb, tone
 from .validate import validate
@@ -169,7 +169,7 @@ def write_ass(ep_dir: Path | str) -> Path:
     out = ep_dir / "build" / "subs.ass"
     body = build_ass(tl)
     out.parent.mkdir(parents=True, exist_ok=True)
-    part = out.with_name(out.name + ".part")
+    part = render.part_path(out)
     part.write_text(body, encoding="utf-8")
     render.publish(part, out)
     manifest.update(ep_dir, subtitles={"style": tl["episode"]["subtitle_style"], "tier": 2,
@@ -200,7 +200,7 @@ def burn(ep_dir: Path | str, video: Path) -> Path:
     if render.frame_count(out) == frames:
         return out
     vf = f"ass={filter_arg(ass)}:shaping=complex:fontsdir={filter_arg(FONTS_DIR)},{render.VF}"
-    part = out.with_name(out.name + ".part")
+    part = render.part_path(out)
     render._run_ffmpeg(["-y", "-i", str(video), "-vf", vf, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "libx264",
                         *render.MODES[mode]["x264"], *render.ENCODE, "-c:a", "copy", "-f", "mp4", str(part)])
     if render.frame_count(part) != frames:
@@ -210,7 +210,9 @@ def burn(ep_dir: Path | str, video: Path) -> Path:
 
 
 def latest_video(ep_dir: Path | str) -> Path:
-    """The newest subtitled video in build/."""
+    """The subtitled video of the current version; before `cc subs` has been recorded, the newest preview."""
+    if done := manifest.current_output(ep_dir, "subs"):
+        return done
     vids = sorted((Path(ep_dir) / "build").glob("*-subbed-*.mp4"), key=lambda p: p.stat().st_mtime_ns)
     if not vids:
         raise FileNotFoundError("no subtitled video yet; run `cc subs` first")
@@ -218,7 +220,7 @@ def latest_video(ep_dir: Path | str) -> Path:
 
 
 def video_still(ep_dir: Path | str, at: float) -> Path:
-    """A frame of the newest subtitled video, as a PNG in build/stills/."""
+    """A frame of the current subtitled video, as a PNG in build/stills/."""
     video = latest_video(ep_dir)
     out = Path(ep_dir) / "build" / "stills" / f"video-{video.stem[-8:]}-t{round(at * 1000):06d}.png"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -237,6 +239,7 @@ def subs_main(argv: list[str]) -> int:
     ap.add_argument("--json", action="store_true", help="print a short machine-readable result")
     a = ap.parse_args(argv)
     ep = Path(a.episode_dir)
+    started = fingerprint.compute(ep) if (ep / "timeline.json").is_file() else ""
     if problems := validate(ep):
         print(f"timeline has {len(problems)} problem(s); no subtitles made:")
         for p in problems:
@@ -257,7 +260,7 @@ def subs_main(argv: list[str]) -> int:
         print(f"subs failed: {e}")
         return 1
     if a.mode == "full":
-        manifest.mark_step(ep, "subs", output=str(out.relative_to(ep)))
+        manifest.mark_step(ep, "subs", started, output=str(out.relative_to(ep)))
     tl = T.load(ep)
     style = tl["episode"]["subtitle_style"]
     look = [str(video_still(ep, T.scene_starts(tl)[s["id"]] + s["duration"] / 2))

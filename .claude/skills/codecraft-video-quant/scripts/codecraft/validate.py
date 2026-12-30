@@ -9,6 +9,7 @@ import json
 import wave
 from pathlib import Path
 
+from . import chart_kit, shape, text
 from . import timeline as T
 from .core import Problem
 from .theme import FORMATS, THEMES, TONES
@@ -45,6 +46,38 @@ def _walk_tones(node, path):
     elif isinstance(node, list):
         for i, v in enumerate(node):
             yield from _walk_tones(v, f"{path}[{i}]")
+
+
+def _words(node, path):
+    """Every string in props with its path: any of them may end up on screen."""
+    if isinstance(node, str):
+        yield path, node
+    elif isinstance(node, dict):
+        for k, v in node.items():
+            yield from _words(v, f"{path}.{k}")
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            yield from _words(v, f"{path}[{i}]")
+
+
+def _check_text(s: dict) -> list[Problem]:
+    """Text that would be spoken, cut or drawn wrongly."""
+    out = []
+    for field in ("display_text", "tts_text"):
+        raw = s.get(field) or ""
+        if "[#" in (T.MARKER_RE.sub("", raw) if field == "display_text" else raw):
+            out.append(Problem(s["id"], field, "a marker is written [#name] with only A-Z, a-z, 0-9 and _ in the name"
+                               if field == "display_text" else "markers belong in display_text only; here they would be spoken"))
+        if raw and not raw.strip():
+            out.append(Problem(s["id"], field, "is blank; write the words, or remove the field"))
+        if "\n" in raw:
+            out.append(Problem(s["id"], field, "must be one line; use | where a subtitle may break"))
+    for path, words in [("display_text", T.strip_markers(s.get("display_text") or "")), *_words(s.get("props") or {}, "props")]:
+        try:
+            text.split_runs(words)
+        except ValueError as e:
+            out.append(Problem(s["id"], path, str(e)))
+    return out
 
 
 def _wav_seconds(path: Path) -> float:
@@ -131,6 +164,23 @@ def _check_props(s: dict, ep_dir: Path) -> list[Problem]:
                 add("props.source_label", f'simulated data must be labelled exactly "{ILLUSTRATIVE}"')
         elif data:
             add("props.data", 'needs either "file" or "sim"')
+        if data and not any(p.field.startswith("props.data") for p in out):
+            try:
+                _, y = chart_kit.load_series(data, ep_dir)
+                if props.get("chart") == "drawdown":
+                    chart_kit.drawdown(y)
+            except (chart_kit.ChartDataError, ValueError, OSError) as e:
+                add("props.data", str(e))
+        for i, a in enumerate(props.get("annotations") or []):
+            if not 0 <= a.get("x", 0.5) <= 1:
+                add(f"props.annotations[{i}].x", f"is {a['x']}; it must be between 0 (chart start) and 1 (chart end)")
+
+    elif tpl == "MetricCallout":
+        label = props.get("source_label")
+        if label and label != ILLUSTRATIVE and not (isinstance(label, dict) and label.get("range")
+                                                    and (label.get("assumptions") or label.get("source"))):
+            add("props.source_label", f'use "{ILLUSTRATIVE}", or {{"source": ..., "range": ...}}, '
+                                      'or {"range": ..., "assumptions": ...} for a backtest')
 
     elif tpl == "SplitCompare":
         for side in ("left", "right"):
@@ -138,6 +188,9 @@ def _check_props(s: dict, ep_dir: Path) -> list[Problem]:
             for key in ("title", "tone", "items") if col else ():
                 if not col.get(key):
                     add(f"props.{side}.{key}", "required")
+        for i, r in enumerate(props.get("reveal") or []):
+            if r["side"] not in ("left", "right"):
+                add(f"props.reveal[{i}].side", f"{r['side']!r} is not a side; choose one of: left, right")
 
     elif tpl == "EndCard":
         lines = props.get("title_lines")
@@ -150,7 +203,7 @@ def _check_props(s: dict, ep_dir: Path) -> list[Problem]:
     return out
 
 
-def _check_times(s: dict) -> list[Problem]:
+def _check_times(s: dict, in_range: bool = True) -> list[Problem]:
     sid, dur = s["id"], s.get("duration")
     defined = T.markers(s.get("display_text") or "")
     mtimes = T.marker_times(s)
@@ -168,7 +221,7 @@ def _check_times(s: dict) -> list[Problem]:
         except ValueError as e:
             out.append(Problem(sid, path, str(e)))
             continue
-        if not 0 <= t <= dur:
+        if in_range and not 0 <= t <= dur:
             out.append(Problem(sid, path, f"time {t:g}s is outside the scene, which is {dur:g}s long"))
     for i, fx in enumerate(s.get("sfx") or []):
         if fx.get("name") not in SFX_NAMES:
@@ -177,25 +230,18 @@ def _check_times(s: dict) -> list[Problem]:
     return out
 
 
-def _check_audio(s: dict, episode: dict, ep_dir: Path, mapping: dict, fps: int, made_from: dict) -> list[Problem]:
+def _check_audio(s: dict, episode: dict, ep_dir: Path, mapping: dict, fps: int, m: dict) -> list[Problem]:
     sid = s["id"]
     if not s.get("display_text"):
         return []
-    wav = ep_dir / "audio_cache" / f"{sid}.wav"
-    if not wav.is_file():
-        return [Problem(sid, "audio", f"audio_cache/{sid}.wav is missing; run `cc tts`")]
-    if made_from.get(sid) != s.get("tts_hash"):
-        return [Problem(sid, "audio", f"audio_cache/{sid}.wav was made from other words (were scenes renumbered?); "
-                                      "run `cc tts`")]
-    out = []
-    expected = T.snap_up(T.LEAD_IN + _wav_seconds(wav) + T.HOLD, fps)
+    from .tts import stale
+    if why := stale(ep_dir, s, episode, mapping, m):
+        return [Problem(sid, *why)]
+    expected = T.snap_up(T.LEAD_IN + _wav_seconds(ep_dir / "audio_cache" / f"{sid}.wav") + T.HOLD, fps)
     if s.get("duration") is None or abs(s["duration"] - expected) > 1 / fps + 1e-9:
-        out.append(Problem(sid, "duration", f"is {s.get('duration')} but the audio needs {expected:.3f}s; "
-                                            "run `cc tts` (durations come from the WAV, never by hand)"))
-    if s.get("tts_hash") != T.expected_tts_hash(s, episode, mapping):
-        out.append(Problem(sid, "tts_hash", "narration, voice, or pronunciation map changed since this "
-                                            "audio was generated; run `cc tts`"))
-    return out
+        return [Problem(sid, "duration", f"is {s.get('duration')} but the audio needs {expected:.3f}s; "
+                                         "run `cc tts` (durations come from the WAV, never by hand)")]
+    return []
 
 
 def _check_subtitles(s: dict, episode: dict) -> list[Problem]:
@@ -227,21 +273,22 @@ def _check_bgm(ep: dict, ep_dir: Path) -> list[Problem]:
     return out
 
 
-def validate(ep_dir: Path | str, require_audio: bool = True) -> list[Problem]:
+def validate(ep_dir: Path | str, require_audio: bool = True, retiming: bool = False) -> list[Problem]:
+    """Every problem in the timeline. retiming: narrated scenes are about to get new lengths, so do not
+    judge their cue times against the old ones."""
     ep_dir = Path(ep_dir)
     tl = T.load(ep_dir)
-    episode, scenes = tl.get("episode") or {}, tl.get("scenes") or []
+    if wrong_shape := shape.check(tl):
+        return wrong_shape
+    episode, scenes = tl["episode"], tl["scenes"]
     out = _check_episode(episode) + _check_bgm(episode, ep_dir)
-    if not scenes:
-        return out + [Problem("episode", "scenes", "the timeline has no scenes")]
     fps = FORMATS.get(episode.get("format"), FORMATS["T-Q1"])["fps"]
     mapping = T.load_pronunciation(ep_dir)
     from .manifest import read
-    made_from = read(ep_dir).get("tts_made_from", {})
+    m = read(ep_dir)
     seen: set[str] = set()
     for s in scenes:
-        sid = s.get("id") or "?"
-        s.setdefault("id", sid)
+        sid = s["id"]
         if sid in seen:
             out.append(Problem(sid, "id", "appears more than once; scene ids must be unique"))
         seen.add(sid)
@@ -257,14 +304,20 @@ def validate(ep_dir: Path | str, require_audio: bool = True) -> list[Problem]:
             continue
         if not s.get("display_text") and s.get("duration") is None:
             out.append(Problem(sid, "duration", "a scene with no display_text needs a duration set by hand"))
+        elif not s.get("display_text") and abs(s["duration"] * fps - round(s["duration"] * fps)) > 0.02:
+            out.append(Problem(sid, "duration", f"{s['duration']}s is not a whole number of frames; "
+                                                f"use {T.snap_up(s['duration'], fps):.6f}"))
+        words = _check_text(s)
+        out += words
         names = T.markers(s.get("display_text") or "")
         for dup in sorted({m for m in names if names.count(m) > 1}):
             out.append(Problem(sid, "display_text", f"marker #{dup} is defined more than once"))
         out += _check_props(s, ep_dir)
-        out += _check_times(s)
-        out += _check_subtitles(s, episode)
+        out += _check_times(s, in_range=not (retiming and s.get("display_text")))
+        if not any(p.field == "display_text" for p in words):      # unreadable text cannot be cut into cues
+            out += _check_subtitles(s, episode)
         if require_audio:
-            out += _check_audio(s, episode, ep_dir, mapping, fps, made_from)
+            out += _check_audio(s, episode, ep_dir, mapping, fps, m)
     if scenes[-1].get("template") != "EndCard":
         out.append(Problem(scenes[-1].get("id", "?"), "template", "the last scene must use template EndCard"))
     return out
@@ -279,11 +332,14 @@ def validate_main(argv: list[str]) -> int:
     a = ap.parse_args(argv)
     problems = validate(a.episode_dir, require_audio=not a.no_audio)
     tl = T.load(a.episode_dir)
+    try:
+        total, count = T.total_duration(tl), len(tl["scenes"])
+    except (AttributeError, KeyError, TypeError, ValueError):
+        total, count = 0, 0
     for p in problems:
         print(p)
-    total = T.total_duration(tl)
     print(f"validate: {'PASS' if not problems else f'{len(problems)} problem(s)'} "
-          f"({len(tl['scenes'])} scenes, {f'{total:.1f}s' if total else 'no durations yet'})")
+          f"({count} scenes, {f'{total:.1f}s' if total else 'no durations yet'})")
     if a.json:
         print(json.dumps({"ok": not problems, "problems": [p.__dict__ for p in problems]}, ensure_ascii=False))
     return 1 if problems else 0

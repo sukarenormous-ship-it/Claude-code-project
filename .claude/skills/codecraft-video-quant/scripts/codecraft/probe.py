@@ -26,6 +26,20 @@ FULL_MAD_MIN = 5.0                               # dark theme: full frame, or th
 HERO_MAD_MIN, HERO_CHANGED_MIN = 10.0, 25.0      # both required, inside the hero element's box
 HERO_MIN_AREA = 0.02                             # ...and that box must cover at least 2% of the frame
 FREEZE_NOISE, FREEZE_SECONDS = 0.001, 3.5
+_SPLIT = "Or move part of the narration into another scene."
+ADVICE = {                          # what can be done depends on what the template can animate
+    "TitleHook": "A TitleHook holds about 6 s: shorten its narration, or move part of it into another scene.",
+    "EndCard": "An EndCard holds about 10 s: shorten its narration, or move part of it into another scene.",
+    "FlowDiagram": f"Add a step or badge tied to the narration. {_SPLIT}",
+    "ChartReveal": f"Add an annotation, or let the reveal run longer. {_SPLIT}",
+    "SplitCompare": f"Reveal the second side later, or add items. {_SPLIT}",
+    "MetricCallout": f"Add a caption, or start the number later with \"at\". {_SPLIT}",
+    "External": "Use a clip that keeps moving, or a shorter scene.",
+}
+
+
+def _advice(template: str) -> str:
+    return ADVICE.get(template, f"Add a step, reveal or annotation tied to the narration. {_SPLIT}")
 
 
 def _crop(img: Image.Image, roi) -> np.ndarray:
@@ -69,7 +83,7 @@ def hero_control(sc, ctx) -> dict:
     Measured inside the bounding box of what the hero element changes, at the best of five
     moments. A hero whose box is under 2% of the frame fails however strongly it changes.
     """
-    best = {"t": None, "box": None, "mad": 0.0, "changed_pct": 0.0, "pass": False}
+    best = {"t": None, "box": None, "area_pct": 0.0, "mad": 0.0, "changed_pct": 0.0, "pass": False}
     d = sc.dur - 1 / ctx.fps
     for t in (d * 0.25, d * 0.5, d * 0.75, d * 0.9, d):
         on, off = sc.frame(t), sc.frame(t, hero=False)
@@ -79,11 +93,12 @@ def hero_control(sc, ctx) -> dict:
         ys, xs = np.flatnonzero(diff.any(axis=1)), np.flatnonzero(diff.any(axis=0))
         box = (int(xs[0]), int(ys[0]), int(xs[-1]) + 1, int(ys[-1]) + 1)
         mad, chg = roi_mad(on, off, box), changed_pct(on, off, box)
-        big = (box[2] - box[0]) * (box[3] - box[1]) >= HERO_MIN_AREA * ctx.W * ctx.H
+        area = (box[2] - box[0]) * (box[3] - box[1]) / (ctx.W * ctx.H)
+        big = area >= HERO_MIN_AREA
         ok = big and mad >= HERO_MAD_MIN and chg >= HERO_CHANGED_MIN
         if (ok, min(mad / HERO_MAD_MIN, chg / HERO_CHANGED_MIN)) > \
            (best["pass"], min(best["mad"] / HERO_MAD_MIN, best["changed_pct"] / HERO_CHANGED_MIN)):
-            best = {"t": round(t, 3), "box": list(box), "mad": round(mad, 2), "changed_pct": round(chg, 2), "pass": ok}
+            best = {"t": round(t, 3), "box": list(box), "area_pct": round(area * 100, 1), "mad": round(mad, 2), "changed_pct": round(chg, 2), "pass": ok}
     return best
 
 
@@ -127,13 +142,13 @@ def contact_sheets(rows: list[tuple[str, str, list[Image.Image]]], ctx) -> list[
 
 
 def _save(img: Image.Image, path: Path, **kw) -> None:
-    part = path.with_name(path.name + ".part")
+    part = render.part_path(path)
     img.save(part, "JPEG", **kw)
     render.publish(part, path)
 
 
 def _write_json(path: Path, data) -> None:
-    part = path.with_name(path.name + ".part")
+    part = render.part_path(path)
     part.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     render.publish(part, path)
 
@@ -159,14 +174,18 @@ def run(ep_dir: Path | str) -> dict:
         if not entry["motion"]["pass"]:
             m = entry["motion"]
             failures.append(f"[{spec['id']}] motion: ROI MAD {m['roi_mad']} (need {ROI_MAD_MIN:g}) and changed "
-                            f"{m['changed_pct']}% (need {ROI_CHANGED_MIN:g}%); the scene barely changes. Add a step, "
-                            "reveal or annotation tied to the narration, or split the scene")
+                            f"{m['changed_pct']}% (need {ROI_CHANGED_MIN:g}%); the scene barely changes. "
+                            f"{_advice(spec['template'])}")
         if sc.HAS_HERO:
             entry["hero"] = h = hero_control(sc, ctx)
             if not h["pass"]:
-                failures.append(f"[{spec['id']}] hero: with the hero element off, MAD {h['mad']} (need "
-                                f"{HERO_MAD_MIN:g}) and changed {h['changed_pct']}% (need {HERO_CHANGED_MIN:g}%); "
-                                "the scene's main element is too faint or too small")
+                why = []
+                if h["area_pct"] < HERO_MIN_AREA * 100:
+                    why.append(f"it covers {h['area_pct']}% of the frame (need {HERO_MIN_AREA * 100:g}%), so it is too small")
+                if h["mad"] < HERO_MAD_MIN or h["changed_pct"] < HERO_CHANGED_MIN:
+                    why.append(f"with it off, MAD is {h['mad']} (need {HERO_MAD_MIN:g}) and {h['changed_pct']}% changes "
+                               f"(need {HERO_CHANGED_MIN:g}%), so it is too faint")
+                failures.append(f"[{spec['id']}] hero: the scene's main element: {'; '.join(why)}")
         seen = set()
         for t in times:
             for p in lint.check(sc.boxes(t), ctx, spec["id"]):
@@ -185,7 +204,7 @@ def run(ep_dir: Path | str) -> dict:
         spec, inside = T.scene_at(tl, f["start"] + 0.01)
         f["scene"], f["scene_t"] = spec["id"], round(inside - 0.01, 3)
         failures.append(f"[{f['scene']}] freeze: too little changes for {f['duration'] or FREEZE_SECONDS}s from "
-                        f"{f['scene_t']}s into the scene ({f['start']}s in the episode); add a step, reveal or annotation tied to the narration, or split the scene")
+                        f"{f['scene_t']}s into the scene ({f['start']}s in the episode). {_advice(spec['template'])}")
 
     sheets = contact_sheets(rows, ctx)
     names = []
@@ -214,6 +233,7 @@ def probe_main(argv: list[str]) -> int:
     ap.add_argument("--json", action="store_true", help="print a short machine-readable result")
     a = ap.parse_args(argv)
     ep = Path(a.episode_dir)
+    started = fingerprint.compute(ep) if (ep / "timeline.json").is_file() else ""
     problems = validate(ep, require_audio=not a.no_audio)
     if problems:
         print(f"timeline has {len(problems)} problem(s); probe not run:")
@@ -226,8 +246,8 @@ def probe_main(argv: list[str]) -> int:
         print(f"probe failed: {e}")
         return 1
     if result["pass"] and not a.no_audio:
-        manifest.mark_step(ep, "probe")
-        manifest.mark_step(ep, "smoke", output=result["smoke"])
+        manifest.mark_step(ep, "probe", started)
+        manifest.mark_step(ep, "smoke", started, output=result["smoke"])
     out_dir = ep / "build" / "probe"
     if a.json:
         print(json.dumps({"pass": result["pass"], "failures": result["failures"],

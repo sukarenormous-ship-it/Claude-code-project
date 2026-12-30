@@ -51,11 +51,13 @@ def load_series(spec: dict, ep_dir: Path | str) -> tuple[np.ndarray, np.ndarray]
         arr = np.load(path)
         y = np.asarray(arr[:, -1] if arr.ndim == 2 else arr, dtype=float)
     else:
-        with path.open(newline="", encoding="utf-8") as f:
+        with path.open(newline="", encoding="utf-8-sig") as f:
             reader = csv.DictReader(f)
             cols = reader.fieldnames or []
             if ycol not in cols:
                 raise ChartDataError(f"{spec['file']}: no column {ycol!r}; columns are: {', '.join(cols)}")
+            if spec.get("x") and spec["x"] not in cols:
+                raise ChartDataError(f"{spec['file']}: no column {spec['x']!r}; columns are: {', '.join(cols)}")
             vals = []
             for i, row in enumerate(reader, start=1):
                 try:
@@ -67,9 +69,20 @@ def load_series(spec: dict, ep_dir: Path | str) -> tuple[np.ndarray, np.ndarray]
     return np.arange(len(y), dtype=float), y
 
 
+def load_labels(spec: dict, ep_dir: Path | str) -> list[str] | None:
+    """The x column as written (dates, months, names), or None when the data has none."""
+    if not (spec.get("file") and spec.get("x")) or Path(spec["file"]).suffix == ".npy":
+        return None
+    with (Path(ep_dir) / spec["file"]).open(newline="", encoding="utf-8-sig") as f:
+        return [str(row[spec["x"]] or "") for row in csv.DictReader(f)]
+
+
 def drawdown(equity: np.ndarray) -> np.ndarray:
     """Fraction below the running peak (0 at a new high, negative otherwise)."""
     equity = np.asarray(equity, dtype=float)
+    if equity.min() <= 0:
+        raise ChartDataError("a drawdown chart needs account value above 0 on every row; for cumulative profit, "
+                             "add the starting capital first")
     return equity / np.maximum.accumulate(equity) - 1.0
 
 
@@ -117,6 +130,20 @@ def draw_axes(img: Image.Image, area, x, y, ctx: Ctx, pct: bool = False,
                                     rgb(ctx.theme["text2"]), "medium", anchor="ra", box_id=f"ytick{i}"))
     d.line((x0, y1, x1, y1), fill=rgb(ctx.theme["text2"]), width=max(1, ctx.px(3)))
     return boxes
+
+
+def draw_x_labels(img: Image.Image, area, labels: list[str], ctx: Ctx, bars: bool) -> list[Box]:
+    """Names under the baseline: every bar when they all fit, otherwise the first and the last."""
+    x0, _, x1, y1 = area
+    size, n, colour = ctx.px(30), len(labels), rgb(ctx.theme["text2"])
+    top, slot = y1 + ctx.px(12), (x1 - x0) / n
+    widths = [text.measure(l, size, "medium")[0] if l else 0 for l in labels] if n <= 24 else []
+    if bars and widths and max(widths) <= slot * 0.94:
+        spots = [(x0 + (i + 0.5) * slot, "ma", l) for i, l in enumerate(labels)]
+    else:
+        spots = [(x0, "la", labels[0]), (x1, "ra", labels[-1])]
+    return [text.draw_text(img, (round(x), top), l, size, colour, "medium", anchor=a, box_id=f"xlabel{i}")
+            for i, (x, a, l) in enumerate(spots) if l]
 
 
 FILL_ALPHA = 48     # 0-255: the soft area between the line and its baseline

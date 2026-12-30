@@ -228,3 +228,13 @@ def test_a_number_stays_with_the_word_it_counts():
 def test_repeat_mark_never_starts_a_cue():
     for text in ("กำไรพุ่งขึ้นไปเรื่อย ๆ ทุกเดือนทุกปี ไม่มีหยุดพักเลย", "ลองกฎเทรดใหม่ไปเรื่อย ๆ จนเจอกฎที่ดีที่สุด"):
         assert not any(c.startswith("ๆ") for c in _lines(text))
+
+
+def test_still_from_video_uses_the_current_version_not_the_newest_file(tmp_path):
+    ep = mini(tmp_path)
+    old, new = (ep / "build" / f"x-full-subbed-{h}.mp4" for h in ("aaaaaaaa", "bbbbbbbb"))
+    (ep / "build").mkdir(exist_ok=True)
+    old.write_bytes(b"a")
+    manifest.mark_step(ep, "subs", output=str(old.relative_to(ep)))
+    new.write_bytes(b"b")
+    assert subs.latest_video(ep) == old

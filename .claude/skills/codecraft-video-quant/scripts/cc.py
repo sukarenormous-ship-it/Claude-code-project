@@ -42,7 +42,12 @@ def main(argv: list[str]) -> int:
         print(f"unknown command {name!r}; choose one of: {', '.join(COMMANDS)}")
         return 2
     module, func = COMMANDS[name][0].split(":")
-    return int(getattr(importlib.import_module(module), func)(rest) or 0)
+    from codecraft.manifest import ChangedDuringRun
+    try:
+        return int(getattr(importlib.import_module(module), func)(rest) or 0)
+    except ChangedDuringRun as e:
+        print(e)
+        return 1
 
 
 if __name__ == "__main__":

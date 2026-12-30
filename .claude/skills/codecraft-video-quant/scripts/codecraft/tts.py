@@ -108,7 +108,8 @@ def gemini_body(text: str, voice: dict) -> dict:
             "generation_config": {"speech_config": [{"voice": voice["name"]}]}}
 
 
-def _gemini(sid: str, text: str, voice: dict, out: Path) -> None:
+def _gemini(sid: str, text: str, voice: dict, raw: Path) -> None:
+    """Fetch one take and write the bytes as received: they are paid for before anything can reject them."""
     req = urllib.request.Request(GEMINI_URL, method="POST",
                                  data=json.dumps(gemini_body(text, voice), ensure_ascii=False).encode("utf-8"),
                                  headers={"Content-Type": "application/json",
@@ -124,12 +125,7 @@ def _gemini(sid: str, text: str, voice: dict, out: Path) -> None:
               for c in s.get("content", []) if c.get("type") == "audio" and c.get("data")]
     if not blocks:
         raise TTSError(f"[{sid}] Gemini returned no audio (response keys: {', '.join(payload)})")
-    raw = out.with_name(out.name + ".raw")
     raw.write_bytes(base64.b64decode(blocks[-1]["data"]))
-    try:
-        to_48k_mono(raw, out)
-    finally:
-        raw.unlink()
 
 
 # ---- planning and running ----
@@ -143,32 +139,48 @@ def _take_path(ep_dir: Path, key: str) -> Path:
     return ep_dir / "audio_cache" / "takes" / f"{key}.wav"
 
 
-def plan(ep_dir: Path | str, only: list[str] | None = None) -> list[dict]:
+def stale(ep_dir: Path, s: dict, episode: dict, mapping: dict, m: dict) -> tuple[str, str] | None:
+    """Why this scene's WAV is not the narration the timeline asks for: (field, message), or None if it is."""
+    sid, backend = s["id"], (episode.get("voice") or {}).get("backend")
+    name = f"audio_cache/{sid}.wav"
+    if not (ep_dir / name).is_file():
+        return "audio", f"{name} is missing; run `cc tts`"
+    if m.get("tts_made_from", {}).get(sid) != s.get("tts_hash"):
+        return "audio", f"{name} was made from other words (were scenes renumbered?); run `cc tts`"
+    if s.get("tts_hash") != T.expected_tts_hash(s, episode, mapping):
+        return "tts_hash", "narration, voice, or pronunciation map changed since this audio was generated; run `cc tts`"
+    made_by = m.get("tts_backends", {}).get(sid)
+    if made_by != backend:
+        return "audio", f"{name} came from the {made_by} backend but the episode now uses {backend}; run `cc tts`"
+    src = ep_dir / "vo_in" / f"{sid}.wav"
+    if backend == "file" and src.is_file() and m.get("vo_sources", {}).get(sid) != _digest(src):
+        return "audio", f"vo_in/{sid}.wav is a new recording; run `cc tts`"
+    return None
+
+
+def plan(ep_dir: Path | str, only: list[str] | None = None, retake: list[str] | None = None) -> list[dict]:
     """Scenes whose audio is missing or out of date: [{id, text, key, paid, same_recording}].
 
     The WAV is named by scene id, so the manifest records which words it was made from:
     ids move when a scene is inserted, and the timeline's own hash moves with them.
+    Scenes in `retake` are always listed: the user wants another reading of the same words.
     """
     ep_dir = Path(ep_dir)
     tl = T.load(ep_dir)
     episode, mapping = tl["episode"], T.load_pronunciation(ep_dir)
     backend, m = episode["voice"]["backend"], manifest.read(ep_dir)
-    sources, made_by, made_from = m.get("vo_sources", {}), m.get("tts_backends", {}), m.get("tts_made_from", {})
+    sources, made_from = m.get("vo_sources", {}), m.get("tts_made_from", {})
     out = []
     for s in tl["scenes"]:
         if not s.get("display_text") or (only and s["id"] not in only):
             continue
         key = T.expected_tts_hash(s, episode, mapping)
-        wav = ep_dir / "audio_cache" / f"{s['id']}.wav"
         src = ep_dir / "vo_in" / f"{s['id']}.wav"
-        fresh = (wav.is_file() and s.get("tts_hash") == key and made_from.get(s["id"]) == key
-                 and made_by.get(s["id"]) == backend)
         same_recording = backend == "file" and src.is_file() and sources.get(s["id"]) == _digest(src)
-        if fresh and backend == "file" and src.is_file():
-            fresh = same_recording
-        if not fresh:
+        again = s["id"] in (retake or [])
+        if again or stale(ep_dir, s, episode, mapping, m):
             out.append({"id": s["id"], "text": T.tts_text_for(s, mapping), "key": key,
-                        "paid": backend == "gemini" and not _take_path(ep_dir, key).is_file(),
+                        "paid": backend == "gemini" and (again or not _take_path(ep_dir, key).is_file()),
                         "same_recording": same_recording and made_from.get(s["id"]) not in (None, key)})
     return out
 
@@ -177,7 +189,8 @@ def _check_pitch(sid: str, wav: Path, gender: str) -> None:
     f0, (lo, hi) = f0_median(wav), F0_RANGE[gender]
     if not lo <= f0 <= hi:
         raise TTSError(f"[{sid}] take rejected: median pitch {f0:.0f} Hz is outside the {gender} range "
-                       f"{lo}-{hi} Hz. Check voice.gender and voice.name, or make the take again")
+                       f"{lo}-{hi} Hz. Check voice.gender and voice.name, or make the take again "
+                       f"(record it again, or `cc tts --retake {sid}` for a generated voice)")
 
 
 def _store(ep_dir: Path, sid: str, key: str, wav_seconds: float, backend: str, source: str | None) -> None:
@@ -197,12 +210,49 @@ def _store(ep_dir: Path, sid: str, key: str, wav_seconds: float, backend: str, s
                     tts_made_from={**m.get("tts_made_from", {}), sid: key}, vo_sources=sources)
 
 
-def synthesize(ep_dir: Path | str, only: list[str] | None = None, confirm_paid: bool = False) -> list[str]:
-    """Bring audio_cache/ up to date. Returns the ids of the scenes that were regenerated."""
+def _buy_take(sid: str, text: str, voice: dict, take: Path) -> None:
+    """Make a paid take and keep it whatever happens next; an earlier take of the same words is kept beside it."""
+    take.parent.mkdir(exist_ok=True)
+    raw = take.with_suffix(".raw")
+    _gemini(sid, text, voice, raw)
+    fresh = take.with_suffix(".new")
+    try:
+        to_48k_mono(raw, fresh)
+    except TTSError as e:
+        fresh.unlink(missing_ok=True)
+        raise TTSError(f"[{sid}] the paid audio could not be decoded and is kept as {raw}: {e}")
+    if take.is_file():
+        n = 1
+        while (old := take.with_name(f"{take.stem}-old{n}.wav")).exists():
+            n += 1
+        os.replace(take, old)
+    os.replace(fresh, take)
+    raw.unlink()
+
+
+def _retime(ep_dir: Path, only: list[str] | None) -> None:
+    """Set every narrated scene's duration from its WAV, so a number edited by hand never survives."""
+    tl = T.load(ep_dir)
+    fps, changed = FORMATS[tl["episode"]["format"]]["fps"], False
+    for s in tl["scenes"]:
+        wav = ep_dir / "audio_cache" / f"{s['id']}.wav"
+        if not s.get("display_text") or not wav.is_file() or (only and s["id"] not in only):
+            continue
+        with wave.open(str(wav)) as w:
+            right = T.snap_up(T.LEAD_IN + w.getnframes() / w.getframerate() + T.HOLD, fps)
+        if s.get("duration") != right:
+            s["duration"], changed = right, True
+    if changed:
+        T.save(ep_dir, tl)
+
+
+def synthesize(ep_dir: Path | str, only: list[str] | None = None, confirm_paid: bool = False,
+               retake: list[str] | None = None) -> list[str]:
+    """Bring audio_cache/ and the durations up to date. Returns the ids of the scenes that were regenerated."""
     ep_dir = Path(ep_dir)
     voice = T.load(ep_dir)["episode"]["voice"]
     backend = voice["backend"]
-    jobs = plan(ep_dir, only)
+    jobs = plan(ep_dir, only, retake)
     if any(j["paid"] for j in jobs):
         if not os.environ.get("GEMINI_API_KEY"):
             raise NeedsApproval("GEMINI_API_KEY is not set. Ask the user to add it in their environment settings; "
@@ -229,35 +279,34 @@ def synthesize(ep_dir: Path | str, only: list[str] | None = None, confirm_paid: 
                 source = _digest(src)
             else:
                 take = _take_path(ep_dir, j["key"])
-                if take.is_file():
-                    shutil.copyfile(take, part)
-                else:
-                    _gemini(sid, j["text"], voice, part)
+                if j["paid"]:
+                    _buy_take(sid, j["text"], voice, take)
+                shutil.copyfile(take, part)
             if backend != "stub":
                 _check_pitch(sid, part, voice["gender"])
-            if backend == "gemini":
-                take.parent.mkdir(exist_ok=True)
-                shutil.copyfile(part, take)
             with wave.open(str(part)) as w:
                 seconds = w.getnframes() / w.getframerate()
             os.replace(part, final)
         _store(ep_dir, sid, j["key"], seconds, backend, source)
         done.append(sid)
+    _retime(ep_dir, only)
     return done
 
 
 def tts_main(argv: list[str]) -> int:
-    """cc tts <episode_dir> [--scenes s01,s02] [--dry-run] [--confirm-paid] [--json]"""
+    """cc tts <episode_dir> [--scenes s01,s02] [--retake s03] [--dry-run] [--confirm-paid] [--json]"""
     ap = argparse.ArgumentParser(prog="cc tts", description="Make or import the narration, and set every scene's "
                                  "duration from it. Only scenes whose words or voice changed are redone.")
     ap.add_argument("episode_dir")
     ap.add_argument("--scenes", help="comma-separated scene ids; default: every scene that needs it")
+    ap.add_argument("--retake", help="comma-separated scene ids to generate again with the same words (a paid voice "
+                                     "charges again); earlier takes are kept")
     ap.add_argument("--dry-run", action="store_true", help="list what would be sent and its character count")
     ap.add_argument("--confirm-paid", action="store_true", help="the user agreed to the cost of this run")
     ap.add_argument("--json", action="store_true", help="print a short machine-readable result")
     a = ap.parse_args(argv)
     ep = Path(a.episode_dir)
-    problems = validate(ep, require_audio=False)
+    problems = validate(ep, require_audio=False, retiming=True)
     if problems:
         print(f"timeline has {len(problems)} problem(s); no audio made:")
         for p in problems:
@@ -266,11 +315,17 @@ def tts_main(argv: list[str]) -> int:
     tl = T.load(ep)
     backend, ids = tl["episode"]["voice"]["backend"], [s["id"] for s in tl["scenes"]]
     only = [s for s in a.scenes.split(",") if s] if a.scenes else None
-    if only and (unknown := [s for s in only if s not in ids]):
+    retake = [s for s in a.retake.split(",") if s] if a.retake else None
+    if retake and backend == "file":
+        print("--retake is for generated voices. Put the new recording in vo_in/ and run `cc tts`.")
+        return 2
+    if retake and not only:
+        only = retake
+    if unknown := [s for s in [*(only or []), *(retake or [])] if s not in ids]:
         print(f"unknown scene id(s): {', '.join(unknown)}; scenes are: {', '.join(ids)}")
         return 2
     if a.dry_run:
-        jobs = plan(ep, only)
+        jobs = plan(ep, only, retake)
         chars, paid = sum(len(j["text"]) for j in jobs), sum(len(j["text"]) for j in jobs if j["paid"])
         if a.json:
             print(json.dumps({"backend": backend, "scenes": [{"id": j["id"], "chars": len(j["text"]), "paid": j["paid"]}
@@ -282,7 +337,7 @@ def tts_main(argv: list[str]) -> int:
         return 0
     unchanged = [j["id"] for j in plan(ep, only) if j["same_recording"]]
     try:
-        done = synthesize(ep, only, a.confirm_paid)
+        done = synthesize(ep, only, a.confirm_paid, retake)
     except NeedsApproval as e:
         print(e)
         return 2
@@ -300,4 +355,9 @@ def tts_main(argv: list[str]) -> int:
                   "were renumbered, rename the recordings to match; if the words are new, record them again.")
         if backend == "stub":
             print("stub audio is silent: good for layout work, and `cc pack` will refuse it")
+    if left := validate(ep, require_audio=False):       # cue times are only checkable against the new lengths
+        print(f"audio is done, but {len(left)} problem(s) remain with the new durations:")
+        for p in left:
+            print(f"  {p}")
+        return 1
     return 0

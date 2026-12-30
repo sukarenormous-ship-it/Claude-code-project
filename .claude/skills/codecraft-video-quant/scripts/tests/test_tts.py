@@ -292,3 +292,77 @@ def test_says_when_new_words_get_the_old_recording(tmp_path, capsys):
     assert tts.tts_main([str(ep)]) == 0
     out = capsys.readouterr().out
     assert "vo_in/s01.wav" in out and "same recording" in out and "vo_in/s06.wav" not in out
+
+
+def test_validate_sees_a_replaced_recording_and_a_new_backend(tmp_path):         # review I1
+    ep = voiced_mini(tmp_path)
+    assert validate(ep) == []
+    write_wav(ep / "vo_in" / "s01.wav", 2.5, freq=205.0)
+    assert [p.scene_id for p in validate(ep)] == ["s01"]
+    manifest.approve(ep, 2, "ok"), manifest.approve(ep, 3, "ok")
+    assert "cc tts" in manifest.next_step(ep)
+    edit(ep, lambda tl: tl["episode"]["voice"].update(backend="stub"))
+    assert [p.scene_id for p in validate(ep)] == ["s01", "s06"]
+
+
+def _gemini_ep(tmp_path, monkeypatch, calls, freq=200.0, **voice):
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setattr(tts.urllib.request, "urlopen", fake_gemini(calls, freq))
+    return demo(tmp_path, set_voice(**{**GEMINI, **voice}))
+
+
+def test_rejected_paid_take_is_kept_and_reused(tmp_path, monkeypatch):           # review I2
+    calls = []
+    ep = _gemini_ep(tmp_path, monkeypatch, calls, freq=120.0)
+    with pytest.raises(tts.TTSError, match="retake"):
+        tts.synthesize(ep, only=["s01"], confirm_paid=True)
+    edit(ep, lambda tl: tl["episode"]["voice"].update(gender="male"))
+    assert not tts.plan(ep, only=["s01"])[0]["paid"]
+    assert tts.synthesize(ep, only=["s01"]) == ["s01"] and len(calls) == 1
+
+
+def test_undecodable_paid_audio_is_kept(tmp_path, monkeypatch):
+    ep = _gemini_ep(tmp_path, monkeypatch, [])
+    payload = {"steps": [{"type": "model_output", "content": [
+        {"type": "audio", "data": base64.b64encode(b"not audio").decode()}]}]}
+    monkeypatch.setattr(tts.urllib.request, "urlopen", lambda req, timeout=None: FakeResponse(payload))
+    with pytest.raises(tts.TTSError, match="s01"):
+        tts.synthesize(ep, only=["s01"], confirm_paid=True)
+    assert [p.read_bytes() for p in (ep / "audio_cache" / "takes").glob("*.raw")] == [b"not audio"]
+
+
+def test_retake_buys_a_new_take_only_with_consent_and_keeps_the_old(tmp_path, monkeypatch, capsys):
+    calls = []
+    ep = _gemini_ep(tmp_path, monkeypatch, calls)
+    tts.synthesize(ep, only=["s01"], confirm_paid=True)
+    assert tts.tts_main([str(ep), "--retake", "s01"]) == 2 and len(calls) == 1
+    assert tts.tts_main([str(ep), "--retake", "s01", "--confirm-paid"]) == 0 and len(calls) == 2
+    assert len(list((ep / "audio_cache" / "takes").glob("*.wav"))) == 2
+    assert tts.plan(ep, only=["s01"]) == []
+
+
+def test_voice_style_is_part_of_the_take(tmp_path, monkeypatch):
+    ep = _gemini_ep(tmp_path, monkeypatch, [])
+    tts.synthesize(ep, only=["s01"], confirm_paid=True)
+    edit(ep, lambda tl: tl["episode"]["voice"].update(style="calm"))
+    assert [j["id"] for j in tts.plan(ep, only=["s01"])] == ["s01"]
+
+
+def test_tts_repairs_a_hand_edited_duration(tmp_path, capsys):                   # review I6
+    ep = demo(tmp_path)
+    tts.synthesize(ep)
+    right = scene(T.load(ep), "s02")["duration"]
+    edit(ep, lambda tl: scene(tl, "s02").update(duration=2.0, props={**scene(tl, "s02")["props"]}))
+    assert tts.tts_main([str(ep)]) == 0
+    assert scene(T.load(ep), "s02")["duration"] == right and validate(ep) == []
+
+
+def test_longer_narration_with_a_later_cue_is_accepted(tmp_path):
+    ep = demo(tmp_path)
+    tts.synthesize(ep)
+    def longer(tl):
+        s = scene(tl, "s01")
+        s["display_text"] = " | ".join(["กำไรสวยมากในอดีต"] * 8)
+        s["sfx"] = [{"at": scene(tl, "s01")["duration"] + 1.0, "name": "tick"}]
+    edit(ep, longer)
+    assert tts.tts_main([str(ep)]) == 0 and validate(ep) == []

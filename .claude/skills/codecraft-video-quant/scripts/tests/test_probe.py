@@ -190,3 +190,47 @@ def test_freeze_message_gives_the_time_inside_the_scene(tmp_path, monkeypatch):
     monkeypatch.setattr(probe, "freezes", lambda v: [{"start": start + 0.25, "duration": 4.0, "end": start + 4.25}])
     (msg,) = [f for f in probe.run(ep)["failures"] if "freeze" in f]
     assert "[s06]" in msg and "0.25s into the scene" in msg and "too little changes" in msg
+
+
+@pytest.mark.parametrize("sid", IDS)
+def test_every_template_passes_in_landscape(sid):                # review I8
+    tl = json.loads(json.dumps(TL))
+    tl["episode"]["format"] = "T-Q2"
+    s = scene(tl, sid)
+    if s["template"] == "FlowDiagram":
+        s["props"]["layout"] = "row"
+    ctx = T.make_ctx(tl, FIXTURE, 0.5)
+    sc = scenes.build_scene(s, ctx)
+    m, h = probe.motion(sc, ctx), probe.hero_control(sc, ctx)
+    assert m["pass"] and h["pass"], (m, h)
+
+
+def test_small_hero_is_reported_as_small(tmp_path, monkeypatch):
+    ep = mini(tmp_path)
+    monkeypatch.setattr(probe, "hero_control", lambda sc, ctx: {
+        "t": 1.0, "box": [0, 0, 10, 10], "area_pct": 0.4, "mad": 69.0, "changed_pct": 52.0, "pass": False})
+    fails = [f for f in probe.run(ep)["failures"] if "hero" in f]
+    assert fails and all("0.4%" in f and "2%" in f and "too faint" not in f for f in fails)
+
+
+def test_freeze_advice_fits_the_template(tmp_path, monkeypatch):
+    ep = mini(tmp_path)
+    monkeypatch.setattr(probe, "freezes", lambda v: [{"start": 0.0, "duration": 4.0}])
+    (msg,) = [f for f in probe.run(ep)["failures"] if "freeze" in f]
+    assert "TitleHook" in msg and "add a step" not in msg and "another scene" in msg
+
+
+def test_edit_during_a_run_is_not_recorded(tmp_path, monkeypatch, capsys):      # review I7
+    import cc
+    ep = mini(tmp_path)
+    real = probe.run
+    def edited(e):
+        r = real(e)
+        tl = T.load(e)
+        tl["scenes"][0]["props"]["headline"] = "แก้ระหว่างรัน"
+        T.save(e, tl)
+        return r
+    monkeypatch.setattr(probe, "run", edited)
+    assert cc.main(["probe", str(ep)]) == 1
+    assert "changed while" in capsys.readouterr().out
+    assert "probe" not in manifest.read(ep)["steps"]
