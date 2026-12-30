@@ -1,0 +1,115 @@
+{
+  "episode": {
+    "id": "ep00",
+    "slug": "demo-backtest-vs-live",
+    "title": "Backtest สวย ≠ เทรดจริงกำไร",
+    "format": "T-Q1",
+    "theme": "light_editorial",
+    "subtitle_style": "A",
+    "subtitle_highlight": "accent",
+    "voice": {"backend": "stub", "model": "", "name": "demo", "speed": 1.0, "gender": "female"}
+  },
+  "scenes": [
+    {
+      "id": "s01",
+      "beat": "hook",
+      "template": "TitleHook",
+      "display_text": "Backtest กำไรสวย | ไม่ได้แปลว่า | เทรดจริงจะกำไร",
+      "duration": 3.5,
+      "props": {
+        "opening": "contrarian",
+        "kicker": "ความเชื่อผิด ๆ ของมือใหม่",
+        "headline": "Backtest สวย\n≠ เทรดจริงกำไร",
+        "emphasis": "≠ เทรดจริงกำไร",
+        "emphasis_tone": "risk"
+      },
+      "sfx": [{"at": 0.2, "name": "pop"}]
+    },
+    {
+      "id": "s02",
+      "beat": "mechanism",
+      "template": "FlowDiagram",
+      "display_text": "ระบบเทรดเริ่มจาก Data | แล้วกลายเป็น [#signal] Signal | ผ่าน [#risk] Risk Check | ก่อนส่ง [#exec] Execution",
+      "duration": 7.0,
+      "props": {
+        "layout": "column",
+        "nodes": [
+          {"id": "data", "label": "Data", "sub": "ราคา + volume"},
+          {"id": "signal", "label": "Signal", "sub": "กฎเข้า-ออก"},
+          {"id": "risk", "label": "Risk Check", "sub": "ขนาดไม้ + stop"},
+          {"id": "exec", "label": "Execution", "sub": "ส่งคำสั่งจริง"}
+        ],
+        "edges": [["data", "signal"], ["signal", "risk"], ["risk", "exec"]],
+        "steps": [
+          {"at": 0.3, "activate": "data"},
+          {"at": "#signal", "activate": "signal", "packet": ["data", "signal"]},
+          {"at": "#risk", "activate": "risk", "packet": ["signal", "risk"]},
+          {"at": "#exec", "activate": "exec", "packet": ["risk", "exec"],
+           "badge": {"text": "slippage", "tone": "warn"}}
+        ]
+      },
+      "sfx": [{"at": "#signal", "name": "blip"}, {"at": "#risk", "name": "blip"}, {"at": "#exec", "name": "pop"}]
+    },
+    {
+      "id": "s03",
+      "beat": "tradeoff",
+      "template": "ChartReveal",
+      "display_text": "ใน Backtest เส้นกำไรพุ่งสวย | แต่พอเจอ [#drop] ตลาดจริง | ก็เจอ Drawdown ลึกกว่าที่คิด",
+      "duration": 7.0,
+      "props": {
+        "chart": "equity",
+        "title": "Equity Curve",
+        "data": {"sim": "gbm", "seed": 7, "params": {"mu": 0.35, "sigma": 0.3, "n": 250}},
+        "source_label": "Illustrative / ข้อมูลจำลอง",
+        "series_tone": "accent",
+        "reveal": {"from": 0.3, "to": "end-1.5"},
+        "annotations": [{"at": "#drop", "x": 0.6, "text": "Drawdown", "tone": "risk"}]
+      },
+      "sfx": [{"at": "#drop", "name": "tick"}]
+    },
+    {
+      "id": "s04",
+      "beat": "tradeoff",
+      "template": "MetricCallout",
+      "display_text": "ค่าธรรมเนียม | กับ slippage | กินกำไรไปได้เป็นสิบเปอร์เซ็นต์",
+      "duration": 5.0,
+      "props": {
+        "metric": "กำไรที่หายไป",
+        "value": 12,
+        "unit": "%",
+        "caption": "จาก fee + slippage",
+        "tone": "warn",
+        "count_up": true,
+        "source_label": "Illustrative / ข้อมูลจำลอง"
+      },
+      "sfx": [{"at": 0.4, "name": "tick"}]
+    },
+    {
+      "id": "s05",
+      "beat": "rule",
+      "template": "SplitCompare",
+      "display_text": "สิ่งที่ควรทำ | คือทดสอบนอกช่วงข้อมูล | [#dont] สิ่งที่ไม่ควรทำ | คือปรับค่าจนกราฟสวย",
+      "duration": 7.0,
+      "props": {
+        "left": {"title": "DO", "tone": "do", "items": ["ทดสอบ out-of-sample", "ใส่ fee + slippage", "เริ่มไม้เล็ก"]},
+        "right": {"title": "DON'T", "tone": "risk", "items": ["ปรับค่าจนกราฟสวย", "เชื่อผลช่วงเดียว", "ลงเงินเต็มพอร์ต"]},
+        "reveal": [{"at": 0.4, "side": "left"}, {"at": "#dont", "side": "right"}]
+      },
+      "sfx": [{"at": 0.4, "name": "click"}, {"at": "#dont", "name": "click"}]
+    },
+    {
+      "id": "s06",
+      "beat": "cta",
+      "template": "EndCard",
+      "display_text": "ก่อนเชื่อ Backtest | ลองถามตัวเองว่า | ทดสอบนอกช่วงข้อมูลแล้วหรือยัง",
+      "duration": 5.5,
+      "props": {
+        "title_lines": ["Backtest สวย", "≠ เทรดจริงกำไร"],
+        "rule": "ผ่าน out-of-sample ก่อน ค่อยใช้เงินจริง",
+        "cta": "ติดตามตอนต่อไป: Overfitting",
+        "question": "คุณเคยเจอ Backtest หลอกไหม?"
+      },
+      "sfx": [{"at": 0.3, "name": "pop"}]
+    }
+  ]
+}

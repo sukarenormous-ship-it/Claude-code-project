@@ -1,0 +1,157 @@
+"""manifest.json: what has been approved and done, so a new session can resume."""
+from __future__ import annotations
+
+import argparse
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import timeline as T
+
+STOP_GATES = (2, 3, 11)   # gates the user approves; Gate 12 stops after packing, with nothing to approve
+STEPS = ("probe", "smoke", "full", "mix", "subs", "qc", "review", "pack")
+STEP_COMMAND = {"probe": "cc probe", "smoke": "cc render --mode smoke", "full": "cc render --mode full",
+                "mix": "cc mix", "subs": "cc subs", "qc": "cc qc", "review": "cc review", "pack": "cc pack"}
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def read(ep_dir: Path | str) -> dict:
+    path = Path(ep_dir) / "manifest.json"
+    m = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    m.setdefault("approved_gates", {})
+    m.setdefault("steps", {})
+    return m
+
+
+def write(ep_dir: Path | str, m: dict) -> None:
+    path = Path(ep_dir) / "manifest.json"
+    tmp = path.with_suffix(".json.part")
+    tmp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def update(ep_dir: Path | str, **fields) -> dict:
+    m = read(ep_dir)
+    m.update(fields)
+    write(ep_dir, m)
+    return m
+
+
+def mark_step(ep_dir: Path | str, name: str, **info) -> None:
+    m = read(ep_dir)
+    m["steps"][name] = {"at": _now(), **info}
+    # a step that is redone invalidates everything after it
+    for later in STEPS[STEPS.index(name) + 1:]:
+        m["steps"].pop(later, None)
+    write(ep_dir, m)
+
+
+def approve(ep_dir: Path | str, gate: int, note: str) -> None:
+    if gate not in STOP_GATES:
+        raise ValueError(f"gate {gate} is not a STOP gate; only {STOP_GATES} are approved by the user")
+    m = read(ep_dir)
+    m["approved_gates"][str(gate)] = {"note": note, "at": _now()}
+    write(ep_dir, m)
+
+
+def next_step(ep_dir: Path | str) -> str:
+    ep_dir = Path(ep_dir)
+    m, tl = read(ep_dir), T.load(ep_dir)
+    gates = m["approved_gates"]
+    if "2" not in gates:
+        return "Gate 2: write storyboard.md, show the user, then `cc gate approve 2 --note ...`"
+    if "3" not in gates:
+        return ("Gate 3: confirm opening, subtitle style and colour, TTS source, paid backend; "
+                "then `cc gate approve 3 --note ...`")
+    from .validate import validate
+    if any(p.field in ("audio", "duration", "tts_hash") for p in validate(ep_dir)):
+        return "Gate 4: `cc tts` (some scenes have no audio, or their narration changed)"
+    for name in STEPS:
+        if name == "pack" and "11" not in gates:
+            return "Gate 11: give the user build/review.html; when they have no more notes, `cc gate approve 11 --note ...`"
+        if name not in m["steps"]:
+            return f"`{STEP_COMMAND[name]}`"
+    return "Gate 12 done: hand over deliver/ and stop. The user publishes."
+
+
+STARTER = {
+    "episode": {"id": "", "slug": "", "title": "ชื่อตอน", "format": "T-Q1", "theme": "light_editorial",
+                "subtitle_style": "A", "subtitle_highlight": "accent",
+                "voice": {"backend": "stub", "model": "", "name": "", "speed": 1.0, "gender": "female"}},
+    "scenes": [
+        {"id": "s01", "beat": "hook", "template": "TitleHook",
+         "display_text": "ประโยคเปิด | ที่หักความเชื่อผิด", "duration": 3.0,
+         "props": {"opening": "contrarian", "headline": "ความเชื่อ\n≠ ความจริง", "emphasis": "≠ ความจริง"}},
+        {"id": "s02", "beat": "cta", "template": "EndCard",
+         "display_text": "ประโยคปิด | และคำถามชวนคอมเมนต์", "duration": 4.0,
+         "props": {"title_lines": ["ชื่อตอนบรรทัดแรก", "ชื่อตอนบรรทัดสอง"], "rule": "Decision Rule หนึ่งบรรทัด",
+                   "cta": "ติดตามตอนต่อไป", "question": "คำถามชวนคอมเมนต์?"}},
+    ],
+}
+
+
+def init_main(argv: list[str]) -> int:
+    """cc init <episode_dir> [--format T-Q1|T-Q2] [--theme light_editorial|dark_blueprint]"""
+    ap = argparse.ArgumentParser(prog="cc init", description="Create an episode folder with a starter timeline.")
+    ap.add_argument("episode_dir")
+    ap.add_argument("--format", default="T-Q1", choices=("T-Q1", "T-Q2"))
+    ap.add_argument("--theme", default="light_editorial", choices=("light_editorial", "dark_blueprint"))
+    a = ap.parse_args(argv)
+    ep = Path(a.episode_dir)
+    if (ep / "timeline.json").exists():
+        print(f"{ep}/timeline.json already exists; not overwriting it.")
+        return 2
+    for sub in ("audio_cache", "data", "build"):
+        (ep / sub).mkdir(parents=True, exist_ok=True)
+    tl = json.loads(json.dumps(STARTER))
+    name = ep.name
+    tl["episode"].update(id=name.split("-")[0], slug=name, format=a.format, theme=a.theme,
+                         subtitle_style="A" if a.format == "T-Q1" else "B")
+    T.save(ep, tl)
+    write(ep, {"episode": name, "created": _now(), "approved_gates": {}, "steps": {}})
+    print(f"created {ep}/ (timeline.json, manifest.json). next: {next_step(ep)}")
+    return 0
+
+
+def status_main(argv: list[str]) -> int:
+    """cc status [episode_dir]: where an episode stands and what to run next."""
+    ap = argparse.ArgumentParser(prog="cc status", description=status_main.__doc__)
+    ap.add_argument("episode_dir", nargs="?")
+    a = ap.parse_args(argv)
+    if not a.episode_dir:
+        eps = sorted(p.parent for p in Path("videos").glob("*/timeline.json"))
+        print("episodes under videos/:" if eps else "no episodes under videos/ yet; create one with `cc init videos/<epNN-slug>`")
+        for ep in eps:
+            print(f"  {ep}  -- next: {next_step(ep)}")
+        return 0
+    ep = Path(a.episode_dir)
+    m, tl = read(ep), T.load(ep)
+    e = tl["episode"]
+    print(f"episode: {e.get('slug')}  format {e.get('format')}  theme {e.get('theme')}  "
+          f"subtitles {e.get('subtitle_style')}  voice {e.get('voice', {}).get('backend')}")
+    print(f"scenes: {len(tl['scenes'])}  duration {T.total_duration(tl):.1f}s")
+    gates = ", ".join(f"{g} ({v['note']})" for g, v in sorted(m["approved_gates"].items(), key=lambda kv: int(kv[0])))
+    print(f"approved gates: {gates or 'none'}")
+    print(f"steps done: {', '.join(n for n in STEPS if n in m['steps']) or 'none'}")
+    print(f"next: {next_step(ep)}")
+    return 0
+
+
+def gate_main(argv: list[str]) -> int:
+    """cc gate <episode_dir> approve <n> --note "<what the user approved>" """
+    ap = argparse.ArgumentParser(prog="cc gate", description="Record a user approval of a STOP gate (2, 3, or 11).")
+    ap.add_argument("episode_dir")
+    ap.add_argument("action", choices=("approve",))
+    ap.add_argument("gate", type=int)
+    ap.add_argument("--note", required=True, help="what the user approved, in their words")
+    a = ap.parse_args(argv)
+    try:
+        approve(a.episode_dir, a.gate, a.note)
+    except ValueError as e:
+        print(e)
+        return 2
+    print(f"gate {a.gate} approved. next: {next_step(a.episode_dir)}")
+    return 0

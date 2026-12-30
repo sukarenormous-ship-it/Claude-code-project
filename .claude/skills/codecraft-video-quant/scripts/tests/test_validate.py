@@ -1,0 +1,147 @@
+import json
+import wave
+
+import numpy as np
+import pytest
+
+from codecraft import manifest, timeline as T
+from codecraft.validate import validate, validate_main
+from helpers import demo, scene
+
+
+def write_wav(path, seconds, sr=48000):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+        w.writeframes(np.zeros(int(seconds * sr), dtype=np.int16).tobytes())
+
+
+def test_demo_fixture_is_valid(tmp_path):
+    assert validate(demo(tmp_path), require_audio=False) == []
+
+
+def mut(sid, fn):
+    return lambda tl: fn(scene(tl, sid))
+
+
+def _dup_marker(s):
+    s["display_text"] = "หนึ่ง [#a] สอง [#a] สาม"
+
+
+RULES = [
+    # (rule, mutation, scene_id, field fragment, message fragment)
+    ("duplicate_scene_id", lambda tl: scene(tl, "s02").update(id="s01"), "s01", "id", "more than once"),
+    ("last_scene_not_endcard", lambda tl: tl["scenes"].pop(), "s05", "template", "EndCard"),
+    ("unknown_template", mut("s01", lambda s: s.update(template="Titlehook")), "s01", "template", "TitleHook"),
+    ("unknown_beat", mut("s01", lambda s: s.update(beat="intro")), "s01", "beat", "hook"),
+    ("unknown_tone", mut("s04", lambda s: s["props"].update(tone="purple")), "s04", "props.tone", "accent"),
+    ("chart_without_source_label", mut("s03", lambda s: s["props"].pop("source_label")), "s03", "props.source_label", "required"),
+    ("sim_chart_with_non_illustrative_label", mut("s03", lambda s: s["props"].update(source_label="Backtest 2020")),
+     "s03", "props.source_label", "Illustrative / ข้อมูลจำลอง"),
+    ("metric_without_source_label", mut("s04", lambda s: s["props"].pop("source_label")), "s04", "props.source_label", "required"),
+    ("endcard_title_lines_not_2", mut("s06", lambda s: s["props"].update(title_lines=["a"])), "s06", "props.title_lines", "2"),
+    ("marker_used_but_not_defined", mut("s02", lambda s: s["props"]["steps"][1].update(at="#nope")),
+     "s02", "props.steps[1].at", "#nope"),
+    ("duplicate_marker", mut("s05", _dup_marker), "s05", "display_text", "#a"),
+    ("missing_data_file", mut("s03", lambda s: s["props"].update(
+        data={"file": "data/none.csv", "x": "date", "y": "equity"},
+        source_label={"range": "2020", "assumptions": "fee 0.1%"})), "s03", "props.data.file", "data/none.csv"),
+    ("file_chart_label_must_be_object", mut("s03", lambda s: s["props"].update(
+        data={"file": "timeline.json", "x": "a", "y": "b"})), "s03", "props.source_label", "range"),
+    ("flow_step_activates_unknown_node", mut("s02", lambda s: s["props"]["steps"][0].update(activate="ghost")),
+     "s02", "props.steps[0].activate", "ghost"),
+    ("edge_to_unknown_node", mut("s02", lambda s: s["props"]["edges"].append(["data", "ghost"])),
+     "s02", "props.edges[3]", "ghost"),
+    ("emphasis_not_in_headline", mut("s01", lambda s: s["props"].update(emphasis="ไม่มี")), "s01", "props.emphasis", "headline"),
+    ("missing_required_prop", mut("s05", lambda s: s["props"].pop("right")), "s05", "props.right", "required"),
+    ("bad_time_value", mut("s01", lambda s: s["sfx"][0].update(at="soon")), "s01", "sfx[0].at", "soon"),
+    ("time_outside_scene", mut("s01", lambda s: s["sfx"][0].update(at=99)), "s01", "sfx[0].at", "3.5"),
+    ("unknown_sfx", mut("s01", lambda s: s["sfx"][0].update(name="boom")), "s01", "sfx[0].name", "click"),
+    ("no_text_and_no_duration", mut("s01", lambda s: (s.pop("display_text"), s.pop("duration"))), "s01", "duration", "display_text"),
+    ("unknown_format", lambda tl: tl["episode"].update(format="T-Q9"), "episode", "format", "T-Q1"),
+    ("unknown_theme", lambda tl: tl["episode"].update(theme="neon"), "episode", "theme", "light_editorial"),
+    ("unknown_backend", lambda tl: tl["episode"]["voice"].update(backend="elevenlabs"), "episode", "voice.backend", "gemini"),
+]
+
+
+@pytest.mark.parametrize("rule,mutation,sid,field,fragment", RULES, ids=[r[0] for r in RULES])
+def test_rejects(tmp_path, rule, mutation, sid, field, fragment):
+    problems = validate(demo(tmp_path, mutation), require_audio=False)
+    hits = [p for p in problems if p.scene_id == sid and p.field == field]
+    assert hits, [str(p) for p in problems]
+    assert fragment in hits[0].message
+
+
+def _with_audio(tmp_path, wav_seconds=2.0, mutate=None):
+    """Demo with a WAV, matching duration and fresh tts_hash on every scene."""
+    def prep(tl):
+        for s in tl["scenes"]:
+            s["duration"] = T.snap_up(T.LEAD_IN + wav_seconds + T.HOLD, 30)
+            s["tts_hash"] = T.expected_tts_hash(s, tl["episode"], {})
+        if mutate:
+            mutate(tl)
+    ep = demo(tmp_path, prep)
+    for i in range(1, 7):
+        write_wav(ep / "audio_cache" / f"s0{i}.wav", wav_seconds)
+    return ep
+
+
+def test_valid_with_audio(tmp_path):
+    assert validate(_with_audio(tmp_path)) == []
+
+
+def test_rejects_missing_wav(tmp_path):
+    ep = _with_audio(tmp_path)
+    (ep / "audio_cache" / "s03.wav").unlink()
+    (p,) = validate(ep)
+    assert (p.scene_id, p.field) == ("s03", "audio") and "cc tts" in p.message
+
+
+def test_rejects_duration_differs_from_wav_by_more_than_1_frame(tmp_path):
+    ep = _with_audio(tmp_path, mutate=mut("s02", lambda s: s.update(duration=s["duration"] + 0.5)))
+    (p,) = validate(ep)
+    assert (p.scene_id, p.field) == ("s02", "duration") and "cc tts" in p.message
+
+
+def test_rejects_tts_hash_stale_after_text_edit(tmp_path):      # Review Focus 2
+    ep = _with_audio(tmp_path, mutate=mut("s04", lambda s: s.update(display_text=s["display_text"] + " มาก")))
+    (p,) = validate(ep)
+    assert (p.scene_id, p.field) == ("s04", "tts_hash") and "cc tts" in p.message
+
+
+def test_validate_main_exit_codes_and_json(tmp_path, capsys):
+    ok = demo(tmp_path / "a")
+    assert validate_main([str(ok), "--no-audio"]) == 0
+    bad = demo(tmp_path / "b", mut("s06", lambda s: s["props"].update(title_lines=["a"])))
+    assert validate_main([str(bad), "--no-audio", "--json"]) == 1
+    out = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert out["ok"] is False and out["problems"][0]["scene_id"] == "s06"
+
+
+def test_gate_approve_only_stop_gates(tmp_path):
+    ep = demo(tmp_path)
+    manifest.approve(ep, 2, "storyboard ok")
+    assert manifest.read(ep)["approved_gates"]["2"]["note"] == "storyboard ok"
+    with pytest.raises(ValueError):
+        manifest.approve(ep, 5, "nope")
+
+
+def test_init_creates_valid_episode_and_refuses_to_overwrite(tmp_path):
+    ep = tmp_path / "videos" / "ep01-test"
+    assert manifest.init_main([str(ep)]) == 0
+    assert validate(ep, require_audio=False) == []
+    assert (ep / "manifest.json").is_file() and (ep / "audio_cache").is_dir()
+    assert manifest.init_main([str(ep)]) == 2
+
+
+def test_status_lists_episodes_and_next_step(tmp_path, capsys, monkeypatch):
+    ep = demo(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    assert manifest.status_main([]) == 0
+    assert "ep00-demo" in capsys.readouterr().out
+    assert manifest.status_main([str(ep)]) == 0
+    out = capsys.readouterr().out
+    assert "next:" in out and "Gate 2" in out
+    manifest.approve(ep, 2, "ok"); manifest.approve(ep, 3, "ok")
+    manifest.status_main([str(ep)])
+    assert "cc tts" in capsys.readouterr().out

@@ -14,6 +14,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 COMMANDS = {
     "preflight": ("codecraft.preflight:main", "check this machine can render (no episode folder)"),
     "shaping": ("codecraft.text:shaping_main", "render the Thai glyph test to build/shaping.png"),
+    "init": ("codecraft.manifest:init_main", "create an episode folder with a starter timeline"),
+    "status": ("codecraft.manifest:status_main", "where an episode stands and what to run next"),
+    "gate": ("codecraft.manifest:gate_main", "record a user approval of a STOP gate"),
+    "validate": ("codecraft.validate:validate_main", "check timeline.json against every rule"),
 }
 
 
