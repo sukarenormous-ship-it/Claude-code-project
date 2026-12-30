@@ -49,6 +49,7 @@ def daily_prices():
 
 
 # ── log-likelihood ของ copula แต่ละตระกูล (บน pseudo-observations) ──────────
+# สำเนาเดียวกับ blending_figures._ll_gaussian (สคริปต์ใน tools/ ตั้งใจรันเดี่ยวได้) — แก้สูตรต้องแก้ทั้งสองที่
 def ll_gaussian(rho, u, v):
     if abs(rho) >= 0.999:
         return -1e9

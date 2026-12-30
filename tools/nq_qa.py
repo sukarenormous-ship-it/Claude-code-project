@@ -98,7 +98,7 @@ def main():
             for label, needle in CHAPTER_BOXES:
                 if needle not in html:
                     problems.append(f"{name}: ขาดกล่อง {label}")
-            box = re.search(r"📖 ศัพท์ใหม่ในตอนนี้</div>(.*?)</div>\s*(?:<!--|$)", html, re.S)
+            box = re.search(r"📖 ศัพท์ใหม่ในตอนนี้</div>(.*?)</div>\s*(?:<nav|<!--|$)", html, re.S)  # nav = ลิงก์บทถัดไปท้ายบท
             if box:
                 terms = re.findall(r"<strong>(.*?)</strong>", box.group(1))
                 terms = [t for t in terms if not t.startswith(("3 คำ", "ที่เหลือ"))]
