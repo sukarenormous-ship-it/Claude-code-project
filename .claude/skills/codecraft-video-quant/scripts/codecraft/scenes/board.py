@@ -8,10 +8,13 @@ from PIL import ImageDraw
 from ..drawing import draw, text
 from ..drawing.core import Box
 from ..drawing.theme import ramp, tone
+from ..episode.shape import TEXT, TIME
 from .base import art_image, Scene, source_label_text
 
 BIG, MID, SMALL = (210, 190, 170, 150, 132, 116, 100, 88, 76, 66, 58, 50, 44), (92, 84, 76, 68, 60, 54, 48, 42, 38, 34), (52, 48, 44, 40, 36, 32, 28)
 NOTE = (30, 27, 24)
+THEN = {"text!": TEXT, "at!": TIME}                                    # a second line, when the voice gets there
+CALLOUT = {"text!": TEXT, "tone": TEXT, "at": TIME, "then": THEN}
 
 
 def rows(rect, sizes, gap):

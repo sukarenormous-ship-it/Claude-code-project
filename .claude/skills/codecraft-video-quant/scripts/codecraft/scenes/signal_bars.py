@@ -5,13 +5,29 @@ from PIL import ImageDraw
 
 from ..drawing import text
 from ..drawing.theme import ease_out, ramp
-from .board import MID, SMALL, Board, cols, rows
+from ..episode.shape import NUMBER, TEXT, TIME
+from .base import LABEL, label_problems
+from .board import CALLOUT, MID, SMALL, Board, cols, rows
 
 TRACK_MAX = 25          # the "out of 100 random tries" track shows at least this much
 
 
 class SignalBars(Board):
     """After the signal against ordinary days, on one scale; then how often luck does as well, and the verdict."""
+    PROPS = {"title": TEXT, "count": TEXT, "unit": TEXT, "level_at": TIME, "source_label": LABEL,
+             "bars": [{"label!": TEXT, "value!": NUMBER, "tone": TEXT, "at": TIME}],
+             "luck": {"text!": TEXT, "value!": NUMBER, "limit!": NUMBER, "unit": TEXT, "at": TIME}, "verdict": CALLOUT, "extra": CALLOUT}
+    REQUIRED = ("title", "bars", "source_label")
+
+    @classmethod
+    def problems(cls, props, ep_dir):
+        yield from label_problems(props)
+        bars, luck = props.get("bars"), props.get("luck")
+        if bars and len(bars) != 2:
+            yield "props.bars", f"needs exactly 2 bars (after the signal, ordinary days), found {len(bars)}"
+        for key in ("value", "limit") if bars and luck else ():
+            if not 0 <= luck[key] <= 100:
+                yield f"props.luck.{key}", f"is {luck[key]}; it counts random tries out of 100"
 
     def plan(self):
         c, p, P = self.ctx, self.p, self.portrait

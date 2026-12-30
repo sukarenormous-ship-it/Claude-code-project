@@ -9,14 +9,25 @@ from PIL import ImageDraw
 from ..drawing import chart_kit, draw, text
 from ..drawing.core import Box
 from ..drawing.theme import ILLUSTRATIVE, ease_out, ramp, tone
+from ..episode.shape import TEXT
 from .base import Scene, SceneError
 
 
 class TitleHook(Scene):
     """The hook: the headline is on screen from frame 0, then a highlight sweeps the key words."""
+    PROPS = {"opening": TEXT, "kicker": TEXT, "headline": TEXT, "emphasis": TEXT, "emphasis_tone": TEXT}
+    REQUIRED = ("headline",)
+    OPENINGS = ("contrarian", "broken_chart", "split", "three_line")
 
     SIZES = (168, 150, 132, 116, 100, 88, 76, 64)
     HIGHLIGHT_ALPHA = 52        # 0-255: the highlighter band behind the emphasised words
+
+    @classmethod
+    def problems(cls, props, ep_dir):
+        if props.get("opening", "contrarian") not in cls.OPENINGS:
+            yield "props.opening", f"choose one of: {', '.join(cls.OPENINGS)}"
+        if props.get("emphasis") and props["emphasis"] not in (props.get("headline") or ""):
+            yield "props.emphasis", "must be an exact substring of headline"
 
     def layout(self):
         ctx, p = self.ctx, self.p

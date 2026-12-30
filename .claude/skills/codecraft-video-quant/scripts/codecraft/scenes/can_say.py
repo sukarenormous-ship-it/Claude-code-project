@@ -1,11 +1,15 @@
 """CanSay: what the result does not mean, then what it does."""
 from __future__ import annotations
 
+from ..episode.shape import TEXT, TIME
 from .board import BIG, MID, Board, cols, rows
 
 
 class CanSay(Board):
     """What the result does not mean (grey), then what it does (lit)."""
+    CLAIM = {"title!": TEXT, "text!": TEXT, "tone": TEXT, "at": TIME, "text_at": TIME}
+    PROPS = {"cannot": CLAIM, "can": CLAIM}
+    REQUIRED = ("cannot", "can")
     HERO = "can"
 
     def plan(self):

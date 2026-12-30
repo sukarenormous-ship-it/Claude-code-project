@@ -5,12 +5,21 @@ from PIL import ImageDraw
 
 from ..drawing import draw
 from ..drawing.theme import ramp
-from .board import MID, SMALL, Board, rows
+from ..episode.shape import NUMBER, TEXT, TIME
+from .board import CALLOUT, MID, SMALL, Board, rows
 
 
 class LevelGauge(Board):
     """A 0-100 indicator (RSI, Stochastic, MFI): the pointer climbs past the high level, falls below the low one, turns back."""
+    LEVEL = {"level!": NUMBER, "name!": TEXT, "sub": TEXT, "tone": TEXT, "at": TIME}
+    PROPS = {"title": TEXT, "high": LEVEL, "low": LEVEL, "belief": CALLOUT}
+    REQUIRED = ("title", "high", "low")
     HERO = "high"
+
+    @classmethod
+    def problems(cls, props, ep_dir):
+        if props.get("high") and props.get("low") and not 0 < props["low"]["level"] < props["high"]["level"] < 100:
+            yield "props.low.level", f"levels must run 0 < low < high < 100, not {props['low']['level']:g} and {props['high']['level']:g}"
 
     def plan(self):
         c, p, P = self.ctx, self.p, self.portrait

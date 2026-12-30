@@ -9,36 +9,19 @@ import json
 import wave
 from pathlib import Path
 
-from .drawing import chart_kit, text
+from . import scenes
+from .drawing import text
 from .drawing.core import Problem
-from .drawing.theme import FORMATS, ILLUSTRATIVE, THEMES, TONES
+from .drawing.theme import FORMATS, THEMES, TONES
 from .episode import shape, timeline as T
 from .episode.manifest import read
 from .episode.subtitle_cues import FONT_PX, cues_for_scene, SubsError
 from .episode.takes import stale
-from .scenes.base import art_path
+from .scenes.base import picture_problems
 
 SFX_NAMES = ("click", "tick", "pop", "blip")
-CHARTS = ("equity", "drawdown", "distribution", "bars")
-SIMS = ("gbm", "returns_normal")
-OPENINGS = ("contrarian", "broken_chart", "split", "three_line")
 BACKENDS = ("local", "file", "gemini", "stub")
 TONE_KEYS = ("tone", "series_tone", "emphasis_tone")
-REQUIRED_PROPS = {
-    "TitleHook": ("headline",),
-    "FlowDiagram": ("nodes", "edges", "steps"),
-    "ChartReveal": ("chart", "data", "source_label"),
-    "SplitCompare": ("left", "right"),
-    "MetricCallout": ("metric", "value", "source_label"),
-    "EndCard": ("title_lines", "rule", "cta", "question"),
-    "External": ("file",),
-    "AskHook": ("question",),
-    "LevelGauge": ("title", "high", "low"),
-    "GuessCards": ("title", "cards"),
-    "SignalBars": ("title", "bars", "source_label"),
-    "ResultGrid": ("title", "columns", "rows", "source_label"),
-    "CanSay": ("cannot", "can"),
-}
 
 
 def _choices(values) -> str:
@@ -118,132 +101,12 @@ def _check_episode(ep: dict) -> list[Problem]:
 
 
 def _check_props(s: dict, ep_dir: Path) -> list[Problem]:
-    sid, tpl, props = s["id"], s["template"], s.get("props") or {}
-    out: list[Problem] = []
-    add = lambda field, msg: out.append(Problem(sid, field, msg))
-
-    for name in REQUIRED_PROPS.get(tpl, ()):
-        if props.get(name) in (None, "", [], {}):
-            add(f"props.{name}", f"required for template {tpl}")
-    for path, value in _walk_tones(props, "props"):
-        if value not in TONES:
-            add(path, f"{value!r} is not a tone; choose one of: {_choices(TONES)}")
-
-    for path, name in (("props.picture", props.get("picture")), ("props.rule.picture", (props.get("rule") or {}).get("picture")
-                       if tpl == "GuessCards" else None)):
-        if name and not art_path(ep_dir, name).is_file():
-            add(path, f"{name} not found: neither a file in the episode folder nor one of the skill's own pictures (assets/art, \"art:<name>\")")
-
-    if tpl == "TitleHook":
-        if props.get("opening", "contrarian") not in OPENINGS:
-            add("props.opening", f"choose one of: {_choices(OPENINGS)}")
-        if props.get("emphasis") and props["emphasis"] not in (props.get("headline") or ""):
-            add("props.emphasis", "must be an exact substring of headline")
-
-    elif tpl == "FlowDiagram":
-        ids = [n.get("id") for n in props.get("nodes") or []]
-        if len(set(ids)) != len(ids):
-            add("props.nodes", "node ids must be unique")
-        if props.get("layout", "row") not in ("row", "column", "grid"):
-            add("props.layout", "choose one of: row, column, grid")
-        for i, edge in enumerate(props.get("edges") or []):
-            unknown = [n for n in edge if n not in ids]
-            if len(edge) != 2 or unknown:
-                add(f"props.edges[{i}]", f"edge {edge} names unknown node(s) {unknown}; nodes are: {_choices(ids)}")
-        for i, step in enumerate(props.get("steps") or []):
-            if step.get("activate") not in ids:
-                add(f"props.steps[{i}].activate",
-                    f"{step.get('activate')!r} is not a node; nodes are: {_choices(ids)}")
-            pk = step.get("packet")
-            if pk is not None and (len(pk) != 2 or any(n not in ids for n in pk)):
-                add(f"props.steps[{i}].packet", f"{pk} must be two node ids from: {_choices(ids)}")
-
-    elif tpl == "ChartReveal":
-        if props.get("chart") and props["chart"] not in CHARTS:
-            add("props.chart", f"choose one of: {_choices(CHARTS)}")
-        data, label = props.get("data") or {}, props.get("source_label")
-        if "file" in data:
-            if not (ep_dir / data["file"]).is_file():
-                add("props.data.file", f"{data['file']} not found in the episode folder")
-            if label and label != ILLUSTRATIVE and not (isinstance(label, dict) and label.get("range")
-                                                        and (label.get("assumptions") or label.get("source"))):
-                add("props.source_label",
-                    'real data needs {"range": ..., "assumptions": ...} for a backtest, '
-                    'or {"source": ..., "range": ...} for other data. For simulated results '
-                    f'kept in a file, use "{ILLUSTRATIVE}", alone or as the "source"')
-        elif "sim" in data:
-            if data["sim"] not in SIMS:
-                add("props.data.sim", f"choose one of: {_choices(SIMS)}")
-            if label and label != ILLUSTRATIVE:
-                add("props.source_label", f'simulated data must be labelled exactly "{ILLUSTRATIVE}"')
-        elif data:
-            add("props.data", 'needs either "file" or "sim"')
-        if data and not any(p.field.startswith("props.data") for p in out):
-            try:
-                _, y = chart_kit.load_series(data, ep_dir)
-                if props.get("chart") == "drawdown":
-                    chart_kit.drawdown(y)
-            except (chart_kit.ChartDataError, ValueError, OSError) as e:
-                add("props.data", str(e))
-        for i, line in enumerate(props.get("lines") or []):
-            try:
-                chart_kit.load_line(data, line["y"], ep_dir)
-            except (chart_kit.ChartDataError, OSError) as e:
-                add(f"props.lines[{i}].y", str(e))
-        for i, a in enumerate(props.get("annotations") or []):
-            if not 0 <= a.get("x", 0.5) <= 1:
-                add(f"props.annotations[{i}].x", f"is {a['x']}; it must be between 0 (chart start) and 1 (chart end)")
-
-    elif tpl in ("MetricCallout", "SignalBars", "ResultGrid", "GuessCards"):
-        label = props.get("source_label")
-        if label and label != ILLUSTRATIVE and not (isinstance(label, dict) and label.get("range")
-                                                    and (label.get("assumptions") or label.get("source"))):
-            add("props.source_label", f'use "{ILLUSTRATIVE}", or {{"source": ..., "range": ...}}, '
-                                      'or {"range": ..., "assumptions": ...} for a backtest')
-
-    elif tpl == "SplitCompare":
-        for side in ("left", "right"):
-            col = props.get(side) or {}
-            for key in ("title", "tone", "items") if col else ():
-                if not col.get(key):
-                    add(f"props.{side}.{key}", "required")
-        for i, r in enumerate(props.get("reveal") or []):
-            if r["side"] not in ("left", "right"):
-                add(f"props.reveal[{i}].side", f"{r['side']!r} is not a side; choose one of: left, right")
-                continue
-            items = (props.get(r["side"]) or {}).get("items") or []
-            if r.get("items_at") and len(r["items_at"]) != len(items):
-                add(f"props.reveal[{i}].items_at", f"has {len(r['items_at'])} times for {len(items)} items; "
-                                                   "give one time per item")
-
-    elif tpl == "EndCard":
-        lines = props.get("title_lines")
-        if lines and (not isinstance(lines, list) or len(lines) != 2):
-            add("props.title_lines", "must be exactly 2 lines")
-
-    if tpl == "GuessCards" and props.get("cards"):
-        if len(props["cards"]) != 2:
-            add("props.cards", f"needs exactly 2 cards, found {len(props['cards'])}")
-        for i, card in enumerate(props["cards"]):
-            if card.get("move", "up") not in ("up", "down"):
-                add(f"props.cards[{i}].move", f"{card['move']!r} is not a direction; choose one of: up, down")
-    elif tpl == "LevelGauge" and props.get("high") and props.get("low"):
-        if not 0 < props["low"]["level"] < props["high"]["level"] < 100:
-            add("props.low.level", f"levels must run 0 < low < high < 100, not {props['low']['level']:g} and {props['high']['level']:g}")
-    elif tpl == "SignalBars" and props.get("bars"):
-        if len(props["bars"]) != 2:
-            add("props.bars", f"needs exactly 2 bars (after the signal, ordinary days), found {len(props['bars'])}")
-        for key in ("value", "limit") if props.get("luck") else ():
-            if not 0 <= props["luck"][key] <= 100:
-                add(f"props.luck.{key}", f"is {props['luck'][key]}; it counts random tries out of 100")
-    elif tpl == "ResultGrid":
-        for i, row in enumerate(props.get("rows") or []):
-            if len(row["results"]) != len(props.get("columns") or []):
-                add(f"props.rows[{i}].results", f"has {len(row['results'])} results for {len(props.get('columns') or [])} columns")
-    elif tpl == "External":
-        if props.get("file") and not (ep_dir / props["file"]).is_file():
-            add("props.file", f"{props['file']} not found in the episode folder")
-    return out
+    """The rules every scene shares, then the template's own (its `problems`)."""
+    template, props = scenes.TEMPLATES.get(s["template"], scenes.Scene), s.get("props") or {}
+    found = [(f"props.{name}", f"required for template {s['template']}") for name in template.REQUIRED if props.get(name) in (None, "", [], {})]
+    found += [(path, f"{value!r} is not a tone; choose one of: {_choices(TONES)}") for path, value in _walk_tones(props, "props") if value not in TONES]
+    found += picture_problems(ep_dir, "props.picture", props.get("picture"))
+    return [Problem(s["id"], *p) for p in [*found, *template.problems(props, ep_dir)]]
 
 
 def _check_heard(s: dict) -> list[Problem]:
@@ -339,15 +202,15 @@ def validate(ep_dir: Path | str, require_audio: bool = True, retiming: bool = Fa
     judge their cue times against the old ones."""
     ep_dir = Path(ep_dir)
     tl = T.load(ep_dir)
-    if wrong_shape := shape.check(tl):
+    if wrong_shape := shape.check(tl, {name: c.PROPS for name, c in scenes.TEMPLATES.items()}):
         return wrong_shape
-    episode, scenes = tl["episode"], tl["scenes"]
+    episode = tl["episode"]
     out = _check_episode(episode) + _check_bgm(episode, ep_dir)
     fps = FORMATS.get(episode.get("format"), FORMATS["T-Q1"])["fps"]
     mapping = T.load_pronunciation(ep_dir)
     m = read(ep_dir)
     seen: set[str] = set()
-    for s in scenes:
+    for s in tl["scenes"]:
         sid = s["id"]
         if sid in seen:
             out.append(Problem(sid, "id", "appears more than once; scene ids must be unique"))
@@ -358,9 +221,9 @@ def validate(ep_dir: Path | str, require_audio: bool = True, retiming: bool = Fa
         if tpl.startswith("custom:"):
             if not (ep_dir / "custom_scenes.py").is_file():
                 out.append(Problem(sid, "template", "custom_scenes.py not found in the episode folder"))
-        elif tpl not in T.TEMPLATE_NAMES:
+        elif tpl not in scenes.TEMPLATES:
             out.append(Problem(sid, "template", f"{tpl!r} is not a template; choose one of: "
-                                                f"{_choices(T.TEMPLATE_NAMES)}, or custom:ClassName"))
+                                                f"{_choices(scenes.TEMPLATES)}, or custom:ClassName"))
             continue
         if not s.get("display_text") and s.get("duration") is None:
             out.append(Problem(sid, "duration", "a scene with no display_text needs a duration set by hand"))
@@ -378,8 +241,9 @@ def validate(ep_dir: Path | str, require_audio: bool = True, retiming: bool = Fa
             out += _check_subtitles(s, episode)
         if require_audio:
             out += _check_audio(s, episode, ep_dir, mapping, fps, m)
-    if scenes[-1].get("template") != "EndCard":
-        out.append(Problem(scenes[-1].get("id", "?"), "template", "the last scene must use template EndCard"))
+    last = tl["scenes"][-1]
+    if last.get("template") != "EndCard":
+        out.append(Problem(last.get("id", "?"), "template", "the last scene must use template EndCard"))
     return out
 
 

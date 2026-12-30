@@ -1,11 +1,14 @@
 """AskHook: what everyone says, then "is it true?"."""
 from __future__ import annotations
 
+from ..episode.shape import TEXT, TIME
 from .board import BIG, MID, Board, cols, rows
 
 
 class AskHook(Board):
     """What everyone says, then "is it true?", beside the mascot."""
+    PROPS = {"lines": [{"text!": TEXT, "tone": TEXT, "at": TIME}], "question": TEXT, "question_at": TIME, "picture": TEXT}
+    REQUIRED = ("question",)
     HERO = "question"
 
     def plan(self):

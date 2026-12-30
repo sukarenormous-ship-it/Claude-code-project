@@ -5,11 +5,24 @@ from PIL import ImageDraw
 
 from ..drawing import draw, text
 from ..drawing.theme import ramp
-from .board import MID, SMALL, Board, cols, rows
+from ..episode.shape import FLAG, TEXT, TIME
+from .base import LABEL, label_problems
+from .board import CALLOUT, MID, SMALL, Board, cols, rows
 
 
 class ResultGrid(Board):
     """Every test that was run, one cell each: most stay grey, the few that passed light up, then what luck alone gives."""
+    PROPS = {"title": TEXT, "columns": [{"title!": TEXT, "tone": TEXT}], "pass_word": TEXT, "pass_at": TIME, "recount_at": TIME,
+             "rows": [{"name!": TEXT, "sub": TEXT, "results!": [FLAG]}], "fill": {"from": TIME, "to": TIME}, "luck": CALLOUT, "source_label": LABEL}
+    REQUIRED = ("title", "columns", "rows", "source_label")
+
+    @classmethod
+    def problems(cls, props, ep_dir):
+        yield from label_problems(props)
+        columns = len(props.get("columns") or [])
+        for i, row in enumerate(props.get("rows") or []):
+            if len(row["results"]) != columns:
+                yield f"props.rows[{i}].results", f"has {len(row['results'])} results for {columns} columns"
 
     def plan(self):
         c, p, P = self.ctx, self.p, self.portrait

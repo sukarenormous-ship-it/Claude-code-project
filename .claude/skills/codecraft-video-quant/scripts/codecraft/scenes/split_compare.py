@@ -5,15 +5,34 @@ from dataclasses import replace
 
 from ..drawing import diagram_kit, draw, text
 from ..drawing.theme import ramp, tone
+from ..episode.shape import TEXT, TIME
 from .base import Scene, SceneError
 
 
 class SplitCompare(Scene):
     """Two cards, DO and DON'T. Each side appears when the narration reaches it."""
+    COLUMN = {"title": TEXT, "tone": TEXT, "items": [TEXT]}
+    PROPS = {"left": COLUMN, "right": COLUMN, "reveal": [{"at!": TIME, "side!": TEXT, "items_at": [TIME]}]}
+    REQUIRED = ("left", "right")
 
     ITEM_SIZES = (92, 84, 76, 70, 64, 58, 52, 46, 42, 38, 34, 30)
     HEAD = 150          # px reserved at the top of each card for its title
     LIT_TINT = 0.12     # share of the column's tone mixed into its card once it is lit
+
+    @classmethod
+    def problems(cls, props, ep_dir):
+        for side in ("left", "right"):
+            col = props.get(side) or {}
+            for key in ("title", "tone", "items") if col else ():
+                if not col.get(key):
+                    yield f"props.{side}.{key}", "required"
+        for i, r in enumerate(props.get("reveal") or []):
+            if r["side"] not in ("left", "right"):
+                yield f"props.reveal[{i}].side", f"{r['side']!r} is not a side; choose one of: left, right"
+                continue
+            items = (props.get(r["side"]) or {}).get("items") or []
+            if r.get("items_at") and len(r["items_at"]) != len(items):
+                yield f"props.reveal[{i}].items_at", f"has {len(r['items_at'])} times for {len(items)} items; give one time per item"
 
     def layout(self):
         ctx, p = self.ctx, self.p

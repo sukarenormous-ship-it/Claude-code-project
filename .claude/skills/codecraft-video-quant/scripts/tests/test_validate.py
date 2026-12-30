@@ -4,8 +4,10 @@ import wave
 import numpy as np
 import pytest
 
+from codecraft import scenes
 from codecraft.drawing.theme import ILLUSTRATIVE
-from codecraft.episode import manifest, timeline as T
+from codecraft.episode import manifest, shape, timeline as T
+from codecraft.scenes import Scene
 from codecraft.validate import validate, validate_main
 from codecraft.workflow import steps
 from helpers import demo, record_takes, scene, voiced_mini
@@ -269,3 +271,25 @@ def test_heard_times_must_fit_the_scene(tmp_path, heard, words):
     s["heard_at"] = heard
     T.save(ep, tl)
     assert any(p.field == "heard_at" and words in p.message for p in validate(ep))
+
+
+class Meter(Scene):
+    """A template no other file knows about."""
+    PROPS = {"level!": shape.NUMBER, "note": shape.TEXT}
+    REQUIRED = ("note",)
+
+    @classmethod
+    def problems(cls, props, ep_dir):
+        if props["level"] > 100:
+            yield "props.level", f"is {props['level']}; the most is 100"
+
+
+@pytest.mark.parametrize("props, wrong", [
+    ({"level": 5, "note": "ok"}, {}),
+    ({"level": 101, "note": "ok"}, {"props.level": "is 101; the most is 100"}),
+    ({"level": 5}, {"props.note": "required for template Meter"}),
+    ({"level": 5, "note": "ok", "nte": "x"}, {"props.nte": "is not a field here; did you mean 'note'?"})])
+def test_a_new_template_brings_its_own_rules(tmp_path, monkeypatch, props, wrong):
+    monkeypatch.setitem(scenes.TEMPLATES, "Meter", Meter)
+    ep = demo(tmp_path, lambda tl: _s(tl, "s02").update(template="Meter", props=props))
+    assert {p.field: p.message for p in validate(ep, require_audio=False) if p.scene_id == "s02"} == wrong

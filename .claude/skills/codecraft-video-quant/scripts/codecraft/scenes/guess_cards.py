@@ -4,13 +4,29 @@ from __future__ import annotations
 from PIL import ImageDraw
 
 from ..drawing import draw
-from .board import MID, Board, cols, rows
+from ..episode.shape import TEXT, TIME
+from .base import LABEL, label_problems, picture_problems
+from .board import MID, THEN, Board, cols, rows
 
 
 class GuessCards(Board):
     """Two claims side by side, how a pass is decided, and a question that lets the viewer guess first."""
+    PROPS = {"title": TEXT, "title_at": TIME, "source_label": LABEL, "cards": [{"title!": TEXT, "sub": TEXT, "tone": TEXT, "move": TEXT, "at": TIME}],
+             "rule": {"title!": TEXT, "text!": TEXT, "picture": TEXT, "at": TIME, "title_at": TIME, "then": THEN}}
+    REQUIRED = ("title", "cards")
     HERO = "rule"
     PATH = ((-0.36, 0.55), (-0.17, 0.15), (-0.05, 0.42), (0.14, -0.45), (0.33, -0.95))      # a price path, in shares of a card's width / curve height
+
+    @classmethod
+    def problems(cls, props, ep_dir):
+        yield from picture_problems(ep_dir, "props.rule.picture", (props.get("rule") or {}).get("picture"))
+        yield from label_problems(props)
+        cards = props.get("cards") or []
+        if cards and len(cards) != 2:
+            yield "props.cards", f"needs exactly 2 cards, found {len(cards)}"
+        for i, card in enumerate(cards):
+            if card.get("move", "up") not in ("up", "down"):
+                yield f"props.cards[{i}].move", f"{card['move']!r} is not a direction; choose one of: up, down"
 
     def plan(self):
         c, p, P = self.ctx, self.p, self.portrait

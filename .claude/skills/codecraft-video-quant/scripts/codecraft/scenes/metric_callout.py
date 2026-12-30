@@ -3,11 +3,19 @@ from __future__ import annotations
 
 from ..drawing import draw, text
 from ..drawing.theme import ease_out, ramp, tone
-from .base import Scene, source_label_text
+from ..episode.shape import FLAG, NUMBER, TEXT, TIME
+from .base import LABEL, label_problems, Scene, source_label_text
 
 
 class MetricCallout(Scene):
     """One number that matters, counted up, then explained by its caption."""
+    PROPS = {"metric": TEXT, "value": NUMBER, "prefix": TEXT, "unit": TEXT, "caption": TEXT, "tone": TEXT, "count_up": FLAG, "at": TIME,
+             "source_label": LABEL}
+    REQUIRED = ("metric", "value", "source_label")
+
+    @classmethod
+    def problems(cls, props, ep_dir):
+        yield from label_problems(props)
 
     def layout(self):
         ctx, p = self.ctx, self.p

@@ -6,11 +6,20 @@ from dataclasses import replace
 from ..drawing import draw, text
 from ..drawing.core import Box
 from ..drawing.theme import ramp
+from ..episode.shape import TEXT
 from .base import art_image, Scene
 
 
 class EndCard(Scene):
     """Title on frame 0, then the Decision Rule, the CTA, and the comment question."""
+    PROPS = {"title_lines": [TEXT], "rule": TEXT, "cta": TEXT, "question": TEXT, "picture": TEXT}
+    REQUIRED = ("title_lines", "rule", "cta", "question")
+
+    @classmethod
+    def problems(cls, props, ep_dir):
+        lines = props.get("title_lines")
+        if lines and (not isinstance(lines, list) or len(lines) != 2):
+            yield "props.title_lines", "must be exactly 2 lines"
 
     def layout(self):
         ctx, p = self.ctx, self.p

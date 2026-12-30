@@ -5,12 +5,62 @@ import numpy as np
 from PIL import ImageDraw
 
 from ..drawing import chart_kit, draw, text
-from ..drawing.theme import ease_out, ramp, tone
-from .base import Scene, SceneError, source_label_text
+from ..drawing.theme import ILLUSTRATIVE, ease_out, ramp, tone
+from ..episode.shape import NUMBER, TEXT, TIME
+from .base import LABEL, says_where_from, Scene, SceneError, source_label_text
 
 
 class ChartReveal(Scene):
     """A chart from real arrays that draws on left to right, with timed annotations."""
+    PROPS = {"chart": TEXT, "title": TEXT, "source_label": LABEL, "series_tone": TEXT,
+             "data": {"file": TEXT, "x": TEXT, "y": TEXT, "sim": TEXT, "seed": NUMBER,
+                      "params": {"mu": NUMBER, "sigma": NUMBER, "n": NUMBER, "s0": NUMBER}},
+             "reveal": {"from": TIME, "to": TIME}, "lines": [{"y!": TEXT, "label!": TEXT, "tone": TEXT}],
+             "annotations": [{"at": TIME, "x": NUMBER, "text!": TEXT, "tone": TEXT}]}
+    REQUIRED = ("chart", "data", "source_label")
+    CHARTS = ("equity", "drawdown", "distribution", "bars")
+    SIMS = ("gbm", "returns_normal")
+
+    @classmethod
+    def problems(cls, props, ep_dir):
+        if props.get("chart") and props["chart"] not in cls.CHARTS:
+            yield "props.chart", f"choose one of: {', '.join(cls.CHARTS)}"
+        data = props.get("data") or {}
+        wrong = list(cls._data_problems(data, props.get("source_label"), ep_dir))
+        yield from wrong
+        if data and not any(field.startswith("props.data") for field, _ in wrong):
+            try:
+                _, y = chart_kit.load_series(data, ep_dir)
+                if props.get("chart") == "drawdown":
+                    chart_kit.drawdown(y)
+            except (chart_kit.ChartDataError, ValueError, OSError) as e:
+                yield "props.data", str(e)
+        for i, line in enumerate(props.get("lines") or []):
+            try:
+                chart_kit.load_line(data, line["y"], ep_dir)
+            except (chart_kit.ChartDataError, OSError) as e:
+                yield f"props.lines[{i}].y", str(e)
+        for i, a in enumerate(props.get("annotations") or []):
+            if not 0 <= a.get("x", 0.5) <= 1:
+                yield f"props.annotations[{i}].x", f"is {a['x']}; it must be between 0 (chart start) and 1 (chart end)"
+
+    @classmethod
+    def _data_problems(cls, data, label, ep_dir):
+        """Where the numbers come from, and whether the label on screen says so."""
+        if "file" in data:
+            if not (ep_dir / data["file"]).is_file():
+                yield "props.data.file", f"{data['file']} not found in the episode folder"
+            if label and not says_where_from(label):
+                yield ("props.source_label", 'real data needs {"range": ..., "assumptions": ...} for a backtest, '
+                       'or {"source": ..., "range": ...} for other data. For simulated results '
+                       f'kept in a file, use "{ILLUSTRATIVE}", alone or as the "source"')
+        elif "sim" in data:
+            if data["sim"] not in cls.SIMS:
+                yield "props.data.sim", f"choose one of: {', '.join(cls.SIMS)}"
+            if label and label != ILLUSTRATIVE:
+                yield "props.source_label", f'simulated data must be labelled exactly "{ILLUSTRATIVE}"'
+        elif data:
+            yield "props.data", 'needs either "file" or "sim"'
 
     def layout(self):
         ctx, p = self.ctx, self.p

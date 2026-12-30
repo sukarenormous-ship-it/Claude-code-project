@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from ..drawing import diagram_kit, draw, text
 from ..drawing.theme import ramp
+from ..episode.shape import TEXT, TIME
 from .base import Scene, SceneError, Sprite
 
 PACKET_TRAVEL = 0.6   # seconds a packet takes to cross an edge; it arrives as the node lights
@@ -10,6 +11,28 @@ PACKET_TRAVEL = 0.6   # seconds a packet takes to cross an edge; it arrives as t
 
 class FlowDiagram(Scene):
     """Nodes light up one at a time as a packet reaches them; the others stay dim."""
+    PROPS = {"layout": TEXT, "nodes": [{"id!": TEXT, "label": TEXT, "sub": TEXT}], "edges": [[TEXT]],
+             "steps": [{"at": TIME, "activate": TEXT, "packet": [TEXT], "badge": {"text!": TEXT, "tone": TEXT, "until": TIME}}]}
+    REQUIRED = ("nodes", "edges", "steps")
+
+    @classmethod
+    def problems(cls, props, ep_dir):
+        ids = [n.get("id") for n in props.get("nodes") or []]
+        named = ", ".join(map(str, ids))
+        if len(set(ids)) != len(ids):
+            yield "props.nodes", "node ids must be unique"
+        if props.get("layout", "row") not in ("row", "column", "grid"):
+            yield "props.layout", "choose one of: row, column, grid"
+        for i, edge in enumerate(props.get("edges") or []):
+            unknown = [n for n in edge if n not in ids]
+            if len(edge) != 2 or unknown:
+                yield f"props.edges[{i}]", f"edge {edge} names unknown node(s) {unknown}; nodes are: {named}"
+        for i, step in enumerate(props.get("steps") or []):
+            if step.get("activate") not in ids:
+                yield f"props.steps[{i}].activate", f"{step.get('activate')!r} is not a node; nodes are: {named}"
+            pk = step.get("packet")
+            if pk is not None and (len(pk) != 2 or any(n not in ids for n in pk)):
+                yield f"props.steps[{i}].packet", f"{pk} must be two node ids from: {named}"
 
     def layout(self):
         ctx, p = self.ctx, self.p

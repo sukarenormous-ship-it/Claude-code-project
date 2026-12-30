@@ -9,10 +9,12 @@ from PIL import Image
 
 from ..drawing import draw, text
 from ..drawing.core import Box, Ctx
-from ..drawing.theme import rgb
+from ..drawing.theme import ILLUSTRATIVE, rgb
 from ..episode import timeline as T
+from ..episode.shape import TEXT
 from ..paths import ART_DIR
 
+LABEL = (TEXT, {"source": TEXT, "range": TEXT, "assumptions": TEXT})      # the shape of every source_label
 RISE = 18             # px an element rises while it fades in
 
 
@@ -46,6 +48,22 @@ def art_image(scene, prop: str, name: str, max_w: int, max_h: int) -> Image.Imag
     return pic.resize((max(1, round(pic.width * k)), max(1, round(pic.height * k))), Image.LANCZOS)
 
 
+def picture_problems(ep_dir, path: str, name: str | None):
+    if name and not art_path(ep_dir, name).is_file():
+        yield path, f"{name} not found: neither a file in the episode folder nor one of the skill's own pictures (assets/art, \"art:<name>\")"
+
+
+def says_where_from(label) -> bool:
+    """Does a source_label tell the viewer the period, and either the source or the test's assumptions?"""
+    return label == ILLUSTRATIVE or bool(isinstance(label, dict) and label.get("range") and (label.get("assumptions") or label.get("source")))
+
+
+def label_problems(props: dict):
+    if props.get("source_label") and not says_where_from(props["source_label"]):
+        yield ("props.source_label", f'use "{ILLUSTRATIVE}", or {{"source": ..., "range": ...}}, '
+                                     'or {"range": ..., "assumptions": ...} for a backtest')
+
+
 def _shift(boxes, dy: int) -> list[Box]:
     return [replace(b, y0=b.y0 + dy, y1=b.y1 + dy) for b in boxes]
 
@@ -67,6 +85,13 @@ class Scene:
     """
 
     HAS_HERO = True
+    PROPS: dict | None = None               # the shape of props (episode/shape.py); None: a custom scene, any props
+    REQUIRED: tuple[str, ...] = ()          # props that must not be empty
+
+    @classmethod
+    def problems(cls, props: dict, ep_dir: Path):
+        """What else `cc validate` must refuse, as (field, message). Shape, required props and tones are checked already."""
+        yield from ()
 
     def __init__(self, spec: dict, ctx: Ctx, times: dict | None = None):
         self.spec, self.ctx, self.p = spec, ctx, spec.get("props") or {}

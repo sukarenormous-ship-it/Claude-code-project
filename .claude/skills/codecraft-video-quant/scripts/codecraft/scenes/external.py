@@ -6,13 +6,21 @@ from pathlib import Path
 
 from PIL import Image
 
+from ..episode.shape import TEXT
 from .base import Scene, SceneError
 
 
 class External(Scene):
     """A scene rendered elsewhere (e.g. Manim) and brought in as an MP4."""
+    PROPS = {"file": TEXT}
+    REQUIRED = ("file",)
 
     HAS_HERO = False
+
+    @classmethod
+    def problems(cls, props, ep_dir):
+        if props.get("file") and not (ep_dir / props["file"]).is_file():
+            yield "props.file", f"{props['file']} not found in the episode folder"
 
     def layout(self):
         self.file = Path(self.ctx.ep_dir) / str(self.p.get("file", ""))
