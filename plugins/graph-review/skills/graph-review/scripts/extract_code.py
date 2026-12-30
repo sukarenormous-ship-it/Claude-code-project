@@ -259,10 +259,13 @@ class PyModule:
         self.tree = ast.parse(self.src, filename=path)
         self.defs = {}      # ชื่อระดับบนสุด → sym id
         self.classes = {}   # ชื่อคลาส → {"sid", "methods": {ชื่อ: sid}, "bases": [ast]}
-        self.aliases = {}   # ชื่อในโมดูล → ("mod", mid) | ("sym", sid) | ("ext", ชื่อ)
+        self.aliases = {}   # ชื่อในโมดูล → ("mod", โมดูล) | ("from", โมดูล, ชื่อ) | ("ext", ชื่อ)
+        self.dotted = {}    # "a.b.c" ที่ import แบบไม่มี as → โมดูล
+        self.star = []      # from x import * → โมดูล
         self.env = {"__file__": path}  # ค่าคงที่ระดับโมดูลที่พับได้ (path)
         self.sys_path = []             # โฟลเดอร์ที่ sys.path.insert/append เพิ่มไว้
         self.is_test = bool(TEST_FILE.search(graph.rel(path)))
+        self.is_init = os.path.basename(path) == "__init__.py"
 
 
 class PythonExtractor:
@@ -274,6 +277,20 @@ class PythonExtractor:
                 self.mods[p] = PyModule(p, graph)
             except SyntaxError as exc:
                 graph.parse_errors.append(f"{graph.rel(p)}:{exc.lineno} {exc.msg}")
+        self.src_dirs = self._import_roots()
+
+    def _import_roots(self):
+        """โฟลเดอร์ที่ package ชั้นนอกสุดวางอยู่ (เช่น src/ ของ layout แบบ src) — ติดตั้งแล้ว import จากตรงนี้ได้"""
+        out = {os.path.join(r, "src") for r in self.g.cfg["_roots"] + [self.g.repo]}
+        for p in self.mods:
+            d = os.path.dirname(p)
+            if os.path.basename(p) == "__init__.py" and os.path.join(os.path.dirname(d), "__init__.py") not in self.mods:
+                out.add(os.path.dirname(d))
+        return sorted(out)
+
+    def _near(self, path):
+        """src_dirs เรียงจากใกล้ path ที่สุด — repo ที่มีหลาย package ชื่อซ้ำจะได้ตัวในโปรเจกต์เดียวกัน"""
+        return sorted(self.src_dirs, key=lambda d: (-len(os.path.commonpath([d, path])), d))
 
     def run(self):
         for m in self.mods.values():
@@ -282,6 +299,7 @@ class PythonExtractor:
             self.fold_constants(m)
             self.resolve_imports(m)
         for m in self.mods.values():
+            self.public_names(m)
             self.references(m)
             self.io(m)
         for m in self.mods.values():
@@ -340,7 +358,7 @@ class PythonExtractor:
                 base = os.path.dirname(base)
             bases = [base]
         else:
-            bases = [os.path.dirname(m.path)] + m.sys_path + self.g.cfg["_roots"] + [self.g.repo]
+            bases = [os.path.dirname(m.path)] + m.sys_path + self.g.cfg["_roots"] + [self.g.repo] + self._near(m.path)
         for b in bases:
             if os.path.isfile(b):
                 b = os.path.dirname(b)
@@ -365,23 +383,85 @@ class PythonExtractor:
                     local = a.asname or a.name.split(".")[0]
                     if tgt:
                         g.edge(m.mid, tgt.mid, "imports", line=n.lineno, lazy=lazy)
-                        m.aliases[local] = ("mod", tgt)
+                        if a.asname or "." not in a.name:
+                            m.aliases[local] = ("mod", tgt)
+                        else:  # import a.b.c ผูกชื่อ a — ตามด้วยข้อความเต็ม a.b.c.f
+                            m.dotted[a.name] = tgt
+                            top = self._find_module(m, local)
+                            m.aliases.setdefault(local, ("mod", top) if top else ("ext", a.name))
                     else:
                         m.aliases.setdefault(local, ("ext", a.name))
             elif isinstance(n, ast.ImportFrom):
                 tgt = self._find_module(m, n.module or "", n.level)
                 for a in n.names:
                     local = a.asname or a.name
+                    if a.name == "*" and tgt:
+                        g.edge(m.mid, tgt.mid, "imports", line=n.lineno, lazy=lazy)
+                        m.star.append(tgt)
+                        continue
                     if tgt is None:
                         m.aliases.setdefault(local, ("ext", f"{n.module}.{a.name}"))
                         continue
-                    sub = self._find_module(tgt, a.name, 1) if tgt.path.endswith("__init__.py") else None
-                    if sub:
+                    sub = self._find_module(tgt, a.name, 1) if tgt.is_init else None
+                    if sub and a.name not in tgt.defs:
                         g.edge(m.mid, sub.mid, "imports", line=n.lineno, lazy=lazy)
                         m.aliases[local] = ("mod", sub)
                     else:
                         g.edge(m.mid, tgt.mid, "imports", line=n.lineno, lazy=lazy)
-                        m.aliases[local] = ("sym", tgt.defs.get(a.name), tgt)
+                        m.aliases[local] = ("from", tgt, a.name)
+
+    # ── หาตัวจริงของชื่อ ──
+    def lookup(self, m, name, seen=()):
+        """ชื่อระดับโมดูล → ("sym", sid, โมดูลที่ประกาศ) | ("mod", โมดูล) | None — ไล่ตามการส่งต่อผ่าน __init__.py/import *"""
+        if (m.path, name) in seen:
+            return None
+        seen = (*seen, (m.path, name))
+        if name in m.defs:
+            return "sym", m.defs[name], m
+        a = m.aliases.get(name)
+        if a and a[0] == "mod":
+            return a
+        if a and a[0] == "from":
+            return self.lookup(a[1], a[2], seen)
+        for s in m.star:
+            hit = self.lookup(s, name, seen)
+            if hit:
+                return hit
+        sub = self._find_module(m, name, 1) if m.is_init and not a else None
+        return ("mod", sub) if sub else None
+
+    def _resolve(self, m, n):
+        """Name หรือ a.b.c → ผลแบบเดียวกับ lookup"""
+        if isinstance(n, ast.Name):
+            return self.lookup(m, n.id)
+        if not isinstance(n, ast.Attribute):
+            return None
+        if m.dotted and ast.unparse(n) in m.dotted:
+            return "mod", m.dotted[ast.unparse(n)]
+        base = self._resolve(m, n.value)
+        if base and base[0] == "mod":
+            return self.lookup(base[1], n.attr)
+        if base and base[0] == "sym":
+            home, sid = base[2], base[1]
+            cls = sid.split("::")[1]
+            method = self._method(home, cls, n.attr) if cls in home.classes else None
+            return ("sym", method, home) if method else None
+        return None
+
+    def public_names(self, m):
+        """ของที่ตั้งใจให้คนนอกใช้: ส่งต่อผ่าน __init__.py หรืออยู่ใน __all__ — ไม่มีใครเรียกใน repo ก็ไม่ใช่โค้ดตาย"""
+        names = {k for k, a in m.aliases.items() if a[0] == "from"} if m.is_init else set()
+        if m.is_init:
+            names |= {k for s in m.star for k in s.defs if not k.startswith("_")}
+        for st in m.tree.body:
+            tgt = st.targets[0] if isinstance(st, ast.Assign) else getattr(st, "target", None)
+            if isinstance(st, (ast.Assign, ast.AugAssign, ast.AnnAssign)) and isinstance(tgt, ast.Name) \
+                    and tgt.id == "__all__" and st.value is not None:
+                names |= {c.value for c in ast.walk(st.value) if isinstance(c, ast.Constant) and isinstance(c.value, str)}
+        for name in names:
+            hit = self.lookup(m, name)
+            if hit and hit[0] == "sym":
+                self.g.nodes[hit[1]]["public"] = True
 
     # ── การอ้างชื่อ ──
     def _owner_spans(self, m):
@@ -421,25 +501,15 @@ class PythonExtractor:
                         g.edge(owner, tid, "uses", line=n.lineno)
 
     def _targets(self, m, n, cls):
-        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load):
-            if n.id in m.defs:
-                yield m.defs[n.id]
-            elif n.id in m.aliases and m.aliases[n.id][0] == "sym" and m.aliases[n.id][1]:
-                yield m.aliases[n.id][1]
-        elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name):
-            base = n.value.id
-            if base in ("self", "cls") and cls and cls in m.classes:
-                sid = self._method(m, cls, n.attr)
-                if sid:
-                    yield sid
-            elif base in m.classes:
-                sid = self._method(m, base, n.attr)
-                if sid:
-                    yield sid
-            elif base in m.aliases and m.aliases[base][0] == "mod":
-                tgt = m.aliases[base][1]
-                if n.attr in tgt.defs:
-                    yield tgt.defs[n.attr]
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in ("self", "cls") \
+                and cls and cls in m.classes:
+            sid = self._method(m, cls, n.attr)
+            if sid:
+                yield sid
+        elif isinstance(n, (ast.Name, ast.Attribute)) and isinstance(n.ctx, ast.Load):
+            hit = self._resolve(m, n)
+            if hit and hit[0] == "sym":
+                yield hit[1]
 
     def _method(self, m, cls, name, depth=0):
         info = m.classes.get(cls)
@@ -805,6 +875,21 @@ class JSExtractor:
             cache[owner] = js_locals(f.code, s, e, node["name"])
         return name in cache[owner]
 
+    def _script_path(self, html, src):
+        """src="/x.js" นับจากรากของเว็บ: ไล่จากโฟลเดอร์ของหน้าขึ้นไปถึงราก repo (vite, public/)"""
+        here = os.path.dirname(html)
+        if not src.startswith("/"):
+            return os.path.normpath(os.path.join(here, src))
+        d = here
+        while True:
+            for base in (d, os.path.join(d, "public")):
+                p = os.path.normpath(base + src)
+                if os.path.isfile(p):
+                    return p
+            if d == self.g.repo or os.path.dirname(d) == d:
+                return os.path.normpath(here + src)
+            d = os.path.dirname(d)
+
     def html(self, html):
         """ลำดับ <script src> และชื่อที่ inline handler / <script> ในหน้าเรียก"""
         g = self.g
@@ -818,7 +903,7 @@ class JSExtractor:
         for m in re.finditer(r'<script\b[^>]*\bsrc="([^"]+)"', src):
             if re.match(r"^[a-z]+:|^//", m.group(1)):
                 continue
-            path = os.path.normpath(os.path.join(os.path.dirname(html), m.group(1)))
+            path = self._script_path(html, m.group(1).split("?")[0])
             mid = f"mod:{g.rel(path)}"
             order.append(mid)
             g.edge(hid, mid if mid in g.nodes else f"missing:{g.rel(path)}", "loads",

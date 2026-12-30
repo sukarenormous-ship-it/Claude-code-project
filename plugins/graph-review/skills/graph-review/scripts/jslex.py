@@ -158,8 +158,9 @@ def js_stmt_end(code, start):
 JS_DECL = re.compile(rf"(?<![\w$.])(?:(?:async\s+)?function\s*\*?\s*({IDENT})\s*\(|class\s+({IDENT})"
                      rf"|(?:const|let|var)\s+({IDENT})\s*=(?!=))")
 TS_RET = r"(?:\s*:\s*[^=;{}]+?)?"   # ชนิดค่าที่คืนของ TS: (a: number): number =>
-JS_FN_VALUE = re.compile(rf"\s*(?:async\s+)?(?:<[^<>()]*>\s*)?(?:function\b|\([^()]*\){TS_RET}\s*=>|{IDENT}\s*=>)")
-JS_IIFE = re.compile(r"\s*\(\s*(?:async\s+)?(?:function\b[^{]*|\(\s*\)\s*=>\s*)\{")
+PARENS = r"\([^()]*(?:\([^()]*\)[^()]*)*\)"   # พารามิเตอร์ที่มีวงเล็บซ้อนได้หนึ่งชั้น: (a = f(), cb: (x) => y)
+JS_FN_VALUE = re.compile(rf"\s*(?:async\b\s*)?(?:<[^<>()]*>\s*)?(?:function\b|{PARENS}{TS_RET}\s*=>|{IDENT}\s*=>)")
+JS_IIFE = re.compile(r"\s*\(\s*(?:async\b\s*)?(?:function\b[^{]*|\(\s*\)\s*=>\s*)\{")
 JS_IDENT = re.compile(rf"(?<![\w$.])({IDENT})")
 JS_MEMBER = re.compile(rf"(?<![\w$.])({IDENT})\s*\??\.\s*({IDENT})")
 

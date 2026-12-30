@@ -1,70 +1,71 @@
 ---
 name: graph-review
 description: >-
-  ตรวจความสัมพันธ์ในคลังด้วยทฤษฎีกราฟ สองส่วน (1) หนังสือ HTML ใน docs/: อ้างอิงลอย, หน้าที่หน้าแรก
-  เดินไปไม่ถึง, ศัพท์ใช้ก่อนบทที่นิยาม, นิยามซ้ำ, กล่อง 📖 ที่เนื้อบทไม่ใช้, ลำดับอ่านขาด
-  (2) โค้ด Python / JavaScript / TypeScript (ES modules, JSX, Next.js, CommonJS) ของ repo ไหนก็ได้
-  แม้ไม่มี config: import วน, โค้ด/ไฟล์ที่ไม่มีใครเรียก, export ที่ไม่มีใคร import, import ชื่อที่ไม่ได้
-  export หรือไฟล์ที่ไม่มี, ฟังก์ชันซับซ้อนเกิน, โค้ดซ้ำ, ไฟล์ตัวเลข/หน้าที่เก่ากว่าสคริปต์ต้นทาง,
-  ลำดับรันสคริปต์ และ "แก้ตรงนี้กระทบอะไร/ต้องรันเทสต์ไหน"
-  (3) รอยต่อของงานใหม่กับของเดิม. Use when the user asks to ตรวจหนังสือ/ตรวจโค้ด/
-  ตรวจความสอดคล้อง/หาลิงก์เสีย/ศัพท์ใช้ก่อนนิยาม/โค้ดตาย/โค้ดซ้ำ/import วน/ไฟล์ figures ค้าง/
-  ต้องรันสคริปต์ไหนก่อน/แก้ไฟล์นี้กระทบอะไร/ของใหม่ประสานกับของเดิมไหม, asks for a dependency graph, or before
-  the expert-panel step of knowledge-book. Not for writing chapters (use knowledge-book), not
-  for judging whether content or numbers are correct, and not a linter for style or type errors.
+  Maps who calls, imports and tests what, by building a dependency graph of a Python/JavaScript/TypeScript repo.
+  Use BEFORE editing, renaming, splitting, refactoring or deleting an existing function or file (shows its source,
+  callers and tests in one command), AFTER editing (finds newly broken links and changed lines no test protects),
+  before merging or reviewing a branch, and when asked to find unused code or files, circular imports, broken imports
+  or duplicate functions, or to review or clean up a codebase.
+  Also checks HTML books for broken links, unreachable pages and terms used before they are defined.
+  ใช้ก่อนแก้/ลบ/แยก/เปลี่ยนชื่อโค้ดเดิม, หลังแก้เสร็จ, ก่อน merge, ตรวจโค้ด, หาโค้ดตาย, import วน, แก้ตรงนี้กระทบอะไร,
+  เทสต์คุมไหม, ตรวจหนังสือ, หาลิงก์เสีย.
+  Not for logic bugs, style, or checking whether content is correct.
 ---
 
 # Graph Review — ตรวจความสัมพันธ์ด้วยกราฟ
 
-สองชุดตรวจ ใช้ config เดียวกัน:
-- **หนังสือ** — `analyze.py`: กราฟของหน้า · ศัพท์ในกล่อง 📖 · ลิงก์ · `<code>อ้างบท</code>` · การใช้ศัพท์
-- **โค้ด** — `analyze_code.py`: กราฟของฟังก์ชัน · import · การเรียก · สคริปต์ ↔ ไฟล์ที่อ่าน/เขียน ↔ หน้าที่ใช้ตัวเลข
+สคริปต์สร้างกราฟและตรวจ (Python stdlib ล้วน รันจากในโฟลเดอร์ของ repo ไหนก็ได้ ไม่ต้องมี config)
+Claude อ่านบริบทจริง ตัดสิน และอธิบาย — ไม่คำนวณกราฟเอง
 
-**ใช้กับ repo ไหนก็ได้** (skill กลาง — ติดตั้งเป็น plugin `graph-review` หรือ symlink ไว้ใน `.claude/skills/`):
-- สคริปต์อยู่ใน `${CLAUDE_SKILL_DIR}/scripts` ของ skill นี้ (ถ้าตัวแปรนี้ไม่ถูกแทนค่า เช่นบน claude.ai ให้ใช้โฟลเดอร์ที่ SKILL.md นี้อยู่ เช่น `/mnt/skills/user/graph-review`) · รันจากในโฟลเดอร์ของ repo ที่จะตรวจ · ใช้ Python stdlib ล้วน
-- หา config เองจากโฟลเดอร์ปัจจุบันขึ้นไปถึงราก git: `graph-review.json` · `.graph-review.json` · `.claude/graph-review.json` · `tools/graph-review.json`
-- **ไม่มี config ก็ตรวจโค้ดได้:** อ่านทุกไฟล์ที่ git รู้จัก (เคารพ `.gitignore` ข้าม `node_modules`, `dist`, `.next`, `build`, `vendor` …) · หาหน้า HTML ที่โหลด `<script src>` เอง · หาไฟล์ entry ของ framework เอง
-- ตรวจหนังสือต้องมี config (ต้องบอกว่าเล่มไหน บทไหน) — ถ้าผู้ใช้ขอตรวจหนังสือใน repo ที่ไม่มี ให้ร่าง config ตาม `references/schema.md` ให้ผู้ใช้ดูก่อน
+เขียน path เต็มในทุกคำสั่ง และรันทีละคำสั่ง ไม่เก็บ path ในตัวแปร shell — ไม่อย่างนั้นระบบจะถามอนุญาตทุกครั้ง
+(ถ้า `${CLAUDE_SKILL_DIR}` ไม่ถูกแทนค่า เช่นบน claude.ai ให้ใช้โฟลเดอร์ที่ SKILL.md นี้อยู่)
 
-**Claude ไม่คำนวณกราฟเอง** — หน้าที่ของ Claude คือคัดกรองผลโดยอ่านบริบทจริง แล้วอธิบายและเสนอวิธีแก้
-ผู้ใช้ขอแค่ส่วนไหนให้รันส่วนนั้น ถ้าไม่ระบุให้ถาม หรือรันทั้งสองเมื่อขอ "ตรวจทั้งคลัง"
+## เขียนหรือแก้โค้ด
 
-## คำสั่ง — หนังสือ
+| ตอนไหน | คำสั่ง | ได้อะไร |
+|---|---|---|
+| **ก่อน** แก้/ลบ/เปลี่ยนชื่อของเดิม | `python3 "${CLAUDE_SKILL_DIR}/scripts/look.py" ชื่อ [ชื่อ…]` | ตัวโค้ด · ผู้เรียกพร้อมบรรทัดที่เรียก · สิ่งที่มันใช้ · เทสต์ที่เดินถึง |
+| **หลัง** แก้เสร็จ | `python3 "${CLAUDE_SKILL_DIR}/scripts/check_change.py"` | ปัญหาที่เพิ่งเกิด · บรรทัดที่แก้แต่ไม่มีเทสต์คุม (ไม่เกินราว 1 นาที) |
+| **ก่อน merge** | `python3 "${CLAUDE_SKILL_DIR}/scripts/check_change.py" main` แล้ว `/code-review` | ข้างบนทั้ง branch + บั๊กเชิงตรรกะ ซึ่งกราฟหาไม่ได้ |
 
-```bash
-S="${CLAUDE_SKILL_DIR}/scripts"
-python3 $S/analyze.py                                   # รายงานทั้งคลัง (error + warn · --all ดู info)
-python3 $S/analyze.py --keys --json <scratchpad>/findings.json   # key สำหรับข้อยกเว้น + ผลเต็มเป็น JSON
-python3 $S/analyze.py --changed docs/theory-part2.html  # B8: แก้หน้านี้แล้วต้องตรวจหน้าไหนต่อ
-python3 $S/analyze.py --where "Sharpe ratio"            # ศัพท์นี้นิยามและถูกใช้ที่ไหน (ใช้ตอนคัดกรอง)
-python3 $S/analyze.py --only B1,B3                      # เฉพาะบางการตรวจ
-python3 -m unittest discover -s "${CLAUDE_SKILL_DIR}/tests"   # หลังแก้สคริปต์ของ skill
-```
+`look.py` รับ `ชื่อ` · `ไฟล์::ชื่อ` · `ไฟล์:บรรทัด` · `ไฟล์` (สรุปทั้งไฟล์) และ `A B --path` (A เรียกไปถึง B ทางไหน)
+ใช้แทนการ grep หาชื่อแล้วเปิดทีละไฟล์ — โค้ดที่แสดงคือเนื้อไฟล์ปัจจุบัน ไม่ต้องอ่านซ้ำ
 
-## คำสั่ง — โค้ด
+**ไม่ต้องใช้** เมื่อแก้จุดเล็กที่ใช้ในไฟล์เดียว หรือ repo ไม่มีเทสต์และไม่มีผู้เรียกข้ามไฟล์ — รันเทสต์ตามปกติพอ
 
-```bash
-python3 $S/analyze_code.py                              # รายงาน C1–C6, P1–P4 (--all ดู info, --keys ดู key)
-python3 $S/analyze_code.py --changed tools/nq_figures.py:236-241   # แก้ช่วงนี้: ผู้เรียก · เทสต์ที่ต้องรัน · ไฟล์/หน้าที่ต้องผลิตใหม่
-python3 $S/analyze_code.py --diff main                  # เหมือนข้างบน แต่เอาช่วงที่แก้จาก git diff (รวมไฟล์ใหม่)
-python3 $S/analyze_code.py --order                      # ลำดับรันสคริปต์ (ต้นน้ำก่อน) พร้อมอ่าน/เขียนอะไร
-python3 $S/analyze_code.py --stamp docs/nq-figures.json   # ตรายืนยันสำหรับ P3 หลังพิสูจน์แล้วว่าการแก้ไม่เปลี่ยนผล
-python3 $S/analyze_code.py --root src --html index.html # จำกัดเฉพาะบางโฟลเดอร์ (ไม่ต้องมี config)
-```
+หลัง `check_change.py`:
+- ปัญหาที่เพิ่งเกิด → แก้ก่อนไปต่อ
+- บรรทัดที่เทสต์ไม่คุม → เปิดอ่าน แล้วเลือก: เขียนเทสต์ (ตัวเลข เงิน ความเสี่ยง การเขียนไฟล์) หรือบอกผู้ใช้ว่าไม่คุ้มเพราะอะไร (ข้อความหน้าจอ) · ห้ามเขียนเทสต์ที่ลอกโค้ดเพียงเพื่อให้รายงานเงียบ
+- มันรันเทสต์ของ repo ซ้ำหลายรอบกับโค้ดที่ถูกทำให้ผิด **บนสำเนาชั่วคราว** · ถ้าเทสต์ต่อฐานข้อมูล บริการ หรือบัญชีจริง ให้ใช้ `--no-tests`
 
-repo ที่ไม่เคยตรวจ: รัน `analyze_code.py --keys --json <scratchpad>/findings.json` ได้ทันที แล้วคัดกรอง
-ถ้าผู้ใช้อยากเก็บข้อยกเว้น ให้สร้าง `graph-review.json` ที่ราก repo ที่มีแค่ `{"code": {"ignore": [...]}}`
+ความหมาย จุดบอด และตัวเลือก: `references/checks-change.md`
 
-config: ส่วน `books`/`mentions`/`ignore` เป็นของหนังสือ · ส่วน `code` เป็นของโค้ด (roots, html_entries, entry_files, เกณฑ์, pipeline.feeds/declare/verified, ignore ของตัวเอง)
-ออกด้วยรหัส 1 เมื่อมีผลระดับ error ที่ไม่ได้ยกเว้น · ใช้ stdlib ล้วน ไม่ต้องติดตั้งอะไร
-
-## คำสั่ง — รอยต่อ
+## ตรวจทั้ง repo หรือดูผลกระทบ
 
 ```bash
-python3 $S/seam.py main --all --keys       # ของใหม่แตะของเดิมตรงไหน และตรงนั้นขาดอะไร (S1–S5)
+python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_code.py" --keys --json <scratchpad>/findings.json   # C1–C6, P1–P4 (--all ดู info)
+python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_code.py" --diff main                  # ช่วงที่แก้ทั้งหมด: ผู้เรียก · เทสต์ที่ต้องรัน · ไฟล์/หน้าที่ต้องผลิตใหม่
+python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_code.py" --changed tools/nq_figures.py:236-241      # เหมือนข้างบน ระบุช่วงเอง
+python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_code.py" --order                      # ลำดับรันสคริปต์ (ต้นน้ำก่อน)
+python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_code.py" --stamp docs/nq-figures.json # ตรายืนยันสำหรับ P3 หลังพิสูจน์ว่าการแก้ไม่เปลี่ยนผล
+python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_code.py" --root src --html index.html # จำกัดเฉพาะบางโฟลเดอร์
+python3 "${CLAUDE_SKILL_DIR}/scripts/seam.py" main --all --keys                    # งานใหญ่: ของใหม่แตะของเดิมตรงไหน (S1–S5)
 ```
 
-ความหมาย วิธีคัดกรอง และสิ่งที่ต้องตรวจเองเพราะกราฟมองไม่เห็น: `references/checks-seam.md`
+- อ่านทุกไฟล์ที่ git รู้จัก หา HTML ที่โหลด `<script src>` และไฟล์ entry ของ framework เอง
+- config (ถ้ามี) หาเองจากโฟลเดอร์ปัจจุบันถึงราก git: `graph-review.json` · `.graph-review.json` · `.claude/graph-review.json` · `tools/graph-review.json` — รูปแบบใน `references/schema.md`
+- เก็บข้อยกเว้นอย่างเดียวใช้แค่ `{"code": {"ignore": [...]}}`
+- ออกด้วยรหัส 1 เมื่อมีผลระดับ error ที่ไม่ได้ยกเว้น
+
+## ตรวจหนังสือ HTML
+
+ต้องมี config ที่บอกว่าเล่มไหน บทไหน — ถ้าไม่มี ให้ร่างตาม `references/schema.md` ให้ผู้ใช้ดูก่อน
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/analyze.py" --keys --json <scratchpad>/findings.json   # รายงานทั้งคลัง B1–B7 (--all ดู info · --only B1,B3)
+python3 "${CLAUDE_SKILL_DIR}/scripts/analyze.py" --changed docs/theory-part2.html  # B8: แก้หน้านี้แล้วต้องตรวจหน้าไหนต่อ
+python3 "${CLAUDE_SKILL_DIR}/scripts/analyze.py" --where "Sharpe ratio"            # ศัพท์นี้นิยามและถูกใช้ที่ไหน (ใช้ตอนคัดกรอง)
+```
 
 ## การตรวจหนังสือ
 
@@ -98,9 +99,9 @@ python3 $S/seam.py main --all --keys       # ของใหม่แตะข�
 
 นิยาม ราก วิธีจับ และจุดบอดของแต่ละข้อ: `references/checks-code.md`
 
-## ขั้นตอน (ทำทุกครั้ง)
+## ขั้นตอนเมื่อขอให้ตรวจทั้งคลัง
 
-1. รัน `analyze.py` หรือ `analyze_code.py` ด้วย `--keys --json <scratchpad>/findings.json`
+1. รัน `analyze.py` หรือ `analyze_code.py` ด้วย `--keys --json <scratchpad>/findings.json` — เฉพาะส่วนที่ผู้ใช้ขอ
 2. คัดกรอง **ทุก** ผลระดับ error และ warn ตาม `references/triage.md`
    - เปิดไฟล์ที่บรรทัดนั้นแล้วอ่านบริบทจริงก่อนตัดสิน ห้ามตัดสินจากข้อความในรายงานอย่างเดียว
    - แยกเป็นสามกอง:
@@ -114,16 +115,16 @@ python3 $S/seam.py main --all --keys       # ของใหม่แตะข�
    - คำถามถึงผู้เขียน
 4. แก้หนังสือหรือโค้ดเฉพาะเมื่อผู้ใช้สั่ง
    - หนังสือ → ทำตามกฎของ skill `knowledge-book`
-   - โค้ด → รัน `--changed` ก่อนแก้ เพื่อรู้ผู้เรียกและเทสต์ที่ต้องรัน
+   - โค้ด → `look.py` ก่อนแก้ `check_change.py` หลังแก้
    - แก้แล้วรันซ้ำให้ผลนั้นหายไป
-5. ถ้าแก้ config หรือสคริปต์ ให้รันเทสต์ก่อน commit
+5. ถ้าแก้ config หรือสคริปต์ของ skill ให้รันเทสต์ก่อน commit: `python3 -m unittest discover -s "${CLAUDE_SKILL_DIR}/tests"`
 
 ## กฎ
 
 - **ห้ามแก้สคริปต์เพื่อให้ผลเงียบ**
   - ผลผิดเฉพาะจุด → ใช้ `ignore`
   - ผลผิดที่เป็นแบบแผน (คำกว้างอย่าง "spread") → ใช้ `ignore_terms`
-  - แก้สคริปต์เฉพาะเมื่อเป็นบั๊กจริง และเพิ่มกรณีนั้นลงใน `tests/fixtures/book`, `tests/fixtures/code` หรือ `tests/fixtures/esm` ทุกครั้ง
+  - แก้สคริปต์เฉพาะเมื่อเป็นบั๊กจริง และเพิ่มกรณีนั้นลงใน `tests/fixtures/book`, `tests/fixtures/code`, `tests/fixtures/esm` หรือ `tests/test_resolve.py` ทุกครั้ง
 - ทุกข้อยกเว้นต้องมี `reason` ที่บอกว่าทำไมจึงไม่ใช่ปัญหา ข้อยกเว้นที่ไม่ตรงกับผลใดแล้ว รายงานจะบอก ให้ลบทิ้ง
 - กราฟจับได้เฉพาะสิ่งที่กราฟแทนได้ ไม่ได้ตรวจความถูกต้องของเนื้อหา สูตร หรือสำนวน จึงยังต้องมีคณะผู้เชี่ยวชาญของ knowledge-book
 - เมื่อเพิ่มเล่มใหม่ ให้เพิ่มลงใน `books` ของ config (regex ของ chapters + `order_from` หน้าสารบัญ)
@@ -136,15 +137,9 @@ python3 $S/seam.py main --all --keys       # ของใหม่แตะข�
 
 ## ไฟล์ใน skill นี้
 
-- `scripts/graphcore.py` — อัลกอริทึมกราฟ: BFS, SCC (Tarjan), topological sort, longest path, articulation point
-- `scripts/extract_book.py` — HTML → กราฟ (`--out graph.json` ใช้ดูกราฟดิบ)
-- `scripts/analyze.py` — การตรวจ B1–B8 + รายงาน + `--where`
-- `scripts/extract_code.py` — Python (ast) + JS สคริปต์ธรรมดา/IIFE + ไฟล์ที่สคริปต์อ่าน/เขียน → กราฟ · หาไฟล์และ config เอง
-- `scripts/extract_esm.py` — ES module / TypeScript / JSX / CommonJS: import-export, barrel, alias ใน tsconfig, ไฟล์ entry
-- `scripts/jslex.py` — ตัวตัดคำ JS/TS/JSX ที่ใช้ร่วมกัน (ลบ comment/สตริง/regex แล้วนับปีกกา)
-- `scripts/seam.py` — การตรวจรอยต่อ S1–S5 เทียบกับ commit ก่อนเริ่มงาน
-- `scripts/analyze_code.py` — การตรวจ C1–C6, P1–P4 + ผลกระทบ + ลำดับรัน
-- `references/schema.md` — รูปแบบ config · graph.json · findings.json
-- `references/checks-book.md` · `references/checks-code.md` — รายละเอียดแต่ละการตรวจ
-- `references/triage.md` — วิธีคัดกรอง พร้อมตัวอย่างจากการรันกับคลังจริง
-- `tests/` — unit test ของอัลกอริทึม · หนังสือจำลอง · repo จำลอง (Python/JS และโปรเจกต์ TS แบบ Next.js) ที่ฝังข้อผิดไว้ทีละแบบ
+- `scripts/look.py` · `scripts/check_change.py` (+ `mutate.py` ใส่บั๊กและรันเทสต์บนสำเนา) — ใช้ตอนเขียนโค้ด
+- `scripts/analyze_code.py` · `scripts/seam.py` · `scripts/analyze.py` — ตรวจโค้ด · รอยต่อ · หนังสือ
+- `scripts/extract_code.py` · `extract_esm.py` · `jslex.py` · `extract_book.py` · `graphcore.py` — สร้างกราฟและอัลกอริทึม
+- `references/checks-change.md` · `checks-code.md` · `checks-seam.md` · `checks-book.md` — นิยาม วิธีจับ และจุดบอด
+- `references/triage.md` — วิธีคัดกรอง พร้อมตัวอย่างจริง · `references/schema.md` — รูปแบบ config และ JSON
+- `tests/` — unit test กับ repo และหนังสือจำลอง · `tests/triggers/` — ชุดวัดว่า Claude เรียก skill เองไหม

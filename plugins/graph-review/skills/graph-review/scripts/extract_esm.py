@@ -95,7 +95,7 @@ class Resolver:
     def __init__(self, repo, known):
         self.repo = repo
         self.known = known  # path จริงทั้งหมดที่อ่าน
-        self.aliases = []   # (prefix, [แทนด้วย path], มี * ไหม)
+        self.aliases = []   # (ก่อน *, หลัง *, [ปลายทางที่ยังมี *], มี * ไหม) — ตัวที่เจาะจงกว่ามาก่อน
         self.base_url = None
         for name in ("tsconfig.json", "jsconfig.json"):
             path = os.path.join(repo, name)
@@ -109,8 +109,9 @@ class Resolver:
             base = os.path.join(repo, opts.get("baseUrl", "."))
             self.base_url = base if "baseUrl" in opts else None
             for pat, targets in (opts.get("paths") or {}).items():
-                self.aliases.append((pat.rstrip("*"), [os.path.join(base, t.rstrip("*")) for t in targets],
-                                     pat.endswith("*")))
+                pre, star, post = pat.partition("*")
+                self.aliases.append((pre, post, [os.path.join(base, t) for t in targets], bool(star)))
+            self.aliases.sort(key=lambda a: (a[3], -len(a[0])))  # กติกา TS: ตรงตัวก่อน แล้ว prefix ยาวสุด
             break
 
     def _try(self, path):
@@ -134,13 +135,15 @@ class Resolver:
             hit = self._try(os.path.join(os.path.dirname(from_file), spec))
             return hit or "missing:" + os.path.relpath(os.path.normpath(os.path.join(os.path.dirname(from_file), spec)),
                                                        self.repo)
-        for prefix, targets, star in self.aliases:
-            if (star and spec.startswith(prefix)) or spec == prefix:
-                rest = spec[len(prefix):] if star else ""
+        for prefix, suffix, targets, star in self.aliases:
+            if spec == prefix if not star else (len(spec) >= len(prefix) + len(suffix) and spec.startswith(prefix)
+                                                and spec.endswith(suffix)):
+                rest = spec[len(prefix):len(spec) - len(suffix)] if star else ""
                 for t in targets:
-                    if os.path.isfile(t + rest) and not (t + rest).endswith(RESOLVE_EXT):
+                    path = t.replace("*", rest, 1)  # * อยู่กลางปลายทางได้: "./src/*.ts"
+                    if os.path.isfile(path) and not path.endswith(RESOLVE_EXT):
                         return None
-                    hit = self._try(t + rest)
+                    hit = self._try(path)
                     if hit:
                         return hit
                 return "missing:" + spec

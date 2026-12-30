@@ -17,6 +17,7 @@ BEFORE = {
     "app/api/old/route.ts": "export async function GET() { return Response.json({}) }\n",
     "lib/store.ts": 'const KEY = "app-main"\nexport const keep = () => localStorage.getItem(KEY)\n',
     "lib/plain.ts": "export function plain(a: number) { return a + 1 }\n",
+    "lib/user.ts": 'import { plain } from "./plain"\nexport function user() { return plain(1) }\n',
     "tests/plain.test.ts": 'import { plain } from "../lib/plain"\nplain(1)\n',
 }
 AFTER = {
@@ -26,7 +27,9 @@ AFTER = {
     "app/lab.css": ".lab .card{color:blue}\n.card b{color:green}\n@media(max-width:9px){.lab{margin:0}}",
     "app/api/lonely/route.ts": "export async function GET() { return Response.json({}) }\n",
     "lib/plain.ts": "export function plain(a: number) { return a + 2 }\n",
+    "lib/user.ts": 'import { plain } from "./plain"\nexport function user() { return plain(1) }\nexport function added() { return plain(2) }\n',
     "pub/reader.py": 'def write():\n    open("bars.json", "w").write("{}")\n',
+    "lib/knot.py": "def knot(a):\n" + "".join(f"    if a == {i}:\n        return {i}\n" for i in range(25)),
     "app/follow.ts": 'export const name = "bars.json"\n',
 }
 
@@ -50,7 +53,7 @@ class Seam(unittest.TestCase):
         run("add", "-A")
         run("commit", "-qm", "before")
         write(root, AFTER)  # ยังไม่ commit: ต้องนับเป็นของใหม่ด้วย
-        found, _, cls.status = seam.run(root, "HEAD")
+        found, _, cls.status, _ = seam.run(root, "HEAD")
         cls.got = {f["key"]: f["severity"] for f in found}
 
     @classmethod
@@ -61,6 +64,10 @@ class Seam(unittest.TestCase):
         self.assertIn("S2|app/page.tsx|app/lab.tsx", self.got)
         self.assertIn("S2|app/lab.tsx|lib/plain.ts", self.got)
         self.assertNotIn("S2|app/page.tsx|lib/store.ts", self.got, "ของเดิมกับของเดิมไม่ใช่รอยต่อ")
+        self.assertIn("S2|lib/user.ts|lib/plain.ts|new", self.got, "ฟังก์ชันใหม่ในไฟล์เดิมก็เป็นของใหม่")
+
+    def test_complexity_is_only_info(self):
+        self.assertEqual(self.got["S1|C3|lib/knot.py::knot"], "info")
 
     def test_shared_names(self):
         s3 = {k: v for k, v in self.got.items() if k.startswith("S3|")}

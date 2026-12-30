@@ -3,11 +3,13 @@
 สคริปต์บอกได้แค่ว่าอะไรเชื่อมกับอะไร ส่วนการตัดสินว่าผลไหน "เป็นปัญหาจริง" ต้องอาศัยการอ่านบริบท
 **ทุกผลระดับ error และ warn ต้องผ่านขั้นนี้** ก่อนรายงานให้ผู้ใช้
 
+`<skill>` ในคำสั่ง = โฟลเดอร์ที่ SKILL.md อยู่
+
 ## วิธีดูบริบท
 
 ```bash
 sed -n '<บรรทัด>p' docs/<ไฟล์>.html | sed 's/<[^>]*>/ /g'          # บรรทัดที่รายงาน
-python3 "${CLAUDE_SKILL_DIR}/scripts/analyze.py" --where "<ศัพท์>"   # นิยามอยู่ไหน ใช้ที่ไหน ใช้เป็นคำว่าอะไร
+python3 "<skill>/scripts/analyze.py" --where "<ศัพท์>"   # นิยามอยู่ไหน ใช้ที่ไหน ใช้เป็นคำว่าอะไร
 ```
 
 ดูช่อง `as` ใน JSON หรือ "เป็น …" ในผลของ `--where` ด้วย เพราะบอกว่าข้อความที่จับได้จริงเขียนว่าอะไร
@@ -54,7 +56,7 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/analyze.py" --where "<ศัพท์>"   #
 ```bash
 sed -n '<a>,<b>p' <ไฟล์>                                    # อ่านตัวฟังก์ชันจริง
 grep -rn "<ชื่อ>" --include=*.py --include=*.js --include=*.html .   # ก่อนสรุปว่าโค้ดตาย ต้องค้นชื่อทั้ง repo
-python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_code.py" --changed <ไฟล์>:<a>-<b>   # ใครเรียก เทสต์ไหนถึง
+python3 "<skill>/scripts/analyze_code.py" --changed <ไฟล์>:<a>-<b>   # ใครเรียก เทสต์ไหนถึง
 ```
 
 | การตรวจ | ถามตัวเองก่อนตัดสิน |

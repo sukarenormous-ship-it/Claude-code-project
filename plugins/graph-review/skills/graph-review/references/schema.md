@@ -1,5 +1,7 @@
 # รูปแบบไฟล์
 
+สารบัญ: config — `graph-review.json` · graph.json — `extract_book.py --out` หรือ `analyze.py --graph` · findings.json — `analyze.py --json` · config ส่วน `code` — ใช้โดย `analyze_code.py` · graph.json ของโค้ด — `analyze_code.py --graph` หรือ `extract_code.py --out`
+
 ## config — `graph-review.json`
 
 สคริปต์หาเองจากโฟลเดอร์ปัจจุบันขึ้นไปถึงราก git (ไม่ข้ามออกนอก repo) ตามลำดับ:

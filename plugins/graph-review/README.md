@@ -15,17 +15,21 @@
 **เฉพาะ repo เดียว:** ก๊อปโฟลเดอร์ `skills/graph-review` ไปไว้ที่ `.claude/skills/graph-review` ของ repo นั้น
 (repo นี้ใช้ symlink `.claude/skills/graph-review → plugins/graph-review/skills/graph-review`)
 
-**รันเองโดยไม่ผ่าน Claude:**
+**รันเองโดยไม่ผ่าน Claude:** (จากในโฟลเดอร์ของ repo ที่จะตรวจ)
 ```bash
-cd <repo ที่จะตรวจ>
-python3 <path>/skills/graph-review/scripts/analyze_code.py            # รายงาน
-python3 <path>/skills/graph-review/scripts/analyze_code.py --diff main # แก้แล้วกระทบอะไร ต้องรันเทสต์ไหน
+S=<path>/skills/graph-review/scripts
+python3 $S/look.py ชื่อฟังก์ชัน        # ก่อนแก้: ตัวโค้ด · ใครเรียก · เทสต์ไหนเดินถึง
+python3 $S/check_change.py           # หลังแก้: ปัญหาที่เพิ่งเกิด · บรรทัดที่แก้แต่เทสต์ไม่คุม
+python3 $S/check_change.py main      # ก่อน merge: ทั้ง branch
+python3 $S/analyze_code.py           # ตรวจทั้ง repo
 ```
+`check_change.py` รันเทสต์ของ repo กับโค้ดที่ถูกทำให้ผิดบนสำเนาชั่วคราว ถ้าเทสต์ต่อระบบจริงให้ใส่ `--no-tests`
 
 ## ตรวจอะไร
 
 | | |
 |---|---|
+| S1–S5 | รอยต่อของงานใหม่กับของเดิม เทียบกับ commit ก่อนเริ่มงาน |
 | C1 | import วนกัน (ไม่นับ `import type`) |
 | C2 | โค้ด/ไฟล์ที่ไม่มีใครเรียก · export ที่ไม่มีใคร import |
 | C3 | ฟังก์ชันซับซ้อนเกิน (เกณฑ์ Python และ JS/TS แยกกัน) |
@@ -41,3 +45,9 @@ python3 <path>/skills/graph-review/scripts/analyze_code.py --diff main # แก�
 ```bash
 python3 -m unittest discover -s skills/graph-review/tests
 ```
+
+วัดว่า Claude เรียก skill เองไหม (มีค่าใช้จ่าย): `skills/graph-review/tests/triggers/run.py`
+
+## ที่มา
+
+แนวคิด “คำสั่งเดียวได้ครบ” ของ `look.py` มาจาก [codegraph](https://github.com/colbymchenry/codegraph) (MIT) โค้ดเขียนใหม่ทั้งหมด

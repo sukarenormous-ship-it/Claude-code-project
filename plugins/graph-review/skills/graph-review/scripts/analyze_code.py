@@ -227,6 +227,10 @@ class CodeAnalyzer:
                 out[nid] = "มี decorator (อาจถูกลงทะเบียนไว้เรียก)"
             elif n["kind"] == "value" and not n.get("esm"):
                 out[nid] = "รันตอนโหลด"
+            elif n.get("public"):
+                out[nid] = "ส่งออกผ่าน __init__.py หรือ __all__"
+            elif n.get("lang") == "py" and n["kind"] == "function" and n["name"] in ("__getattr__", "__dir__"):
+                out[nid] = "Python เรียกเอง (PEP 562)"
             elif any(fnmatch.fnmatchcase(short(nid), pat) for pat in entry):
                 out[nid] = "entrypoints ใน config"
             elif n.get("esm") and n.get("exported") and self._entry_file(n["file"]):
@@ -382,12 +386,12 @@ class CodeAnalyzer:
                  f"{who} import {name} จาก {path} แต่ไฟล์นั้นไม่ได้ export {name} → ได้ undefined/SyntaxError ตอนรัน")
 
     def _cross_file_js_uses(self):
-        """เส้น uses ของ JS ที่ข้ามไฟล์: (เส้น, ไฟล์ต้นทาง, ไฟล์ปลายทาง)"""
+        """เส้น uses ของ JS ที่ข้ามไฟล์: (เส้น, ไฟล์ต้นทาง, ไฟล์ปลายทาง) — ES module โหลด import เอง ไม่ขึ้นกับหน้า"""
         for e in self.g.edges:
             if e["kind"] != "uses" or e.get("missing") or not e["dst"].startswith("sym:"):
                 continue
             a, b = f"mod:{file_of(e['src'])}", f"mod:{file_of(e['dst'])}"
-            if a != b and self.nodes.get(a, {}).get("lang") == "js":
+            if a != b and self.nodes.get(a, {}).get("lang") == "js" and not self.nodes[a].get("esm"):
                 yield e, a, b
 
     def _c6_load_order(self, page, index):

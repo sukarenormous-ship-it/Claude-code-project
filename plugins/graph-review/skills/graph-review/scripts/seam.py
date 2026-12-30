@@ -4,8 +4,8 @@
     python3 <skill>/scripts/seam.py BASE [--json out.json] [--keys] [--all]
 
 BASE = commit/branch ก่อนเริ่มงานใหม่ เทียบกับไฟล์ที่อยู่ตอนนี้ · อ่านอย่างเดียว
-  S1  ผลของ analyze_code (C/P) ที่เพิ่งเกิดหลัง BASE
-  S2  เส้นที่ข้ามระหว่างไฟล์ใหม่กับไฟล์เดิม
+  S1  ผลของ analyze_code (C/P) ที่เพิ่งเกิดหลัง BASE (ความซับซ้อน C3 เป็น info เสมอ)
+  S2  เส้นที่ข้ามระหว่างของใหม่กับของเดิม — นับฟังก์ชันใหม่ในไฟล์เดิมด้วย
   S3  ของที่ใช้ร่วมกันผ่านชื่อ ไม่ผ่าน import: ที่เก็บในเบราว์เซอร์ · /api/… · ไฟล์ข้อมูล · env
   S4  ฟังก์ชันที่ export ในไฟล์ใหม่ และของเดิมที่ถูกแก้ ซึ่งไม่มีเทสต์ไหนเดินถึง
   S5  กฎ CSS ใหม่ที่ขึ้นต้นด้วย class ของเดิม จึงอาจทับหน้าตาเดิม
@@ -73,8 +73,8 @@ def findings_of(cfg):
     return an, apply_ignores(an.run(), cfg)[0]
 
 
-def base_findings(repo, base):
-    """รันชุดตรวจเดิมกับโค้ดที่ BASE ในโฟลเดอร์ชั่วคราว (ไม่แตะ working tree)"""
+def at_base(repo, base):
+    """(key ของผลตรวจ, โหนดทั้งหมด) ของโค้ดที่ BASE — แตกลงโฟลเดอร์ชั่วคราว ไม่แตะ working tree"""
     with tempfile.TemporaryDirectory() as tmp:
         with tarfile.open(fileobj=io.BytesIO(git(repo, "archive", base, text=False))) as t:
             t.extractall(tmp, filter="data")
@@ -82,7 +82,8 @@ def base_findings(repo, base):
         os.chdir(tmp)
         try:
             cfg = ec.load_code_config()
-            return {f["key"] for f in findings_of(cfg)[1]}
+            an, found = findings_of(cfg)
+            return {f["key"] for f in found}, set(an.nodes)
         finally:
             os.chdir(cwd)
 
@@ -142,7 +143,7 @@ def run(repo, base):
         cfg = ec.load_code_config()
         an, now = findings_of(cfg)
         st = status(repo, base)
-        before = base_findings(repo, base)
+        before, had = at_base(repo, base)
         tracked = [f for f in ec.tracked_files(repo) or [] if "/fixtures/" not in f and "node_modules/" not in f]
     finally:
         os.chdir(cwd)
@@ -155,18 +156,23 @@ def run(repo, base):
 
     for f in now:  # S1
         if f["key"] not in before:
-            add("S1", f["severity"], f["key"], f["file"], f["line"], f"{f['check']}: {f['message']}")
+            add("S1", "info" if f["check"] == "C3" else f["severity"], f["key"], f["file"], f["line"],
+                f"{f['check']}: {f['message']}")
+
+    def fresh_node(nid):
+        return ac.file_of(nid) in new or (nid.startswith("sym:") and nid not in had)
 
     pairs = {}  # S2
     for e in an.g.edges:
         if e["src"].split(":")[0] not in ("mod", "sym") or e["dst"].split(":")[0] not in ("mod", "sym"):
             continue
         a, b = ac.file_of(e["src"]), ac.file_of(e["dst"])
-        if a != b and (a in new) != (b in new) and not is_test(a):
-            pairs.setdefault((a, b), set()).add(ac.qual_of(e["dst"]))
-    for (a, b), names in sorted(pairs.items()):
-        way = "ของใหม่ใช้ของเดิม" if a in new else "ของเดิมใช้ของใหม่"
-        add("S2", "info", f"{a}|{b}", a, 1, f"{way}: {a} → {b} ({', '.join(sorted(n for n in names if n)) or 'import'})")
+        fa, fb = fresh_node(e["src"]), fresh_node(e["dst"])
+        if a != b and fa != fb and not is_test(a):
+            pairs.setdefault((a, b, fa), {}).setdefault(ac.qual_of(e["dst"]), e.get("line", 1))
+    for (a, b, fa), names in sorted(pairs.items()):
+        way = "ของใหม่ใช้ของเดิม" if fa else "ของเดิมใช้ของใหม่"
+        add("S2", "info", f"{a}|{b}" if (a in new) != (b in new) else f"{a}|{b}|{'new' if fa else 'old'}", a, min(names.values()), f"{way}: {a} → {b} ({', '.join(sorted(n for n in names if n)) or 'import'})")
 
     routes = {}  # S3
     for f in tracked:
@@ -215,7 +221,7 @@ def run(repo, base):
                 own = names - old_names
                 if not own:
                     add("S5", "warn", f"{f}|{sel.strip()}", f, css[f][:pos].count("\n") + 1, f"กฎ “{sel.strip()}” ไม่มี class ของใหม่กำกับ จึงมีผลกับหน้าเดิมด้วย", first=first)
-    return out, cfg, st
+    return out, cfg, st, an
 
 
 def main(argv=None):
@@ -226,7 +232,7 @@ def main(argv=None):
     ap.add_argument("--all", action="store_true", help="แสดงระดับ info ด้วย")
     a = ap.parse_args(argv)
     repo = ec.git_toplevel(os.getcwd())
-    found, cfg, st = run(repo, a.base)
+    found, cfg, st, _ = run(repo, a.base)
     found, skipped, _ = apply_ignores(found, cfg)
     ac.write_json(a.json, {"findings": found, "skipped": skipped})
     n = {s: sum(f["severity"] == s for f in found) for s in RANK}
