@@ -21,7 +21,7 @@ _UNITS = ("จาก|ใน|ถึง|ปุ๊บ|คน|ตัว|ใบ|ข�
 _SAY_RE = re.compile(rf"(?P<keep>[A-Za-z][A-Za-z&]* \d[\d,]*(?![\d.%]))"
                      rf"|(?:(?<=[\u0e01-\u0e4e]) )?(?P<number>{T.NUMBER_RE.pattern})(?: (?={_UNITS}))?")
 
-_RANGE = re.compile(r"(?<=\d)-(?=\d)")          # "0 ถึง 100" comes back from the listener as "0-100"
+_RANGE = re.compile(r"(?<=\d)-(?=\d)")          # "0 ถึง 100" comes back from the listener as "0-100", the dash often a word of its own
 
 
 def spoken(words: str) -> str:
@@ -39,8 +39,10 @@ def _heard_letters(words) -> tuple[list[str], list[float], list[int]]:
     """The same for a transcript [[word, start, end], ...], with the time of every character and which word it is in.
     Whisper may split a number over two words, so numbers are read from the joined text."""
     raw, when, inside = "", [], []
+    said = "".join(w for w, _, _ in words)
+    dashes, at = {m.start() for m in _RANGE.finditer(said)}, 0
     for n, (word, start, end) in enumerate(words):
-        word = _RANGE.sub("ถึง", raw[-1:] + word)[len(raw[-1:]):]
+        word, at = "".join("ถึง" if at + i in dashes else c for i, c in enumerate(word)), at + len(word)
         when += [start + (end - start) * i / len(word) for i in range(len(word))]
         inside += [n] * len(word)
         raw += word

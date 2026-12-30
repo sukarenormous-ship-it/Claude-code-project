@@ -69,6 +69,13 @@ def test_a_word_that_was_not_said_is_named(script, heard, dropped):
     assert len(got) == len(dropped) and all(f"[{d}]" in g for g, d in zip(got, dropped)), got
 
 
+def test_a_range_heard_as_a_dash_is_not_a_lost_word():
+    """Seen on a real take: the listener wrote "0 ถึง 100" as three words, " 0", "-", "100", and the scene was spoken twice more."""
+    words = [["มันเป็นเลข", 0.0, 1.0], [" 0", 1.0, 1.2], ["-", 1.2, 1.4], ["100", 1.4, 1.8], [" ดูย้อนไป", 1.8, 2.5]]
+    got = transcript.match("มันเป็นเลข 0 ถึง 100 |ดูย้อนไป", words)
+    assert got["dropped"] == [] and got["coverage"] == 1.0 and list(got["times"].values()) == [pytest.approx(1.8, abs=0.1)]
+
+
 # ---- what is sent to be spoken ----
 
 @pytest.mark.parametrize("written,said", [
