@@ -1,0 +1,195 @@
+"""The scenes every chart-signal episode reuses: hook with a picture, guess, bars, results table, what it does and does not mean."""
+import copy
+import json
+
+import numpy as np
+import pytest
+
+from codecraft import facts, fingerprint, lint, scenes, timeline as T
+from codecraft.theme import FORMATS, THEMES
+from codecraft.core import Ctx
+from codecraft.validate import validate
+from helpers import mini, scene
+
+LABEL = {"range": "ม.ค. 1970 – ธ.ค. 2026", "assumptions": "20 วันทำการ ไม่รวมปันผล fee และ slippage"}
+MARKETS = ("S&P 500", "Nasdaq 100", "Nikkei 225", "ทองคำ", "Bitcoin", "TDEX", "PTT", "AOT")
+PROPS = {
+    "AskHook": {"lines": [{"text": "RSI เกิน 70 ให้ขาย", "tone": "risk"}, {"text": "ต่ำกว่า 30 ให้ซื้อ", "tone": "do", "at": 1.0}],
+                "question": "จริงไหม?", "question_at": 2.0, "picture": "art:owl-think"},
+    "LevelGauge": {"title": "RSI: ช่วงที่ผ่านมา (ปกติ 14 วัน)\nฝั่งขึ้นหรือฝั่งลงแรงกว่ากัน",
+                   "high": {"level": 70, "name": "overbought", "sub": "ขึ้นมาแรง", "at": 2.5},
+                   "low": {"level": 30, "name": "oversold", "sub": "ลงมาแรง", "at": 4.5},
+                   "belief": {"text": "คนเชื่อว่า เดี๋ยวราคาต้องกลับทิศ", "at": 6.0}},
+    "GuessCards": {"title": "อันไหนได้ผลกว่ากัน?", "title_at": 6.0,
+                   "cards": [{"title": "ข้าม 70", "sub": "แล้วขาย", "tone": "risk", "move": "up"},
+                             {"title": "หลุด 30", "sub": "แล้วซื้อ", "tone": "do", "move": "down", "at": 1.5}],
+                   "rule": {"title": "เกณฑ์ผ่าน", "text": "สุ่ม 100 รอบ ได้ดีเท่าของจริง\nไม่ถึง 5 รอบ", "picture": "art:dice", "at": 3.0},
+                   "source_label": LABEL},
+    "SignalBars": {"title": "หลุด 30 แล้วซื้อ", "count": "เกิดสัญญาณ 151 ครั้ง",
+                   "bars": [{"label": "หลังหลุด 30", "value": 1.15, "tone": "do", "at": 0.5}, {"label": "ช่วงทั่วไป", "value": 0.71, "at": 1.5}],
+                   "luck": {"text": "สุ่ม 100 รอบ ได้ดีเท่านี้ราว 18 รอบ", "value": 18, "limit": 5, "at": 3.0},
+                   "verdict": {"text": "ยังไม่ผ่าน", "tone": "warn", "at": 5.0},
+                   "extra": {"text": "ลองเพิ่มทีหลัง: 40 กับ 60 วัน ผ่าน", "at": 6.0}, "source_label": LABEL},
+    "ResultGrid": {"title": "ทดสอบ 16 แบบ ผ่าน 1 แบบ", "columns": [{"title": "ข้าม 70 ขาย", "tone": "risk"}, {"title": "หลุด 30 ซื้อ", "tone": "do"}],
+                   "rows": [{"name": n, "sub": "ตั้งแต่ 1970", "results": [False, n == "ทองคำ"]} for n in MARKETS],
+                   "fill": {"from": 0.4, "to": 3.0}, "pass_at": 3.5,
+                   "luck": {"text": "ลอง 16 แบบ บังเอิญผ่านได้ราว 1 แบบ", "at": 5.5}, "source_label": LABEL},
+    "CanSay": {"cannot": {"title": "ไม่ได้แปลว่า", "text": "RSI ใช้ไม่ได้"},
+               "can": {"title": "แต่ 70 กับ 30", "text": "ยังไม่ใช่คำสั่งซื้อขาย", "at": 2.5}},
+}
+
+
+def ctx(fmt="T-Q1", theme="light_editorial", scale=0.5):
+    f = FORMATS[fmt]
+    return Ctx(W=int(f["W"] * scale), H=int(f["H"] * scale), fps=30, theme=THEMES[theme], band=round(f["band"] * scale), scale=scale)
+
+
+def build(name, c=None, **change):
+    return scenes.build_scene({"id": "s01", "template": name, "duration": 8.0, "props": {**copy.deepcopy(PROPS[name]), **change}}, c or ctx())
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("fmt", FORMATS)
+@pytest.mark.parametrize("name", PROPS)
+def test_layout_is_clean_in_both_formats(name, fmt, theme):
+    sc = build(name, ctx(fmt, theme))
+    for t in (0.0, 1.2, 3.3, 5.8, 7.9):
+        assert lint.check(sc.boxes(t), sc.ctx) == [], t
+
+
+@pytest.mark.parametrize("name", PROPS)
+def test_a_frame_depends_only_on_time(name):
+    a, b = build(name), build(name)
+    a.frame(7.0)
+    assert np.array_equal(np.asarray(a.frame(2.6)), np.asarray(b.frame(2.6)))
+
+
+@pytest.mark.parametrize("name", PROPS)
+def test_the_hero_is_big_enough_to_see(name):
+    for fmt in FORMATS:
+        sc = build(name, ctx(fmt))
+        with_, without = (np.asarray(sc.frame(7.9, hero=h), int) for h in (True, False))
+        assert (np.abs(with_ - without).max(axis=2) > 24).mean() >= 0.02, fmt
+
+
+def test_bars_share_one_scale_and_grow_from_zero():
+    sc = build("SignalBars")
+    a, b = (sc.bar_rect(i, 8.0) for i in (0, 1))
+    assert (a[3] - a[1]) / (b[3] - b[1]) == pytest.approx(1.15 / 0.71, rel=0.03)
+    assert sc.bar_rect(1, 1.4) is None and sc.bar_rect(0, 0.7)[3] == a[3]
+
+
+def test_a_falling_result_hangs_below_the_line():
+    sc = build("SignalBars", bars=[{"label": "หลังสัญญาณ", "value": -2.5}, {"label": "ช่วงทั่วไป", "value": 1.0}])
+    a, b = (sc.bar_rect(i, 8.0) for i in (0, 1))
+    assert a[1] == pytest.approx(b[3], abs=2) and a[3] > b[3]
+    assert lint.check(sc.boxes(7.9), sc.ctx) == []
+
+
+def test_words_too_long_name_the_prop():
+    with pytest.raises(scenes.SceneError, match=r"props\.question"):
+        build("AskHook", question="ยาว" * 200)
+
+
+def in_episode(tmp_path, name, change=lambda p: None):
+    p = copy.deepcopy(PROPS[name])
+    change(p)
+    return mini(tmp_path, wav_seconds=7.5, mutate=lambda tl: scene(tl, "s01").update(template=name, props=p))
+
+
+@pytest.mark.parametrize("name", PROPS)
+def test_validate_accepts_the_documented_props(tmp_path, name):
+    assert validate(in_episode(tmp_path, name)) == []
+
+
+@pytest.mark.parametrize("name,change,field", [
+    ("AskHook", lambda p: p.update(picture="art:unicorn"), "props.picture"),
+    ("AskHook", lambda p: p.pop("question"), "props.question"),
+    ("LevelGauge", lambda p: p["low"].update(level=80), "props.low.level"),
+    ("GuessCards", lambda p: p["cards"].pop(), "props.cards"),
+    ("GuessCards", lambda p: p["cards"][0].update(move="sideways"), "props.cards[0].move"),
+    ("SignalBars", lambda p: p.pop("source_label"), "props.source_label"),
+    ("SignalBars", lambda p: p.update(source_label="from Yahoo"), "props.source_label"),
+    ("SignalBars", lambda p: p["bars"].pop(), "props.bars"),
+    ("SignalBars", lambda p: p["luck"].update(value=180), "props.luck.value"),
+    ("ResultGrid", lambda p: p["rows"][2]["results"].pop(), "props.rows[2].results"),
+    ("ResultGrid", lambda p: p.pop("source_label"), "props.source_label"),
+])
+def test_validate_names_the_wrong_prop(tmp_path, name, change, field):
+    assert field in {p.field for p in validate(in_episode(tmp_path, name, change))}
+
+
+def test_numbers_and_verdicts_reach_the_content_check():
+    seen = dict(facts.viewer_text({"props": PROPS["SignalBars"]}))
+    assert seen["props.bars[0].value"] == "1.15" and seen["props.luck.value"] == "18" and seen["props.luck.limit"] == "5"
+    assert not [k for k in seen if k.endswith(("tone", ".at"))]
+    seen = dict(facts.viewer_text({"props": PROPS["ResultGrid"]}))
+    assert seen["props.rows[3].results[1]"] == "ผ่าน" and seen["props.rows[0].results[0]"] == "ไม่ผ่าน"
+    assert "props.cards[0].move" not in dict(facts.viewer_text({"props": PROPS["GuessCards"]}))
+
+
+def test_shared_pictures_are_part_of_the_fingerprint(tmp_path, monkeypatch):
+    before = fingerprint.code_hash()
+    (tmp_path / "owl.png").write_bytes(b"x")
+    monkeypatch.setattr(fingerprint, "ART_DIR", tmp_path)
+    assert fingerprint.code_hash() != before
+
+
+def test_end_card_takes_a_shared_picture(tmp_path):
+    ep = mini(tmp_path, mutate=lambda tl: scene(tl, "s06")["props"].update(picture="art:owl-ok"))
+    assert validate(ep) == []
+    s = scene(T.load(ep), "s06")
+    assert any(b.id == "picture" for b in scenes.build_scene(s, T.make_ctx(T.load(ep), ep, 0.5)).boxes(0.0))
+
+
+# ---- indicator lines on a price chart ----
+
+def chart_episode(tmp_path, lines, rows=60):
+    def put(tl):
+        scene(tl, "s01").update(template="ChartReveal", props={
+            "chart": "equity", "title": "S&P 500", "data": {"file": "data/p.csv", "x": "d", "y": "close"}, "lines": lines,
+            "source_label": {"source": "Yahoo Finance", "range": "2020"}})
+    ep = mini(tmp_path, wav_seconds=3.0, mutate=put)
+    (ep / "data").mkdir(exist_ok=True)
+    (ep / "data" / "p.csv").write_text("d,close,ma\n" + "".join(
+        f"{i},{100 + i % 7},{'' if i < 20 else 160 + i}\n" for i in range(rows)))
+    return ep
+
+
+def test_a_chart_draws_indicator_lines_on_the_same_axis(tmp_path):
+    ep = chart_episode(tmp_path, [{"y": "ma", "label": "MA 20", "tone": "warn"}])
+    assert validate(ep) == []
+    tl = T.load(ep)
+    sc = scenes.build_scene(tl["scenes"][0], T.make_ctx(tl, ep, 0.5))
+    assert sc.y_all.max() == 219                                       # the axis makes room for the line
+    assert any(b.id == "legend0" for b in sc.boxes(0.0)) and lint.check(sc.boxes(sc.dur - 0.1), sc.ctx) == []
+    warn = np.array(scenes.tone(sc.ctx.theme, "warn"))
+    def drawn(t):
+        x0, y0, x1, y1 = sc.plot
+        return (np.abs(np.asarray(sc.frame(t), int)[y0:y1, x0:x1] - warn).max(axis=2) < 12).sum()
+    assert drawn(0.0) == 0 < drawn(sc.dur - 0.1)
+
+
+def test_a_line_with_a_hole_or_unknown_column_is_refused(tmp_path):
+    ep = chart_episode(tmp_path, [{"y": "nope", "label": "MA"}])
+    assert any(p.field == "props.lines[0].y" and "nope" in p.message for p in validate(ep))
+
+
+def test_names_in_the_results_table_share_one_size():
+    for fmt in FORMATS:
+        sc = build("ResultGrid", ctx(fmt))
+        sc.static_layer()
+        assert len({b.font_px for b in sc.boxes(0.0) if b.id.endswith(".name")}) == 1, fmt
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+def test_the_price_path_stays_off_the_card_border(fmt):
+    sc = build("GuessCards", ctx(fmt, scale=1.0))
+    for (x0, y0, x1, y1), curve, *_ in sc.cards:
+        ys = [y for _, y in sc.path_points(curve, 1)] + [y for _, y in sc.path_points(curve, -1)]
+        assert min(ys) - y0 >= 28 and y1 - max(ys) >= 28
+
+
+def test_the_pointer_is_past_each_level_when_it_is_named():
+    sc = build("LevelGauge")
+    assert 30 < sc.level(0.5) < 70 and sc.level(2.5 + 0.6) > 70 and sc.level(4.5 + 0.8) < 30 and sc.level(7.9) > 30

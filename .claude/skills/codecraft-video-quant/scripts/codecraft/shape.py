@@ -17,6 +17,9 @@ def _is(value, kind) -> bool:
 
 # A spec is a kind, [spec] for a list, {key: spec} for an object ("key!" = required), or a tuple of alternatives.
 LABEL = (TEXT, {"source": TEXT, "range": TEXT, "assumptions": TEXT})
+CLAIM = {"title!": TEXT, "text!": TEXT, "tone": TEXT, "at": TIME, "text_at": TIME}
+LEVEL = {"level!": NUMBER, "name!": TEXT, "sub": TEXT, "tone": TEXT, "at": TIME}
+CALLOUT = {"text!": TEXT, "tone": TEXT, "at": TIME}
 COLUMN = {"title": TEXT, "tone": TEXT, "items": [TEXT]}
 PROPS = {
     "TitleHook": {"opening": TEXT, "kicker": TEXT, "headline": TEXT, "emphasis": TEXT, "emphasis_tone": TEXT},
@@ -26,13 +29,26 @@ PROPS = {
     "ChartReveal": {"chart": TEXT, "title": TEXT, "source_label": LABEL, "series_tone": TEXT,
                     "data": {"file": TEXT, "x": TEXT, "y": TEXT, "sim": TEXT, "seed": NUMBER,
                              "params": {"mu": NUMBER, "sigma": NUMBER, "n": NUMBER, "s0": NUMBER}},
-                    "reveal": {"from": TIME, "to": TIME},
+                    "reveal": {"from": TIME, "to": TIME}, "lines": [{"y!": TEXT, "label!": TEXT, "tone": TEXT}],
                     "annotations": [{"at": TIME, "x": NUMBER, "text!": TEXT, "tone": TEXT}]},
     "SplitCompare": {"left": COLUMN, "right": COLUMN, "reveal": [{"at!": TIME, "side!": TEXT, "items_at": [TIME]}]},
     "MetricCallout": {"metric": TEXT, "value": NUMBER, "prefix": TEXT, "unit": TEXT, "caption": TEXT, "tone": TEXT,
                       "count_up": FLAG, "at": TIME, "source_label": LABEL},
     "EndCard": {"title_lines": [TEXT], "rule": TEXT, "cta": TEXT, "question": TEXT, "picture": TEXT},
     "External": {"file": TEXT},
+    "AskHook": {"lines": [{"text!": TEXT, "tone": TEXT, "at": TIME}], "question": TEXT, "question_at": TIME, "picture": TEXT},
+    "LevelGauge": {"title": TEXT, "high": LEVEL, "low": LEVEL, "belief": CALLOUT},
+    "GuessCards": {"title": TEXT, "title_at": TIME, "source_label": LABEL,
+                   "cards": [{"title!": TEXT, "sub": TEXT, "tone": TEXT, "move": TEXT, "at": TIME}],
+                   "rule": {"title!": TEXT, "text!": TEXT, "picture": TEXT, "at": TIME}},
+    "SignalBars": {"title": TEXT, "count": TEXT, "unit": TEXT, "level_at": TIME, "source_label": LABEL,
+                   "bars": [{"label!": TEXT, "value!": NUMBER, "tone": TEXT, "at": TIME}],
+                   "luck": {"text!": TEXT, "value!": NUMBER, "limit!": NUMBER, "unit": TEXT, "at": TIME},
+                   "verdict": CALLOUT, "extra": CALLOUT},
+    "ResultGrid": {"title": TEXT, "columns": [{"title!": TEXT, "tone": TEXT}], "pass_word": TEXT, "pass_at": TIME,
+                   "rows": [{"name!": TEXT, "sub": TEXT, "results!": [FLAG]}], "fill": {"from": TIME, "to": TIME},
+                   "luck": CALLOUT, "source_label": LABEL},
+    "CanSay": {"cannot": CLAIM, "can": CLAIM},
 }
 SCENE = {"id!": TEXT, "beat": TEXT, "template": TEXT, "display_text": TEXT, "tts_text": TEXT, "duration": NUMBER,
          "tts_hash": TEXT, "heard_at": MAP, "props": MAP, "sfx": [{"at!": TIME, "name!": TEXT}]}

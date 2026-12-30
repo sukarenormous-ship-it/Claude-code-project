@@ -29,6 +29,12 @@ REQUIRED_PROPS = {
     "MetricCallout": ("metric", "value", "source_label"),
     "EndCard": ("title_lines", "rule", "cta", "question"),
     "External": ("file",),
+    "AskHook": ("question",),
+    "LevelGauge": ("title", "high", "low"),
+    "GuessCards": ("title", "cards"),
+    "SignalBars": ("title", "bars", "source_label"),
+    "ResultGrid": ("title", "columns", "rows", "source_label"),
+    "CanSay": ("cannot", "can"),
 }
 
 
@@ -120,6 +126,12 @@ def _check_props(s: dict, ep_dir: Path) -> list[Problem]:
         if value not in TONES:
             add(path, f"{value!r} is not a tone; choose one of: {_choices(TONES)}")
 
+    from .scenes import art_path
+    for path, name in (("props.picture", props.get("picture")), ("props.rule.picture", (props.get("rule") or {}).get("picture")
+                       if tpl == "GuessCards" else None)):
+        if name and not art_path(ep_dir, name).is_file():
+            add(path, f"{name} not found: neither a file in the episode folder nor one of the skill's own pictures (assets/art, \"art:<name>\")")
+
     if tpl == "TitleHook":
         if props.get("opening", "contrarian") not in OPENINGS:
             add("props.opening", f"choose one of: {_choices(OPENINGS)}")
@@ -171,11 +183,16 @@ def _check_props(s: dict, ep_dir: Path) -> list[Problem]:
                     chart_kit.drawdown(y)
             except (chart_kit.ChartDataError, ValueError, OSError) as e:
                 add("props.data", str(e))
+        for i, line in enumerate(props.get("lines") or []):
+            try:
+                chart_kit.load_line(data, line["y"], ep_dir)
+            except (chart_kit.ChartDataError, OSError) as e:
+                add(f"props.lines[{i}].y", str(e))
         for i, a in enumerate(props.get("annotations") or []):
             if not 0 <= a.get("x", 0.5) <= 1:
                 add(f"props.annotations[{i}].x", f"is {a['x']}; it must be between 0 (chart start) and 1 (chart end)")
 
-    elif tpl == "MetricCallout":
+    elif tpl in ("MetricCallout", "SignalBars", "ResultGrid", "GuessCards"):
         label = props.get("source_label")
         if label and label != ILLUSTRATIVE and not (isinstance(label, dict) and label.get("range")
                                                     and (label.get("assumptions") or label.get("source"))):
@@ -201,9 +218,26 @@ def _check_props(s: dict, ep_dir: Path) -> list[Problem]:
         lines = props.get("title_lines")
         if lines and (not isinstance(lines, list) or len(lines) != 2):
             add("props.title_lines", "must be exactly 2 lines")
-        if props.get("picture") and not (ep_dir / props["picture"]).is_file():
-            add("props.picture", f"{props['picture']} not found in the episode folder")
 
+    if tpl == "GuessCards" and props.get("cards"):
+        if len(props["cards"]) != 2:
+            add("props.cards", f"needs exactly 2 cards, found {len(props['cards'])}")
+        for i, card in enumerate(props["cards"]):
+            if card.get("move", "up") not in ("up", "down"):
+                add(f"props.cards[{i}].move", f"{card['move']!r} is not a direction; choose one of: up, down")
+    elif tpl == "LevelGauge" and props.get("high") and props.get("low"):
+        if not 0 < props["low"]["level"] < props["high"]["level"] < 100:
+            add("props.low.level", f"levels must run 0 < low < high < 100, not {props['low']['level']:g} and {props['high']['level']:g}")
+    elif tpl == "SignalBars" and props.get("bars"):
+        if len(props["bars"]) != 2:
+            add("props.bars", f"needs exactly 2 bars (after the signal, ordinary days), found {len(props['bars'])}")
+        for key in ("value", "limit") if props.get("luck") else ():
+            if not 0 <= props["luck"][key] <= 100:
+                add(f"props.luck.{key}", f"is {props['luck'][key]}; it counts random tries out of 100")
+    elif tpl == "ResultGrid":
+        for i, row in enumerate(props.get("rows") or []):
+            if len(row["results"]) != len(props.get("columns") or []):
+                add(f"props.rows[{i}].results", f"has {len(row['results'])} results for {len(props.get('columns') or [])} columns")
     elif tpl == "External":
         if props.get("file") and not (ep_dir / props["file"]).is_file():
             add("props.file", f"{props['file']} not found in the episode folder")

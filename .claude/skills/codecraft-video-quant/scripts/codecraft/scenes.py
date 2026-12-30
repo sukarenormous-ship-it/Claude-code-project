@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-from . import chart_kit, diagram_kit, draw, text
+from . import ART_DIR, chart_kit, diagram_kit, draw, text
 from . import timeline as T
 from .core import Box, Ctx
 from .theme import ease_out, ramp, rgb, tone
@@ -40,6 +40,23 @@ class Sprite:
     x: int
     y: int
     boxes: tuple
+
+
+def art_path(ep_dir, name: str) -> Path:
+    """A picture by name: "art:owl-think" is the skill's own drawing, anything else is a file in the episode folder."""
+    return ART_DIR / f"{name[4:]}.png" if name.startswith("art:") else Path(ep_dir) / name
+
+
+def art_image(scene, prop: str, name: str, max_w: int, max_h: int) -> Image.Image:
+    """The picture cropped to its ink and sized to fit the box."""
+    path = art_path(scene.ctx.ep_dir, name)
+    if not path.is_file():
+        raise SceneError(f"[{scene.id}] props.{prop}: {name} not found; put a PNG in the episode folder, or use one of: "
+                         + ", ".join(f"art:{p.stem}" for p in sorted(ART_DIR.glob("*.png"))))
+    pic = Image.open(path).convert("RGBA")
+    pic = pic.crop(pic.getbbox())
+    k = min(max_w / pic.width, max_h / pic.height)
+    return pic.resize((max(1, round(pic.width * k)), max(1, round(pic.height * k))), Image.LANCZOS)
 
 
 def _shift(boxes, dy: int) -> list[Box]:
@@ -434,10 +451,15 @@ class ChartReveal(Scene):
         elif self.kind == "bars":
             self.zero = True
         self.x, self.y = x, y
+        try:
+            self.lines = [(chart_kit.load_line(p["data"], line["y"], ctx.ep_dir), line) for line in p.get("lines") or []]
+        except (chart_kit.ChartDataError, KeyError) as e:
+            raise SceneError(f"[{self.id}] props.lines: {e}")
+        self.y_all = np.concatenate([y, *[v[np.isfinite(v)] for v, _ in self.lines]])       # one axis for everything drawn
         self.bars = self.kind in ("distribution", "bars")
         self.colour = tone(ctx.theme, p.get("series_tone") or ("risk" if self.kind == "drawdown" else "accent"))
         portrait = ctx.H > ctx.W
-        title_h = ctx.px(150)
+        title_h = ctx.px(150) + (ctx.px(64) if self.lines else 0)
         self.below = ctx.px(22) + (ctx.px(50) if self.xlabels else 0)      # from the baseline to the source label
         foot = ctx.px(68) + self.below
         height = (y1 - y0) - title_h - foot
@@ -453,13 +475,13 @@ class ChartReveal(Scene):
         """(point, badge centre x, badge top) for each annotation: the closest spot to its point
         that covers neither the drawn curve nor an earlier badge."""
         ctx, out, taken = self.ctx, [], []
-        cx_px, cy_px = chart_kit.curve_px(self.plot, self.x, self.y, self.zero, self.bars)
+        cx_px, cy_px = chart_kit.curve_px(self.plot, self.x, self.y, self.zero, self.bars, self.y_all)
         gap, h = ctx.px(22), round(ctx.px(40) * 1.7)
         ceiling, floor = self.plot[1] - ctx.px(50), self.plot[3] - ctx.px(8)
         for a in self.p.get("annotations") or []:
             frac = float(a.get("x", 0.5))
             pt = (chart_kit.bar_point(self.plot, self.y, frac) if self.bars
-                  else chart_kit.point_at(self.plot, self.x, self.y, frac, self.zero))
+                  else chart_kit.point_at(self.plot, self.x, self.y, frac, self.zero, self.y_all))
             half = (text.measure(a["text"], ctx.px(40), "bold")[0] + ctx.px(44)) // 2 + 1
             best = None
             for shift in (0, -0.3, 0.3, -0.6, 0.6, -0.85, 0.85):
@@ -489,7 +511,13 @@ class ChartReveal(Scene):
         if p.get("title"):
             px, lines = self.fit("title", p["title"], x1 - x0, ctx.px(150), (84, 72, 64, 56, 48))
             boxes.append(text.draw_text(img, (x0, y0), "\n".join(lines), px, self.col("text"), "bold", box_id="title"))
-        boxes += chart_kit.draw_axes(img, self.plot, self.x, self.y, ctx, pct=self.pct, zero_based=self.zero)
+        x = self.plot[0]
+        for i, (_, line) in enumerate(self.lines):              # which line is which, just above the plot
+            colour, y = tone(ctx.theme, line.get("tone", "warn")), self.plot[1] - ctx.px(62)
+            ImageDraw.Draw(img).line((x, y + ctx.px(24), x + ctx.px(50), y + ctx.px(24)), fill=colour, width=ctx.px(7))
+            b = text.draw_text(img, (x + ctx.px(64), y), str(line["label"]), ctx.px(32), self.col("text"), "medium", box_id=f"legend{i}")
+            boxes, x = boxes + [b], b.x1 + ctx.px(50)
+        boxes += chart_kit.draw_axes(img, self.plot, self.x, self.y_all, ctx, pct=self.pct, zero_based=self.zero)
         if self.xlabels:
             boxes += chart_kit.draw_x_labels(img, self.plot, self.xlabels, ctx, self.kind == "bars")
         px, lines = self.fit("source_label", source_label_text(p.get("source_label")),
@@ -509,7 +537,11 @@ class ChartReveal(Scene):
             if self.bars:
                 chart_kit.draw_bars(lay, self.plot, self.x, self.y, ease_out(u), self.colour, ctx)
             else:
-                tip = chart_kit.draw_series(lay, self.plot, self.x, self.y, u, self.colour, ctx, zero_based=self.zero,
+                for values, line in self.lines:
+                    known = np.isfinite(values)
+                    chart_kit.draw_series(lay, self.plot, self.x[known], values[known], u, tone(ctx.theme, line.get("tone", "warn")), ctx,
+                                          width=5, zero_based=self.zero, scale_y=self.y_all, x_range=(self.x[0], self.x[-1]))
+                tip = chart_kit.draw_series(lay, self.plot, self.x, self.y, u, self.colour, ctx, zero_based=self.zero, scale_y=self.y_all,
                                             fill_y=self.plot[1] if self.kind == "drawdown" else self.plot[3])
                 draw.glow(lay, tip, ctx.px(12), self.colour, ctx)
                 draw.dot(lay, tip, ctx.px(11), self.colour)
@@ -742,19 +774,13 @@ class EndCard(Scene):
         w, h = x1 - x0, y1 - y0
         self.picture, (top, bottom), cta_at = None, (0.31, 0.70), 0.735
         if p.get("picture"):                     # portrait: between the CTA and the question; landscape: right third
-            path = Path(ctx.ep_dir) / p["picture"]
-            if not path.is_file():
-                raise SceneError(f"[{self.id}] props.picture: {p['picture']} not found in the episode folder")
-            pic = Image.open(path).convert("RGBA")
-            pic = pic.crop(pic.getbbox())
             if ctx.H > ctx.W:
                 (top, bottom), cta_at, room = (0.255, 0.465), 0.49, (x0, y0 + int(h * 0.565), x1, y0 + int(h * 0.915))
             else:
                 room = (x1 - int(w * 0.28), y0 + int(h * 0.08), x1, y1)
                 w = int(w * 0.68)
                 x1 = x0 + w
-            k = min((room[2] - room[0]) / pic.width, (room[3] - room[1]) / pic.height)
-            pic = pic.resize((round(pic.width * k), round(pic.height * k)), Image.LANCZOS)
+            pic = art_image(self, "picture", p["picture"], room[2] - room[0], room[3] - room[1])
             self.picture = (pic, (room[0] + room[2] - pic.width) // 2, room[3] - pic.height)
         self.cx = (x0 + x1) // 2
         self.title = self.fit("title_lines", "\n".join(p.get("title_lines", [])), w, int(h * (0.23 if top < 0.3 else 0.28)),
@@ -840,6 +866,9 @@ TEMPLATES: dict[str, type[Scene]] = {
     "TitleHook": TitleHook, "FlowDiagram": FlowDiagram, "ChartReveal": ChartReveal,
     "SplitCompare": SplitCompare, "MetricCallout": MetricCallout, "EndCard": EndCard, "External": External,
 }
+
+
+from . import signal_scenes  # noqa: E402,F401  (adds its scenes to TEMPLATES; it needs everything above)
 
 
 def build_scene(spec: dict, ctx: Ctx, marker_times: dict | None = None) -> Scene:

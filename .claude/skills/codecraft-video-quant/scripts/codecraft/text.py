@@ -27,12 +27,12 @@ SHAPING_SAMPLE = "ที่ ทั้ง น้ำ ผู้ ปู่ ใต้
 
 
 class TextOverflow(Exception):
-    """Text cannot fit its width, even after wrapping at every allowed break."""
+    """Text cannot fit its box, even after wrapping at every allowed break."""
 
-    def __init__(self, text: str, width: int, max_w: int):
+    def __init__(self, text: str, width: int, max_w: int, side: str = "wide"):
         self.text, self.width, self.max_w = text, width, max_w
         super().__init__(
-            f"text is {width}px wide but only {max_w}px fit: {text!r}. "
+            f"text is {width}px {side} but only {max_w}px fit: {text!r}. "
             "Shorten it, or add a space, '|' or '\\n' where it may break.")
 
 
@@ -215,5 +215,5 @@ def fit(s: str, max_w: int, max_h: int, sizes, weight: str = "bold") -> tuple[in
             continue
         if text_block_height(len(lines), px) <= max_h:
             return px, lines
-        last = TextOverflow(s, max(measure(l, px, weight)[0] for l in lines), max_w)
+        last = TextOverflow(s, text_block_height(len(lines), px), max_h, "tall")
     raise last or TextOverflow(s, 0, max_w)

@@ -74,3 +74,8 @@ def test_require_raqm_fails_fast(monkeypatch):
     with pytest.raises(SystemExit) as e:
         text.require_raqm()
     assert e.value.code == 2
+
+
+def test_text_too_tall_says_so():
+    with pytest.raises(text.TextOverflow, match=r"tall.*only 20px"):
+        text.fit("สั้น", 900, 20, (40, 34))

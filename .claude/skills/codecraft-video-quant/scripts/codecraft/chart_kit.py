@@ -69,6 +69,24 @@ def load_series(spec: dict, ep_dir: Path | str) -> tuple[np.ndarray, np.ndarray]
     return np.arange(len(y), dtype=float), y
 
 
+def load_line(spec: dict, column: str, ep_dir: Path | str) -> np.ndarray:
+    """An indicator column of the same file. It may be empty at the start, before there is enough history, and nowhere else."""
+    if "file" not in spec or Path(spec["file"]).suffix == ".npy":
+        raise ChartDataError("lines need data.file to be a .csv with one column per line")
+    with (Path(ep_dir) / spec["file"]).open(newline="", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        if column not in (reader.fieldnames or []):
+            raise ChartDataError(f"{spec['file']}: no column {column!r}; columns are: {', '.join(reader.fieldnames or [])}")
+        try:
+            y = np.array([float(row[column] or "nan") for row in reader])
+        except ValueError as e:
+            raise ChartDataError(f"{spec['file']}: column {column!r}: {e}")
+    known = np.flatnonzero(np.isfinite(y))
+    if len(known) < 2 or known[-1] != len(y) - 1 or len(known) != len(y) - known[0]:
+        raise ChartDataError(f"{spec['file']}: column {column!r} may be empty only at the start")
+    return y
+
+
 def load_labels(spec: dict, ep_dir: Path | str) -> list[str] | None:
     """The x column as written (dates, months, names), or None when the data has none."""
     if not (spec.get("file") and spec.get("x")) or Path(spec["file"]).suffix == ".npy":
@@ -150,14 +168,16 @@ FILL_ALPHA = 48     # 0-255: the soft area between the line and its baseline
 
 
 def draw_series(lay: Image.Image, area, x, y, upto: float, colour, ctx: Ctx,
-                width: int = 7, zero_based: bool = False, fill_y: int | None = None) -> tuple[int, int]:
+                width: int = 7, zero_based: bool = False, fill_y: int | None = None, scale_y=None,
+                x_range: tuple | None = None) -> tuple[int, int]:
     """Draw the first `upto` fraction (0..1) of a line, left to right. Returns the tip.
 
     fill_y: pixel row of the baseline; the area between it and the line is softly filled.
+    scale_y, x_range: what the axes span, when that is more than this line (several lines on one chart).
     """
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
-    xr = (float(x[0]), float(x[-1]))
-    px, py = _to_px(area, x, y, xr, y_range(y, zero_based))
+    xr = x_range or (float(x[0]), float(x[-1]))
+    px, py = _to_px(area, x, y, xr, y_range(y if scale_y is None else scale_y, zero_based))
     upto = min(1.0, max(0.0, upto))
     cut = xr[0] + (xr[1] - xr[0]) * upto
     k = int(np.searchsorted(x, cut, side="right"))
@@ -193,12 +213,12 @@ def draw_bars(lay: Image.Image, area, centres, counts, upto: float, colour, ctx:
             d.rectangle(r, fill=tuple(colour) + (255,))
 
 
-def curve_px(area, x, y, zero_based: bool = False, bars: bool = False) -> tuple[np.ndarray, np.ndarray]:
+def curve_px(area, x, y, zero_based: bool = False, bars: bool = False, scale_y=None) -> tuple[np.ndarray, np.ndarray]:
     """The drawn outline of a series as pixel points, dense enough to test what a label would cover."""
     if bars:
         return tuple(np.concatenate(p) for p in zip(*[(np.linspace(r[0], r[2], 8), np.full(8, r[1]))
                                                       for r in _bar_rects(area, y, 1.0)]))
-    px, py = _to_px(area, x, y, (float(x[0]), float(x[-1])), y_range(np.asarray(y), zero_based))
+    px, py = _to_px(area, x, y, (float(x[0]), float(x[-1])), y_range(np.asarray(y if scale_y is None else scale_y), zero_based))
     fine = np.union1d(px, np.linspace(px[0], px[-1], max(2, int(px[-1] - px[0]) // 2)))
     return fine, np.interp(fine, px, py)
 
@@ -209,10 +229,10 @@ def bar_point(area, y, frac: float) -> tuple[int, int]:
     return round((r[0] + r[2]) / 2), round(r[1])
 
 
-def point_at(area, x, y, frac: float, zero_based: bool = False) -> tuple[int, int]:
+def point_at(area, x, y, frac: float, zero_based: bool = False, scale_y=None) -> tuple[int, int]:
     """Pixel position of the series at fraction `frac` (0..1) along x."""
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     xv = x[0] + (x[-1] - x[0]) * frac
     yv = float(np.interp(xv, x, y))
-    px, py = _to_px(area, [xv], [yv], (float(x[0]), float(x[-1])), y_range(y, zero_based))
+    px, py = _to_px(area, [xv], [yv], (float(x[0]), float(x[-1])), y_range(y if scale_y is None else scale_y, zero_based))
     return round(float(px[0])), round(float(py[0]))

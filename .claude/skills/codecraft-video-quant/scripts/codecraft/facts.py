@@ -35,8 +35,8 @@ JUDGE_RE = re.compile(rf"{NUMBER_WORD}+\s*(?:เปอร์เซ็นต์|%
 # Props that steer the drawing and are never read by the viewer.
 STATE = ("build", "facts", "state.json")
 NOT_SHOWN = {"at", "from", "to", "until", "id", "tone", "emphasis_tone", "layout", "opening", "chart", "side",
-             "items_at", "activate", "packet", "edges", "file", "picture", "x", "y", "data", "reveal", "series_tone",
-             "emphasis", "count_up"}
+             "items_at", "title_at", "question_at", "text_at", "level_at", "pass_at", "activate", "packet", "edges", "file", "picture", "x", "y", "data", "reveal", "series_tone",
+             "emphasis", "count_up", "move"}
 SPEC = {"claims": [{"id!": shape.TEXT, "scenes!": [shape.TEXT], "says!": shape.TEXT, "kind!": shape.TEXT,
                     "why": shape.TEXT, "true_only_if": shape.TEXT,
                     "viewer_is_told": {"scene!": shape.TEXT, "words!": shape.TEXT},
@@ -169,7 +169,9 @@ def viewer_text(scene: dict) -> list[tuple[str, str]]:
                 walk(v, f"{path}[{i}]", key)
         elif isinstance(node, str) and node.strip():
             out.append((path, " ".join(node.split())))
-        elif key == "value" and isinstance(node, (int, float)) and not isinstance(node, bool):
+        elif key == "results" and isinstance(node, bool):
+            out.append((path, "ผ่าน" if node else "ไม่ผ่าน"))
+        elif key in ("value", "limit", "level") and isinstance(node, (int, float)) and not isinstance(node, bool):
             out.append((path, re.sub(r"\.0$", "", str(node))))
     walk(scene.get("props") or {}, "props")
     return out

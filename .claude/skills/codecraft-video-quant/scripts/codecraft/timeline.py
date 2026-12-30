@@ -19,7 +19,7 @@ LEAD_IN = 0.2
 HOLD = 0.35
 
 TEMPLATE_NAMES = ("TitleHook", "FlowDiagram", "ChartReveal", "SplitCompare",
-                  "MetricCallout", "EndCard", "External")
+                  "MetricCallout", "EndCard", "External", "AskHook", "LevelGauge", "GuessCards", "SignalBars", "ResultGrid", "CanSay")
 BEATS = ("hook", "mechanism", "tradeoff", "rule", "cta", "summary")
 MARKER_RE = re.compile(r"\[#([A-Za-z0-9_]+)\]")
 # Thai marks that sit above or below a consonant: they take no time of their own.

@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from . import FONTS_DIR
+from . import ART_DIR, FONTS_DIR
 
 CODE_DIR = Path(__file__).resolve().parent
 VISUAL_DIRS = ("data", "external")              # episode folders that change what a frame looks like
@@ -53,11 +53,12 @@ def _proof_only(ep_dir: Path) -> frozenset:
 
 
 def code_hash() -> str:
-    """The toolkit itself: every codecraft module and every bundled font."""
+    """The toolkit itself: every codecraft module bundled font and shared picture."""
     h = hashlib.sha256()
     for p in sorted([*CODE_DIR.glob("*.py"), *CODE_DIR.glob("*.html")]):
         _add_file(h, p, f"code/{p.name}")
     _add_tree(h, FONTS_DIR, "fonts")
+    _add_tree(h, ART_DIR, "art")
     return h.hexdigest()
 
 
