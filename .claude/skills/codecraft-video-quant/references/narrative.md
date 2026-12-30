@@ -1,6 +1,6 @@
 # Narrative structure and format presets
 
-Read at Gate 1 (brief) and Gate 2 (storyboard).
+Read at step 1 (topic) and step 2 (script).
 
 ## Format presets
 
@@ -88,7 +88,7 @@ is your job:
   topic needs that the template lacks (a formula, a risk, a story, who should not use it) and add it.
 - A beat that does not fit is changed or replaced, not filled with empty words. A topic with nothing to test takes
   another structure altogether.
-- At Gate 2 tell the user what you changed from the template and why, in a line or two.
+- At step 2 tell the user what you changed from the template and why, in a line or two.
 - Write each line as a Thai would tell it to a friend; the brackets are places for ideas, not for words.
 
 ## Length
@@ -112,7 +112,7 @@ One pass per Short. One pass per act in a 5-minute video. Timings are for a 45 s
 
 ## Openings
 
-Confirm the choice with the user at Gate 3. Set it in `TitleHook.props.opening`.
+Say in `script.md` which one you chose. Set it in `TitleHook.props.opening`.
 
 | Value | Opening |
 |---|---|
@@ -123,8 +123,8 @@ Confirm the choice with the user at Gate 3. Set it in `TitleHook.props.opening`.
 
 ## Script pacing
 
-- A 60 s Short holds about 950 characters of Thai narration (spaces included; measured on one voiced
-  script: 16 characters a second, pauses included).
+- The channel's `local` voice says about 12 characters of Thai a second, or 13 at `speed` 1.1 (spaces and pauses
+  included): a 60 s Short holds about 780 characters. Another voice may differ; one paid voice said 16.
 - Thai narration runs at about 3–4 syllables per second. A 5-minute video is about
   650–800 Thai words.
 - Treat this as a drafting budget only. Real scene durations come from the generated WAVs
@@ -150,7 +150,7 @@ does not hold.
   (`out-of-sample คือข้อมูลใหม่ที่ไม่ได้ใช้ตอนเลือก`). After that, use the term alone.
 - An everyday Thai word that people in the field also use stays Thai (`กำไร`, `ขาดทุน`, `กลยุทธ์`).
 - A term the glossary does not hold: search how Thai sources write it, show the user the choices and
-  those sources at Gate 2, and add the entry (`use`, `means`, `avoid`, `approved` with the user's
+  those sources at step 2, and add the entry (`use`, `means`, `avoid`, `approved` with the user's
   words and the date) only after their yes. One decision per term; it then holds for every episode.
 - There is no limit on how many terms stay in English. The only test is which wording the viewer
   understands better: when the English term is clearer, use it.
@@ -169,13 +169,13 @@ these scripts, and no program catches it.
 - One word, one meaning inside a scene. `แบบ` as "variant", as "kind" and in `แบบนี้แหละ` in one
   sentence loses the listener.
 - Keep the verb and its ending together (`ไป...มา`, `เอา...ไป`); no clause wedged between them.
-- Read every line aloud before Gate 2. If you would not say it, the viewer will not follow it.
+- Read every line aloud before step 2 ends. If you would not say it, the viewer will not follow it.
 - When the user calls a phrase unnatural, record it: add the phrase to `avoid` under what the channel
   says instead in [glossary.json](glossary.json), so `cc facts` stops it next time.
 
 ## Claims the viewer can trust
 
-Checked at Gate 2 by `cc facts` and a reviewer ([fact-check.md](fact-check.md)). Write to these from the first draft:
+Checked at step 3 by `cc facts` and a reviewer ([fact-check.md](fact-check.md)). Write to these from the first draft:
 
 - The condition that makes a number true sits in the same scene as the number, spoken or on screen.
 - Every return states its period (`ใน 500 วัน`, `ต่อปี`). A bare percentage is heard as "per year".

@@ -1,6 +1,6 @@
 # Audio pipeline (audio-first)
 
-Read at Gate 3 (TTS source and cost), Gate 4 (`cc tts`), and Gate 7 (`cc mix`).
+Read at step 3 (which voice, and its cost), step 4 (`cc tts`), and step 5 (`cc mix`).
 
 Audio is generated before any picture. Scene length follows the voice, never the reverse.
 
@@ -15,13 +15,21 @@ Audio is generated before any picture. Scene length follows the voice, never the
 - It measures each WAV and writes the exact scene duration into `timeline.json`, every run, so a
   duration edited by hand is put right. If a cue then falls outside its scene, it says which.
 - It checks the median F0 of each take: male `85–155 Hz`, female `165–255 Hz`. A take outside
-  the range of the chosen voice is rejected.
+  the range of the chosen voice is rejected. A generated voice only slightly too high is lowered instead.
+- **It listens to every take** and writes `heard_at` into `timeline.json`: when each `[#marker]` and each subtitle break is
+  really spoken. Pictures, sounds and subtitles follow those times. A line starting `CHECK` names an English word that was heard as
+  another word (`overbought` as `overboard`): listen, then `--retake`, or respell it in `pronunciation_map.json`.
+- A deliverable render is refused while a marker has no heard time. Only drafts (`--no-audio`) and `stub` may estimate.
+  When one cannot be found (less than 90% of the script was heard), retake the scene, or set that `heard_at` by hand.
 
 | Backend (`episode.voice.backend`) | Use | Cost |
 |---|---|---|
+| `local` | **The channel's male voice** (VoxCPM2, on this machine). `cc voice setup` installs it once per machine: 2 min 39 s and 8.7 GB when measured. Numbers are read as Thai words; up to 3 takes a scene until one passes. Use `"speed": 1.1`, the pace approved for the RSI Short | none |
 | `gemini` | Google AI Studio, model `gemini-3.8-flash-tts` (supports Thai; the `-lite` model does not). Needs `GEMINI_API_KEY` | **Paid: confirm with the user first** |
-| `file` | Human VO. Put `sNN.wav` files in `vo_in/` | none |
+| `file` | Human VO, or takes made elsewhere. Put `sNN.wav` files in `vo_in/`. Heard and timed the same way when `cc voice setup` has been run | none |
 | `stub` | Silent placeholders sized from the script, for layout work before the voice exists | none |
+
+A cloud machine is wiped between sessions, so a new session runs `cc voice setup` again. If the download is refused, use `file`.
 
 The Gemini API has no numeric speed: `voice.speed` and `voice.style` are sent as a description of
 the delivery, so pace is approximate. Every paid take is kept in `audio_cache/takes/`, even one that is then
@@ -34,7 +42,7 @@ An episode with any `stub` audio is marked in `manifest.json`, and `cc pack` ref
 
 **Before any `gemini` run:**
 
-1. Gate 3 settles whether a paid backend may be used at all. The exact amount is confirmed
+1. Step 3 settles whether a paid backend may be used at all. The exact amount is confirmed
    here: `cc tts --dry-run` prints which scenes would be sent and their character count. Give
    the user that figure and wait.
 2. `GEMINI_API_KEY` must be set in the environment. If it is missing, ask the user to add it
@@ -42,7 +50,7 @@ An episode with any `stub` audio is marked in `manifest.json`, and `cc pack` ref
 3. Run `cc tts --confirm-paid` only after the user agrees to that run. A later re-take after a
    script change is a new run and needs a new go-ahead.
 
-The voice name, `model`, and `speed` are the ones agreed with the user at Gate 3 and stored in
+The voice name, `model`, and `speed` are the ones agreed with the user at step 3 and stored in
 `episode.voice`.
 
 ## SFX and BGM
@@ -71,4 +79,4 @@ The voice name, `model`, and `speed` are the ones agreed with the user at Gate 3
 - Measured again after AAC encode (which raises peaks slightly): true peak `≤ -2.0 dBTP`;
   hiss above 6 kHz `< -50 dBFS`, measured between scenes and at the quietest moments inside each
   scene, so a noisy recording fails here. Skipped when the episode has music.
-- The user listens once on headphones at Gate 11.
+- The user listens once on headphones at step 5.

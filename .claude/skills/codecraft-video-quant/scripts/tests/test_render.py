@@ -5,7 +5,7 @@ import pytest
 from PIL import Image
 
 from codecraft import fingerprint, manifest, render, timeline as T
-from helpers import demo, ffprobe, mini, scene
+from helpers import demo, ffprobe, mini, scene, voiced_mini
 
 
 def edit(ep, fn):
@@ -138,7 +138,7 @@ def test_fingerprint_changes_with_timeline_data_and_custom_code(tmp_path):
 
 
 def test_status_reports_stale_steps(tmp_path):
-    ep = mini(tmp_path)
+    ep = voiced_mini(tmp_path, seconds=0.8)
     manifest.approve(ep, 2, "ok"); manifest.approve(ep, 3, "ok")
     manifest.mark_step(ep, "probe")
     assert "render --mode smoke" in manifest.next_step(ep)

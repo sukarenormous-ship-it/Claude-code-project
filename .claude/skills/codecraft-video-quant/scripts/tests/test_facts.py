@@ -422,14 +422,14 @@ def test_retiming_does_not_ask_for_a_new_check(tmp_path):
 
 
 @gate
-def test_gate_2_is_refused_while_a_claim_is_wrong(tmp_path, capsys):
+def test_the_storyboard_is_refused_while_a_claim_is_wrong(tmp_path, capsys):
     ep = wrong_number(tmp_path)
-    assert cc.main(["gate", str(ep), "approve", "2", "--note", "ok"]) == 1
-    assert "21%" in capsys.readouterr().out and "2" not in manifest.read(ep)["approved_gates"]
-    assert cc.main(["gate", str(ep), "approve", "3", "--note", "ok"]) == 0     # other gates are not about content
+    assert cc.main(["gate", str(ep), "approve", "3", "--note", "ok"]) == 1
+    assert "21%" in capsys.readouterr().out and "3" not in manifest.read(ep)["approved_gates"]
+    assert cc.main(["gate", str(ep), "approve", "2", "--note", "ok"]) == 0     # the script is a draft in words; its check comes with the scenes
     good = demo(tmp_path / "good")
     checked(good)
-    assert cc.main(["gate", str(good), "approve", "2", "--note", "ok"]) == 0
+    assert cc.main(["gate", str(good), "approve", "3", "--note", "ok"]) == 0
 
 
 @gate
@@ -459,7 +459,7 @@ def test_accepted_claim_no_longer_blocks_until_its_scene_changes(tmp_path, capsy
     assert cc.main(["facts", str(ep), "accept", "s04:99%", "--note", "x"]) == 2 and "s04:21%" in capsys.readouterr().out
     assert cc.main(["facts", str(ep), "accept", "s04:21%", "--note", "ตั้งใจปัดขึ้น ผู้ใช้รับทราบ"]) == 0
     assert facts.blockers(ep) == [] and checked(ep) == 0
-    assert cc.main(["gate", str(ep), "approve", "2", "--note", "ok"]) == 0
+    assert cc.main(["gate", str(ep), "approve", "3", "--note", "ok"]) == 0
     report = (ep / "facts.md").read_text(encoding="utf-8")
     assert "ตั้งใจปัดขึ้น ผู้ใช้รับทราบ" in report
     retime(ep, lambda t: _s(t, "s04")["props"].update(caption="จาก fee + slippage ต่อปี"))
@@ -510,13 +510,15 @@ def test_report_lists_claims_with_their_sources_as_passed(tmp_path):
 
 
 @gate
-def test_status_points_to_cc_facts_before_gate_2(tmp_path):
+def test_status_asks_for_the_script_then_the_check_then_the_storyboard(tmp_path):
     ep = demo(tmp_path)
     manifest.write(ep, {"approved_gates": {}, "steps": {}})
-    assert "cc facts" in manifest.next_step(ep) and "Gate 2" in manifest.next_step(ep)
-    checked(ep)
-    assert "storyboard.md" in manifest.next_step(ep) and "facts.md" in manifest.next_step(ep)
+    assert manifest.next_step(ep).startswith("Step 2") and "script.md" in manifest.next_step(ep)
     manifest.approve(ep, 2, "ok")
+    assert manifest.next_step(ep).startswith("Step 3") and "cc facts" in manifest.next_step(ep)
+    checked(ep)
+    assert "contact_sheet.jpg" in manifest.next_step(ep) and "facts.md" in manifest.next_step(ep)
+    manifest.approve(ep, 3, "ok")
     retime(ep, lambda t: _s(t, "s04").update(display_text="ค่าธรรมเนียม | กับ slippage | กินกำไรไปเกือบหมด"))
     assert "cc facts" in manifest.next_step(ep)
 
@@ -724,7 +726,8 @@ def test_a_damaged_result_file_means_check_again(tmp_path, capsys):
     checked(ep)
     (ep / "build" / "facts" / "state.json").write_text('{"inputs": "abc", "findi')
     assert [f.claim_id for f in facts.blockers(ep)] == ["stale"]
-    assert cc.main(["gate", str(ep), "approve", "2", "--note", "ok"]) == 1 and "cc facts" in capsys.readouterr().out
+    manifest.approve(ep, 2, "ok")
+    assert cc.main(["gate", str(ep), "approve", "3", "--note", "ok"]) == 1 and "cc facts" in capsys.readouterr().out
     assert "cc facts" in manifest.next_step(ep)
 
 
@@ -739,7 +742,7 @@ def test_importing_a_file_that_is_not_there_says_so(tmp_path, capsys):
 def test_words_changed_after_the_storyboard_was_approved_need_the_users_yes_again(tmp_path, capsys):
     ep = demo(tmp_path)
     checked(ep)
-    assert cc.main(["gate", str(ep), "approve", "2", "--note", "ok"]) == 0
+    assert all(cc.main(["gate", str(ep), "approve", n, "--note", "ok"]) == 0 for n in "23")
     retime(ep, lambda t: [s.update(duration=8.0) for s in t["scenes"]])
     checked(ep)
     assert facts.blockers(ep) == []                                 # timing is not wording
@@ -748,10 +751,10 @@ def test_words_changed_after_the_storyboard_was_approved_need_the_users_yes_agai
     send(ep, tmp_path, reply(checked=["s04"]), brief="brief-s04.md")
     assert checked(ep) == 1
     (f,) = facts.blockers(ep)
-    assert f.claim_id == "approval" and "Gate 2" in f.message and "s04" in f.message
-    assert "approve 2" in manifest.next_step(ep)
+    assert f.claim_id == "approval" and "step 3" in f.message and "s04" in f.message
+    assert "approve 3" in manifest.next_step(ep)
     assert cc.main(["facts", str(ep), "accept", "approval", "--note", "ผ่าน"]) == 2
-    assert cc.main(["gate", str(ep), "approve", "2", "--note", "ผู้ใช้เห็นคำใหม่แล้ว"]) == 0
+    assert cc.main(["gate", str(ep), "approve", "3", "--note", "ผู้ใช้เห็นคำใหม่แล้ว"]) == 0
     assert facts.blockers(ep) == []
 
 

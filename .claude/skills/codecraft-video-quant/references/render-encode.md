@@ -1,6 +1,6 @@
 # Rendering, encoding, and custom scenes
 
-Read at Gate 7, and at Gate 4 before using template `External`, writing `custom_scenes.py`,
+Read at step 5, and at step 3 before using template `External`, writing `custom_scenes.py`,
 or running any manual ffmpeg command.
 
 ## Grid
@@ -40,7 +40,7 @@ face regions are unchanged by any overlay. Bring it in through template `Externa
 
 ## Custom scenes
 
-Use a custom scene only when none of the six templates can express the idea. In
+Use a custom scene only when no template can express the idea. In
 `timeline.json` set `"template": "custom:ClassName"`; the class lives in the episode's
 `custom_scenes.py` and subclasses `codecraft.scenes.Scene`. Run
 `cc scene-api` to print the base-class contract and one worked example.

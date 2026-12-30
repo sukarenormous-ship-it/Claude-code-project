@@ -1,6 +1,6 @@
 # Subtitles and Thai typography
 
-Read at Gate 3 (style lock), Gate 4 (`cc shaping`), and Gate 8 (`cc subs`).
+Read at step 3 (style, `cc shaping`) and step 5 (`cc subs`).
 
 ## Styles
 
@@ -9,7 +9,7 @@ Read at Gate 3 (style lock), Gate 4 (`cc shaping`), and Gate 8 (`cc subs`).
 | `T-Q1` Shorts | **A** — active-word pop | Current word highlighted in the accent blue (`accent`) or amber (`warn`) |
 | `T-Q2` 5-minute | **B** — clean subtitle bar | One bar, no per-word highlight |
 
-Confirm style and highlight colour with the user at Gate 3. Set `episode.subtitle_style` and
+Confirm style and highlight colour with the user at step 3. Set `episode.subtitle_style` and
 `episode.subtitle_highlight`.
 
 ## Fonts and shaping
@@ -50,17 +50,9 @@ After `cc subs`, check the same marks on real frames from the video.
   between phrases. A "word" for the 4-word limit is one such piece. `|` and `[#marker]` tags are never
   shown or spoken.
 
-## Timing tiers
+## Timing
 
-| Tier | For | Method |
-|---|---|---|
-| **1** — production | Word-level Style A | `MFA Thai`, cross-checked with `sherpa-onnx` |
-| **2** — fast, zero setup | Style B on 5-minute videos | Exact per-scene `sNN.wav` duration + short sentence split (`≤ 2` clauses), timed by syllable / character weight, or by `faster-whisper` |
-
-`cc subs` uses Tier 2 and records it in `manifest.json`. Tier 1 is not wired into `cc subs`
-yet ([registry.md](registry.md)).
-
-Style A on Tier 2 timing is an approximation: the highlight can lead or lag the voice by a
-fraction of a word. Tell the user at Gate 3 and offer the choice: Style A as an approximation,
-or Style B. If this only surfaces after Gate 3, stop and ask again; do not switch style
-silently.
+Subtitles follow the voice, not a guess: `cc tts` listens to each take and records when every subtitle break is spoken
+([audio.md](audio.md)). Between two breaks, words share the time by how long they sound, so in Style A the highlight
+may be a fraction of a word early or late inside one phrase. Shorter phrases (more `|`) keep it closer.
+Before a voice exists, all times are estimates; they are good enough only for looking at a draft.

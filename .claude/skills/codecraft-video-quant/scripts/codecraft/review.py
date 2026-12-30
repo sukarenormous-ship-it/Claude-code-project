@@ -63,6 +63,6 @@ def review_main(argv: list[str]) -> int:
     if a.json:
         print(json.dumps({"output": str(out), "video": str(video)}))
     else:
-        print(f"{out}\nGate 11: give this page and {video} to the user, and wait. When they say there are no more "
-              "notes, run `cc gate <episode_dir> approve 11 --note \"<their words>\"`.")
+        print(f"{out}\nStep 5: give this page and {video} to the user, and wait. When they say there are no more "
+              "notes, run `cc gate <episode_dir> approve 5 --note \"<their words>\"`.")
     return 0

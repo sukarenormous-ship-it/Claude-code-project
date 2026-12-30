@@ -1,6 +1,6 @@
 # Worked example: one topic, a long video and a Short
 
-Read at Gate 1 and Gate 2 with [narrative.md](narrative.md). The user named this script the model for the
+Read at steps 1 and 2 with [narrative.md](narrative.md). The user named this script the model for the
 channel (2026-12-30). Copy the shape and the tone, never the sentences or the numbers: another topic
 needs its own data and its own test. The right-hand column says what each scene is for.
 

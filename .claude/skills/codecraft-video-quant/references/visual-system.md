@@ -1,7 +1,6 @@
 # Visual system: palette, motion, lighting, end card
 
-Read at Gate 2 when choosing a theme, at Gate 4 when writing scene props or a custom scene,
-and at Gate 9 for the end card.
+Read at step 3, when choosing a theme, writing scene props or a custom scene, and for the end card.
 The toolkit already applies everything here to the six templates; these rules matter when
 you choose props, colours (`tone`), or write `custom_scenes.py`.
 
@@ -48,10 +47,19 @@ A person, a book, a product or a place the script names:
    site that hosts the picture is not a licence. Accept CC0, public domain or CC BY, with a believable
    origin (who took it, when). CC BY-SA may bind the whole video to the same licence: ask the user first.
    Book, album and film covers and logos are normally copyrighted.
-2. Record source, author and licence in the storyboard, and show the credit on screen.
+2. Record source, author and licence in `script.md`, and show the credit on screen.
 3. None that passes, or too small to be sharp: draw it. Draw the kind of thing, not a copy of the real
    design, and say on screen that it is a drawing (`ภาพวาดประกอบ ไม่ใช่ปกหนังสือจริง`).
 4. Never generate or draw a realistic face of a real person. Show their name instead.
+
+## The channel's own pictures
+
+In `assets/art/`, drawn for this channel, used as `"picture": "art:<name>"`. `owl-think`, `owl-ok`, `owl-explain`, `owl-warn` are the
+mascot. The rest: `box`, `coin`, `dice`, `hourglass`, `magnifier`, `scales`, `shield`, `warning`.
+
+1. At most three scenes of a Short carry a picture; most scenes need none.
+2. A picture must mean something in its scene (dice for chance), never decorate it.
+3. Never over a chart, a number or the subtitles. The files are about 440 px tall: do not enlarge them past that.
 
 ## End card
 

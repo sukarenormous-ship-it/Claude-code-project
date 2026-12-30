@@ -99,10 +99,10 @@ def test_events_use_episode_time(tmp_path):
     assert f"0:00:{first_s02:05.2f}" in ass
 
 
-def test_manifest_records_tier_2(tmp_path):
+def test_manifest_records_the_subtitle_style(tmp_path):
     ep = demo(tmp_path)
     subs.write_ass(ep)
-    assert manifest.read(ep)["subtitles"]["tier"] == 2
+    assert manifest.read(ep)["subtitles"]["style"] == T.load(ep)["episode"]["subtitle_style"]
 
 
 def with_tone_audio(video, seconds):

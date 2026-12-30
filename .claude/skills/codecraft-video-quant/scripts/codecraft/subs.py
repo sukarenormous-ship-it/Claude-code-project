@@ -1,4 +1,4 @@
-"""Subtitles: cut narration into cues, time them (Tier 2), write an .ass file, burn it in.
+"""Subtitles: cut narration into cues, time them from the voice, write an .ass file, burn it in.
 
 Timing here is an estimate: the voiced span of a scene is shared out by sounded characters.
 `timing_source` in the manifest says so; a word-aligned source can replace `word_times` later.
@@ -37,7 +37,7 @@ class Cue:
 
 
 def word_times(scene: dict) -> list[tuple[float, float, str]]:
-    """Tier 2: every word of the scene with an estimated start and end, held to the times in `heard_at`."""
+    """Every word of the scene with a start and end: `heard_at` where the voice was heard, shared by length in between."""
     clock, said, out = T.speech_clock(scene), 0, []
     for w in T.cue_parts(scene["display_text"]):
         k = max(1, T._sounded(w))
@@ -170,7 +170,7 @@ def write_ass(ep_dir: Path | str) -> Path:
     part = render.part_path(out)
     part.write_text(body, encoding="utf-8")
     render.publish(part, out)
-    manifest.update(ep_dir, subtitles={"style": tl["episode"]["subtitle_style"], "tier": 2,
+    manifest.update(ep_dir, subtitles={"style": tl["episode"]["subtitle_style"],
                                        "timing_source": "character weight within each scene's narration"})
     return out
 
@@ -264,8 +264,8 @@ def subs_main(argv: list[str]) -> int:
     look = [str(video_still(ep, T.scene_starts(tl)[s["id"]] + s["duration"] / 2))
             for s in [x for x in tl["scenes"] if x.get("display_text")][:3]]
     if a.json:
-        print(json.dumps({"output": str(out), "style": style, "tier": 2, "look_at": look}, ensure_ascii=False))
+        print(json.dumps({"output": str(out), "style": style, "look_at": look}, ensure_ascii=False))
     else:
-        print(f"style {style}, timing tier 2 (estimated from character weight)")
+        print(f"style {style}")
         print(f"output: {out}\nLook at the Thai vowels and tone marks in: {', '.join(look)}")
     return 0

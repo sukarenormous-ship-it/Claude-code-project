@@ -10,7 +10,7 @@ from pathlib import Path
 from . import fingerprint
 from . import timeline as T
 
-STOP_GATES = (2, 3, 11)   # gates the user approves; Gate 12 stops after packing, with nothing to approve
+STOP_GATES = (2, 3, 5)     # the steps the user approves: the script, the storyboard, the finished clip
 STEPS = ("probe", "smoke", "full", "mix", "subs", "qc", "review", "pack")
 STEP_COMMAND = {"probe": "cc probe", "smoke": "cc render --mode smoke", "full": "cc render --mode full",
                 "mix": "cc mix", "subs": "cc subs", "qc": "cc qc", "review": "cc review", "pack": "cc pack"}
@@ -75,24 +75,24 @@ def current_output(ep_dir: Path | str, step: str) -> Path | None:
 
 def approve(ep_dir: Path | str, gate: int, note: str) -> None:
     if gate not in STOP_GATES:
-        raise ValueError(f"gate {gate} is not a STOP gate; only {STOP_GATES} are approved by the user")
-    if gate == 2:               # the storyboard is approved together with its content check
+        raise ValueError(f"step {gate} needs no approval; the user approves only steps {STOP_GATES}")
+    if gate == 3:               # the storyboard is approved together with its content check
         from . import facts
-        if why := facts.refusal(ep_dir, "Gate 2 approval", approving=True):
+        if why := facts.refusal(ep_dir, "step 3 approval", approving=True):
             raise Refused(why)
     m = read(ep_dir)
-    if gate == 2:
+    if gate == 3:
         m["facts_approved"] = facts.wording(ep_dir)     # the words the user said yes to
     m["approved_gates"][str(gate)] = {"note": note, "at": _now()}
-    if gate == 11:          # approves one exact cut: any later change needs a new look
-        m["approved_gates"]["11"]["fingerprint"] = fingerprint.compute(ep_dir)
+    if gate == 5:           # approves one exact cut: any later change needs a new look
+        m["approved_gates"]["5"]["fingerprint"] = fingerprint.compute(ep_dir)
     write(ep_dir, m)
 
 
 def gate_ok(ep_dir: Path | str, gate: int) -> bool:
-    """Is this gate approved, and for Gate 11, approved for the current version?"""
+    """Is this step approved, and for step 5, approved for the current version?"""
     g = read(ep_dir)["approved_gates"].get(str(gate))
-    return g is not None and (gate != 11 or g.get("fingerprint") == fingerprint.compute(ep_dir))
+    return g is not None and (gate != 5 or g.get("fingerprint") == fingerprint.compute(ep_dir))
 
 
 def next_step(ep_dir: Path | str) -> str:
@@ -100,27 +100,30 @@ def next_step(ep_dir: Path | str) -> str:
     m, tl = read(ep_dir), T.load(ep_dir)
     gates = m["approved_gates"]
     from . import facts
-    if open_ := facts.blockers(ep_dir):
-        return f"{'Gate 2: ' if '2' not in gates else ''}content check: `cc facts {ep_dir}` ({open_[0].message})"
     if "2" not in gates:
-        return (f"Gate 2: write storyboard.md and run `cc facts`; show the user storyboard.md and facts.md, and wait. "
+        return ("Step 2: write script.md, show it to the user, and wait. "
                 f"After they say yes: `cc gate {ep_dir} approve 2 --note ...`")
+    if open_ := facts.blockers(ep_dir):
+        return f"{'Step 3: ' if '3' not in gates else ''}content check: `cc facts {ep_dir}` ({open_[0].message})"
     if "3" not in gates:
-        return ("Gate 3: ask the user to confirm opening, subtitle style and colour, TTS source, paid backend. "
+        return ("Step 3: draw the real scenes (`cc tts` with the silent `stub` voice, then `cc probe`); show the user "
+                "build/probe/contact_sheet.jpg and facts.md, ask which voice to use, and wait. "
                 f"After they say yes: `cc gate {ep_dir} approve 3 --note ...`")
+    if tl["episode"].get("voice", {}).get("backend") == "stub":
+        return "Step 4: set voice.backend in timeline.json to the voice the user chose, then `cc tts`"
     from .validate import validate
     if any(p.field in ("audio", "duration", "tts_hash", "heard_at") for p in validate(ep_dir)):
-        return "Gate 4: `cc tts` (some scenes have no audio, or their narration changed)"
+        return "Step 4: `cc tts` (some scenes have no audio, or their narration changed)"
     current = fingerprint.compute(ep_dir)
     for name in STEPS:
-        if name == "pack" and not gate_ok(ep_dir, 11):
-            return ("Gate 11: give the user build/review.html; when they have no more notes, "
-                    f"`cc gate {ep_dir} approve 11 --note ...`")
+        if name == "pack" and not gate_ok(ep_dir, 5):
+            return ("Step 5: give the user build/review.html; when they have no more notes, "
+                    f"`cc gate {ep_dir} approve 5 --note ...`")
         if name not in m["steps"]:
             return f"`{STEP_COMMAND[name]}`"
         if m["steps"][name].get("fingerprint") != current:
             return f"`{STEP_COMMAND[name]}` (the timeline, data or code changed since this step last ran)"
-    return "Gate 12 done: hand over deliver/ and stop. The user publishes."
+    return "Step 6 done: hand over deliver/ and stop. The user publishes."
 
 
 STARTER = {
@@ -181,7 +184,7 @@ def status_main(argv: list[str]) -> int:
           f"subtitles {e.get('subtitle_style')}  voice {e.get('voice', {}).get('backend')}")
     print(f"scenes: {len(tl['scenes'])}  duration {T.total_duration(tl):.1f}s")
     gates = ", ".join(f"{g} ({v['note']})" for g, v in sorted(m["approved_gates"].items(), key=lambda kv: int(kv[0])))
-    print(f"approved gates: {gates or 'none'}")
+    print(f"approved steps: {gates or 'none'}")
     print(f"steps done: {', '.join(n for n in STEPS if n in m['steps']) or 'none'}")
     if a.times:
         starts = T.scene_starts(tl)
@@ -194,8 +197,8 @@ def status_main(argv: list[str]) -> int:
 
 
 def gate_main(argv: list[str]) -> int:
-    """cc gate <episode_dir> approve <n> --note "<what the user approved>" """
-    ap = argparse.ArgumentParser(prog="cc gate", description="Record a user approval of a STOP gate (2, 3, or 11).")
+    """cc gate <episode_dir> approve <step> --note "<what the user approved>" """
+    ap = argparse.ArgumentParser(prog="cc gate", description="Record the user's yes to step 2 (script), 3 (storyboard) or 5 (finished clip).")
     ap.add_argument("episode_dir")
     ap.add_argument("action", choices=("approve",))
     ap.add_argument("gate", type=int)
@@ -209,5 +212,5 @@ def gate_main(argv: list[str]) -> int:
     except Refused as e:
         print(e)
         return 1
-    print(f"gate {a.gate} approved. next: {next_step(a.episode_dir)}")
+    print(f"step {a.gate} approved. next: {next_step(a.episode_dir)}")
     return 0

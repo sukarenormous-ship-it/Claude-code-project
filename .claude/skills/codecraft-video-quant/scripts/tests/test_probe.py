@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 from codecraft import fingerprint, manifest, probe, scenes, timeline as T
 from codecraft.core import Ctx
 from codecraft.theme import FORMATS, THEMES
-from helpers import FIXTURE, demo, mini, scene
+from helpers import FIXTURE, demo, mini, scene, voiced_mini
 
 TL = T.load(FIXTURE)
 IDS = [s["id"] for s in TL["scenes"]]
@@ -177,7 +177,7 @@ def test_fixture_layout_is_lint_clean_in_both_formats():
 
 def test_probe_also_counts_as_the_smoke_step(tmp_path):
     # probe renders the smoke video itself, so status must not ask for it again
-    ep = mini(tmp_path)
+    ep = voiced_mini(tmp_path, seconds=0.8)
     manifest.approve(ep, 2, "ok"); manifest.approve(ep, 3, "ok")
     assert probe.probe_main([str(ep), "--json"]) == 0
     assert manifest.current_output(ep, "smoke").name.count("smoke") == 1

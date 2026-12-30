@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import sys
 
-from . import FONTS_DIR
+from . import FONTS_DIR, voice
 
 REQUIRED_FONTS = ("Kanit-Regular.ttf", "Kanit-Medium.ttf", "Kanit-Bold.ttf",
                   "Kanit-ExtraBold.ttf", "DejaVuSans-Bold.ttf")
@@ -45,7 +45,6 @@ def main(argv: list[str]) -> int:
     for name, ok, detail in _checks():
         print(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f" -- {detail}"))
         failed += not ok
-    tier1 = shutil.which("mfa") is not None
-    print(f"info subtitle timing: Tier 2 (toolkit){' ; mfa found, Tier 1 not wired in' if tier1 else ''}")
+    print(f"info voice: {'ready' if voice.ready() else 'the local voice is not installed; `cc voice setup` (about 9 GB)'}")
     print("preflight: " + ("PASS" if not failed else f"{failed} check(s) failed"))
     return 1 if failed else 0

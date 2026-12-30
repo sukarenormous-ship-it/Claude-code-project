@@ -124,7 +124,7 @@ def test_gate_approve_only_stop_gates(tmp_path):
     manifest.approve(ep, 2, "storyboard ok")
     assert manifest.read(ep)["approved_gates"]["2"]["note"] == "storyboard ok"
     with pytest.raises(ValueError):
-        manifest.approve(ep, 5, "nope")
+        manifest.approve(ep, 4, "nope")
 
 
 def test_init_creates_valid_episode_and_refuses_to_overwrite(tmp_path):
@@ -142,10 +142,20 @@ def test_status_lists_episodes_and_next_step(tmp_path, capsys, monkeypatch):
     assert "ep00-demo" in capsys.readouterr().out
     assert manifest.status_main([str(ep)]) == 0
     out = capsys.readouterr().out
-    assert "next:" in out and "Gate 2" in out
+    assert "next:" in out and "Step 2" in out
     manifest.approve(ep, 2, "ok"); manifest.approve(ep, 3, "ok")
     manifest.status_main([str(ep)])
-    assert "cc tts" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "Step 4" in out and "cc tts" in out
+
+
+def test_status_asks_for_a_real_voice_once_the_storyboard_is_approved(tmp_path):
+    ep = demo(tmp_path)                                  # the storyboard was drawn with the silent stand-in voice
+    tl = T.load(ep)
+    tl["episode"]["voice"]["backend"] = "stub"
+    T.save(ep, tl)
+    manifest.approve(ep, 2, "ok"); manifest.approve(ep, 3, "ok")
+    assert manifest.next_step(ep).startswith("Step 4") and "voice.backend" in manifest.next_step(ep)
 
 
 def test_words_too_wide_for_a_subtitle_are_caught_before_tts(tmp_path):

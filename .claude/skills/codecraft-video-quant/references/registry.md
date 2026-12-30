@@ -1,6 +1,6 @@
 # Verified / banned / pending registry
 
-Read at Gate 0. Add a dated line here whenever a technique is proven or banned on a real
+Read at step 1. Add a dated line here whenever a technique is proven or banned on a real
 episode. A technique not listed as verified is unproven: probe it before relying on it.
 
 ## Verified
@@ -53,8 +53,6 @@ by its test suite and a full Gate 2-12 run of the 34-second demo episode:
 |---|---|
 | `gemini` TTS backend | Written from the 2026-12-30 API docs and tested against a fake server only. Needs one real take with the user's key, F0 in range |
 | Loudness and pitch checks on a human or Gemini voice | Tested on synthetic voice-like tones. Needs the first real narration |
-| Pronunciation check with `faster-whisper` | Tested with a stand-in; the package is not installed |
-| Tier 1 word timing inside `cc subs` | Not wired in. Needs an episode timed with `MFA Thai` through the toolkit |
 
 ## Content check: what it caught (2026-12-30)
 
@@ -76,6 +74,17 @@ After rewording 5 scenes for those notes, a second reviewer of the changed scene
 smaller notes and no `wrong`: the list of notes does not converge, only the stops do.
 Not measured: a reviewer from another vendor, a 5-minute script, a claim that is wrong in a way the
 whole model family believes.
+
+## Changes in 2026-12-30.12
+
+- User decision (2026-12-30): what every episode uses ships with the skill, and size is no reason to leave it out.
+- Six steps with three looks by the user (script, storyboard, clip) replace the 13 gates. Approvals are now steps 2, 3 and 5;
+  the content check belongs to step 3.
+- Root cause of pictures ahead of the voice: marker times were guessed from character counts. `cc tts` now listens to the take and
+  times every marker; on the RSI Short 21 of 22 were within 0.2 s of times found by hand, and the other hand time was the wrong one.
+  Both used the same listener, so a person still watches once with sound.
+- `codecraft.signals`: one signal test for every technical-analysis episode; gives the same 208 numbers as the two earlier scripts.
+- Scenes `AskHook`, `LevelGauge`, `GuessCards`, `SignalBars`, `ResultGrid`, `CanSay`; indicator lines in `ChartReveal`; `art:` pictures.
 
 ## Changes in 2026-12-30.11
 

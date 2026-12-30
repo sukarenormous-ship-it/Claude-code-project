@@ -21,7 +21,7 @@ def finish(ep):
     for step, path in (("probe", clean), ("smoke", clean), ("full", clean), ("mix", mixed), ("subs", final),
                        ("qc", final), ("review", final)):
         manifest.mark_step(ep, step, output=str(path.relative_to(ep)))
-    for g in (2, 3, 11):
+    for g in (2, 3, 5):
         manifest.approve(ep, g, "ok")
     (ep / "seo.json").write_text(json.dumps(SEO, ensure_ascii=False), encoding="utf-8")
     return ep
@@ -70,17 +70,17 @@ def test_refuses_stub_audio(tmp_path):
     refused(finish(ep), "stub")
 
 
-@pytest.mark.parametrize("gate", ["2", "3", "11"])
-def test_refuses_when_gate_2_3_or_11_unapproved(ep, gate):
+@pytest.mark.parametrize("gate", ["2", "3", "5"])
+def test_refuses_when_step_2_3_or_5_unapproved(ep, gate):
     edit_manifest(ep, lambda m: m["approved_gates"].pop(gate))
-    refused(ep, f"Gate {gate}")
+    refused(ep, f"Step {gate}")
 
 
 def test_approval_of_an_earlier_cut_does_not_count(ep):
     # the user approved one version; the video then changed and went through every step again
-    edit_manifest(ep, lambda m: m["approved_gates"]["11"].update(fingerprint="0" * 64))
-    refused(ep, "Gate 11")
-    assert "Gate 11" in manifest.next_step(ep)
+    edit_manifest(ep, lambda m: m["approved_gates"]["5"].update(fingerprint="0" * 64))
+    refused(ep, "Step 5")
+    assert "Step 5" in manifest.next_step(ep)
 
 
 def test_refuses_without_seo_text(ep):
@@ -128,7 +128,7 @@ def test_log_checksums_match_files(ep):
     assert len(log["files"]) == 4
     for name, digest in log["files"].items():
         assert hashlib.sha256((d / name).read_bytes()).hexdigest() == digest
-    assert log["fingerprint"] and set(log["approved_gates"]) == {"2", "3", "11"} and log["sources"]
+    assert log["fingerprint"] and set(log["approved_gates"]) == {"2", "3", "5"} and log["sources"]
 
 
 def test_thumbnail_and_seo_text(ep):
@@ -147,8 +147,8 @@ def test_pack_main(ep, capsys):
     assert pack.pack_main([str(ep)]) == 0
     out = capsys.readouterr().out
     assert "publish" in out.lower() and "v1" in out
-    assert manifest.next_step(ep).startswith("Gate 12 done")
-    edit_manifest(ep, lambda m: m["approved_gates"].pop("11"))
+    assert manifest.next_step(ep).startswith("Step 6 done")
+    edit_manifest(ep, lambda m: m["approved_gates"].pop("5"))
     assert pack.pack_main([str(ep)]) == 1
 
 

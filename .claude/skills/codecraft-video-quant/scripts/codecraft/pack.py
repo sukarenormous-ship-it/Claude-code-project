@@ -56,7 +56,7 @@ def check(ep_dir: Path) -> dict:
         raise PackRefused(f"the {' and '.join(missing)} output is missing or out of date; run `cc status` for the next step")
     for gate in manifest.STOP_GATES:
         if not manifest.gate_ok(ep_dir, gate):
-            raise PackRefused(f"Gate {gate} is not approved for this version; ask the user, then record it with "
+            raise PackRefused(f"Step {gate} is not approved for this version; ask the user, then record it with "
                               f"`cc gate <episode_dir> approve {gate} --note ...`")
     return files
 
@@ -107,7 +107,7 @@ def run(ep_dir: Path | str) -> Path:
 def pack_main(argv: list[str]) -> int:
     """cc pack <episode_dir> [--json]"""
     ap = argparse.ArgumentParser(prog="cc pack", description="Write the next delivery version into deliver/. "
-                                 "Refuses unless QC passed, the voice is real, and Gates 2, 3 and 11 are approved.")
+                                 "Refuses unless QC passed, the voice is real, and steps 2, 3 and 5 are approved.")
     ap.add_argument("episode_dir")
     ap.add_argument("--json", action="store_true", help="print a short machine-readable result")
     a = ap.parse_args(argv)

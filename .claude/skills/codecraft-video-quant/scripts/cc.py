@@ -16,7 +16,7 @@ COMMANDS = {
     "shaping": ("codecraft.text:shaping_main", "render the Thai glyph test to build/shaping.png"),
     "init": ("codecraft.manifest:init_main", "create an episode folder with a starter timeline"),
     "status": ("codecraft.manifest:status_main", "where an episode stands and what to run next"),
-    "gate": ("codecraft.manifest:gate_main", "record a user approval of a STOP gate"),
+    "gate": ("codecraft.manifest:gate_main", "record the user's yes to step 2, 3 or 5"),
     "validate": ("codecraft.validate:validate_main", "check timeline.json against every rule"),
     "prices": ("codecraft.signals:prices_main", "download daily closes for a signal test into data/prices.npz"),
     "tts": ("codecraft.tts:tts_main", "make or import narration and set scene durations"),

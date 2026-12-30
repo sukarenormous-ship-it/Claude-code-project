@@ -761,18 +761,18 @@ def wording(ep_dir: Path | str) -> dict[str, str]:
 
 
 def reapproval(ep_dir: Path | str) -> list[Finding]:
-    """The user approved a storyboard at Gate 2. Words changed after that have to go back to them."""
+    """The user approved the storyboard at step 3. Words changed after that have to go back to them."""
     from .manifest import read
     m = read(ep_dir)
     was = m.get("facts_approved")
-    if "2" not in m.get("approved_gates", {}) or not isinstance(was, dict):
+    if "3" not in m.get("approved_gates", {}) or not isinstance(was, dict):
         return []
     now = wording(ep_dir)
     if not (changed := sorted(s for s in {*was, *now} if was.get(s) != now.get(s))):
         return []
-    return [Finding("block", "episode", "approval", f"the words of {', '.join(changed)} changed after the user approved Gate 2. "
-                    "Show them the new storyboard.md and facts.md, and after their yes: "
-                    '`cc gate <episode_dir> approve 2 --note "<their words>"`',
+    return [Finding("block", "episode", "approval", f"the words of {', '.join(changed)} changed after the user approved step 3. "
+                    "Tell them exactly what changed, show the new frames and facts.md, and after their yes: "
+                    '`cc gate <episode_dir> approve 3 --note "<their words>"`',
                     f"คำในฉาก {', '.join(changed)} เปลี่ยนไปหลังจากคุณอนุมัติ storyboard แล้ว ต้องให้คุณดูและอนุมัติอีกครั้ง")]
 
 
@@ -799,7 +799,7 @@ def unaccepted(ep_dir: Path | str, findings: list[Finding]) -> list[Finding]:
 
 
 def blockers(ep_dir: Path | str) -> list[Finding]:
-    """What stops Gate 2, a real voice, the full render and the delivery pack. Reads the last `cc facts` run."""
+    """What stops step 3, a real voice, the full render and the delivery pack. Reads the last `cc facts` run."""
     ep_dir = Path(ep_dir)
     if not (ep_dir / "facts.json").is_file():
         return [Finding("block", "episode", "no-facts", f"the script has had no content check: write facts.json ({GUIDE}), "
@@ -830,8 +830,8 @@ def accept(ep_dir: Path | str, finding_id: str, note: str) -> None:
     if any(f.claim_id in ("stale", "no-facts") for f in found):
         raise ReviewError(found[0].message)
     if finding_id == "approval":
-        raise ReviewError("this cannot be accepted: the words changed after Gate 2, so the user approves the storyboard again "
-                          '(`cc gate <episode_dir> approve 2 --note "<their words>"`)')
+        raise ReviewError("this cannot be accepted: the words changed after step 3, so the user approves the storyboard again "
+                          '(`cc gate <episode_dir> approve 3 --note "<their words>"`)')
     if finding_id.endswith("unreviewed") or any(f.claim_id == finding_id and f.scene == "facts.json" for f in found):
         raise ReviewError("this cannot be accepted: it is missing work, not a judgement. An unreviewed scene needs a reviewer "
                           "(`cc facts <episode_dir> brief`); the user may be that reviewer and answer the brief themselves")

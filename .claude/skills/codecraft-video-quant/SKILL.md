@@ -8,7 +8,7 @@ description: >-
   สคริปต์วิดีโอ, พากย์เสียง / TTS, ซับไตเติล, or to revise, re-render, QC, or package an
   episode; or mentions Codecraft, timeline.json, or an episode folder under videos/.
 metadata:
-  version: 2026-12-30.11
+  version: 2026-12-30.12
   base: codecraft-video (2026-12-17)
 ---
 
@@ -31,8 +31,8 @@ renders, measures, and checks it. Never re-implement what a `cc.py` command alre
 - **Checked content:** Every number the viewer meets matches its data and every claim has a source,
   tested by `cc facts` and by a reviewer who did not write the script, before the user approves the
   storyboard. Never call a script "verified"; say what was checked and by whom.
-- **Gate discipline:** Approval covers only the stage that was proposed. At every gate marked
-  **STOP**, show the output and wait for the user. Never publish or upload: hand over the
+- **Approvals:** Approval covers only the stage that was proposed. At every step marked
+  **✅**, show the output and wait for the user. Never publish or upload: hand over the
   delivery pack and stop.
 - **Cost-first:** Confirm with the user before any paid generation or external sub-tool.
 - **Never delete** raw / clean / silent / final assets without per-file approval and verified
@@ -55,15 +55,15 @@ in the background, or with a long timeout. If one is cut off, run it again: fini
 Do not edit the episode while a step runs; the step will refuse to record its result.
 
 **Start of every session, and after any context compaction:** run `cc status`. It prints the
-approved gates, finished steps, and the next command from `manifest.json`, and says when an edit
+approved steps, finished commands, and the next command from `manifest.json`, and says when an edit
 made a step out of date. Trust it over
 memory. With no episode folder it lists the episodes under `videos/`.
 
-Helper commands, usable at any gate:
+Helper commands, usable at any step:
 
 | Command | Use |
 |---|---|
-| `cc gate <episode_dir> approve <n> --note "<what they approved>"` | Record a user approval of STOP gate 2, 3, or 11 |
+| `cc gate <episode_dir> approve <n> --note "<what they approved>"` | Record the user's yes to step 2, 3 or 5 |
 | `cc facts`, `cc facts brief [--scenes <ids>]`, `cc facts import <answer> --by "<who>" --independent` | Check claims and numbers, write the reviewer's work order, store the review ([fact-check.md](references/fact-check.md)) |
 | `cc status <episode_dir> --times` | List when each scene starts and each `#marker` falls |
 | `cc still --at <time>` or `--scene <id> --t <scene_seconds>` | Render one frame to look at; `<time>` is seconds or `MM:SS.s`. Add `--video` to take the frame from the current subtitled video instead |
@@ -74,35 +74,33 @@ Helper commands, usable at any gate:
 
 ## Workflow
 
-| Gate | Do | Passes when | Read first |
+Six steps. The user looks three times, at the steps marked **✅**: show the output, ask, and wait.
+
+| Step | Do | Done when | Read first |
 |---|---|---|---|
-| 0. Preflight | `cc preflight` | exit 0 (RAQM, fonts, ffmpeg libass/harfbuzz, disk) | [registry.md](references/registry.md) |
-| 1. Brief | `cc init <episode_dir>`, then answer the 3 viewer questions: which misconception hooks them / which mechanism and trade-off they learn / which Decision Rule they take away. Decide where each number will come from: a script in `data/`, or a page you open | you have drafted all 3 answers in Thai, for the storyboard | [narrative.md](references/narrative.md), and [example-rsi.md](references/example-rsi.md) when the topic is a belief to test |
-| 2. Plan & storyboard — **STOP** | Pick format (`T-Q1` or `T-Q2`) and theme (`Light Editorial` default). Write `storyboard.md` in the episode folder, with the brief and the proposed opening (narration already split with `\|` as in [subtitles-thai.md](references/subtitles-thai.md)): scene · time · speech · diagram/chart · keywords · motion · SFX. Draft `timeline.json` with every spoken line and all on-screen text (no audio and no `duration` on narrated scenes: storyboard times are estimates; `cc validate --no-audio`; to look at frames, `cc tts` with the silent `stub` voice first). Then the content check: write `facts.json`, `cc facts`, `cc facts brief`, an independent reviewer, `cc facts import`, and fix every `FIX` line. Show the user `storyboard.md` and `facts.md`, with your recommendation on each `ให้คุณตัดสิน` item | `cc facts` exits 0, and the user approves storyboard, format, and theme | [narrative.md](references/narrative.md), [fact-check.md](references/fact-check.md), [visual-system.md](references/visual-system.md) |
-| 3. Pre-prod locks — **STOP** | Confirm opening, subtitle style and highlight colour, TTS source (backend, voice, speed), and whether a paid backend may be used | user confirms all four. You may ask for Gates 2 and 3 in one message; record each separately. No voice yet: use `stub` (silent), and say the video cannot be delivered until a real voice replaces it | [subtitles-thai.md](references/subtitles-thai.md), [audio.md](references/audio.md) |
-| 4. Asset prep | Finish `timeline.json` (cues, motion, SFX), then `cc shaping` (view the image) and `cc tts` | glyph test clean; every scene has a WAV and a measured duration | [timeline-schema.md](references/timeline-schema.md), [visual-system.md](references/visual-system.md), [subtitles-thai.md](references/subtitles-thai.md), [audio.md](references/audio.md) |
-| 5. Build | `cc validate` | exit 0 | [timeline-schema.md](references/timeline-schema.md) |
-| 6. Probe & smoke | `cc probe` (it also makes the smoke render). View `contact_sheet.jpg` and `peak.jpg` | lint clean, ROI motion thresholds met, 0 freezes | [qc-gates.md](references/qc-gates.md) |
-| 7. Full render & mix | `cc render --mode full`, then `cc mix` | fingerprint matches probe; loudness within target | [render-encode.md](references/render-encode.md), [audio.md](references/audio.md) |
-| 8. Subtitles | `cc subs`. Inspect Thai vowels and tone marks on real frames | no collisions, no tofu, cue widths within limit | [subtitles-thai.md](references/subtitles-thai.md) |
-| 9. End card | `cc still --video --scene <end card id> --t <its last second>` and view it | Decision Rule, 2-line title, CTA, and comment question all visible and clear of the subtitle band | [visual-system.md](references/visual-system.md) |
-| 10. Final QC | `cc qc` | exit 0 | [qc-gates.md](references/qc-gates.md) |
-| 11. Review loop — **STOP** | `cc review`, give the user `review.html`, and ask them to listen once on headphones. Fix **only failed scenes**, following the review-loop steps in the reference | user says there are no remaining notes | [qc-gates.md](references/qc-gates.md) |
-| 12. Delivery pack — **STOP** | Write `seo.json`, run `cc facts` (title and description numbers are checked too), then `cc pack`, add dated lines to [registry.md](references/registry.md) for anything this episode proved or banned, then hand over `deliver/` | the pack is written. Then stop: the user publishes. This skill never uploads | [qc-gates.md](references/qc-gates.md) |
+| 1. Topic | `cc preflight` once a session, `cc init <episode_dir>`. Choose the belief to test and test it on real data before writing a word: `cc prices`, then a data script that holds only the rule and calls `codecraft.signals` | the result is in `data/*.json`, and it, not your first idea, decides the angle | [narrative.md](references/narrative.md), [fact-check.md](references/fact-check.md); [example-rsi.md](references/example-rsi.md) for a belief to test |
+| 2. Script **✅** | `script.md`: what the viewer will hear, scene by scene, with where each number comes from. Say how long it should run at the real voice's pace, and what differs from the template and why | the user approves the words | [narrative.md](references/narrative.md) |
+| 3. Storyboard **✅** | Write `timeline.json` with the real scenes, voice `stub` (silent). `cc validate --no-audio`, `cc shaping`, `cc tts`, `cc probe`. Write `facts.json`, `cc facts`; an independent reviewer checks every scene once (`brief`, `import`), then only the scenes you changed once more. Show the user `build/probe/contact_sheet.jpg`, `facts.md` with your advice on each `ให้คุณตัดสิน` item, anything reworded since step 2, and ask which voice to use | `cc facts` and `cc probe` exit 0; the user approves pictures, content check and voice | [timeline-schema.md](references/timeline-schema.md), [visual-system.md](references/visual-system.md), [fact-check.md](references/fact-check.md) |
+| 4. Voice | Set `episode.voice`, then `cc tts`: it speaks, listens back, and times every `[#marker]` and subtitle break from the real voice | exit 0; every `CHECK` line listened to or read, and retaken when wrong | [audio.md](references/audio.md) |
+| 5. Clip **✅** | `cc probe`, `cc render --mode full`, `cc mix`, `cc subs`, `cc qc`, `cc review`. Look at real frames for Thai marks and at the last second of the end card. Give the user the video and `build/review.html`; ask them to watch once with sound | `cc qc` exits 0; the user has no more notes | [qc-gates.md](references/qc-gates.md), [subtitles-thai.md](references/subtitles-thai.md) |
+| 6. Hand over | `seo.json`, `cc facts` (title and description too), `cc pack`; a dated line in [registry.md](references/registry.md) for anything proved or banned | `deliver/` is written. Stop: the user publishes. This skill never uploads | [qc-gates.md](references/qc-gates.md) |
 
-Gates without **STOP** are self-checks: advance when the pass condition holds, and report the
-result in Thai. A failing gate is fixed and re-run, never skipped.
+Record each yes with `cc gate <episode_dir> approve <2, 3 or 5> --note "<their words>"`.
 
-**If a fix changes what the user approved** (a scene added or removed, narration or a number
-reworded), update `storyboard.md` and `facts.json`, run `cc facts` (a changed scene needs a new review:
-`cc facts brief --scenes <ids>`), tell the user exactly what changed, and wait for their yes before
-the full render. Record it with `cc gate <episode_dir> approve 2` again.
+**A yes with a condition is not yet a yes.** Meet the condition, show it, then record the approval. The note holds
+only the user's own words.
+
+Checks between the user's looks are yours: fix what fails, run it again, never skip it, and report in Thai.
+
+**If a fix changes what the user approved** (a scene added or removed, narration or a number reworded), update
+`facts.json`, run `cc facts` (a changed scene needs a new review: `cc facts brief --scenes <ids>`), tell the user exactly
+what changed, and wait for their yes before the full render: `cc gate <episode_dir> approve 3` again.
 
 **If scene ids change** (a scene inserted or moved), run `cc tts` at once: audio is stored by id. With
 `voice.backend` `file`, rename the recordings in `vo_in/` first.
 
 After **any** edit to `timeline.json`, data, or `custom_scenes.py`: `cc facts` if words or numbers
-the viewer meets changed, `cc tts` if spoken words changed, then `cc probe` (it runs `cc validate` first), then carry on from the gate you were at.
+the viewer meets changed, `cc tts` if spoken words changed, then `cc probe` (it runs `cc validate` first), then carry on from the step you were at.
 
 ## Episode folder
 
@@ -110,11 +108,11 @@ One folder per episode, e.g. `videos/ep01-backtest-vs-live/`. It holds data and 
 
 | Path | Role |
 |---|---|
-| `storyboard.md` | The brief and the storyboard the user approved at Gate 2 |
-| `facts.json`, `facts-review.json`, `facts.md` | The claims and their sources (you write) · the reviewer's verdicts (`cc facts import` writes) · the Thai report the user reads at Gate 2 (`cc facts` writes) |
+| `script.md` | The script the user approved at step 2 |
+| `facts.json`, `facts-review.json`, `facts.md` | The claims and their sources (you write) · the reviewer's verdicts (`cc facts import` writes) · the Thai report the user reads at step 3 (`cc facts` writes) |
 | `timeline.json` | Single source of truth: scenes, `tts_text`, `display_text`, props, cues, SFX |
-| `manifest.json` | Cross-session state: approved gates, finished steps and their fingerprints, voice backend, subtitle tier. Written by `cc` only |
-| `audio_cache/` | Per-scene WAVs (`s01.wav`, …). A scene is regenerated only when `SHA-256(tts_text, voice, speed, model, style)` changes |
+| `manifest.json` | Cross-session state: approvals, finished steps and their fingerprints, voice backend. Written by `cc` only |
+| `audio_cache/` | Per-scene WAVs (`s01.wav`, …), what was heard in each (`s01.heard.json`), and every take. A scene is regenerated only when `SHA-256(tts_text, voice, speed, model, style)` changes |
 | `vo_in/` | Human VO files, when `voice.backend` is `file` |
 | `bgm/`, `sources.json` | Background music and the licence record of every sound |
 | `seo.json` | Thai `title`, `description`, and `tags` for the delivery pack |
@@ -127,9 +125,11 @@ One folder per episode, e.g. `videos/ep01-backtest-vs-live/`. It holds data and 
 
 ## Engine routing
 
-- **Default — toolkit templates:** `TitleHook`, `FlowDiagram`, `ChartReveal`, `SplitCompare`
-  (`DO / DON'T`), `MetricCallout`, `EndCard`. Covers cards, flows, splits, and
-  equity / drawdown / distribution charts with exact Thai typography.
+- **Default: toolkit templates.** To test a belief: `AskHook`, `LevelGauge`, `GuessCards`, `SignalBars`, `ResultGrid`,
+  `CanSay`. For everything: `TitleHook`, `FlowDiagram`, `ChartReveal` (with indicator lines), `SplitCompare`
+  (`DO / DON'T`), `MetricCallout`, `EndCard`. The owl and the drawn pictures are `"art:<name>"`
+  ([visual-system.md](references/visual-system.md)). A custom scene is the last resort: if the next episode would want
+  it too, add it to the toolkit with a test instead.
 - **Manim:** only for math derivations, vectors / matrices, or 3D plots. Export the scene MP4
   and reference it with template `External` ([render-encode.md](references/render-encode.md)).
 - **Remotion:** only for a multi-episode series that needs a shared React component library.
@@ -155,4 +155,4 @@ Full list: [registry.md](references/registry.md).
 | Opening many probe frames one by one | View `contact_sheet.jpg` once |
 | A number in the script differs from the data, so the claim is edited to match the script | Fix the script. `facts.json` records what is true, not what was written |
 | Telling the reviewer what the script means, or what you expect | Give only the brief's path. A primed reviewer repeats your blind spots |
-| A caveat written in `storyboard.md` but never said or shown | Put it in the scene and quote it in `viewer_is_told` |
+| A caveat written in `script.md` but never said or shown | Put it in the scene and quote it in `viewer_is_told` |

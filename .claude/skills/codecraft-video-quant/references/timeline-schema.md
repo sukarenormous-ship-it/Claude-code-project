@@ -1,6 +1,6 @@
 # `timeline.json` schema
 
-Read at Gate 4 before writing the timeline, and at Gate 5 when `cc validate` reports an error.
+Read at step 3 before writing the timeline, and when `cc validate` reports an error.
 `cc init` writes a starter file. `cc validate` is the authority: when it disagrees with this
 page, trust the validator's message.
 
@@ -9,7 +9,7 @@ page, trust the validator's message.
 - Top level
 - Scene fields
 - Markers and cue times
-- Template props: `TitleHook`, `FlowDiagram`, `ChartReveal`, `SplitCompare`, `MetricCallout`, `EndCard`, `External`, `custom:`
+- Template props: `AskHook`, `LevelGauge`, `GuessCards`, `SignalBars`, `ResultGrid`, `CanSay`, `TitleHook`, `FlowDiagram`, `ChartReveal`, `SplitCompare`, `MetricCallout`, `EndCard`, `External`, `custom:`
 - Chart data and source labels
 - Worked example
 
@@ -25,7 +25,7 @@ page, trust the validator's message.
     "theme": "light_editorial",
     "subtitle_style": "A",
     "subtitle_highlight": "accent",
-    "voice": {"backend": "gemini", "model": "<model id>", "name": "<voice>", "speed": 1.0, "gender": "female"},
+    "voice": {"backend": "local", "model": "", "name": "", "speed": 1.1, "gender": "male"},
     "bgm": {"file": "bgm/track.mp3", "license": "cc0", "source": "<url>"}
   },
   "scenes": [ ... ]
@@ -38,8 +38,8 @@ page, trust the validator's message.
 | `theme` | `light_editorial` (default) or `dark_blueprint` |
 | `subtitle_style` | `A` (active-word pop) or `B` (clean bar) |
 | `subtitle_highlight` | Style A only: `accent` or `warn` |
-| `voice.backend` | `gemini`, `file`, or `stub` — see [audio.md](audio.md) |
-| `voice.model`, `voice.name`, `voice.speed` | As agreed with the user at Gate 3. `model` is not used by `file` or `stub` |
+| `voice.backend` | `local`, `file`, `gemini`, or `stub`: see [audio.md](audio.md) |
+| `voice.model`, `voice.name`, `voice.speed` | As agreed with the user at step 3. `model` is not used by `file` or `stub` |
 | `voice.style` | Optional, `gemini` only: delivery in words, e.g. `"calm, clear teacher"` |
 | `bgm` | Optional. `file`, `license`, and `source` are all required. `license` is `cc0` or `cc-by` (then add `"attribution"`) |
 | `voice.gender` | `male` or `female`; selects the F0 check range |
@@ -53,7 +53,7 @@ page, trust the validator's message.
 | `template` | yes | A template name, `External`, or `custom:ClassName` |
 | `display_text` | yes, except silent scenes | Narration as shown in subtitles. May contain `[#marker]` and `\|` |
 | `tts_text` | no | Spoken form. Defaults to `display_text` with markers removed and `pronunciation_map.json` applied |
-| `heard_at` | no | `{"marker": seconds}`: where a `[#marker]` is really spoken in the current take, measured from the start of the scene (WAV time + 0.2). Pictures, sounds and subtitles then follow the voice instead of an estimate. `cc tts` removes it when the take changes |
+| `heard_at` | written by `cc tts` | `{"marker": seconds}`: where each `[#marker]` and subtitle break is really spoken in the current take, from the start of the scene (WAV time + 0.2). A value you set yourself is kept until the take changes |
 | `duration` | written by `cc tts` | Seconds, a whole number of frames. Set by hand only on a silent scene |
 | `props` | yes | Template-specific, below |
 | `sfx` | no | `[{"at": <time>, "name": "click" \| "tick" \| "pop" \| "blip"}]` |
@@ -69,8 +69,7 @@ Every `at` in `props` or `sfx` is scene-relative and takes one of:
 | `"end-0.5"` | 0.5 seconds before the scene ends |
 
 Prefer markers for anything that must land on a spoken word: they survive a re-generated
-voice take. Marker times come from the subtitle timing tier, so on Tier 2 they are estimates
-from the scene's audio length ([subtitles-thai.md](subtitles-thai.md)).
+voice take. Their times are heard in the voice (`heard_at`); before there is a voice they are estimates.
 
 `|` in `display_text` marks a place where a subtitle cue may break. `|` and `[#marker]` tags
 are never shown or spoken. A marker name uses only `A-Z a-z 0-9 _` (not Thai, not `-`), and markers
@@ -88,6 +87,29 @@ character the bundled fonts cannot draw (emoji included).
 Every text prop accepts `\n` for a forced line break, except the titles in `SplitCompare`. Templates size text to fit its box, so
 shorter copy renders larger. `tone` is one of `accent`, `do`, `warn`, `risk`
 ([visual-system.md](visual-system.md)).
+
+### Scenes for testing a belief
+
+One for each beat of the Short in [narrative.md](narrative.md), in both formats. Give an `at` marker to everything the
+narration names, so it appears when it is said.
+
+| Template | Shows | Props (`?` = optional) |
+|---|---|---|
+| `AskHook` | The belief, the question, a picture | `lines`: 1-3 of `{text, tone?, at?}` · `question` · `question_at?` · `picture?` |
+| `LevelGauge` | A 0-100 indicator; the pointer goes past the high level, then below the low one | `title` · `high`, `low`: `{level, name, sub?, at?}` · `belief?`: `{text, at?}` |
+| `GuessCards` | Two sides to choose between, then the pass mark | `title` · `cards`: exactly 2 of `{title, sub?, tone?, move: "up"/"down", at?}` · `rule`: `{title, text, picture?, at?}` · `source_label` |
+| `SignalBars` | After the signal against an ordinary day, and the verdict | `title` · `count?` · `bars`: 2 of `{label, value, tone?, at?}` · `level_at?` (draws the gap) · `luck?`: `{text, value, limit, at?}` · `verdict`, `extra?`: `{text, tone?, at?}` · `source_label` |
+| `ResultGrid` | Every market and side tried, passes standing out | `title` · `columns`: `{title, tone?}` · `rows`: `{name, sub?, results: [true, false]}` · `fill?`: `{from, to}` · `pass_at?` · `luck?` · `source_label` |
+| `CanSay` | What the result does not say, and what it does | `cannot`, `can`: `{title, text, at?}` |
+
+```json
+{"template": "SignalBars", "display_text": "หลังหลุด 30 | [#a]เฉลี่ยบวก 1.15% | ช่วงทั่วไป [#b]0.71% | แต่ถ้าสุ่ม 100 รอบ | [#luck]ก็มีราว 18 รอบ | ที่ได้ดีเท่านี้ | [#no]เลยยังไม่ผ่านครับ",
+ "props": {"title": "หลุด 30 แล้วซื้อ", "count": "เกิดสัญญาณ 151 ครั้ง",
+  "bars": [{"label": "หลังหลุด 30", "value": 1.15, "tone": "do", "at": "#a"}, {"label": "ช่วงทั่วไป", "value": 0.71, "at": "#b"}],
+  "luck": {"text": "สุ่ม 100 รอบ ได้ดีเท่านี้ราว 18 รอบ", "value": 18, "limit": 5, "at": "#luck"},
+  "verdict": {"text": "ยังไม่ผ่าน", "tone": "warn", "at": "#no"},
+  "source_label": {"source": "S&P 500 รายวัน", "range": "ม.ค. 1970 – ธ.ค. 2026", "assumptions": "20 วันทำการถัดไป ไม่รวมปันผล fee และ slippage"}}}
+```
 
 ### `TitleHook`
 
@@ -112,7 +134,7 @@ badge stays on its node until the scene ends, or until `"until": <time>` inside 
 
 ### `ChartReveal`
 
-One chart draws one series. To compare two periods, draw one line and mark the change with an
+One chart draws one series, and may carry its indicators (`lines`). To compare two periods, draw one line and mark the change with an
 annotation; to compare two results, use two scenes.
 
 | Prop | Meaning |
@@ -122,7 +144,8 @@ annotation; to compare two results, use two scenes.
 | `data` | See "Chart data and source labels" |
 | `source_label` | **Required**, see below |
 | `series_tone` | Tone of the series (default `accent`) |
-| `reveal` | `{"from": 0.3, "to": "end-1.0"}` — the draw-on window |
+| `lines` | Optional, `equity` only: indicator columns of the same file on the same axis, `[{"y": "ma50", "label": "MA 50", "tone": "warn"}]`. A legend names them |
+| `reveal` | `{"from": 0.3, "to": "end-1.0"}`: the draw-on window |
 | `annotations` | `[{"at": "#drop", "x": 0.62, "text": "Drawdown −18%", "tone": "risk"}]`; `x` is 0–1 along the series. It appears at `at`, or when the curve reaches `x` if that is later. The badge finds a free spot beside its point |
 
 ### `SplitCompare`
@@ -153,7 +176,7 @@ annotation; to compare two results, use two scenes.
 | `rule` | The Decision Rule, 1 line |
 | `cta` | Call to action |
 | `question` | Comment prompt |
-| `picture` | Optional. A transparent PNG in the episode's `external/` folder, e.g. the channel's mascot. It never covers words |
+| `picture` | Optional. `"art:owl-ok"`, or a transparent PNG in the episode's `external/` folder. It never covers words |
 
 ### How long a scene can hold
 

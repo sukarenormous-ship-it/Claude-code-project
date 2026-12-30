@@ -1,8 +1,8 @@
 # Quality gates: probe, final QC, review, delivery
 
-Read at Gate 6 (`cc probe`, smoke), Gate 10 (`cc qc`), Gate 11 (`cc review`), Gate 12 (`cc pack`).
+Read at step 3 (`cc probe`), step 5 (`cc probe`, `cc qc`, `cc review`) and step 6 (`cc pack`).
 
-## Gate 6 — probe and smoke test
+## Probe and smoke test
 
 `cc probe` writes everything below into `build/probe/` and exits non-zero on any failure.
 
@@ -45,7 +45,7 @@ the scene in two. Never add decoration.
 `timeline.json`, `custom_scenes.py`, and chart data. `cc render --mode full` refuses to run when the current hash
 differs. Re-run `cc probe` after any change.
 
-## Gate 10 — final QC
+## Final QC
 
 `cc qc` checks, and exits non-zero on any failure:
 
@@ -54,13 +54,12 @@ differs. Re-run `cc probe` after any change.
 - `freezedetect` and `blackdetect` report nothing unexpected
 - every chart scene carries its source label
 - no subtitle cue overflows or collides
-- when `faster-whisper` is installed: transcribes each scene's audio and lists words that
-  differ from `display_text` (catches TTS mispronunciation). Skipped with a notice otherwise
+- words heard as something else in the takes `cc tts` listened to are listed again as a notice
 
 Not checked by `cc qc`: compare every number shown in a chart or metric against its source
-data yourself before Gate 11; the user listens on headphones for pitch and hiss at Gate 11.
+data yourself before you show the clip; the user listens on headphones for pitch and hiss.
 
-## Gate 11 — review loop
+## Review loop (step 5)
 
 `cc review` writes `build/review.html`, an offline viewer. The user pauses, presses **Capture
 (`t`)**, and copies notes shaped `[timestamp | scene_id | note]`. The timestamp is episode time.
@@ -77,18 +76,18 @@ For each note:
    only a preview of those scenes; `cc mix` still needs the whole episode.)
 4. `cc mix`, `cc subs`, `cc qc`, `cc review` again.
 
-The gate passes when the user says there are no more notes. "Looks good" about one fix is
+The step is approved when the user says there are no more notes. "Looks good" about one fix is
 approval of that fix only; ask whether anything else remains. Then record it with
-`cc gate <episode_dir> approve 11 --note "<their words>"`. It approves that exact version: any later
+`cc gate <episode_dir> approve 5 --note "<their words>"`. It approves that exact version: any later
 change needs a new look.
 
-## Gate 12 — delivery pack
+## Delivery pack (step 6)
 
 Write `seo.json` in the episode folder, in Thai:
 `{"title": "...", "description": "...", "tags": ["..."]}`. Credit for `cc-by` music is added for you.
 Then run `cc facts`: a number in the title or description must be one a claim in `facts.json` backs.
 
-Run `cc pack` once Gate 11 is approved. Each run writes the next version number into
+Run `cc pack` once step 5 is approved. Each run writes the next version number into
 `deliver/`:
 
 - `<slug>-vN.mp4` — final
@@ -98,5 +97,5 @@ Run `cc pack` once Gate 11 is approved. Each run writes the next version number 
 - `<slug>-vN-log.json` — approvals, sources, checksums, and the content check (claims, reviewer
   verdicts, anything the user accepted)
 
-It refuses when QC has not passed, when audio is `stub`, when Gate 2, 3, or 11 is
+It refuses when QC has not passed, when audio is `stub`, when step 2, 3, or 5 is
 unapproved, or when the content check has an open `FIX` or is older than the script. After packing, stop. Publishing is the user's action; this skill never uploads.
