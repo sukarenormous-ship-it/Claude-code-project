@@ -12,6 +12,7 @@ Read at step 3 (`cc probe`), step 5 (`cc probe`, `cc qc`, `cc review`) and step 
 
 | Output | What to do with it |
 |---|---|
+| `storyboard.jpg` | Show the user at step 3. Each scene once, at its last moment, with its length and its words. A long episode has more sheets (`storyboard_2.jpg`) |
 | `contact_sheet.jpg` | View once. Start / mid / end frame of every scene on one image |
 | `peak.jpg` | View at phone width. It must read in a ~3-second glance |
 | `lint.json` | Text off-frame, overlapping text, content inside the subtitle band, text smaller than 2.2% of the frame's short side |

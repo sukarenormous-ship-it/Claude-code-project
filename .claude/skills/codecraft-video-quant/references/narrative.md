@@ -47,6 +47,9 @@ window and says it was picked. If other settings you tried gave a different resu
 For the same reason ask which side `ได้ผลกว่า`, not `แม่นกว่า`, when the measure is the average return.
 Do not ask `มีใครเคยพิสูจน์ไหม` when published tests exist; ask `จริงไหม`.
 
+`codecraft.signals` runs all of this: `test_all` (every rule on every market, with the count), `other_days` and `tune` (the two objections
+viewers raise next). Its first lines show how.
+
 Fix the rule, the period and the pass mark before looking at any result, and count every variant tried:
 the video states how many tests were run and how many would pass by luck. Choose the holding period from how
 long the signal is meant to last (20 trading days for a fast one such as RSI), and say it. A result that passes is told

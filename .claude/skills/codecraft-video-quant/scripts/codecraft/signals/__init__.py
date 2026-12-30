@@ -4,17 +4,19 @@ An episode's data script writes only its own rule; the rest is here:
 
     from codecraft import signals as S
     prices = S.load_prices("prices.npz")                        # made by: cc prices <episode_dir> "S&P 500=^GSPC" ...
-    results = {}
-    for name, m in prices.items():
-        signal = S.crosses_below(S.rsi(m.close, 14), 30)
-        results[name] = {"from": m.day(0), "to": m.day(-1), **S.after(signal, m.close, days=20, expect="up")}
-    summary = {"assets": results, "totals": S.totals(results.values())}
+    buy = S.Rule(lambda m: S.crosses_below(S.rsi(m.close, 14), 30), "up")
+    summary = S.test_all(prices, {"cross30_buy": buy}, days=20)
+    summary["other_days"] = S.other_days(prices, buy)            # "what if I hold it longer?"
+    summary["own_level"] = S.tune(prices, lambda level: S.Rule(lambda m: S.crosses_below(S.rsi(m.close, 14), level), "up"), range(15, 41, 5))
 
 How the test works, and what it leaves out: chance.py.
 """
+from .batch import other_days, Rule, test_all, tune
 from .chance import PASS_BELOW, after, totals
-from .indicators import crosses_above, crosses_below, divergence, rsi, sma
+from .indicators import (bollinger, crosses_above, crosses_below, divergence, ema, macd, new_high, new_low, rsi, sma, stochastic,
+                         unusual_volume)
 from .prices import fetch, load_prices, Market, save_prices
 
-__all__ = ["PASS_BELOW", "Market", "after", "crosses_above", "crosses_below", "divergence", "fetch", "load_prices", "rsi", "save_prices",
-           "sma", "totals"]
+__all__ = ["PASS_BELOW", "Market", "Rule", "after", "bollinger", "crosses_above", "crosses_below", "divergence", "ema", "fetch",
+           "load_prices", "macd", "new_high", "new_low", "other_days", "rsi", "save_prices", "sma", "stochastic", "test_all", "totals",
+           "tune", "unusual_volume"]

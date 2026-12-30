@@ -2,6 +2,13 @@
 
 Why the skill is the way it is, newest first. The skill itself does not read this file; what holds today is in its `references/`.
 
+## Changes in 2026-12-30.15
+
+- User decision (2026-12-30): tools used in every episode ship with the skill. `cc prices` keeps high, low and volume and says from
+  when they can be trusted; new indicators (`ema`, `macd`, `bollinger`, `stochastic`, `new_high`, `new_low`, `unusual_volume`);
+  `test_all`, `other_days` and `tune` run a whole episode's tests. The RSI data script rewritten on them gives the same 368 values.
+- `cc probe` also writes `storyboard.jpg`, each scene once with its words: the picture the user approves at step 3.
+
 ## Changes in 2026-12-30.14
 
 - User decision (2026-12-30): of four ways to say `overbought`, the one cut from an English sentence in the same voice. `cc tts` now

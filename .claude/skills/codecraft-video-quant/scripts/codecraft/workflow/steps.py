@@ -50,7 +50,7 @@ def next_step(ep_dir: Path | str) -> str:
         return f"{'Step 3: ' if '3' not in gates else ''}content check: `cc facts {ep_dir}` ({open_[0].message})"
     if "3" not in gates:
         return ("Step 3: draw the real scenes (`cc tts` with the silent `stub` voice, then `cc probe`); show the user "
-                "build/probe/contact_sheet.jpg and facts.md, ask which voice to use, and wait. "
+                "build/probe/storyboard.jpg and facts.md, ask which voice to use, and wait. "
                 f"After they say yes: `cc gate {ep_dir} approve 3 --note ...`")
     if tl["episode"].get("voice", {}).get("backend") == "stub":
         return "Step 4: set voice.backend in timeline.json to the voice the user chose, then `cc tts`"

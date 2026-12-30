@@ -1,7 +1,7 @@
 """Probe: look at an episode before the full render.
 
-Writes build/probe/{contact_sheet.jpg, peak.jpg, lint.json, probe.json}: start / mid / end
-frames of every scene, motion scores against the thresholds, layout lint, and freezes
+Writes build/probe/{storyboard.jpg, contact_sheet.jpg, peak.jpg, lint.json, probe.json}: every scene with its
+words, start / mid / end frames, motion scores against the thresholds, layout lint, and freezes
 found in a smoke render.
 """
 from __future__ import annotations
@@ -16,10 +16,9 @@ import numpy as np
 from PIL import Image
 
 from .. import scenes
-from ..drawing import text
 from ..episode import fingerprint, manifest, timeline as T
 from ..validate import validate
-from . import ffmpeg, lint, render
+from . import ffmpeg, lint, render, sheets
 
 CHANGED_THRESH = 12                 # a pixel "changed" if any channel moved more than this (0-255)
 ROI_MAD_MIN, ROI_CHANGED_MIN = 8.0, 3.0          # light theme: either one passes
@@ -117,31 +116,6 @@ def freezes(video: Path) -> list[dict]:
     return out
 
 
-def sheet_layout(ctx) -> dict:
-    portrait = ctx.H > ctx.W
-    return {"columns_per_scene": 3, "tile": (180, 320) if portrait else (320, 180), "gap": 16, "label": 34,
-            "scenes_per_row": 3 if portrait else 2, "scenes_per_sheet": 9 if portrait else 10}
-
-
-def contact_sheets(rows: list[tuple[str, str, list[Image.Image]]], ctx) -> list[Image.Image]:
-    """Sheets of start / mid / end tiles. rows = [(scene id, caption, [three frames])]."""
-    lay = sheet_layout(ctx)
-    (tw, th), gap, label, per_row = lay["tile"], lay["gap"], lay["label"], lay["scenes_per_row"]
-    group_w = 3 * tw + gap
-    sheets = []
-    for start in range(0, len(rows), lay["scenes_per_sheet"]):
-        chunk = rows[start:start + lay["scenes_per_sheet"]]
-        n_rows = -(-len(chunk) // per_row)
-        sheet = Image.new("RGB", (per_row * group_w + gap, n_rows * (th + label + gap) + gap), "#6B7280")
-        for i, (sid, caption, frames) in enumerate(chunk):
-            x, y = gap + (i % per_row) * group_w, gap + (i // per_row) * (th + label + gap)
-            text.draw_text(sheet, (x, y), f"{sid}  {caption}", 22, (255, 255, 255), "medium")
-            for k, frame in enumerate(frames[:3]):
-                sheet.paste(frame.resize((tw, th), Image.LANCZOS), (x + k * tw, y + label))
-        sheets.append(sheet)
-    return sheets
-
-
 def _save(img: Image.Image, path: Path, **kw) -> None:
     part = ffmpeg.part_path(path)
     img.save(part, "JPEG", **kw)
@@ -162,7 +136,7 @@ def run(ep_dir: Path | str) -> dict:
     bg = np.asarray(Image.new("RGB", (1, 1), ctx.theme["bg"]), dtype=np.int16)[0, 0]
     out_dir = ep_dir / "build" / "probe"
     out_dir.mkdir(parents=True, exist_ok=True)
-    rows, results, lint_rows, failures = [], [], [], []
+    rows, board, results, lint_rows, failures = [], [], [], [], []
     peak = (-1.0, None, None)
     starts = T.scene_starts(tl)
     for spec in tl["scenes"]:
@@ -170,6 +144,7 @@ def run(ep_dir: Path | str) -> dict:
         times = sample_times(sc)
         frames = [sc.frame(t) for t in times]
         rows.append((spec["id"], f"{spec['template']} {sc.dur:.1f}s", frames))
+        board.append((spec["id"], sc.dur, spec.get("display_text", ""), frames[2]))
         entry = {"id": spec["id"], "template": spec["template"], "start": starts[spec["id"]],
                  "duration": sc.dur, "times": times, "motion": motion(sc, ctx, frames), "hero": None}
         if not entry["motion"]["pass"]:
@@ -207,18 +182,17 @@ def run(ep_dir: Path | str) -> dict:
         failures.append(f"[{f['scene']}] freeze: too little changes for {f['duration'] or FREEZE_SECONDS}s from "
                         f"{f['scene_t']}s into the scene ({f['start']}s in the episode). {_advice(spec['template'])}")
 
-    sheets = contact_sheets(rows, ctx)
-    names = []
-    for i, sheet in enumerate(sheets):
-        name = "contact_sheet.jpg" if i == 0 else f"contact_sheet_{i + 1}.jpg"
-        _save(sheet, out_dir / name, quality=88)
-        names.append(name)
+    names = {"storyboard": [], "contact_sheet": []}
+    for kind, made in (("storyboard", sheets.storyboard(board, ctx)), ("contact_sheet", sheets.contact_sheets(rows, ctx))):
+        for i, sheet in enumerate(made):
+            names[kind].append(f"{kind}.jpg" if i == 0 else f"{kind}_{i + 1}.jpg")
+            _save(sheet, out_dir / names[kind][-1], quality=88)
     _save(peak[1], out_dir / "peak.jpg", quality=92)
     _write_json(out_dir / "lint.json", lint_rows)
     result = {"fingerprint": fingerprint.compute(ep_dir), "pass": not failures, "failures": failures,
               "theme": tl["episode"]["theme"], "format": tl["episode"]["format"],
               "duration": T.total_duration(tl), "scenes": results, "freezes": found,
-              "lint_problems": len(lint_rows), "contact_sheets": names, "peak": peak[2],
+              "lint_problems": len(lint_rows), "storyboards": names["storyboard"], "contact_sheets": names["contact_sheet"], "peak": peak[2],
               "smoke": str(smoke.relative_to(ep_dir))}
     _write_json(out_dir / "probe.json", result)
     return result
@@ -249,10 +223,10 @@ def probe_main(argv: list[str]) -> int:
     if result["pass"] and not a.no_audio:
         manifest.mark_step(ep, "probe", started)
         manifest.mark_step(ep, "smoke", started, output=result["smoke"])
-    out_dir = ep / "build" / "probe"
+    out_dir, look = ep / "build" / "probe", [*result["storyboards"], *result["contact_sheets"], "peak.jpg"]
     if a.json:
         print(json.dumps({"pass": result["pass"], "failures": result["failures"],
-                          "look_at": [str(out_dir / n) for n in result["contact_sheets"] + ["peak.jpg"]]},
+                          "look_at": [str(out_dir / n) for n in look]},
                          ensure_ascii=False))
     else:
         for s in result["scenes"]:
@@ -263,6 +237,6 @@ def probe_main(argv: list[str]) -> int:
         for f in result["failures"]:
             print(f"FAIL {f}")
         print(f"{'PASS' if result['pass'] else 'FAIL'}. Look at: "
-              + ", ".join(str(out_dir / n) for n in result["contact_sheets"] + ["peak.jpg"])
+              + ", ".join(str(out_dir / n) for n in look)
               + ("  (preview: not recorded; run again without --no-audio after `cc tts`)" if a.no_audio else ""))
     return 0 if result["pass"] else 1

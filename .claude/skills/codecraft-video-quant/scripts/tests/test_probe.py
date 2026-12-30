@@ -1,5 +1,6 @@
 import json
 
+import numpy as np
 import pytest
 from PIL import Image, ImageDraw
 
@@ -7,7 +8,7 @@ from codecraft import scenes
 from codecraft.drawing.core import Ctx
 from codecraft.drawing.theme import THEMES
 from codecraft.episode import fingerprint, manifest, timeline as T
-from codecraft.video import lint, probe
+from codecraft.video import lint, probe, sheets
 from codecraft.workflow import steps
 from helpers import FIXTURE, demo, mini, scene, voiced_mini
 
@@ -113,7 +114,7 @@ def test_probe_passes_and_records_fingerprint(tmp_path):
     assert result["fingerprint"] == fingerprint.compute(ep)             # test_probe_json_contains_fingerprint
     assert manifest.read(ep)["steps"]["probe"]["fingerprint"] == result["fingerprint"]
     assert result["pass"] and result["freezes"] == []
-    for name in ("contact_sheet.jpg", "peak.jpg", "lint.json", "probe.json"):
+    for name in ("storyboard.jpg", "contact_sheet.jpg", "peak.jpg", "lint.json", "probe.json"):
         assert (ep / "build" / "probe" / name).stat().st_size > 0
     assert json.loads((ep / "build" / "probe" / "lint.json").read_text()) == []
     peak = Image.open(ep / "build" / "probe" / "peak.jpg")
@@ -156,12 +157,37 @@ def test_contact_sheet_has_3_columns_per_scene():
     ctx = Ctx(W=1080, H=1920, fps=30, theme=THEMES["light_editorial"], band=400)
     tile = Image.new("RGB", (1080, 1920), "#336699")
     rows = [(f"s{i:02d}", "TitleHook 3.5s", [tile, tile, tile]) for i in range(1, 5)]
-    (sheet,) = probe.contact_sheets(rows, ctx)
-    lay = probe.sheet_layout(ctx)
+    (sheet,) = sheets.contact_sheets(rows, ctx)
+    lay = sheets.sheet_layout(ctx)
     assert lay["columns_per_scene"] == 3
     assert sheet.width == lay["scenes_per_row"] * (3 * lay["tile"][0] + lay["gap"]) + lay["gap"]
     many = [(f"s{i:02d}", "x", [tile, tile, tile]) for i in range(1, lay["scenes_per_sheet"] + 2)]
-    assert len(probe.contact_sheets(many, ctx)) == 2
+    assert len(sheets.contact_sheets(many, ctx)) == 2
+
+
+@pytest.mark.parametrize("size", [(1080, 1920), (1920, 1080)])
+def test_the_storyboard_shows_each_scene_once_with_its_words_under_it(size):
+    ctx = Ctx(W=size[0], H=size[1], fps=30, theme=THEMES["light_editorial"], band=400)
+    red = Image.new("RGB", size, "#FF0000")
+    long = "ส่วนหลุด 30 |[#a]เฉลี่ยบวก 1.15% |ดูดีกว่า |แต่ถ้าดูช่วงอื่น |ก็มีหลายช่วงที่ได้ดีเท่านี้ |" * 3
+    rows = [(f"s{i:02d}", 4.0, long if i == 1 else "สั้นๆ", red) for i in range(1, 7)]
+    (sheet,) = sheets.storyboard(rows, ctx)
+    px = np.asarray(sheet).astype(int)
+    is_red = (px[..., 0] > 250) & (px[..., 1] < 5)
+    tw, th = sheets.board_layout(ctx)["tile"]
+    assert is_red.sum() == 6 * tw * th                                                  # no words over any picture
+    first = np.flatnonzero(is_red[:, sheets.board_layout(ctx)["gap"] + 5])
+    under = px[first[0] + th:first[0] + th + 60]
+    assert np.abs(under - px[0, 0]).max() > 100                                         # the words are there
+    assert len(sheets.storyboard(rows * 4, ctx)) > 1
+
+
+def test_storyboard_words_keep_their_spaces():
+    """A subtitle break after a space is still a space; one inside a phrase is only a place to turn the line."""
+    ctx = Ctx(W=1080, H=1920, fps=30, theme=THEMES["light_editorial"], band=400)
+    size, lines = sheets.words("ใครๆ ก็บอกว่า |[#a]RSI เกิน 70|ให้ขาย", 2000)
+    assert "".join(lines) == "ใครๆ ก็บอกว่า RSI เกิน 70ให้ขาย" and size == 22
+    assert sheets.words("", 300)[1] == [] and sheets.storyboard([("s01", 3.0, "", Image.new("RGB", (1080, 1920)))], ctx)
 
 
 def test_fixture_layout_is_lint_clean_in_both_formats():

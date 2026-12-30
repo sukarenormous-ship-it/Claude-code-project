@@ -33,10 +33,12 @@ it belongs in the earlier one. Import a module, not another file's private name:
 | When each word was heard, which were misread | `voice/transcript.py` |
 | English words cut from a recording | `voice/words.py`; the recordings: `assets/voices/male-words/` |
 | `cc tts` | `voice/narration.py`; takes on disk: `episode/takes.py` |
+| The storyboard and the contact sheet | `video/sheets.py` |
 | Rendering · motion and layout checks · sound · final check | `video/render.py` · `video/probe.py`, `video/lint.py` · `video/sound.py` · `video/qc.py` |
 | The six steps, `cc status`, `cc gate`, `cc init` | `workflow/steps.py` |
 | The review page · the delivery pack | `workflow/review.py`, `workflow/review.html` · `workflow/pack.py` |
-| Prices · indicators · is it luck? | `signals/prices.py` · `signals/indicators.py` · `signals/chance.py` |
+| Prices · indicators | `signals/prices.py` · `signals/indicators.py` |
+| Is one signal luck? · many rules on many markets, other holding times, best setting | `signals/chance.py` · `signals/batch.py` |
 | Which function a command starts | `cc.py` |
 
 ## To add something
