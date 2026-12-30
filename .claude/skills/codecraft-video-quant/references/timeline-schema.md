@@ -92,7 +92,7 @@ shorter copy renders larger. `tone` is one of `accent`, `do`, `warn`, `risk`
 
 One for each beat of the Short in [narrative.md](narrative.md), in both formats. Give an `at` marker to everything the
 narration names, so it appears when it is said. When the voice says two things about one box, give it a second line with its
-own time, `"then": {"text": "ไม่ถึง 5 รอบ", "at": "#rule"}`: a box that says everything at once leaves the picture still for too long.
+own time, `"then": {"text": "ไม่ถึง 5 ช่วง", "at": "#rule"}`: a box that says everything at once leaves the picture still for too long.
 
 | Template | Shows | Props (`?` = optional) |
 |---|---|---|
@@ -104,10 +104,10 @@ own time, `"then": {"text": "ไม่ถึง 5 รอบ", "at": "#rule"}`: a
 | `CanSay` | What the result does not say, and what it does | `cannot`, `can`: `{title, text, at?}` |
 
 ```json
-{"template": "SignalBars", "display_text": "หลังหลุด 30 | [#a]เฉลี่ยบวก 1.15% | ช่วงทั่วไป [#b]0.71% | แต่ถ้าสุ่ม 100 รอบ | [#luck]ก็มีราว 18 รอบ | ที่ได้ดีเท่านี้ | [#no]เลยยังไม่ผ่านครับ",
+{"template": "SignalBars", "display_text": "หลังหลุด 30 | [#a]เฉลี่ยบวก 1.15% | ช่วงทั่วไป [#b]0.71% | แต่ช่วงอื่นทุก 100 ช่วง | [#luck]ก็มีประมาณ 18 ช่วง | ที่ได้ดีเท่านี้ | [#no]เลยยังไม่ผ่านครับ",
  "props": {"title": "หลุด 30 แล้วซื้อ", "count": "เกิดสัญญาณ 151 ครั้ง",
   "bars": [{"label": "หลังหลุด 30", "value": 1.15, "tone": "do", "at": "#a"}, {"label": "ช่วงทั่วไป", "value": 0.71, "at": "#b"}],
-  "luck": {"text": "สุ่ม 100 รอบ ได้ดีเท่านี้ราว 18 รอบ", "value": 18, "limit": 5, "at": "#luck"},
+  "luck": {"text": "ช่วงอื่นทุก 100 ช่วง ได้ดีเท่านี้ราว 18", "value": 18, "limit": 5, "at": "#luck"},
   "verdict": {"text": "ยังไม่ผ่าน", "tone": "warn", "at": "#no"},
   "source_label": {"source": "S&P 500 รายวัน", "range": "ม.ค. 1970 – ธ.ค. 2026", "assumptions": "20 วันทำการถัดไป ไม่รวมปันผล fee และ slippage"}}}
 ```

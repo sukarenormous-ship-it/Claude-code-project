@@ -2,6 +2,18 @@
 
 Why the skill is the way it is, newest first. The skill itself does not read this file; what holds today is in its `references/`.
 
+## Changes in 2026-12-30.16
+
+- User decision (2026-12-30, "ปรับเลย"): six lines of the RSI Short reworded, and a second pass on every script: a fresh reader of the Thai
+  alone, then a rewrite with the source open. Why this form: telling a model to be natural in the same prompt left GPT-4's share of
+  translated-sounding texts at 50 -> 53%, polishing in a separate pass took it from 43 to 25% (Lost in Literalism, arXiv 2503.04369,
+  English-Chinese and German-English); without the source, meaning drifts (arXiv 2306.03856); long lists of rules are over-applied
+  (EAMT 2024, 1.35). None of these tested Thai. On the RSI script one reader misunderstood two lines, one of them newly written.
+- `สุ่ม 100 รอบ` is gone from the guides and from the bar scene's own words: it was never 100 random tries.
+- Past problems put back one at a time into a copy of the RSI Short, to see what stops them. Numbers, sources, ruled-out words, a
+  missing test period and text that does not fit were stopped. Three phrases were not, or only because the claim was quoted word for
+  word; they are now in `glossary.json`. Still only a written rule: length, and a cue typed in seconds instead of tied to a word.
+
 ## Changes in 2026-12-30.15
 
 - User decision (2026-12-30): tools used in every episode ship with the skill. `cc prices` keeps high, low and volume and says from

@@ -8,7 +8,7 @@ description: >-
   สคริปต์วิดีโอ, พากย์เสียง / TTS, ซับไตเติล, or to revise, re-render, QC, or package an
   episode; or mentions Codecraft, timeline.json, or an episode folder under videos/.
 metadata:
-  version: 2026-12-30.15
+  version: 2026-12-30.16
   base: codecraft-video (2026-12-17)
 ---
 
@@ -82,7 +82,7 @@ Six steps. The user looks three times, at the steps marked **✅**: show the out
 | Step | Do | Done when | Read first |
 |---|---|---|---|
 | 1. Topic | `cc preflight` once a session, `cc init <episode_dir>`. Choose the belief to test and test it on real data before writing a word: `cc prices`, then a data script that holds only the rule and calls `codecraft.signals` | the result is in `data/*.json`, and it, not your first idea, decides the angle | [narrative.md](references/narrative.md), [fact-check.md](references/fact-check.md); [example-rsi.md](references/example-rsi.md) for a belief to test |
-| 2. Script **✅** | `script.md`: what the viewer will hear, scene by scene, with where each number comes from. Say how long it should run at the real voice's pace, and what differs from the template and why | the user approves the words | [narrative.md](references/narrative.md) |
+| 2. Script **✅** | `script.md`: what the viewer will hear, scene by scene, with where each number comes from. Say how long it should run at the real voice's pace, and what differs from the template and why. Before the user sees it, a fresh agent reads the Thai alone and you fix what it stumbled on ([The second pass](references/narrative.md#the-second-pass)) | the user approves the words | [narrative.md](references/narrative.md) |
 | 3. Storyboard **✅** | Write `timeline.json` with the real scenes, voice `stub` (silent). `cc validate --no-audio`, `cc shaping`, `cc tts`, `cc probe`. Write `facts.json`, `cc facts`; an independent reviewer checks every scene once (`brief`, `import`), then only the scenes you changed once more. Show the user `build/probe/storyboard.jpg` (each scene once, its words below), `facts.md` with your advice on each `ให้คุณตัดสิน` item, anything reworded since step 2, and ask which voice to use | `cc facts` and `cc probe` exit 0; the user approves pictures, content check and voice | [timeline-schema.md](references/timeline-schema.md), [visual-system.md](references/visual-system.md), [fact-check.md](references/fact-check.md) |
 | 4. Voice | Set `episode.voice`, then `cc tts`: it speaks, listens back, and times every `[#marker]` and subtitle break from the real voice | exit 0; every `CHECK` line listened to or read, and retaken when wrong | [audio.md](references/audio.md) |
 | 5. Clip **✅** | `cc probe`, `cc render --mode full`, `cc mix`, `cc subs`, `cc qc`, `cc review`. Look at real frames for Thai marks and at the last second of the end card. Give the user the video and `build/review.html`; ask them to watch once with sound | `cc qc` exits 0; the user has no more notes | [qc-gates.md](references/qc-gates.md), [subtitles-thai.md](references/subtitles-thai.md) |

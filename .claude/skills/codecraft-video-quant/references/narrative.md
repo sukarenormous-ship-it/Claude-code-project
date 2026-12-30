@@ -43,7 +43,9 @@ need not be spoken. When several markets have different starts, show each start.
 window and says it was picked. If other settings you tried gave a different result, say so on screen too.
 
 **Saying a p value.** It is how often luck alone does this well, not the chance that the result is luck. Say
-`ถ้าสุ่ม 100 รอบ ก็มีราว 18 รอบที่ได้ดีเท่านี้`: counts, because a second % beside a return sounds like a profit. Never `โอกาสบังเอิญ 18%`: the viewer hears that the other 82% is real.
+`ช่วงอื่นทุก 100 ช่วง ก็มีประมาณ 18 ช่วงที่ได้ดีเท่านี้`: counts, because a second % beside a return sounds like a profit.
+Never `สุ่ม 100 รอบ`: every other position in the history is compared, so say how many (`others` in the result, 14,344 for
+the S&P 500). Never `โอกาสบังเอิญ 18%`: the viewer hears that the other 82% is real.
 For the same reason ask which side `ได้ผลกว่า`, not `แม่นกว่า`, when the measure is the average return.
 Do not ask `มีใครเคยพิสูจน์ไหม` when published tests exist; ask `จริงไหม`.
 
@@ -80,7 +82,7 @@ Short:
 | 2. Why believed | [ศัพท์] คือ [คำอธิบายสั้นๆ] คนเลยเชื่อว่า [เหตุผล] |
 | 3. Guess | เราลองกับ [ข้อมูล] ตั้งแต่ปี [ปี] ถ้า [เกณฑ์] ถึงจะนับว่าผ่าน คิดว่า [ก หรือ ข] ครับ |
 | 4. Answer, side one | หลัง [สัญญาณ] เฉลี่ย [ผล] ช่วงทั่วไป [ตัวเทียบ] |
-| 5. Answer, side two | ส่วน [อีกด้าน] เฉลี่ย [ผล] ถ้าสุ่ม 100 รอบ ก็มีราว [กี่รอบ] ที่ได้ดีเท่านี้ |
+| 5. Answer, side two | ส่วน [อีกด้าน] เฉลี่ย [ผล] แต่ช่วงอื่นทุก 100 ช่วง ก็มีประมาณ [กี่ช่วง] ที่ได้ดีเท่านี้ |
 | 6. Others | พอลองครบ [กี่ตัว] รวม [กี่ครั้ง] ผ่าน [กี่ครั้ง] |
 | 7. Conclusion, question | ไม่ได้แปลว่า [ใช้ไม่ได้] แต่ [ข้อสรุป] ครั้งหน้าถามกลับไปว่า [คำถาม] |
 
@@ -176,9 +178,39 @@ these scripts, and no program catches it.
 - One word, one meaning inside a scene. `แบบ` as "variant", as "kind" and in `แบบนี้แหละ` in one
   sentence loses the listener.
 - Keep the verb and its ending together (`ไป...มา`, `เอา...ไป`); no clause wedged between them.
-- Read every line aloud before step 2 ends. If you would not say it, the viewer will not follow it.
-- When the user calls a phrase unnatural, record it: add the phrase to `avoid` under what the channel
-  says instead in [glossary.json](glossary.json), so `cc facts` stops it next time.
+- When the user calls a phrase unnatural, record it: a word or term goes to `avoid` in [glossary.json](glossary.json), so `cc facts`
+  stops it next time; a sentence goes into the table below.
+
+### The second pass
+
+Asking for natural Thai while writing does not remove translated Thai; reading the draft again as a separate task does. So before the
+user sees a script (a translated article too):
+
+1. Give the Thai lines alone, numbered, to an agent with a fresh context: no English, no sources, nothing about what you meant. Its
+   whole prompt is:
+
+   > คุณเป็นคนไทยที่กำลังฟังคลิปนี้ครั้งแรก ไม่ใช่ผู้เชี่ยวชาญ ไม่ต้องเปิดไฟล์หรือค้นอะไร อ่านทีละบรรทัดตามลำดับ รอบเดียว แล้วตอบเป็นตาราง
+   > ทุกบรรทัด: (ก) เข้าใจว่าบรรทัดนี้บอกอะไร พูดด้วยคำของตัวเอง ถ้าไม่เข้าใจให้บอกว่าตรงไหน (ข) ท่อนไหนที่คนไทยไม่พูดแบบนี้เวลาคุยกัน
+   > ยกท่อนนั้นมา และบอกว่าคุณจะพูดว่าอะไร ถ้าไม่มีให้เขียนว่า "ไม่มี" อย่าหาเรื่องแก้เพื่อให้มีคำตอบ
+
+   For an article, `ฟังคลิป` becomes `อ่านบทความ` and `พูดแบบนี้เวลาคุยกัน` becomes `เขียนแบบนี้`.
+2. Compare (ก) with what the line is meant to say. A line understood wrongly comes first, however smooth it is.
+3. Rewrite with the source and the data open. Never paste a suggestion in unchecked: `ถึงจะเชื่อว่าไม่ฟลุก` was smooth, and wrong,
+   because passing a test is not proof.
+4. Send only the lines you rewrote for being misunderstood to one more fresh reader. Then stop: show the user the script and what is
+   still open. The user decides; an AI reader is not a Thai viewer.
+
+With no way to start a fresh agent, read the Thai alone, aloud, yourself, and tell the user that it was you.
+
+Lines the user has settled. Read them before writing; they show the voice better than rules do:
+
+| Before | After | Why |
+|---|---|---|
+| ช่วงที่ผ่านมา ปกติใช้ 14 วัน ฝั่งขึ้นหรือฝั่งลงแรงกว่ากัน | ช่วง 14 วันที่ผ่านมา ฝั่งขึ้นหรือฝั่งลงแรงกว่ากัน | a clause wedged into the sentence |
+| สุ่มช่วงเวลามาเทียบ 100 รอบ ถ้ามีไม่ถึง 5 รอบที่ได้ดีเท่าของจริง | เอาไปเทียบกับช่วงอื่นอีกกว่า 14,000 ช่วง ถ้าทุก 100 ช่วง มีไม่ถึง 5 ช่วงที่ได้ดีเท่านี้ | what is counted is named each time |
+| แต่เราลองเพิ่มทีหลัง เลยยังสรุปไม่ได้ | แต่อันนี้เรามาลองตอนเห็นผลแล้ว ลองไปเรื่อยๆ เดี๋ยวก็เจออันที่ผ่าน เลยยังไม่กล้าสรุป | the reason was missing |
+| ตัวละสองฝั่ง | ลองทั้ง 70 ทั้ง 30 | `ฝั่ง` already meant something else |
+| 70 กับ 30 ยังไม่ใช่คำสั่งซื้อขาย | ไม่ใช่ว่าเห็น 70 แล้วต้องขาย เห็น 30 แล้วต้องซื้อ | `คำสั่งซื้อขาย` is an order in a trading app |
 
 ## Claims the viewer can trust
 
