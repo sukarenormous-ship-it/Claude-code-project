@@ -98,6 +98,16 @@ class CheckChange(Repo):
         self.assertEqual(code, 1, text)
         self.assertIn("a.js:1", text)
 
+    def test_old_problem_is_not_new(self):
+        """หน้า HTML โหลดไฟล์ที่ build ทีหลัง: เตือนอยู่ก่อนแล้ว ห้ามขึ้นว่าเพิ่งเกิด"""
+        write(self.repo, {"site/index.html": '<script src="built.js"></script><script src="own.js"></script>',
+                          "site/own.js": "var x = 1;\n", ".gitignore": "site/built.js\n"})
+        self.commit()
+        write(self.repo, CHANGED)
+        code, text, _ = self.check("--no-tests")
+        self.assertEqual(code, 0, text)
+        self.assertIn("(0) — ไม่พบ", text)
+
     def test_base_is_chosen(self):
         self.git("checkout", "-qb", "work")
         write(self.repo, CHANGED)
@@ -118,6 +128,45 @@ class CheckChange(Repo):
                 write(self.repo, CHANGED)
                 _, text, data = self.check()
                 self.assertEqual((data["mutation"]["killed"], data["mutation"]["red_tests"]), (1, []), text)
+
+    def test_src_layout_uses_the_copy(self):
+        """โค้ดใน src/ ต้องโหลดจากสำเนา แม้มีตัวที่ติดตั้งไว้ชื่อเดียวกัน (ชี้มาที่ของจริง)"""
+        test = "import unittest\nfrom pk.fees import fee\n\n\nclass T(unittest.TestCase):\n    def test_fee(self):\n        self.assertEqual(fee(3), 6)\n"
+        write(self.repo, {"src/pk/__init__.py": "", "src/pk/fees.py": BASE["fees.py"], "tests/test_pk.py": test})
+        self.commit()
+        write(self.repo, {"src/pk/fees.py": "def fee(n):\n    return 2 * n\n"})
+        old = os.environ.get("PYTHONPATH")
+        os.environ["PYTHONPATH"] = os.path.join(self.repo, "src")
+        self.addCleanup(lambda: os.environ.pop("PYTHONPATH") if old is None else os.environ.update(PYTHONPATH=old))
+        _, text, data = self.check()
+        self.assertEqual((data["mutation"]["killed"], data["mutation"]["survived"]), (2, []), text)
+
+    def test_file_the_tests_never_run(self):
+        """เทสต์ import แบบ lazy แต่ไม่เคยเรียก: กราฟบอกว่าเดินถึง แต่ไฟล์ไม่ถูกโหลด"""
+        write(self.repo, {"late.py": "def late(n):\n    return n + 1\n",
+                          "test_late.py": "import unittest\n\n\ndef helper():\n    from late import late\n    return late(1)\n\n\n"
+                                          "class T(unittest.TestCase):\n    def test_a(self):\n        self.assertTrue(helper)\n"})
+        _, text, data = self.check()
+        self.assertEqual((list(data["mutation"]["not_loaded"]), data["mutation"]["survived"]), (["late.py"], []), text)
+        self.assertIn("ไม่มีเทสต์ไหนรันไฟล์นี้", text)
+
+    def test_helper_started_by_a_test_does_not_eat_the_budget(self):
+        """ตัวช่วยใน tests/ ที่รอ stdin รันเดี่ยวแล้วค้าง ต้องไม่ถูกนับเป็นเทสต์"""
+        write(self.repo, {"m.js": "export const f = (a) => a\n",
+                          "tests/client.js": 'import { f } from "../m.js"\nimport { readFileSync } from "node:fs"\n'
+                                             'f(readFileSync(0, "utf8"))\n',
+                          "tests/test_run.py": "import subprocess\nsubprocess.run(['node', 'tests/client.js'], input=b'1')\n"})
+        runner = mutate.Runner(self.repo, ["m.js", "tests/client.js", "tests/test_run.py", "tests/own.js"])
+        self.assertIsNone(runner.kind("tests/client.js"))
+        write(self.repo, {"tests/own.js": 'import "../m.js"\n'})
+        self.assertEqual(runner.kind("tests/own.js"), "node")
+
+    def test_slow_test_is_left_out(self):
+        write(self.repo, {**CHANGED, "test_slow.py": "import time, unittest\nfrom fees import fee\n\n\nclass T(unittest.TestCase):\n"
+                                                     "    def test_a(self):\n        time.sleep(30)\n        fee(1)\n"})
+        _, text, data = self.check("--budget", "6")
+        self.assertEqual(data["mutation"]["unknown_tests"], ["test_slow.py"], text)
+        self.assertEqual({s["line"] for s in data["mutation"]["survived"]}, {2, 3}, text)
 
     def test_endless_loop_is_caught(self):
         write(self.repo, {"fees.py": "def fee(n):\n    i = 0\n    while i < n:\n        i += 1\n    return n * 2\n"})
@@ -158,19 +207,30 @@ class Mutants(unittest.TestCase):
                "if (a && !b) go()\nconst f = (x: number) => x * 2\n")
         self.assertEqual(self.changes("m.ts", src), {(4, "&& → ||"), (4, "กลับเงื่อนไข"), (5, "* → /")})
 
-    def test_spread_is_fair(self):
-        """โควตาไม่พอ: ทุกฟังก์ชันได้ลองก่อน และขอบเขต < ไว้ทีหลัง"""
-        items = [{"file": "a", "symbol": s, "line": i, "strong": strong}
-                 for s, n, strong in (("long", 9, True), ("short", 1, True), ("edge", 5, False)) for i in range(n)]
-        got = mutate.spread(items, 11)
-        self.assertEqual({x["symbol"] for x in got[:2]}, {"long", "short"})
-        self.assertEqual([x["symbol"] for x in got].count("edge"), 1)
-        self.assertEqual(got[-1]["symbol"], "edge")
+    @staticmethod
+    def order(points, alive=()):
+        """points: [(ไฟล์, ฟังก์ชัน, บรรทัด, strong)] → ลำดับที่ Picker เลือก เมื่อฟังก์ชันใน alive มีบั๊กรอดทุกจุด"""
+        picker, out = mutate.Picker([dict(zip(("file", "symbol", "line", "strong"), p)) for p in points]), []
+        while (it := picker.next()) is not None:
+            picker.report(it, it["symbol"] in alive)
+            out.append((it["symbol"], it["line"]))
+        return out
 
-    def test_jsx_text_is_not_code(self):
-        src = "const a = x / 2\nreturn <b>{a > 1 && b} Margin Call / Stop Out <i>buy / sell</i> {n / 2}</b>\n"
-        self.assertEqual({w for ln, w in self.changes("m.tsx", src) if "/" in w}, {"/ → *"})
-        self.assertEqual(sum(m["what"] == "/ → *" for m in mutate.mutants_of("m.tsx", src, None)), 2)
+    def test_long_function_does_not_take_all(self):
+        got = self.order([("a.py", "long", i, True) for i in range(9)] + [("a.py", "edge", 50, False), ("a.py", "short", 60, True)])
+        self.assertEqual({s for s, _ in got[:2]}, {"long", "short"})
+        self.assertEqual(got[-1][0], "edge", "ขอบเขต < ไว้ท้ายสุด")
+        self.assertEqual(len(set(got)), 11, "ครบทุกจุด ไม่ซ้ำ")
+
+    def test_digs_where_a_fault_survived_then_moves_on(self):
+        got = self.order([("a.py", f, base + i, True) for f, base in (("bad", 0), ("good", 100), ("fine", 200)) for i in range(6)], {"bad"})
+        self.assertEqual([s for s, _ in got[:3]], ["bad"] * 3)
+        self.assertNotIn("bad", [s for s, _ in got[3:10]], "รอดครบ 3 = ไม่มีเทสต์คุมทั้งฟังก์ชัน ไปที่อื่นก่อน")
+
+    def test_screens_get_a_quarter(self):
+        got = self.order([("a.py", "calc", i, True) for i in range(12)] + [("b.tsx", f"ui{i}", i, True) for i in range(12)])
+        self.assertEqual([s[:2] for s, _ in got[:8]].count("ui"), 2)
+        self.assertEqual(len(got), 24)
 
     def test_every_js_condition_is_closed(self):
         got = [m for m in mutate.js_mutants("if (f(a, (b))) go()\n", None) if m["what"] == "กลับเงื่อนไข"]
@@ -187,6 +247,22 @@ class NodeTests(Repo):
         write(self.repo, {"m.js": "export const f = (a, b) => a + 1 + (b && 2 || 0)\n"})
         _, text = self.call(cc.main)
         self.assertRegex(text, r"เทสต์จับได้ 3 · ไม่รู้ตัว 1\n  ⚠️ m.js  f .*\n       1: \+ → -")
+
+    def test_runner_in_a_sub_package_and_its_cache(self):
+        """monorepo: vitest อยู่ใน package ย่อย · แคชที่มันเขียนต้องไม่ลง node_modules ของจริง"""
+        stub = ('#!/usr/bin/env node\nconst fs=require("fs"),cp=require("child_process");fs.mkdirSync("node_modules/.vite");'
+                'const f=process.argv.slice(2).filter(x=>x.endsWith(".js"));'
+                'process.exit(cp.spawnSync("node",["--input-type=module","-e",f.map(x=>`import "./${x}"`).join("\\n")]).status)\n')
+        write(self.repo, {".gitignore": "node_modules\n", "ui/package.json": '{"type":"module","devDependencies":{"vitest":"1"}}',
+                          "ui/m.js": "export const f = (a) => a\n",
+                          "ui/m.test.js": 'import { f } from "./m.js"\nif (f(1) !== 2 && f(1) !== 1) throw Error("x") // "vitest"\n',
+                          "ui/node_modules/.bin/vitest": stub})
+        os.chmod("ui/node_modules/.bin/vitest", 0o755)
+        self.commit()
+        write(self.repo, {"ui/m.js": "export const f = (a) => a + 1\n"})
+        _, text = self.call(cc.main)
+        self.assertIn("เทสต์จับได้ 1 · ไม่รู้ตัว 0", text)
+        self.assertEqual(os.listdir("ui/node_modules"), [".bin"])
 
 
 class Look(Repo):

@@ -18,7 +18,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from jslex import js_blank
+from jslex import TEST_FILE, js_blank
 
 JS = (".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".mts", ".cts")
 
@@ -174,8 +174,10 @@ def mutants_of(rel, src, lines):
 class Runner:
     """รู้ว่าไฟล์เทสต์แต่ละไฟล์รันด้วยอะไร · คืนคำสั่งที่รันจากรากของสำเนา"""
 
-    def __init__(self, repo):
+    def __init__(self, repo, files=()):
         self.repo = repo
+        self.py_roots = _python_roots(files)
+        self.files, self.started = files, None
         venv = next((p for v in (".venv", "venv") if os.path.exists(p := os.path.join(repo, v, "bin", "python"))), None)
         self.python = venv or sys.executable
         try:
@@ -202,53 +204,98 @@ class Runner:
             return "unittest"
         if re.search(r"""["']node:test["']""", src):
             return "node"
-        if re.search(r"""["']vitest["']""", src) or "vitest" in self.deps:
-            return "vitest"
-        if "jest" in self.deps or re.search(r"""["']@jest/globals["']""", src):
-            return "jest"
-        return "node" if rel.endswith((".mjs", ".cjs", ".js")) else None  # สคริปต์ที่ assert เอง
+        for k, mark in (("vitest", r"""["']vitest["']"""), ("jest", r"""["']@jest/globals["']""")):
+            if re.search(mark, src) or k in self.deps:
+                return k if self._bin(rel, k) else None
+        for k in ("vitest", "jest"):  # monorepo: ตัวรันอยู่ใน package ย่อย
+            if self._bin(rel, k):
+                return k
+        if not rel.endswith((".mjs", ".cjs", ".js")) or self._started_by_a_test(rel):
+            return None
+        return "node"  # สคริปต์ที่ assert เอง
+
+    def _started_by_a_test(self, rel):
+        """ตัวช่วยที่เทสต์อื่นเปิดด้วย subprocess (รอรับข้อมูลทาง stdin) ไม่ใช่เทสต์ — รันเดี่ยวแล้วค้าง"""
+        if self.started is None:
+            self.started = {}
+            for f in self.files:
+                if TEST_FILE.search(f):
+                    try:
+                        with open(os.path.join(self.repo, f), encoding="utf-8", errors="replace") as fh:
+                            text = fh.read()
+                    except OSError:
+                        continue
+                    for m in re.finditer(r"""["'`](?:[^"'`\n]*/)?([\w.-]+\.[cm]?js)["'`]""", text):
+                        self.started.setdefault(m.group(1), set()).add(f)
+        return bool(self.started.get(os.path.basename(rel), set()) - {rel})
+
+    def _bin(self, rel, name):
+        """โฟลเดอร์ใกล้สุดเหนือไฟล์เทสต์ที่ติดตั้ง vitest/jest ไว้ → (โฟลเดอร์,) หรือ None"""
+        d = os.path.dirname(rel)
+        while True:
+            if os.path.exists(os.path.join(self.repo, d, "node_modules", ".bin", name)):
+                return (d,)
+            if not d:
+                return None
+            d = os.path.dirname(d)
 
     def commands(self, rels, every=False):
-        """จัดกลุ่มไฟล์เทสต์ตามตัวรัน → [(argv, env)] · every=True ไม่หยุดที่ข้อแรกที่ล้ม"""
+        """จัดกลุ่มไฟล์เทสต์ตามตัวรัน → [(argv, env, โฟลเดอร์ที่รัน)] · every=True ไม่หยุดที่ข้อแรกที่ล้ม"""
         groups = {}
         for rel in rels:
             k = self.kind(rel)
-            groups.setdefault((k, os.path.dirname(rel) if k == "unittest" else ""), []).append(rel)
+            where = os.path.dirname(rel) if k == "unittest" else self._bin(rel, k)[0] if k in ("vitest", "jest") else ""
+            groups.setdefault((k, where), []).append(rel)
         out = []
         for (k, folder), files in groups.items():
-            env = {}
+            env, cwd = {}, ""
             if k == "unittest":
                 package = os.path.exists(os.path.join(self.repo, folder, "__init__.py"))
                 names = [f[:-3].replace("/", ".") if package else os.path.basename(f)[:-3] for f in files]
                 argv = [self.python, "-m", "unittest", *([] if every else ["-f"]), *names]
-                env["PYTHONPATH"] = os.pathsep.join([".", folder or "."])
+                env["PYTHONPATH"] = os.pathsep.join([".", folder or ".", *self.py_roots])
             elif k == "pytest":
                 argv = [self.python, "-m", "pytest", "-q", *([] if every else ["-x"]), "-p", "no:cacheprovider", *files]
+                # โค้ดต้องมาจากสำเนา ไม่ใช่ตัวที่ pip install (-e) ไว้ในเครื่อง
+                env["PYTHONPATH"] = os.pathsep.join([".", *self.py_roots])
             elif k == "node":
                 argv = ["node", "--test", *files]
-            elif k == "vitest":
-                argv = ["npx", "--no-install", "vitest", "run", *files]
-            elif k == "jest":
-                argv = ["npx", "--no-install", "jest", *files]
+            elif k in ("vitest", "jest"):
+                cwd = folder
+                names = [os.path.relpath(f, folder or ".") for f in files]
+                argv = [os.path.join("node_modules", ".bin", k)]
+                argv += ["run", "--coverage.enabled=false"] if k == "vitest" else ["--coverage=false", "--runTestsByPath"]
+                argv += [] if every else ["--bail=1"]
+                argv += names
             else:
                 continue
-            out.append((argv, env))
+            out.append((argv, env, cwd))
         return out
 
 
-FAILED = re.compile(r"^(?:(?:FAIL|ERROR): (.+)|(?:FAILED|ERROR) (\S+::\S+).*|\s*✖ (.+?)(?: \([\d.]+m?s\))?|\s*not ok \d+ - (.+))$", re.M)
+def _python_roots(files):
+    """โฟลเดอร์ที่ package ชั้นนอกสุดวางอยู่ (src/ ฯลฯ) ตื้นสุดก่อน"""
+    inits = {os.path.dirname(f) for f in files if f.endswith("/__init__.py")}
+    roots = {os.path.dirname(d) for d in inits if os.path.dirname(d) not in inits}
+    return sorted((r for r in roots if r and not re.search(r"(^|/)(tests?|fixtures|examples?|docs)(/|$)", r)),
+                  key=lambda r: (r.count("/"), r))
 
 
-def run_cmd(argv, env, cwd, timeout, log=None):
+FAILED = re.compile(r"^(?:(?:FAIL|ERROR): (.+)|(?:FAILED|ERROR) (\S+::\S+).*|\s*✖ (.+?)(?: \([\d.]+m?s\))?|\s*not ok \d+ - (.+)"
+                    r"|\s*FAIL\s+(\S+ > .+)|\s+● (.+ › .+))$", re.M)
+
+
+def run_cmd(argv, env, cwd, timeout, log=None, sub=""):
     """True = ผ่าน · False = ไม่ผ่านหรือเกินเวลา (ฆ่าทั้งกลุ่มโปรเซส) · log = ไฟล์เก็บผล ไว้อ่านชื่อข้อที่ล้ม"""
     tmp = cwd + "-tmp"  # ไฟล์ชั่วคราวของเทสต์อยู่ในห้องทดลอง ลบพร้อมกันตอนจบ
     os.makedirs(tmp, exist_ok=True)
-    full = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", CI="1", TMPDIR=tmp, **env)
+    full = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", CI="1", TMPDIR=tmp, NO_COLOR="1", **env)
+    full.pop("FORCE_COLOR", None)
     if env.get("PYTHONPATH"):
         paths = [os.path.join(cwd, p) for p in env["PYTHONPATH"].split(os.pathsep)]
         full["PYTHONPATH"] = os.pathsep.join(paths + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else []))
     try:
-        p = subprocess.Popen(argv, cwd=cwd, env=full, stdin=subprocess.DEVNULL, stdout=log or subprocess.DEVNULL,
+        p = subprocess.Popen(argv, cwd=os.path.join(cwd, sub), env=full, stdin=subprocess.DEVNULL, stdout=log or subprocess.DEVNULL,
                              stderr=subprocess.STDOUT if log else subprocess.DEVNULL, start_new_session=True)
     except OSError:
         return False
@@ -271,8 +318,12 @@ def copy_repo(repo, files, dst):
             shutil.copy2(a, b, follow_symlinks=False)
     for dirpath in {""} | {os.path.dirname(f) for f in files if f.endswith("package.json")}:
         nm = os.path.join(repo, dirpath, "node_modules")
-        if os.path.isdir(nm):  # ติดตั้งไว้ในของจริง ใช้ร่วมกันแบบ symlink
-            os.symlink(nm, os.path.join(dst, dirpath, "node_modules"))
+        if os.path.isdir(nm):  # ของจริงใช้ร่วมกันทีละ package · ตัวโฟลเดอร์เป็นของสำเนา แคชของ vitest/babel จึงไม่ลงของจริง
+            mine = os.path.join(dst, dirpath, "node_modules")
+            os.makedirs(mine, exist_ok=True)
+            for name in os.listdir(nm):
+                if name not in (".vite", ".vite-temp", ".vitest", ".vitest-cache", ".cache"):
+                    os.symlink(os.path.join(nm, name), os.path.join(mine, name))
 
 
 class Lab:
@@ -282,7 +333,7 @@ class Lab:
         self.repo, self.files = repo, files
         self.workers = workers
         self.deadline = time.monotonic() + budget
-        self.runner = Runner(repo)
+        self.runner = Runner(repo, files)
         self.tmp = tempfile.mkdtemp(prefix="graph-review-")
         self.local = threading.local()
         self.lock = threading.Lock()
@@ -308,21 +359,22 @@ class Lab:
             copy_repo(self.repo, self.files, self.local.dir)
         return self.local.dir
 
-    def passes(self, tests, edit=None):
+    def passes(self, tests, edit=None, limit=None):
         """เทสต์ทุกไฟล์ยังผ่าน (ไฟล์ที่ล้มอยู่ก่อน = ไม่มีข้อที่ล้มเพิ่ม)"""
+        limit = limit or max(MIN_TIMEOUT, 5 * sum(self.took.get(t, 2) for t in tests))
+
         def check(d):
-            limit = max(MIN_TIMEOUT, 5 * sum(self.took.get(t, 2) for t in tests))
             clean = [t for t in tests if t not in self.red]
-            return all(run_cmd(argv, env, d, limit) for argv, env in self.runner.commands(clean)) and \
+            return all(run_cmd(argv, env, d, limit, sub=sub) for argv, env, sub in self.runner.commands(clean)) and \
                 all((now := self._failures(d, t, limit)) is not None and now <= self.red[t] for t in tests if t in self.red)
         return self._with(edit, check)
 
     def _failures(self, d, test, limit=60):
         """ชื่อข้อที่ล้มในไฟล์เทสต์ · None = ล้มแบบอ่านชื่อไม่ได้หรือค้าง"""
         names = set()
-        for argv, env in self.runner.commands([test], every=True):
+        for argv, env, sub in self.runner.commands([test], every=True):
             with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace", dir=self.tmp) as log:
-                ok = run_cmd(argv, env, d, limit, log)
+                ok = run_cmd(argv, env, d, limit, log, sub)
                 log.seek(0)
                 got = {next(filter(None, m)).strip() for m in FAILED.findall(log.read())}
             if not ok and not got:
@@ -347,15 +399,19 @@ class Lab:
                     fh.write(old)
 
     def baseline(self, tests):
-        """เทสต์ที่ผ่านอยู่แล้วบนสำเนา — ตัวที่ไม่ผ่านตั้งแต่ต้นใช้ตัดสินอะไรไม่ได้"""
+        """เทสต์ที่ผ่านอยู่แล้วบนสำเนา: True ใช้ได้ · False ล้มอยู่ก่อน · None ไม่รู้วิธีรันหรือช้าเกินใช้ในเวลาที่มี"""
+        slow = max(1, min(20, self.left() / 3))
+
         def one(t):
             if self.runner.kind(t) is None or self.left() <= 0:
                 return t, None
             a = time.monotonic()
-            ok = self.passes([t])
+            ok = self.passes([t], limit=slow)
             self.took[t] = time.monotonic() - a
+            if not ok and self.took[t] >= slow:
+                return t, None
             if not ok:
-                names = self._with(None, lambda d: self._failures(d, t))
+                names = self._with(None, lambda d: self._failures(d, t, slow))
                 if names and not {n for n in names if t.split("/")[-1] in n and "::" not in n}:
                     self.red[t], ok = names, True
             return t, ok
@@ -367,61 +423,127 @@ MIN_TIMEOUT = 10  # วินาที — บั๊กที่ทำให้�
 NEAR = 3  # รอบแรกรันเทสต์ที่ใกล้สุดก่อน ส่วนใหญ่จับได้ตั้งแต่รอบนี้
 
 
-def spread(items, cap):
-    """เลือก cap ตัวแบบกระจาย: ตัวแรง (strong) ก่อน วนทีละฟังก์ชัน ไม่ให้ฟังก์ชันยาวกินโควตาหมด"""
+def spread(items):
+    """วนทีละฟังก์ชัน ไม่ให้ฟังก์ชันยาวกินเวลาหมด · บรรทัดละจุดก่อน แล้วค่อยจุดที่สองของบรรทัดเดิม · < กับ <= ท้ายสุด"""
+    seen, tiers = set(), {}
+    for it in sorted(items, key=lambda x: (x["file"], x["line"])):
+        key = (it["file"], it["line"])
+        tier = (not it["strong"], key in seen)
+        if it["strong"]:
+            seen.add(key)
+        tiers.setdefault(tier, {}).setdefault((it["file"], it["symbol"]), []).append(it)
     out = []
-    for strong in (True, False):
-        groups = {}
-        for it in items:
-            if it["strong"] is strong:
-                groups.setdefault((it["file"], it["symbol"]), []).append(it)
-        for g in groups.values():  # เก็บหัว-ท้ายสลับกัน จะได้กระจายทั้งฟังก์ชันเมื่อโควตาไม่พอ
-            g.sort(key=lambda x: x["line"])
-            g[:] = g[::2] + g[1::2]
-        while any(groups.values()):
-            for g in groups.values():
-                if g:
-                    out.append(g.pop(0))
-    return out[:cap]
+    for _, groups in sorted(tiers.items(), key=lambda kv: kv[0]):
+        order = [g[::2] + g[1::2] for g in groups.values()]  # สลับหัว-ท้าย จะได้กระจายทั้งฟังก์ชัน
+        while any(order):
+            out += [g.pop(0) for g in order if g]
+    return out
 
 
-def run(repo, files, items, workers=None, budget=60, cap=80):
+class Picker:
+    """เลือกจุดถัดไปที่จะลอง เพราะงานใหญ่ลองไม่ครบในเวลาที่มี
+
+    โค้ดคำนวณ : หน้าจอ (.tsx/.jsx) = 3 : 1
+    โค้ดคำนวณ — ฟังก์ชันที่มีบั๊กรอดแล้วได้ลองต่อก่อน เพราะช่องโหว่มักอยู่รวมกัน
+    หน้าจอ — วนให้ครบทุกฟังก์ชัน เพราะมักไม่มีเทสต์ทั้งฟังก์ชัน เจาะต่อก็ได้คำตอบเดิม
+    วัดกับ 2 งานที่รู้คำตอบครบ (339 และ 305 จุด): ลอง 80 จุด เจอบรรทัดคำนวณที่ไม่มีเทสต์คุม 18 เทียบกับ 13 ของการวนเฉย ๆ
+    """
+    ENOUGH = 3  # ลองเท่านี้แล้วรอดหมด = ทั้งฟังก์ชันไม่มีเทสต์คุม ไปดูที่อื่นก่อน
+
+    def __init__(self, items):
+        screen = [it["file"].endswith((".tsx", ".jsx")) for it in items]
+        self.calc = spread([it for it, s in zip(items, screen) if not s])
+        self.screen = spread([it for it, s in zip(items, screen) if s])
+        self.turn, self.stat, self.hit = 0, {}, set()
+
+    def next(self):
+        self.turn += 1
+        if self.screen and (self.turn % 4 == 0 or not self.calc):
+            return self.screen.pop(0)
+        if not self.calc:
+            return None
+        return self.calc.pop(max(range(len(self.calc)), key=lambda k: (self._score(self.calc[k]), -k)))
+
+    def _score(self, it):
+        alive, tried = self.stat.get((it["file"], it["symbol"]), (0, 0))
+        return round((alive + 0.3) / (tried + 1) - (3 if tried >= self.ENOUGH and alive == tried else 0)
+                     - (0.6 if (it["file"], it["line"]) in self.hit else 0) - (0 if it["strong"] else 1), 6)
+
+    def report(self, it, survived):
+        key = (it["file"], it["symbol"])
+        alive, tried = self.stat.get(key, (0, 0))
+        self.stat[key] = (alive + survived, tried + 1)
+        if survived:
+            self.hit.add((it["file"], it["line"]))
+
+
+def run(repo, files, items, workers=None, budget=60, cap=400):
     """items: [{"file","line","what","src","strong","symbol","tests":[ไฟล์เทสต์ ใกล้สุดก่อน]}]
-    คืนสรุป: survived/killed/skipped + เทสต์ที่ใช้ไม่ได้"""
+    ลองตามลำดับของ Picker จนครบ cap หรือหมดเวลา · คืนสรุป survived/killed/not_run + เทสต์และไฟล์ที่ใช้ตัดสินไม่ได้"""
     workers = workers or max(1, min(4, (os.cpu_count() or 2)))
-    chosen = spread(items, cap)
-    out = {"total": len(items), "chosen": len(chosen), "killed": 0, "survived": [], "not_run": 0, "no_green_test": 0,
-           "red_tests": [], "unknown_tests": [], "seconds": 0, "tried": {}, "partly_red": {}}
-    if not chosen:
-        return out
+    out = {"total": len(items), "killed": 0, "survived": [], "not_run": 0, "no_green_test": 0,
+           "red_tests": [], "unknown_tests": [], "seconds": 0, "tried": {}, "partly_red": {}, "not_loaded": {}}
+    if not items or budget <= 0:
+        return dict(out, not_run=len(items))
     began = time.monotonic()
     with Lab(repo, files, workers, budget) as lab:
-        need = sorted({t for it in chosen for t in it["tests"]})
+        need = sorted({t for it in items for t in it["tests"]})
         base = lab.baseline(need)
         out["red_tests"] = [t for t in need if base[t] is False]
         out["partly_red"] = {t: sorted(n) for t, n in sorted(lab.red.items())}
         out["unknown_tests"] = [t for t in need if base[t] is None]
+        green = {}  # ไฟล์ → เทสต์ที่ใช้ได้ทั้งหมดของไฟล์นั้น
+        for it in items:
+            green.setdefault(it["file"], {}).update((t, 1) for t in it["tests"] if base[t])
+        locks, loads = {f: threading.Lock() for f in green}, {}
+
+        def survives(tests, edit):
+            return all(lab.passes(part, edit) for part in (tests[:NEAR], tests[NEAR:]) if part)
+
+        def loaded(rel):
+            """ทำให้พังทั้งไฟล์แล้วเทสต์ยังผ่าน = เทสต์ไม่ได้โหลดไฟล์นี้ บั๊กทุกจุดจะ "รอด" แบบไม่มีความหมาย"""
+            with locks[rel]:
+                if rel not in loads:
+                    loads[rel] = not survives(list(green[rel]), (rel, ")]} graph-review\n"))
+                return loads[rel]
 
         def one(it):
             tests = [t for t in it["tests"] if base[t]]
             if not tests:
                 return "no_green_test"
-            if lab.left() <= 0:
-                return "not_run"
-            edit = (it["file"], it["src"])
-            for part in (tests[:NEAR], tests[NEAR:]):
-                if part and not lab.passes(part, edit):
-                    return "killed"
-            return "survived"
+            if not loaded(it["file"]):
+                return "not_loaded"
+            return "survived" if survives(tests, (it["file"], it["src"])) else "killed"
+
+        picker, lock, verdicts, runs = Picker(items), threading.Lock(), [], [0]
+
+        def work():
+            while lab.left() > 0:
+                with lock:
+                    it = picker.next() if runs[0] < cap else None
+                if it is None:
+                    return
+                verdict = one(it)
+                with lock:
+                    verdicts.append((it, verdict))
+                    if verdict in ("killed", "survived"):
+                        runs[0] += 1
+                        picker.report(it, verdict == "survived")
 
         with ThreadPoolExecutor(workers) as ex:
-            for it, verdict in zip(chosen, ex.map(one, chosen)):
-                if verdict in ("killed", "survived"):
-                    where = f"{it['file']}::{it['symbol']}"
-                    out["tried"][where] = out["tried"].get(where, 0) + 1
-                if verdict == "survived":
-                    out["survived"].append({k: v for k, v in it.items() if k != "src"})
-                else:
-                    out[verdict] += 1
+            for f in [ex.submit(work) for _ in range(workers)]:
+                f.result()
+    for it, verdict in sorted(verdicts, key=lambda v: (v[0]["file"], v[0]["line"], v[0]["what"])):
+        if verdict in ("killed", "survived"):
+            where = f"{it['file']}::{it['symbol']}"
+            out["tried"][where] = out["tried"].get(where, 0) + 1
+        if verdict == "survived":
+            out["survived"].append({k: v for k, v in it.items() if k != "src"})
+        elif verdict == "not_loaded":
+            out["not_loaded"].setdefault(it["file"], []).append(it["line"])
+        else:
+            out[verdict] += 1
+    done = {id(it) for it, _ in verdicts}
+    out["not_run"] = sum(id(it) not in done and it["file"] not in out["not_loaded"] for it in items)
     out["seconds"] = round(time.monotonic() - began, 1)
     return out

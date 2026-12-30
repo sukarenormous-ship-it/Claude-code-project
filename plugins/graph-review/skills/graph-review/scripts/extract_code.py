@@ -262,6 +262,7 @@ class PyModule:
         self.aliases = {}   # ชื่อในโมดูล → ("mod", โมดูล) | ("from", โมดูล, ชื่อ) | ("ext", ชื่อ)
         self.dotted = {}    # "a.b.c" ที่ import แบบไม่มี as → โมดูล
         self.star = []      # from x import * → โมดูล
+        self.inner = {}     # id(โหนด import) → {ชื่อ: แบบเดียวกับ aliases} ใช้กับ import ในฟังก์ชัน
         self.env = {"__file__": path}  # ค่าคงที่ระดับโมดูลที่พับได้ (path)
         self.sys_path = []             # โฟลเดอร์ที่ sys.path.insert/append เพิ่มไว้
         self.is_test = bool(TEST_FILE.search(graph.rel(path)))
@@ -278,6 +279,7 @@ class PythonExtractor:
             except SyntaxError as exc:
                 graph.parse_errors.append(f"{graph.rel(p)}:{exc.lineno} {exc.msg}")
         self.src_dirs = self._import_roots()
+        self.scope = {}
 
     def _import_roots(self):
         """โฟลเดอร์ที่ package ชั้นนอกสุดวางอยู่ (เช่น src/ ของ layout แบบ src) — ติดตั้งแล้ว import จากตรงนี้ได้"""
@@ -384,7 +386,7 @@ class PythonExtractor:
                     if tgt:
                         g.edge(m.mid, tgt.mid, "imports", line=n.lineno, lazy=lazy)
                         if a.asname or "." not in a.name:
-                            m.aliases[local] = ("mod", tgt)
+                            m.inner.setdefault(id(n), {})[local] = m.aliases[local] = ("mod", tgt)
                         else:  # import a.b.c ผูกชื่อ a — ตามด้วยข้อความเต็ม a.b.c.f
                             m.dotted[a.name] = tgt
                             top = self._find_module(m, local)
@@ -405,10 +407,10 @@ class PythonExtractor:
                     sub = self._find_module(tgt, a.name, 1) if tgt.is_init else None
                     if sub and a.name not in tgt.defs:
                         g.edge(m.mid, sub.mid, "imports", line=n.lineno, lazy=lazy)
-                        m.aliases[local] = ("mod", sub)
+                        m.inner.setdefault(id(n), {})[local] = m.aliases[local] = ("mod", sub)
                     else:
                         g.edge(m.mid, tgt.mid, "imports", line=n.lineno, lazy=lazy)
-                        m.aliases[local] = ("from", tgt, a.name)
+                        m.inner.setdefault(id(n), {})[local] = m.aliases[local] = ("from", tgt, a.name)
 
     # ── หาตัวจริงของชื่อ ──
     def lookup(self, m, name, seen=()):
@@ -433,6 +435,9 @@ class PythonExtractor:
     def _resolve(self, m, n):
         """Name หรือ a.b.c → ผลแบบเดียวกับ lookup"""
         if isinstance(n, ast.Name):
+            a = self.scope.get(n.id)  # import ในฟังก์ชันนี้ บังชื่อระดับไฟล์ (รวมชื่อของฟังก์ชันเอง)
+            if a:
+                return a if a[0] == "mod" else self.lookup(a[1], a[2])
             return self.lookup(m, n.id)
         if not isinstance(n, ast.Attribute):
             return None
@@ -486,12 +491,14 @@ class PythonExtractor:
     def references(self, m):
         g = self.g
         for root, owner, cls in self._owner_spans(m):
-            seen = set()
+            seen, self.scope = set(), {}
             if isinstance(root, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 for d in root.decorator_list:  # decorator ทำงานตอน import → นับเป็นการใช้ของโมดูล
                     for tid in self._targets(m, d, None):
                         g.edge(m.mid, tid, "uses", line=d.lineno)
             local = local_names(root) if isinstance(root, (ast.FunctionDef, ast.AsyncFunctionDef)) else set()
+            if isinstance(root, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                self.scope = {k: v for n in ast.walk(root) for k, v in m.inner.get(id(n), {}).items()}
             for n in ast.walk(root):
                 if isinstance(n, ast.Name) and n.id in local:
                     continue  # ชื่อที่ผูกในฟังก์ชัน = ตัวแปรท้องถิ่น ไม่ใช่ของระดับโมดูลที่ชื่อชนกัน

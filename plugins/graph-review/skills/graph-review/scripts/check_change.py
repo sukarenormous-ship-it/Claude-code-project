@@ -4,7 +4,7 @@
     python3 <skill>/scripts/check_change.py             # งานที่ยังไม่ commit · ถ้า commit หมดแล้วเทียบ branch หลัก
     python3 .../check_change.py main                    # เทียบ commit/branch ที่ระบุ
     python3 .../check_change.py --no-tests              # เฉพาะกราฟ ไม่รันเทสต์ (เร็ว)
-    python3 .../check_change.py --budget 120 --max 200  # ให้เวลา/จำนวนบั๊กมากขึ้น
+    python3 .../check_change.py --budget 180             # งานใหญ่: ให้เวลามากขึ้น
 
 1. ปัญหาที่เพิ่งเกิด (seam.py): import พัง/วน โค้ดที่ไม่มีใครเรียก route ที่ไม่มี ฯลฯ — เฉพาะที่ไม่มีใน BASE
 2. ใส่บั๊กเล็ก ๆ ในบรรทัดที่แก้ บนสำเนาชั่วคราว แล้วรันเทสต์ที่กราฟบอกว่าเดินถึง (mutate.py)
@@ -96,6 +96,8 @@ def show_tests(repo, res, untested, limit):
     print("\n2) บรรทัดที่แก้ เทสต์คุมไหม")
     for u in untested[:limit]:
         print(f"  ⚠️ {u['file']}:{u['line']}  {u['symbol']} — ไม่มีเทสต์ไหนเดินถึง")
+    for rel, lines in res["not_loaded"].items():
+        print(f"  ⚠️ {rel}:{min(lines)}  ไม่มีเทสต์ไหนรันไฟล์นี้ (ทำให้พังทั้งไฟล์แล้วเทสต์ยังผ่าน)")
     ran = res["killed"] + len(res["survived"])
     if ran:
         print(f"  ใส่บั๊ก {ran} จุดใน {res['seconds']} วิ: เทสต์จับได้ {res['killed']} · ไม่รู้ตัว {len(res['survived'])}")
@@ -128,15 +130,16 @@ def show_tests(repo, res, untested, limit):
     if weak:
         print(f"  ℹ️ ค่าตรงขอบพอดี (< กับ <=) ไม่มีเทสต์คุม {len(weak)} จุด: "
               + ", ".join(f"{s['file']}:{s['line']}" for s in weak[:6]) + (" …" if len(weak) > 6 else ""))
-    if res["not_run"] or res["total"] > res["chosen"]:
-        print(f"  ยังไม่ได้ลอง {res['not_run'] + res['total'] - res['chosen']} จาก {res['total']} จุด (ครบเวลาหรือจำนวน — เพิ่มด้วย --budget/--max)")
+    if res["not_run"]:
+        print(f"  ยังไม่ได้ลอง {res['not_run']} จาก {res['total']} จุด (ครบเวลาหรือจำนวน — เพิ่มด้วย --budget/--max)"
+              " · เวลาส่วนใหญ่ให้โค้ดคำนวณ")
     for t, names in res["partly_red"].items():
         print(f"  ❗ {t} มี {len(names)} ข้อที่ล้มอยู่ก่อน (ใช้ข้อที่เหลือตัดสิน): {', '.join(n[:70] for n in names[:3])}")
     if res["red_tests"]:
         print(f"  ❗ เทสต์ที่ไม่ผ่านตั้งแต่ก่อนใส่บั๊ก จึงไม่ได้ใช้ตัดสิน: {', '.join(res['red_tests'][:6])}"
               " (ล้มจริง หรือพึ่งไฟล์ที่ git ไม่ได้ติดตาม)")
     if res["unknown_tests"]:
-        print(f"  ❗ ไม่รู้วิธีรันหรือหมดเวลาก่อน: {', '.join(res['unknown_tests'][:6])}")
+        print(f"  ❗ ไม่ได้ใช้ (ไม่รู้วิธีรัน ช้าเกิน หรือเป็นตัวช่วยของเทสต์อื่น): {', '.join(res['unknown_tests'][:6])}")
     if res["no_green_test"]:
         print(f"  ❗ {res['no_green_test']} จุดไม่มีเทสต์ที่ใช้ตัดสินได้เลย")
 
@@ -146,7 +149,7 @@ def main(argv=None):
     ap.add_argument("base", nargs="?")
     ap.add_argument("--no-tests", action="store_true", help="ไม่รันเทสต์")
     ap.add_argument("--budget", type=float, default=45, help="วินาทีสูงสุดของส่วนที่รันเทสต์ (45)")
-    ap.add_argument("--max", type=int, default=80, help="จำนวนบั๊กสูงสุด (80)")
+    ap.add_argument("--max", type=int, default=400, help="จำนวนบั๊กสูงสุด (400)")
     ap.add_argument("--jobs", type=int, help="จำนวนที่รันพร้อมกัน (ไม่เกิน 4 ตัวเป็นค่าเริ่ม)")
     ap.add_argument("--limit", type=int, default=15)
     ap.add_argument("--all", action="store_true")
@@ -160,8 +163,7 @@ def main(argv=None):
           f"แก้ {sum(s == 'changed' for s in st.values())} ไฟล์ เทียบ {base[:12]}" + (f" ({why})" if why else ""))
     show_problems(found, a.all)
     items, untested = plan(repo, base, cfg, an)
-    res = {"total": len(items), "chosen": 0, "killed": 0, "survived": [], "not_run": 0, "no_green_test": 0,
-           "red_tests": [], "unknown_tests": [], "seconds": 0, "tried": {}, "partly_red": {}}
+    res = None
     if a.no_tests:
         print(f"\n2) ข้ามการรันเทสต์ (--no-tests) · มี {len(items)} จุดที่ลองได้")
     else:

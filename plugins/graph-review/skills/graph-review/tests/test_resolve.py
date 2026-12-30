@@ -52,6 +52,14 @@ class PythonNames(unittest.TestCase):
                 self.used({"src/pk/__init__.py": init + "\n", "src/pk/util.py": UTIL, "tests/test_a.py": use},
                           "sym:src/pk/util.py::foo")
 
+    def test_import_inside_a_function_wins(self):
+        """ตัวห่อที่ import ชื่อเดียวกับตัวเองไว้ข้างใน · สองฟังก์ชัน import ชื่อเดียวกันจากคนละไฟล์"""
+        an, _ = scan({"pk/__init__.py": "", "pk/a.py": UTIL, "pk/b.py": UTIL,
+                      "pk/api.py": "def foo(x):\n    from .a import foo\n    return foo(x)\n\n\n"
+                                   "def other(x):\n    from .b import foo\n    return foo(x)\n"})
+        self.assertEqual(an.radj["sym:pk/a.py::foo"], {"sym:pk/api.py::foo"})
+        self.assertEqual(an.radj["sym:pk/b.py::foo"], {"sym:pk/api.py::other"})
+
     def test_public_api_is_not_dead(self):
         for files in ({"pk/__init__.py": "from .util import foo as foo\n", "pk/util.py": UTIL},
                       {"pk/util.py": '__all__ = ["foo"]\n' + UTIL}):

@@ -78,6 +78,9 @@ def at_base(repo, base):
     with tempfile.TemporaryDirectory() as tmp:
         with tarfile.open(fileobj=io.BytesIO(git(repo, "archive", base, text=False))) as t:
             t.extractall(tmp, filter="data")
+        # ให้เป็น git repo ด้วย จะได้เลือกไฟล์ด้วยกติกาเดียวกับฝั่งปัจจุบัน ไม่อย่างนั้นปัญหาเก่าดูเหมือนเพิ่งเกิด
+        git(tmp, "init", "-q")
+        git(tmp, "add", "-A", "-f")
         cwd = os.getcwd()
         os.chdir(tmp)
         try:
