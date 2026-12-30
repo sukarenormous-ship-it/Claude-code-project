@@ -28,6 +28,11 @@ this story replaces the preset's structure: no `DO / DON'T` scene is needed.
 8. **A belief with two sides gets both sides tested and told** (buy and sell, up and down). If only one
    was tested, say so in the scene. The two sides often come out differently, and that is the story.
 
+**Saying a p value.** It is how often luck alone does this well, not the chance that the result is luck. Say
+`ต่อให้สุ่มวันซื้อ ก็ยังได้ดีเท่านี้ราว 18%`. Never `โอกาสบังเอิญ 18%`: the viewer hears that the other 82% is real.
+For the same reason ask which side `ได้ผลกว่า`, not `แม่นกว่า`, when the measure is the average return.
+Do not ask `มีใครเคยพิสูจน์ไหม` when published tests exist; ask `จริงไหม`.
+
 Fix the rule, the period and the pass mark before looking at any result, and count every variant tried:
 the video states how many tests were run and how many would pass by luck. Choose the holding period from how
 long the signal is meant to last (20 trading days for a fast one such as RSI), and say it. A result that passes is told
@@ -42,7 +47,7 @@ as plainly as one that fails. When the data does not support the angle you start
 | Origin and formula | told | one sentence |
 | Numbers spoken | one comparison a scene | one comparison a side, plus the chance figure when it decides the result |
 | The turn (two pictures) | yes | left out; the guess does its job |
-| Pass mark | spoken in its own scene | on screen while the viewer guesses |
+| Pass mark | spoken in its own scene | spoken just before the guess |
 | Ending | three questions, then the comment question | one question spoken; the comment question on the end card |
 
 The guess is the heart of the Short: ask it just before the answer, and make both answers believable.
@@ -54,11 +59,11 @@ Short:
 
 | Beat | Fill in |
 |---|---|
-| 1. Belief | ใครๆ ก็บอกว่า [ความเชื่อ] มีใครเคยพิสูจน์ไหมครับ |
+| 1. Belief | ใครๆ ก็บอกว่า [ความเชื่อ] แล้วมันจริงไหมครับ |
 | 2. Why believed | [ศัพท์] คือ [คำอธิบายสั้นๆ] คนเลยเชื่อว่า [เหตุผล] |
-| 3. Guess | เราลองกับ [ข้อมูล] ตั้งแต่ปี [ปี] คิดว่า [ก หรือ ข] ครับ |
+| 3. Guess | เราลองกับ [ข้อมูล] ตั้งแต่ปี [ปี] ถ้า [เกณฑ์] ถึงจะนับว่าผ่าน คิดว่า [ก หรือ ข] ครับ |
 | 4. Answer, side one | หลัง [สัญญาณ] เฉลี่ย [ผล] ช่วงทั่วไป [ตัวเทียบ] |
-| 5. Answer, side two | ส่วน [อีกด้าน] เฉลี่ย [ผล] โอกาสบังเอิญ [กี่ %] |
+| 5. Answer, side two | ส่วน [อีกด้าน] เฉลี่ย [ผล] ต่อให้สุ่มวันเอา ก็ได้ดีเท่านี้ราว [กี่ %] |
 | 6. Others | พอลองครบ [กี่ตัว] รวม [กี่ครั้ง] ผ่าน [กี่ครั้ง] |
 | 7. Conclusion, question | ไม่ได้แปลว่า [ใช้ไม่ได้] แต่ [ข้อสรุป] ครั้งหน้าถามกลับไปว่า [คำถาม] |
 
