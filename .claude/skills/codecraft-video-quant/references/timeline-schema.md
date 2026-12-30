@@ -25,7 +25,7 @@ page, trust the validator's message.
     "theme": "light_editorial",
     "subtitle_style": "A",
     "subtitle_highlight": "accent",
-    "voice": {"backend": "local", "model": "", "name": "", "speed": 1.1, "gender": "male"},
+    "voice": {"backend": "local", "model": "", "name": "", "speed": 1.0, "gender": "male"},
     "bgm": {"file": "bgm/track.mp3", "license": "cc0", "source": "<url>"}
   },
   "scenes": [ ... ]
@@ -104,7 +104,7 @@ own time, `"then": {"text": "ไม่ถึง 5 คน", "at": "#rule"}`: a bo
 | `CanSay` | What the result does not say, and what it does | `cannot`, `can`: `{title, text, at?, text_at?}` (`text_at`: the text comes on its own word); `can` also takes `tone` |
 
 ```json
-{"template": "SignalBars", "display_text": "หลังหลุด 30 | [#a]เฉลี่ยบวก 1.17% | ช่วงทั่วไป [#b]0.71% | แต่ใน 100 คนที่ไม่ดู RSI | [#luck]ก็มีประมาณ 17 คน | ที่ทำได้เท่านี้ | [#no]เลยยังไม่ผ่านครับ",
+{"template": "SignalBars", "display_text": "หลังหลุด 30|[#a]เฉลี่ยบวก 1.17% |ช่วงทั่วไป [#b]0.71% |แต่ใน 100 คนที่ไม่ดู RSI|[#luck]ก็มีประมาณ 17 คน|ที่ทำได้เท่านี้ |[#no]เลยยังไม่ผ่านครับ",
  "props": {"title": "หลุด 30 แล้วซื้อ", "count": "เกิดสัญญาณ 150 ครั้ง",
   "bars": [{"label": "หลังหลุด 30", "value": 1.17, "tone": "do", "at": "#a"}, {"label": "ช่วงทั่วไป", "value": 0.71, "at": "#b"}],
   "luck": {"text": "ไม่ดู RSI 100 คน ทำได้เท่านี้ราว 17 คน", "value": 17, "limit": 5, "unit": "คน", "at": "#luck"},
@@ -226,7 +226,7 @@ A data script therefore also writes a small summary `.json` holding those number
   "id": "s02",
   "beat": "mechanism",
   "template": "FlowDiagram",
-  "display_text": "ระบบเทรดเริ่มจาก Data | แล้วกลายเป็น [#signal] Signal | ผ่าน [#risk] Risk Check | ก่อนส่ง [#exec] Execution",
+  "display_text": "ระบบเทรดเริ่มจาก Data |แล้วกลายเป็น [#signal]Signal|ผ่าน [#risk]Risk Check |ก่อนส่ง [#exec] Execution",
   "props": {
     "layout": "row",
     "nodes": [

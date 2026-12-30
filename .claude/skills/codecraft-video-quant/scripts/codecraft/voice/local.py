@@ -14,17 +14,17 @@ from pathlib import Path
 
 from ..paths import VOICES_DIR
 from . import words
+from .soften import FILTER, soften
 from .transcript import spoken
-from .wav import F0_RANGE, SR, f0_median
+from .wav import SR, read_wav, to_48k_mono, write_wav
 
 HOME = Path(os.environ.get("CODECRAFT_VOICE_HOME") or Path.home() / ".cache" / "codecraft" / "voice")
 WORKER = Path(__file__).with_name("worker.py")
-PACKAGES = ("torch==2.9.1", "torchaudio==2.9.1", "voxcpm==2.0.3", "faster-whisper==1.2.1")
+PACKAGES = ("torch==2.9.1", "torchaudio==2.9.1", "voxcpm==2.0.3", "faster-whisper==1.2.1", "pyrnnoise==0.4.6")
 CPU_INDEX = "https://download.pytorch.org/whl/cpu"
 MODELS = {"voxcpm2": ("openbmb/VoxCPM2", "7936080b41163874f38610f46f438e2c0757f9fd"),
           "whisper": ("mobiuslabsgmbh/faster-whisper-large-v3-turbo", "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf")}
 NEED_GB = 12
-MAX_SHIFT = 1.12        # a take this far above the pitch range is lowered; further off, it is spoken again
 
 
 class VoiceError(Exception):
@@ -37,8 +37,14 @@ def _python(home: Path | None = None) -> Path:
     return (home or HOME) / "env" / "bin" / "python"
 
 
+def _parts() -> str:
+    return json.dumps({"packages": PACKAGES, "models": MODELS}, indent=1) + "\n"
+
+
 def ready() -> bool:
-    return (HOME / "ready.json").is_file() and _python().is_file()
+    """Everything this version needs is installed. After an update that needs more, `cc voice setup` adds only what is missing."""
+    done = HOME / "ready.json"
+    return done.is_file() and json.loads(done.read_text(encoding="utf-8")) == json.loads(_parts()) and _python().is_file()
 
 
 def _work(task: str, payload) -> dict:
@@ -62,28 +68,21 @@ def listen(wavs: list) -> dict[str, list]:
     return _work("listen", [str(w) for w in wavs])
 
 
-def _filters() -> str:
-    return subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True).stdout
-
-
-def finish(raw: Path, out: Path, speed: float, f0_range: tuple[int, int]) -> None:
-    """Raw model output -> 48 kHz mono at the channel's pace. A take slightly too high is lowered, vowels kept as they are."""
-    f0, high = f0_median(raw), f0_range[1]
-    pitch = 0.95 * high / f0 if high < f0 <= high * MAX_SHIFT else 1.0
-    if " rubberband " in _filters():
-        af = [f"rubberband=tempo={speed:g}:pitch={pitch:.4f}:formant=preserved"] if (speed, pitch) != (1.0, 1.0) else []
-    else:
-        af = [f"atempo={speed:g}"] if speed != 1.0 else []      # without rubberband, a high take is spoken again
-    part = out.with_suffix(".part")
-    r = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(raw), *(["-af", ",".join(af)] if af else []),
-                        "-ac", "1", "-ar", str(SR), "-c:a", "pcm_s16le", "-f", "wav", str(part)], capture_output=True, text=True)
-    if r.returncode:
-        raise VoiceError(f"could not finish {raw.name}: {r.stderr.strip()[-300:]}")
-    os.replace(part, out)
+def finish(raw: Path, out: Path) -> None:
+    """Raw model output -> the channel's sound, 48 kHz mono."""
+    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+        take, done = Path(tmp) / "take.wav", Path(tmp) / "done.wav"
+        to_48k_mono(raw, take)
+        write_wav(take, soften(read_wav(take)[0]))
+        r = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(take), "-af", FILTER, "-ar", str(SR), "-c:a", "pcm_s16le", str(done)],
+                           capture_output=True, text=True)
+        if r.returncode:
+            raise VoiceError(f"could not finish {raw.name}: {r.stderr.strip()[-300:]}")
+        os.replace(done, out)
 
 
 def speak(jobs: list[dict]) -> None:
-    """Speak every job {"text", "out", "seed", "gender", "speed"}: `out` appears once its take is complete."""
+    """Speak every job {"text", "out", "seed", "gender"}: `out` appears once its take is complete."""
     work = []
     for j in jobs:
         ref = VOICES_DIR / f"{j['gender']}.wav"
@@ -95,7 +94,7 @@ def speak(jobs: list[dict]) -> None:
                      "ref": str(ref), "ref_text": about["text"]})
     _work("speak", work)
     for j, w in zip(jobs, work):
-        finish(Path(w["out"]), Path(j["out"]), float(j["speed"]), F0_RANGE[j["gender"]])
+        finish(Path(w["out"]), Path(j["out"]))
         Path(w["out"]).unlink()
 
 
@@ -139,14 +138,14 @@ def setup() -> None:
     step("packages", _python(), "-m", "pip", "install", "-q", "--disable-pip-version-check", "--extra-index-url", CPU_INDEX, *PACKAGES)
     for folder, (repo, revision) in MODELS.items():
         step(f"model {repo}", _python(), "-c", _FETCH, repo, revision, HOME / folder)
-    (HOME / "ready.json").write_text(json.dumps({"packages": PACKAGES, "models": MODELS}, indent=1) + "\n", encoding="utf-8")
+    (HOME / "ready.json").write_text(_parts(), encoding="utf-8")
 
 
-def make_word(word: str, sentence: str, out: Path, gender: str, speed: float) -> None:
+def make_word(word: str, sentence: str, out: Path, gender: str) -> None:
     """Say an English sentence in the channel's voice and cut one word out of it."""
     with tempfile.TemporaryDirectory() as tmp:
         said = Path(tmp) / "sentence.wav"
-        speak([{"text": sentence, "out": str(said), "seed": 1, "gender": gender, "speed": speed}])
+        speak([{"text": sentence, "out": str(said), "seed": 1, "gender": gender}])
         words.cut(said, word, sentence, listen([said])[str(said)], out)
 
 
@@ -162,7 +161,6 @@ def voice_main(argv: list[str]) -> int:
     w.add_argument("sentence", help="an English sentence with the word near its end, and another short sentence after it")
     w.add_argument("out", type=Path)
     w.add_argument("--gender", default="male")
-    w.add_argument("--speed", type=float, default=1.1, help="the pace of the narration it goes into (default 1.1)")
     a = ap.parse_args(argv)
     try:
         if a.action == "setup":
@@ -170,7 +168,7 @@ def voice_main(argv: list[str]) -> int:
         if a.action == "word":
             if not ready():
                 raise VoiceError("the local voice is not set up; run `cc voice setup`")
-            make_word(a.word, a.sentence, a.out, a.gender, a.speed)
+            make_word(a.word, a.sentence, a.out, a.gender)
             print(f"{a.out}: let the user listen to it first; once they like it, it goes to "
                   f"assets/voices/{a.gender}-words/{a.word.lower()}.wav and is used in every take")
             return 0

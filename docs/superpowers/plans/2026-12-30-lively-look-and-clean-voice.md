@@ -68,51 +68,22 @@ Picture (share of the time that anything moves): samples 84 %, 99 %, 95 %; ours 
 - [x] **Step 1:** New reference voices from a description: two made, both too high for a man (178 and 211 Hz). Stopped: the user prefers today's voice.
 - [x] **Step 2:** The line of scene s05 without the speed-up, with 25 steps, softened: chosen by the user as the best of three.
 - [x] **Step 3:** The same without the hiss in the gaps, in two versions (3a, 3b), sent to the user.
-- [ ] **Step 4:** The chosen version on two more lines, one of them full of numbers. Speech must not score lower than the same take without it.
-      Time how long 25 steps take against 10, with nothing else running.
+- [x] **Step 4:** Instead of two more lines, the whole RSI Short in the chosen sound.
 
 **STOP 1: the user chooses a voice.**
 
-### Task 2: Finished speech is never stretched
+### Task 2: The chosen sound in the skill
 
-**Files:**
-- Modify: `scripts/codecraft/voice/local.py` (`finish`, `make_word`, `speak`), `voice/worker.py` (`inference_timesteps=25`), `scripts/codecraft/validate.py`
-- Test: `scripts/tests/test_voice.py`, `scripts/tests/test_validate.py`
-- Guide: `references/audio.md`
+**Files:** `scripts/codecraft/voice/soften.py` (new), `local.py`, `worker.py`, `narration.py`; `tests/test_soften.py` (new), `tests/test_voice.py`; `references/audio.md`
 
-**Interfaces:**
-- Produces: `finish(raw: Path, out: Path) -> None`: 48 kHz mono, the hiss taken out of the gaps (RNNoise, installed by `cc voice setup`), then the softening (`SOFT`, one ffmpeg filter line). It has no speed and no pitch.
-
-- [ ] **Step 1: Write the failing tests** (`hum` is a new helper in the test file: a steady tone written as a WAV)
-
-```python
-def test_finishing_a_take_keeps_its_length_and_pitch(tmp_path):
-    raw, out = hum(tmp_path / "raw.wav", hz=165, seconds=3.0), tmp_path / "out.wav"
-    local.finish(raw, out)
-    x, sr = wav.read_wav(out)
-    assert sr == 48000 and len(x) / sr == pytest.approx(3.0, abs=0.02)
-    assert wav.f0_median(out) == pytest.approx(165, rel=0.01)
-
-def test_the_local_voice_refuses_a_speed(tmp_path):
-    ep = demo(tmp_path, set_voice(backend="local", gender="male", speed=1.1))
-    assert any("speed" in p.field and "echo" in p.message for p in validate(ep))
-```
-
-- [ ] **Step 2:** Run them. Expected: both FAIL (the length is 2.73 s; no problem is reported).
-- [ ] **Step 3:** Remove `rubberband`, `atempo`, `MAX_SHIFT` and `_filters` from `local.py`. A take outside the pitch range is spoken again, the path that exists today for an ffmpeg without rubberband. `validate`: a `local` voice with `speed` other than 1.0 is refused: "speeding up finished speech makes it echo; leave speed out". Takes already recorded at 1.1 stay playable: the rule applies when the scene has no finished take.
-- [ ] **Step 4:** Run all tests with `bash scripts/run_tests.sh`. Expected: all pass.
-- [ ] **Step 5:** Commit "Leave the finished voice as it was spoken".
+- [x] The user chose voice 9 of nine: today's reference, 25 steps, no hiss in the gaps, gentle starts, stops of at most 0.2 s, a fuller low part.
+- [x] `finish(raw, out)` has no speed and no pitch any more; `cc tts` refuses a `speed` for the local voice when something has to be spoken.
+- [x] The skill's own output is the chosen file: compared second by second, likeness 1.000 (only the silence at both ends is gone).
 
 ### Task 3: Fewer, shorter breaks
 
-**Files:**
-- Modify: `scripts/codecraft/voice/transcript.py` (`spoken`), `references/audio.md`, `references/subtitles-thai.md`
-- Test: `scripts/tests/test_voice.py`
-
-- [ ] **Step 1:** Speak s02, s03 and s06 three ways with the chosen voice: spaces as today; no space around an English term inside a phrase; also no space at `|` unless the sentence turns. Count the pauses.
-- [ ] **Step 2:** Take the way that gives at most 5 pauses in 10 s and still has every English word heard correctly (`cc tts` listens back). If none does, keep today's way and write down why.
-- [ ] **Step 3:** Put the winning rule into `spoken` with a failing test first, one line for each: an English term in the middle of a phrase, at the start, next to a number, `S&P 500`.
-- [ ] **Step 4:** All tests, then commit "Speak a phrase in one breath".
+- [x] Counted in 18 spoken scenes: ` |` became a stop 86 times in 102, `|` alone 5 in 24, a space beside a number or an English word seldom.
+      So this is a rule for the script (`references/subtitles-thai.md`), not code.
 
 ### Task 4: The recorded words in the new sound
 

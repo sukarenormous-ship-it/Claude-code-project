@@ -48,7 +48,11 @@ After `cc subs`, check the same marks on real frames from the video.
 - Thai has no spaces between words. Put a space or `|` in `display_text` where a cue may
   break. `cc subs` cuts at `|` first and at a plain space only when a piece is too long, so put `|`
   between phrases. A "word" for the 4-word limit is one such piece. `|` and `[#marker]` tags are never
-  shown or spoken; a space beside the `|` is still a breath in the voice.
+  shown or spoken.
+- **A space before the `|` makes the voice stop; `|` alone does not.** In 18 spoken scenes the voice stopped at 86 of 102 ` |`, and at 5 of 24 `|`.
+  A stop at every subtitle sounds chopped, and every word after a stop hits hard. Write `|` alone while the thought goes on, and ` |` only where
+  a person would breathe: before a turn (`แต่`), a new sentence, or a result. That is about one breath in 30 letters:
+  `ส่วนหลุด 30|เฉลี่ยบวก 1.17%|ดูดีกว่า |แต่ใน 100 คน|ที่ไม่ดู RSI|ก็มีประมาณ 17 คน|ที่ทำได้เท่านี้ |เกิน 5 คนเลยยังไม่ผ่าน`
 - Two short phrases that fit one subtitle are joined, so an answer straight after its question is read before it is said.
   End the scene on the question, and answer in the next one.
 

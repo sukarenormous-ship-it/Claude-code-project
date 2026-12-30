@@ -101,8 +101,7 @@ def _speak_local(ep_dir: Path, jobs: list[dict], voice: dict, retake: list[str])
         remember_words(ep_dir, j["id"], heard)
     for n in range(1, MAX_TAKES + 1):
         path = {j["id"]: takes / f"{j['key']}-{first[j['id']] + n}.wav" for j in todo}
-        if new := [{**j, "out": str(path[j["id"]]), "seed": first[j["id"]] + n, "gender": voice["gender"],
-                    "speed": voice.get("speed", 1.0)} for j in todo if not path[j["id"]].is_file()]:
+        if new := [{**j, "out": str(path[j["id"]]), "seed": first[j["id"]] + n, "gender": voice["gender"]} for j in todo if not path[j["id"]].is_file()]:
             local.speak(new)
         heard = local.listen([path[j["id"]] for j in todo]) if todo else {}
         for j in list(todo):
@@ -161,6 +160,9 @@ def synthesize(ep_dir: Path | str, only: list[str] | None = None, confirm_paid: 
                                 "--confirm-paid only after they agree to this run.")
     if backend == "gemini" and jobs and not (voice.get("model") and voice.get("name")):
         raise TTSError("episode.voice.model and episode.voice.name must be set for the gemini backend")
+    if backend == "local" and jobs and voice.get("speed", 1.0) != 1.0:
+        raise TTSError("the local voice does not change its pace: speeding up finished speech makes it echo. Set episode.voice.speed to 1.0 "
+                       "(scenes voiced earlier are then spoken again), and make fewer stops with `|` alone (references/audio.md)")
     if backend == "local" and jobs and not local.ready():
         raise NeedsApproval("the local voice is not set up on this machine. Run `cc voice setup` once (free, about 9 GB to "
                             "download), or set voice.backend to \"file\" and put recordings in vo_in/.")

@@ -2,6 +2,19 @@
 
 Why the skill is the way it is, newest first. The skill itself does not read this file; what holds today is in its `references/`.
 
+## Changes in 2026-12-30.21
+
+The voice of the RSI draft echoed, hissed, and hit too hard (the user, by ear). What was found, and the sound the user chose from nine versions:
+
+- **Echo:** the finished speech was sped up 1.1 and lowered in pitch. The local voice no longer does either, and `cc tts` refuses a `speed` for it.
+  Takes made earlier stay as they are.
+- **Hiss:** the model leaves it in the gaps, at 1 to 3 kHz (-65 dB). RNNoise takes it to about -87 dB; 25 steps instead of 10 make the speech cleaner.
+  A machine set up earlier runs `cc voice setup` once more and gets only the missing part.
+- **Hard hits:** syllables start gently, loud and soft lie closer together, the low part is fuller (`voice/soften.py`).
+- **Chopped:** a stop is at most 0.2 s, and the script decides where: ` |` is a breath, `|` alone is not (86 of 102 against 5 of 24).
+- Tried and left out: cleaning the reference hard (less clear), new reference readings in a soft manner (no softer), a lower guidance value (no
+  difference), new voices from a description (too high for a man).
+
 ## Changes in 2026-12-30.20
 
 From the finished Golden Cross trial (a Short from nothing to a clip that passes `cc qc`, by an AI that had never seen the project):

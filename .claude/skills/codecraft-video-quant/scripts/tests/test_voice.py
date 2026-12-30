@@ -321,15 +321,22 @@ def test_making_a_word_to_listen_to(tmp_path, monkeypatch, capsys):
     assert local.voice_main(["word", "drawdown", "A sentence without it.", str(out)]) == 2
 
 
-@pytest.mark.parametrize("f0,now", [(120.0, 120.0), (165.0, 147.0), (210.0, 210.0)])
-def test_finish_lowers_a_slightly_high_take_and_sets_the_pace(tmp_path, f0, now):
-    if " rubberband " not in local._filters():
-        pytest.skip("this ffmpeg has no rubberband")
-    raw, out = tmp_path / "raw.wav", tmp_path / "out.wav"
-    wav.write_wav(raw, speechy(3.3, f0=f0))
-    local.finish(raw, out, 1.1, (85, 155))
-    x, sr = wav.read_wav(out)
-    assert len(x) / sr == pytest.approx(3.0, abs=0.08) and wav.f0_median(out) == pytest.approx(now, rel=0.03)
+def test_a_speed_is_refused_before_anything_is_spoken(studio):
+    """A clip voiced at 1.1 keeps its takes. A new take at 1.1 would echo."""
+    ep, calls = studio
+    T.save(ep, (tl := T.load(ep), tl["episode"]["voice"].update(speed=1.1))[0])
+    with pytest.raises(wav.TTSError, match="echo.*speed.*1.0"):
+        narration.synthesize(ep)
+    assert calls["said"] == []
+
+
+def test_a_voice_set_up_before_a_new_part_was_added_asks_for_setup_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(local, "HOME", tmp_path)
+    monkeypatch.setattr(local, "_python", lambda home=None: Path(sys.executable))
+    (tmp_path / "ready.json").write_text(json.dumps({"packages": list(local.PACKAGES), "models": local.MODELS}))
+    assert local.ready()
+    (tmp_path / "ready.json").write_text(json.dumps({"packages": list(local.PACKAGES)[:-1], "models": local.MODELS}))
+    assert not local.ready()
 
 
 def test_a_voice_stopped_for_lack_of_memory_says_so(tmp_path, monkeypatch):

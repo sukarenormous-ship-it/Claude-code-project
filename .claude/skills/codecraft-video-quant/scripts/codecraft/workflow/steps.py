@@ -74,10 +74,10 @@ def next_step(ep_dir: Path | str) -> str:
 STARTER = {
     "episode": {"id": "", "slug": "", "title": "ชื่อตอน", "format": "T-Q1", "theme": "light_editorial",
                 "subtitle_style": "A", "subtitle_highlight": "accent",
-                "voice": {"backend": "stub", "model": "", "name": "", "speed": 1.1, "gender": "male"}},
+                "voice": {"backend": "stub", "model": "", "name": "", "speed": 1.0, "gender": "male"}},
     "scenes": [
         {"id": "s01", "beat": "hook", "template": "TitleHook",
-         "display_text": "ประโยคเปิด | ที่หักความเชื่อผิด", "duration": 3.0,
+         "display_text": "ประโยคเปิด|ที่หักความเชื่อผิด", "duration": 3.0,
          "props": {"opening": "contrarian", "headline": "ความเชื่อ\n≠ ความจริง", "emphasis": "≠ ความจริง"}},
         {"id": "s02", "beat": "cta", "template": "EndCard",
          "display_text": "ประโยคปิด | และคำถามชวนคอมเมนต์", "duration": 4.0,
