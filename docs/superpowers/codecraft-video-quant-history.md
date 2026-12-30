@@ -2,6 +2,14 @@
 
 Why the skill is the way it is, newest first. The skill itself does not read this file; what holds today is in its `references/`.
 
+## Changes in 2026-12-30.23
+
+"อ่านผิด คำว่า ปี1970 อ่านเป็น ปีพันเก้าร้อยเจ็ดสุบ" (the user, by ear).
+
+- **Cause:** years were the one number sent to the voice as digits, on the belief that it reads them well. The listening tool writes "1970" whatever it
+  hears, so the check could not see it. Years are now written out in Thai like every other number.
+- `เลข 0 ถึง 100` and `เห็น 70 ปุ๊บ` are said in one breath: the space after the number is dropped for the voice, not on screen.
+
 ## Changes in 2026-12-30.22
 
 "คำพูดมันยังแปลกๆ ไม่เหมือนมนุษย์คนไทยคุยกัน" (the user, about a script that had passed three rounds of polishing and an outside reader).

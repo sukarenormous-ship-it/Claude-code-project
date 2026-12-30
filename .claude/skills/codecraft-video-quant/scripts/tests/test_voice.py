@@ -77,7 +77,9 @@ def test_a_word_that_was_not_said_is_named(script, heard, dropped):
     ("มีเช็ค 10 ใบ ถามกลับ 3 ข้อ ได้ 5 ล้านบาท", "มีเช็คสิบใบ ถามกลับสามข้อ ได้ห้าล้านบาท"),
     ("ขึ้น 25 จาก 28 ครั้ง ผ่าน 3 ใน 80 แบบ", "ขึ้นยี่สิบห้าจากยี่สิบแปดครั้ง ผ่านสามในแปดสิบแบบ"),
     ("หลังหลุด 30 แล้วซื้อ", "หลังหลุดสามสิบ แล้วซื้อ"),                      # not something counted: the breath stays
-    ("S&P 500 ตั้งแต่ปี 1970", "S&P 500 ตั้งแต่ปี 1970"),              # names and years are read well as written
+    ("S&P 500 ตั้งแต่ปี 1970", "S&P 500 ตั้งแต่ปีหนึ่งพันเก้าร้อยเจ็ดสิบ"),      # digits came out "เจ็ดสุบ"; a name stays
+    ("ปี 2008 ลงแรง", "ปีสองพันแปด ลงแรง"),
+    ("เลข 0 ถึง 100 เห็น 70 ปุ๊บต้องขาย", "เลขศูนย์ถึงหนึ่งร้อย เห็นเจ็ดสิบปุ๊บต้องขาย"),       # said in one breath
 ])
 def test_numbers_are_spelled_out_for_the_voice(written, said):
     assert transcript.spoken(written) == said
