@@ -50,6 +50,15 @@ def mark_step(ep_dir: Path | str, name: str, **info) -> None:
     write(ep_dir, m)
 
 
+def current_output(ep_dir: Path | str, step: str) -> Path | None:
+    """The file a finished step made, or None if it is missing or the episode changed since."""
+    info = read(ep_dir)["steps"].get(step) or {}
+    if not info.get("output") or info.get("fingerprint") != fingerprint.compute(ep_dir):
+        return None
+    path = Path(ep_dir) / info["output"]
+    return path if path.is_file() else None
+
+
 def approve(ep_dir: Path | str, gate: int, note: str) -> None:
     if gate not in STOP_GATES:
         raise ValueError(f"gate {gate} is not a STOP gate; only {STOP_GATES} are approved by the user")

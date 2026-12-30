@@ -145,3 +145,11 @@ def test_status_lists_episodes_and_next_step(tmp_path, capsys, monkeypatch):
     manifest.approve(ep, 2, "ok"); manifest.approve(ep, 3, "ok")
     manifest.status_main([str(ep)])
     assert "cc tts" in capsys.readouterr().out
+
+
+def test_words_too_wide_for_a_subtitle_are_caught_before_tts(tmp_path):
+    # fixing this after `cc tts` would change the narration and cost a new take
+    word = "ข้อความไทยยาวมากที่ไม่มีเว้นวรรคเลยแม้แต่ที่เดียวในประโยคนี้ทั้งหมด"
+    ep = demo(tmp_path, mut("s02", lambda s: s.update(display_text="สั้น " + word)))
+    hits = [p for p in validate(ep, require_audio=False) if p.scene_id == "s02"]
+    assert any(p.field == "display_text" and word in p.message for p in hits)

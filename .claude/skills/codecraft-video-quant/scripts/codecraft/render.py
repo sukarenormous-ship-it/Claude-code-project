@@ -58,6 +58,13 @@ def frame_count(path: Path) -> int:
         return 0
 
 
+def probe_size(path: Path) -> tuple[int, int]:
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                        "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True)
+    w, h = r.stdout.strip().split(",")[:2]
+    return int(w), int(h)
+
+
 def _run_ffmpeg(args: list[str], feed=None) -> None:
     """Run ffmpeg; `feed` yields raw frame bytes for stdin. Raises RenderError with ffmpeg's message."""
     with tempfile.TemporaryFile() as err:

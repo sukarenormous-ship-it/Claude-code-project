@@ -194,6 +194,19 @@ def _check_audio(s: dict, episode: dict, ep_dir: Path, mapping: dict, fps: int) 
     return out
 
 
+def _check_subtitles(s: dict, episode: dict) -> list[Problem]:
+    """Can the narration be cut into subtitle cues? Fixing it later would change the paid narration."""
+    from .subs import FONT_PX, SubsError, cues_for_scene
+    f, style = FORMATS.get(episode.get("format")), episode.get("subtitle_style")
+    if not s.get("display_text") or f is None or style not in FONT_PX:
+        return []
+    try:
+        cues_for_scene({**s, "duration": s.get("duration") or 5.0}, f["sub_max_w"], style)
+    except (SubsError, ValueError) as e:
+        return [Problem(s["id"], "display_text", str(e).split("display_text: ")[-1])]
+    return []
+
+
 def validate(ep_dir: Path | str, require_audio: bool = True) -> list[Problem]:
     ep_dir = Path(ep_dir)
     tl = T.load(ep_dir)
@@ -227,6 +240,7 @@ def validate(ep_dir: Path | str, require_audio: bool = True) -> list[Problem]:
             out.append(Problem(sid, "display_text", f"marker #{dup} is defined more than once"))
         out += _check_props(s, ep_dir)
         out += _check_times(s)
+        out += _check_subtitles(s, episode)
         if require_audio:
             out += _check_audio(s, episode, ep_dir, mapping, fps)
     if scenes[-1].get("template") != "EndCard":
