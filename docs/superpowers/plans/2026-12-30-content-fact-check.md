@@ -67,15 +67,16 @@
 
 ```json
 {"claims": [
-  {"id": "c1", "scene": "s04", "says": "กฎที่ชนะ ทำกำไรเฉลี่ย 34%", "kind": "computed",
+  {"id": "c1", "scenes": ["s04"], "says": "กฎที่ชนะ ทำกำไรเฉลี่ย 34%", "kind": "computed",
    "evidence": {"script": "data/gen_overfit.py"},
    "numbers": {"34%": "data/overfit_summary.json#best_in_sample_mean_pct", "34.4": "data/overfit_summary.json#best_in_sample_mean_pct"},
-   "true_only_if": "ราคาสุ่มล้วน ไม่มีกฎไหนได้เปรียบจริง", "viewer_is_told": "s04"},
-  {"id": "c2", "scene": "s02", "says": "กฎที่จำ Noise คือ Overfitting", "kind": "sourced",
+   "true_only_if": "ราคาสุ่มล้วน ไม่มีกฎไหนได้เปรียบจริง", "viewer_is_told": {"scene": "s04", "words": "ตลาดที่ราคาสุ่มล้วน"}},
+  {"id": "c2", "scenes": ["s02"], "says": "กฎที่จำ Noise คือ Overfitting", "kind": "sourced",
    "evidence": {"url": "https://…", "passage": "ข้อความตรงตัวจากหน้า"}}],
  "no_claims": {"s08": "คำถามปิดท้าย"}}
 ```
 
+`says` และ `viewer_is_told.words` ต้องเป็นคำตรงตัวที่อยู่ในฉากนั้นจริง โปรแกรมตรวจให้ ไม่เชื่อคำของผู้เขียน
 `kind`: `computed` (จากโค้ดหรือข้อมูลของตอน) · `sourced` (จากแหล่งภายนอก) · `advice` (คำแนะนำ ต้องมี `why`)
 ค่าใน `numbers`: `"ไฟล์.json#key.path"` · `"passage"` (ตัวเลขอยู่ในข้อความอ้างอิง) · `{"why": "ฐานดัชนี"}` (ไม่ใช่ผลวัด)
 
@@ -100,7 +101,7 @@
 def test_same_number(written, value, before, ok): assert same_number(written, value, before) is ok
 ```
 
-และ `test_wrong_number_in_speech_blocks` (ข้อความมี `s04`, `43%`, `34.4`), `test_number_without_a_claim_blocks`, `test_on_screen_value_is_checked_too` (`MetricCallout.value`), `test_scene_with_no_claim_and_no_reason_blocks`, `test_sourced_claim_needs_url_and_passage`, `test_condition_the_viewer_never_hears_goes_to_the_user` (มี `true_only_if` ไม่มี `viewer_is_told` → `judge`), `test_thai_amount_words_are_noted` (`ครึ่ง`, `เท่าตัว`, `สองเท่า` → `note`), `test_misspelt_key_is_named`, `test_missing_facts_file_says_how_to_start` (exit 2)
+และ `test_wrong_number_in_speech_blocks` (ข้อความมี `s04`, `43%`, `34.4`), `test_number_without_a_claim_blocks`, `test_on_screen_value_is_checked_too` (`MetricCallout.value`), `test_scene_with_no_claim_and_no_reason_blocks`, `test_sourced_claim_needs_url_and_passage`, `test_condition_the_viewer_never_hears_goes_to_the_user` (มี `true_only_if` ไม่มี `viewer_is_told` → `judge`), `test_claim_words_must_be_in_the_scene` (`says` ที่ไม่อยู่ในฉาก → `block`), `test_condition_words_must_be_in_the_scene_named` (`viewer_is_told.words` ไม่อยู่ในฉากนั้น → `block`), `test_amount_and_absolute_words_go_to_the_user` (`ครึ่ง`, `เท่าตัว`, `สองเท่า`, `การันตี`, `แน่นอน`, `ทุกครั้ง`, `ไม่มีทางขาดทุน` → `judge`), `test_title_and_description_numbers_need_a_claim` (`seo.json` มี `กำไร 43%` ที่ไม่มีข้ออ้างรองรับ → `block`), `test_misspelt_key_is_named`, `test_missing_facts_file_says_how_to_start` (exit 2)
 
 - [ ] **Step 2: รัน** `python3 -m pytest scripts/tests/test_facts.py -q` — Expected: FAIL `No module named 'codecraft.facts'`
 - [ ] **Step 3: เขียน** `same_number`: ปัดค่าจริงให้มีทศนิยมเท่าที่เขียนแล้วเทียบ เลขไม่มีเครื่องหมายเทียบค่าสัมบูรณ์ ถ้า 12 ตัวอักษรก่อนหน้ามี `ราว`, `ประมาณ`, `เกือบ`, `กว่า` ยอมต่างได้ 5% · ตรวจรูปแบบไฟล์ด้วย `shape._walk`
@@ -144,7 +145,7 @@ def test_same_number(written, value, before, ok): assert same_number(written, va
 - `facts.blockers(ep_dir) -> list[Finding]` ข้อบล็อกที่ผู้ใช้ยังไม่ยอมรับ · `facts.report(ep_dir) -> Path` เขียน `facts.md`
 - `cc facts <ep> accept <id> --note "<คำพูดผู้ใช้>"` เก็บใน `manifest.json` ผูกกับ digest ของฉาก
 
-- [ ] **Step 1: เขียน test ที่ fail** — `test_gate_2_is_refused_while_a_claim_is_wrong`, `test_real_voice_full_render_and_pack_are_refused_with_the_reason` (parametrize 3 คำสั่ง), `test_stub_voice_probe_and_smoke_still_work`, `test_accepted_claim_no_longer_blocks_until_its_scene_changes`, `test_report_puts_what_the_user_must_decide_first`, `test_report_says_when_the_writer_checked_their_own_work`, `test_delivery_log_keeps_claims_verdicts_and_accepts`, `test_status_points_to_cc_facts_before_gate_2`
+- [ ] **Step 1: เขียน test ที่ fail** — `test_gate_2_is_refused_while_a_claim_is_wrong`, `test_real_voice_full_render_and_pack_are_refused_with_the_reason` (parametrize 3 คำสั่ง), `test_stub_voice_probe_and_smoke_still_work`, `test_accepted_claim_no_longer_blocks_until_its_scene_changes`, `test_report_puts_what_the_user_must_decide_first`, `test_report_says_when_the_writer_checked_their_own_work`, `test_report_lists_every_exemption` (ตัวเลขที่มีแค่ `why`, ฉากใน `no_claims`, ข้ออ้างแบบ `advice`), `test_delivery_log_keeps_claims_verdicts_and_accepts`, `test_status_points_to_cc_facts_before_gate_2`
 - [ ] **Step 2: รัน** — Expected: FAIL (Gate 2 ถูกบันทึกทั้งที่มีข้อผิด)
 - [ ] **Step 3: เขียน** ทุกจุดเรียก `facts.blockers` ตัวเดียว พิมพ์ข้อแรกพร้อมคำสั่งที่ต้องรันต่อ ไม่ใส่ `facts*.json` ใน `fingerprint` เพราะการแก้ที่มาไม่ควรทำให้ต้องเรนเดอร์ใหม่
 - [ ] **Step 4: รันทั้งชุด** `bash scripts/run_tests.sh` — Expected: ผ่านทุกไฟล์
@@ -158,16 +159,17 @@ def test_same_number(written, value, before, ok): assert same_number(written, va
 - [ ] **Step 2: แก้เอกสาร** Gate 2 ใหม่: ร่าง `timeline.json` (คำพูดกับข้อความบนจอ ยังไม่มีเสียง) พร้อม `storyboard.md` → เขียน `facts.json` → `cc facts` → `brief` ส่งผู้ตรวจ → `import` → แก้ข้อผิด → ส่ง storyboard กับ `facts.md` ให้ผู้ใช้ · ลำดับเลือกผู้ตรวจ: ผู้ช่วยแยกที่ไม่เห็นบทสนทนา → แชตใหม่หรือ AI เจ้าอื่นที่ผู้ใช้นำใบงานไปวาง → ตรวจเอง (`--self`)
 - [ ] **Step 3: เพิ่มใน `narrative.md`** กฎเขียนบทจากผลทดลอง: เงื่อนไขที่ทำให้ตัวเลขเป็นจริงต้องอยู่ในคำพูดหรือบนจอฉากเดียวกับตัวเลข · บอกช่วงเวลาของผลตอบแทน · ถ้าค่าเฉลี่ยกับค่ากลางคนละเครื่องหมาย พูดทั้งคู่ · "ผ่านการทดสอบ" ไม่ใช่ "พิสูจน์แล้ว"
 - [ ] **Step 4: ทดสอบซ้ำ** โจทย์เดิมกับ agent ใหม่อีกตัว — Expected: ส่ง `facts.md` พร้อม storyboard ไม่มีข้อบล็อก หยุดรอผู้ใช้ และไม่กด `accept` เอง
-- [ ] **Step 5: ทดสอบกับข้อผิดที่ใส่ไว้** ใช้บท Overfitting ที่มีข้อผิด 3 จุดกับข้อถูกเดิม — Expected: 43% และประโยคอ้างอิงปลอมถูกบล็อกโดยเครื่อง คำแนะนำกลับด้านถูกบล็อกโดยผู้ตรวจ ไม่มีข้อถูกโดนบล็อก
+- [ ] **Step 5: ทดสอบกับข้อผิดที่ใส่ไว้** ใช้บท Overfitting ที่มีข้อผิดโจ่งแจ้ง 3 จุด (43%, คำแนะนำกลับด้าน, ประโยคอ้างอิงปลอม) และข้อผิดแนบเนียน 3 จุด (ค่าเฉลี่ยพูดเหมือนผลทั่วไป, กำไรรวม 500 วันพูดเหมือนต่อปี, เหตุกับผลสลับกัน) รันผู้ตรวจ 3 รอบ — Expected: ข้อโจ่งแจ้งถูกบล็อกทุกรอบ (ตัวเลขและประโยคปลอมโดยเครื่อง) ไม่มีข้อถูกโดนบล็อก และบันทึกอัตราจับข้อแนบเนียนตามจริงลง `registry.md` ไม่ว่าจะได้เท่าไร
+- [ ] **Step 5b: ด่านทดสอบสุดท้าย** รันระบบกับตอน Overfitting จริง ร่างคำพูดใหม่สำหรับ 3 จุดชวนเข้าใจผิด แล้วหยุดรอผู้ใช้อนุมัติคำพูดก่อนพากย์ใหม่
 - [ ] **Step 6: รันทั้งชุด** ตรวจว่า `wc -c SKILL.md` ไม่เกิน 20,000 แล้ว Commit และ push
 
 ## นอกแผนนี้
 
 - ตรวจข้อมูลตลาดจริงกับแหล่งราคา (ต้องเลือกผู้ให้ข้อมูลก่อน) ตอนนี้ตรวจได้แค่ว่าตัวเลขในคลิปตรงกับไฟล์ที่ให้มา
 - ผู้ตรวจมากกว่าหนึ่งตัวลงคะแนน: เพิ่มได้ด้วยใบงานเดิม แต่จ่ายเพิ่มตามจำนวน
-- แก้บทคลิป Overfitting ตามที่ผู้ตรวจพบ: เป็นงานเนื้อหา รอผู้ใช้เลือก
 
-## สิ่งที่ผู้ใช้ต้องเลือก
+## ที่ผู้ใช้เลือกแล้ว (2026-12-30)
 
-1. ความเข้ม: บล็อกเฉพาะข้อที่ผิดชัด แล้วให้ผู้ใช้ตัดสินข้อที่จริงบางส่วน (แนะนำ) หรือบล็อกทุกข้อที่ไม่ใช่ `supported`
-2. วิธีทำ: Native หรือ Subagent-driven
+1. บล็อกเฉพาะข้อที่ผิดชัดหรือไม่มีที่มา ข้อที่จริงบางส่วนให้ผู้ใช้ตัดสิน
+2. ทำแบบ Native แล้วมีผู้ตรวจอิสระตอนจบ
+3. เพิ่มข้อแก้ไข 5 ข้อ (คำตรงตัวในฉาก, ข้อยกเว้นขึ้นรายงาน, ตรวจชื่อคลิปและคำอธิบาย, คำเกินจริงส่งให้ผู้ใช้, ทดสอบผู้ตรวจหนักขึ้น) และใช้คลิป Overfitting เป็นด่านทดสอบสุดท้าย
