@@ -24,6 +24,7 @@ COMMANDS = {
     "render": ("codecraft.render:render_main", "render scenes and join them (--mode smoke|full)"),
     "mix": ("codecraft.sound:mix_main", "add narration, effects and music, and set loudness"),
     "subs": ("codecraft.subs:subs_main", "burn subtitles into the mixed video"),
+    "qc": ("codecraft.qc:qc_main", "check the finished video against the delivery spec"),
     "scene-api": ("codecraft.scenes:scene_api_main", "print the contract for a custom scene (no episode folder)"),
 }
 
