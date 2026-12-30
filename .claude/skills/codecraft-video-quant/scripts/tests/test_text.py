@@ -1,8 +1,8 @@
 import pytest
 from PIL import Image
 
-from codecraft import text
-from codecraft.text import TextOverflow, draw_text, measure, split_runs, wrap
+from codecraft.drawing import text
+from codecraft.drawing.text import draw_text, measure, split_runs, TextOverflow, wrap
 
 
 def test_split_runs_sends_only_uncovered_chars_to_fallback():

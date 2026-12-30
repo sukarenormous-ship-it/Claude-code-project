@@ -3,8 +3,10 @@ import subprocess
 
 import pytest
 
-from codecraft import manifest, qc, render, sound, subs, timeline as T, tts
-from helpers import mini, scene, voiced_mini
+from codecraft.episode import manifest
+from codecraft.video import qc, render, sound, subs
+from codecraft.voice import narration
+from helpers import mini, voiced_mini
 
 
 @pytest.fixture(scope="module")
@@ -82,8 +84,8 @@ def test_says_when_nobody_listened_back(ready):
 
 def test_lists_english_words_heard_wrong(ready, monkeypatch):
     ep, video = ready
-    monkeypatch.setattr(qc.tts, "heard_words", lambda ep, sid: [["เรียก Overboard", 0.0, 1.0]] if sid == "s01" else [["ดี", 0, 1]])
-    monkeypatch.setattr(qc.voice, "match", lambda text, words: {"misread": ["overbought"] if "board" in words[0][0] else []})
+    monkeypatch.setattr(qc.takes, "heard_words", lambda ep, sid: [["เรียก Overboard", 0.0, 1.0]] if sid == "s01" else [["ดี", 0, 1]])
+    monkeypatch.setattr(qc.transcript, "match", lambda text, words: {"misread": ["overbought"] if "board" in words[0][0] else []})
     report = qc.inspect(ep, video)
     assert report["problems"] == []                                       # a hint for the ear, not a failure
     assert any("s01" in n and "overbought" in n for n in report["notices"])
@@ -92,7 +94,7 @@ def test_lists_english_words_heard_wrong(ready, monkeypatch):
 
 def test_stub_audio_is_a_notice_not_a_loudness_failure(tmp_path):
     ep = mini(tmp_path, audio=False)
-    tts.synthesize(ep)
+    narration.synthesize(ep)
     video = sound.mix(ep, render.render_episode(ep, "smoke"))
     report = qc.inspect(ep, video)
     assert any("stub" in n for n in report["notices"])

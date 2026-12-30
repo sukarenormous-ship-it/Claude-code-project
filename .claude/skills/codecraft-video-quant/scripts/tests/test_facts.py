@@ -5,8 +5,12 @@ import re
 import pytest
 
 import cc
-from codecraft import facts
-from codecraft.facts import check, numbers_in, same_number, viewer_text
+from codecraft.episode import fingerprint, manifest
+from codecraft.facts import claims, decisions, reviewer, rules
+from codecraft.facts.claims import viewer_text
+from codecraft.facts.numbers import numbers_in, same_number
+from codecraft.facts.rules import check
+from codecraft.workflow import steps
 from helpers import demo, scene as _s
 
 
@@ -275,24 +279,24 @@ def test_brief_can_cover_only_the_scenes_that_changed(tmp_path):
 def test_no_review_yet_is_one_blocking_line(tmp_path):
     ep = demo(tmp_path)
     (ep / "facts-review.json").unlink()
-    (f,) = facts.check_review(ep)
+    (f,) = reviewer.check_review(ep)
     assert f.level == "block" and "brief" in f.message
 
 
 def test_clean_review_leaves_nothing_open(tmp_path):
     ep, code = reviewed(tmp_path)
-    assert code == 0 and facts.check_review(ep) == []
+    assert code == 0 and reviewer.check_review(ep) == []
 
 
 def test_wrong_verdict_blocks(tmp_path):
     ep, code = reviewed(tmp_path, reply([WRONG]))
-    (f,) = facts.check_review(ep)
+    (f,) = reviewer.check_review(ep)
     assert code == 1 and f.level == "block" and f.scene == "s05" and "คำแนะนำกลับด้านกับบนจอ" in f.thai
 
 
 def test_partly_unsure_and_omissions_go_to_the_user(tmp_path):
     ep, code = reviewed(tmp_path, reply([PARTLY, {**PARTLY, "scene": "s02", "verdict": "unsure"}], [OMIT]))
-    found = facts.check_review(ep)
+    found = reviewer.check_review(ep)
     assert code == 0 and [f.level for f in found] == ["judge"] * 3
     assert any("กราฟนี้คือผลเทรดจริง" in f.thai and "พูดคำว่าจำลอง" in f.thai for f in found)
 
@@ -300,7 +304,7 @@ def test_partly_unsure_and_omissions_go_to_the_user(tmp_path):
 def test_editing_one_scene_only_reopens_that_scene(tmp_path):
     ep, _ = reviewed(tmp_path)
     retime(ep, lambda t: _s(t, "s04").update(display_text="ค่าธรรมเนียม | กับ slippage | กินกำไรไปเกือบหมด"))
-    (f,) = facts.check_review(ep)
+    (f,) = reviewer.check_review(ep)
     assert f.level == "block" and f.scene == "s04" and "--scenes s04" in f.message
 
 
@@ -310,7 +314,7 @@ def test_changing_a_claims_source_reopens_its_scene(tmp_path):
     claim(f, "c5")["why"] = "เหตุผลใหม่"
     claim(f, "c3")["evidence"] = {"data": "data/equity.csv"}
     (ep / "facts.json").write_text(json.dumps(f, ensure_ascii=False), encoding="utf-8")
-    assert [x.scene for x in facts.check_review(ep)] == ["s03"]      # the writer's reasoning is not shown to the reviewer
+    assert [x.scene for x in reviewer.check_review(ep)] == ["s03"]      # the writer's reasoning is not shown to the reviewer
 
 
 def test_retiming_audio_does_not_reopen_the_review(tmp_path):
@@ -320,7 +324,7 @@ def test_retiming_audio_does_not_reopen_the_review(tmp_path):
             s.update(duration=9.5, tts_hash="abc", sfx=[{"at": 0.2, "name": "pop"}])
         _s(t, "s05")["props"]["reveal"][0]["at"] = 1.0
     retime(ep, audio)
-    assert facts.check_review(ep) == []
+    assert reviewer.check_review(ep) == []
 
 
 def test_changing_the_script_after_the_brief_keeps_the_scene_open(tmp_path):
@@ -328,7 +332,7 @@ def test_changing_the_script_after_the_brief_keeps_the_scene_open(tmp_path):
     cc.main(["facts", str(ep), "brief"])
     retime(ep, lambda t: _s(t, "s04").update(display_text="ค่าธรรมเนียม | กับ slippage | กินกำไรไปเกือบหมด"))
     send(ep, tmp_path)
-    assert [f.scene for f in facts.check_review(ep)] == ["s04"]
+    assert [f.scene for f in reviewer.check_review(ep)] == ["s04"]
 
 
 def test_import_refuses_a_scene_nobody_checked(tmp_path, capsys):
@@ -343,7 +347,7 @@ def test_import_accepts_json_inside_a_chat_reply(tmp_path):
     text = lambda brief: ("Here is my review {as asked}:\n```json\n" + json.dumps({"brief": brief, **reply([PARTLY])}, ensure_ascii=False, indent=2)
                           + "\n```\nHope it helps.")
     ep, code = reviewed(tmp_path, text=text)
-    assert code == 0 and [f.scene for f in facts.check_review(ep)] == ["s04"]
+    assert code == 0 and [f.scene for f in reviewer.check_review(ep)] == ["s04"]
 
 
 @pytest.mark.parametrize("answer,word", [
@@ -367,7 +371,6 @@ def test_who_checked_is_recorded(tmp_path):
 
 # ---------------------------------------------------------------- the report and the gates
 
-from codecraft import manifest                                   # noqa: E402
 from helpers import mini                                         # noqa: E402
 
 gate = pytest.mark.facts_gate
@@ -388,16 +391,16 @@ def wrong_number(tmp_path):
 @gate
 def test_a_clean_check_opens_the_gates(tmp_path):
     ep = demo(tmp_path)
-    assert checked(ep) == 0 and facts.blockers(ep) == []
+    assert checked(ep) == 0 and decisions.blockers(ep) == []
 
 
 @gate
 def test_an_episode_never_checked_is_blocked(tmp_path):
-    (f,) = facts.blockers(demo(tmp_path))
+    (f,) = decisions.blockers(demo(tmp_path))
     assert "cc facts" in f.message
     ep = demo(tmp_path / "bare")
     (ep / "facts.json").unlink()
-    (f,) = facts.blockers(ep)
+    (f,) = decisions.blockers(ep)
     assert "facts.json" in f.message and "fact-check.md" in f.message
 
 
@@ -406,11 +409,11 @@ def test_an_edit_after_the_check_blocks_until_it_is_checked_again(tmp_path):
     ep = demo(tmp_path)
     checked(ep)
     retime(ep, lambda t: _s(t, "s04").update(display_text="ค่าธรรมเนียม | กับ slippage | กินกำไรไปเกือบหมด"))
-    (f,) = facts.blockers(ep)
+    (f,) = decisions.blockers(ep)
     assert "changed" in f.message and "cc facts" in f.message
     (ep / "seo.json").write_text("{}")
     retime(ep, lambda t: _s(t, "s04").update(display_text="ค่าธรรมเนียม | กับ slippage | กินกำไรไปได้เป็นสิบเปอร์เซ็นต์"))
-    assert facts.blockers(ep) != []                      # the title text is new too
+    assert decisions.blockers(ep) != []                      # the title text is new too
 
 
 @gate
@@ -418,7 +421,7 @@ def test_retiming_does_not_ask_for_a_new_check(tmp_path):
     ep = demo(tmp_path)
     checked(ep)
     retime(ep, lambda t: [s.update(duration=8.0, tts_hash="x") for s in t["scenes"]])
-    assert facts.blockers(ep) == []
+    assert decisions.blockers(ep) == []
 
 
 @gate
@@ -445,7 +448,7 @@ def test_real_voice_full_render_and_pack_are_refused_with_the_reason(tmp_path, c
 @gate
 def test_stub_voice_and_previews_still_work(tmp_path, capsys):
     ep = mini(tmp_path, audio=False)
-    assert facts.blockers(ep) != []
+    assert decisions.blockers(ep) != []
     assert cc.main(["tts", str(ep)]) == 0
     assert cc.main(["render", str(ep), "--mode", "smoke"]) == 0
     assert cc.main(["still", str(ep), "--scene", "s01", "--t", "0.5"]) == 0
@@ -458,14 +461,14 @@ def test_accepted_claim_no_longer_blocks_until_its_scene_changes(tmp_path, capsy
     assert cc.main(["facts", str(ep), "accept", "s04:21%"]) == 2                      # the user's words are required
     assert cc.main(["facts", str(ep), "accept", "s04:99%", "--note", "x"]) == 2 and "s04:21%" in capsys.readouterr().out
     assert cc.main(["facts", str(ep), "accept", "s04:21%", "--note", "ตั้งใจปัดขึ้น ผู้ใช้รับทราบ"]) == 0
-    assert facts.blockers(ep) == [] and checked(ep) == 0
+    assert decisions.blockers(ep) == [] and checked(ep) == 0
     assert cc.main(["gate", str(ep), "approve", "3", "--note", "ok"]) == 0
     report = (ep / "facts.md").read_text(encoding="utf-8")
     assert "ตั้งใจปัดขึ้น ผู้ใช้รับทราบ" in report
     retime(ep, lambda t: _s(t, "s04")["props"].update(caption="จาก fee + slippage ต่อปี"))
     cc.main(["facts", str(ep), "brief", "--scenes", "s04"])
     send(ep, tmp_path, reply(checked=["s04"]), brief="brief-s04.md")
-    assert checked(ep) == 1 and [f.claim_id for f in facts.blockers(ep)] == ["s04:21%", "approval"]
+    assert checked(ep) == 1 and [f.claim_id for f in decisions.blockers(ep)] == ["s04:21%", "approval"]
 
 
 @gate
@@ -513,14 +516,14 @@ def test_report_lists_claims_with_their_sources_as_passed(tmp_path):
 def test_status_asks_for_the_script_then_the_check_then_the_storyboard(tmp_path):
     ep = demo(tmp_path)
     manifest.write(ep, {"approved_gates": {}, "steps": {}})
-    assert manifest.next_step(ep).startswith("Step 2") and "script.md" in manifest.next_step(ep)
-    manifest.approve(ep, 2, "ok")
-    assert manifest.next_step(ep).startswith("Step 3") and "cc facts" in manifest.next_step(ep)
+    assert steps.next_step(ep).startswith("Step 2") and "script.md" in steps.next_step(ep)
+    steps.approve(ep, 2, "ok")
+    assert steps.next_step(ep).startswith("Step 3") and "cc facts" in steps.next_step(ep)
     checked(ep)
-    assert "contact_sheet.jpg" in manifest.next_step(ep) and "facts.md" in manifest.next_step(ep)
-    manifest.approve(ep, 3, "ok")
+    assert "contact_sheet.jpg" in steps.next_step(ep) and "facts.md" in steps.next_step(ep)
+    steps.approve(ep, 3, "ok")
     retime(ep, lambda t: _s(t, "s04").update(display_text="ค่าธรรมเนียม | กับ slippage | กินกำไรไปเกือบหมด"))
-    assert "cc facts" in manifest.next_step(ep)
+    assert "cc facts" in steps.next_step(ep)
 
 
 def test_report_keeps_one_scenes_notes_together(tmp_path):
@@ -560,7 +563,7 @@ def test_an_answer_written_for_an_earlier_brief_is_refused(tmp_path, capsys):
     cc.main(["facts", str(ep), "brief", "--scenes", "s05"])
     (tmp_path / "stale.json").write_text(json.dumps(old, ensure_ascii=False), encoding="utf-8")
     assert cc.main(["facts", str(ep), "import", str(tmp_path / "stale.json"), "--by", "r", "--independent"]) == 1
-    assert [f.claim_id for f in facts.check_review(ep)] == ["s05:unreviewed"]
+    assert [f.claim_id for f in reviewer.check_review(ep)] == ["s05:unreviewed"]
 
 
 def test_an_answer_without_the_briefs_code_is_refused(tmp_path, capsys):
@@ -576,7 +579,7 @@ def test_a_note_about_a_scene_outside_the_brief_never_replaces_its_review(tmp_pa
     retime(ep, lambda t: _s(t, "s04")["props"].update(caption="จาก fee + slippage ต่อปี"))
     cc.main(["facts", str(ep), "brief", "--scenes", "s04"])
     send(ep, tmp_path, reply(checked=["s04"], omissions=[{**OMIT, "scene": "s05"}]), brief="brief-s04.md", by="second")
-    found = facts.check_review(ep)
+    found = reviewer.check_review(ep)
     assert [f.claim_id for f in found if f.level == "block"] == ["s05:wrong:1"]
     assert any(f.scene == "s05" and "กราฟนี้คือผลเทรดจริง" in f.thai and "second" in f.message for f in found if f.level == "judge")
 
@@ -587,14 +590,14 @@ def test_two_briefs_can_be_open_at_once(tmp_path):
     cc.main(["facts", str(ep), "brief", "--scenes", "s01,s02,s03"])
     cc.main(["facts", str(ep), "brief", "--scenes", "s04,s05,s06"])
     assert send(ep, tmp_path, reply(checked=["s01", "s02", "s03"]), brief="brief-s01-s02-s03.md") in (0, 1)
-    assert sorted(f.scene for f in facts.check_review(ep)) == ["s04", "s05", "s06"]
+    assert sorted(f.scene for f in reviewer.check_review(ep)) == ["s04", "s05", "s06"]
     send(ep, tmp_path, reply(checked=["s04", "s05", "s06"]), brief="brief-s04-s05-s06.md")
-    assert facts.check_review(ep) == []
+    assert reviewer.check_review(ep) == []
 
 
 def test_a_reviewer_who_says_nothing_about_a_scene_is_reported(tmp_path):
     ep, _ = reviewed(tmp_path, reply(silent=True))
-    found = facts.check_review(ep)
+    found = reviewer.check_review(ep)
     assert {f.scene for f in found} == set(ALL) and all(f.level == "judge" and "ไม่ได้ให้ความเห็น" in f.thai for f in found)
 
 
@@ -602,7 +605,7 @@ def test_a_wrong_verdict_outlives_a_second_look_at_the_same_words(tmp_path):
     ep, _ = reviewed(tmp_path, reply([WRONG]))
     cc.main(["facts", str(ep), "brief", "--scenes", "s05"])
     send(ep, tmp_path, reply(checked=["s05"]), brief="brief-s05.md", by="kinder")
-    (f,) = [f for f in facts.check_review(ep) if f.level == "block"]
+    (f,) = [f for f in reviewer.check_review(ep) if f.level == "block"]
     assert f.scene == "s05" and "คำแนะนำกลับด้านกับบนจอ" in f.thai
 
 
@@ -630,9 +633,9 @@ def test_a_number_source_beside_the_timeline_still_goes_stale(tmp_path):
     (ep / "facts.json").write_text(json.dumps(f, ensure_ascii=False), encoding="utf-8")
     cc.main(["facts", str(ep), "brief"])
     send(ep, tmp_path)
-    assert checked(ep) == 0 and facts.blockers(ep) == []
+    assert checked(ep) == 0 and decisions.blockers(ep) == []
     (ep / "summary.json").write_text(json.dumps({"cost": {"lost_pct": 99.0}}))
-    assert [f.claim_id for f in facts.blockers(ep)] == ["stale"]
+    assert [f.claim_id for f in decisions.blockers(ep)] == ["stale"]
 
 
 @pytest.mark.parametrize("field,value", [("numbers", {"12%": "../outside/summary.json#cost.lost_pct"}),
@@ -655,7 +658,7 @@ def test_a_data_script_lives_in_a_folder_of_its_own(tmp_path):
     claim(f, "c4")["evidence"] = {"script": "gen.py"}
     (ep / "facts.json").write_text(json.dumps(f, ensure_ascii=False), encoding="utf-8")
     assert any("data/" in x.message and "gen.py" in x.message for x in found(ep))
-    assert facts.check_evidence(ep, offline=True) == []           # and it is not run from there
+    assert rules.check_evidence(ep, offline=True) == []           # and it is not run from there
 
 
 def test_lists_ranges_and_multipliers_are_read_as_numbers():
@@ -725,10 +728,10 @@ def test_a_damaged_result_file_means_check_again(tmp_path, capsys):
     ep = demo(tmp_path)
     checked(ep)
     (ep / "build" / "facts" / "state.json").write_text('{"inputs": "abc", "findi')
-    assert [f.claim_id for f in facts.blockers(ep)] == ["stale"]
-    manifest.approve(ep, 2, "ok")
+    assert [f.claim_id for f in decisions.blockers(ep)] == ["stale"]
+    steps.approve(ep, 2, "ok")
     assert cc.main(["gate", str(ep), "approve", "3", "--note", "ok"]) == 1 and "cc facts" in capsys.readouterr().out
-    assert "cc facts" in manifest.next_step(ep)
+    assert "cc facts" in steps.next_step(ep)
 
 
 def test_importing_a_file_that_is_not_there_says_so(tmp_path, capsys):
@@ -745,21 +748,20 @@ def test_words_changed_after_the_storyboard_was_approved_need_the_users_yes_agai
     assert all(cc.main(["gate", str(ep), "approve", n, "--note", "ok"]) == 0 for n in "23")
     retime(ep, lambda t: [s.update(duration=8.0) for s in t["scenes"]])
     checked(ep)
-    assert facts.blockers(ep) == []                                 # timing is not wording
+    assert decisions.blockers(ep) == []                                 # timing is not wording
     retime(ep, lambda t: _s(t, "s04")["props"].update(caption="จาก fee + slippage ต่อปี"))
     cc.main(["facts", str(ep), "brief", "--scenes", "s04"])
     send(ep, tmp_path, reply(checked=["s04"]), brief="brief-s04.md")
     assert checked(ep) == 1
-    (f,) = facts.blockers(ep)
+    (f,) = decisions.blockers(ep)
     assert f.claim_id == "approval" and "step 3" in f.message and "s04" in f.message
-    assert "approve 3" in manifest.next_step(ep)
+    assert "approve 3" in steps.next_step(ep)
     assert cc.main(["facts", str(ep), "accept", "approval", "--note", "ผ่าน"]) == 2
     assert cc.main(["gate", str(ep), "approve", "3", "--note", "ผู้ใช้เห็นคำใหม่แล้ว"]) == 0
-    assert facts.blockers(ep) == []
+    assert decisions.blockers(ep) == []
 
 
 def test_fixing_where_a_number_comes_from_asks_for_no_new_render(tmp_path):
-    from codecraft import fingerprint
     ep = numbered(tmp_path)
     (ep / "data" / "gen.py").write_text("print(1)\n")
     f = json.loads((ep / "facts.json").read_text(encoding="utf-8"))
@@ -775,7 +777,6 @@ def test_fixing_where_a_number_comes_from_asks_for_no_new_render(tmp_path):
 
 
 def test_a_number_file_the_timeline_draws_from_still_asks_for_a_render(tmp_path):
-    from codecraft import fingerprint
     ep = numbered(tmp_path)
     retime(ep, lambda t: _s(t, "s04")["props"].update(note="data/summary.json"))
     before = fingerprint.compute(ep)
@@ -784,5 +785,5 @@ def test_a_number_file_the_timeline_draws_from_still_asks_for_a_render(tmp_path)
 
 
 def test_a_picture_file_name_is_not_words_the_viewer_reads():
-    shown = facts.viewer_text({"display_text": "จบ", "props": {"cta": "ติดตาม", "picture": "external/owl-ok.png"}})
+    shown = claims.viewer_text({"display_text": "จบ", "props": {"cta": "ติดตาม", "picture": "external/owl-ok.png"}})
     assert [text for _, text in shown] == ["จบ", "ติดตาม"]

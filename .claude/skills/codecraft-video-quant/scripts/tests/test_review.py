@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from codecraft import manifest, review, timeline as T
+from codecraft.episode import manifest, timeline as T
+from codecraft.workflow import review
 from helpers import demo
 
 HERE = Path(__file__).parent

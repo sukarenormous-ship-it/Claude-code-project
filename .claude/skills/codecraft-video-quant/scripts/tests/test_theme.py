@@ -1,6 +1,6 @@
 import pytest
 
-from codecraft.theme import FORMATS, THEMES, ease_out, key, ramp, rgb, tone
+from codecraft.drawing.theme import FORMATS, THEMES, ease_out, key, ramp, rgb, tone
 
 
 def test_palette_matches_spec():

@@ -4,8 +4,10 @@ import subprocess
 import numpy as np
 import pytest
 
-from codecraft import manifest, render, sound, subs, timeline as T, tts
-from codecraft.validate import validate
+from codecraft.episode import manifest, timeline as T
+from codecraft.validate import BACKENDS, validate
+from codecraft.video import ffmpeg, render, sound, still, subs
+from codecraft.voice import narration, wav
 from helpers import demo, ffprobe, mini, scene, voiced_mini
 
 SR = 48000
@@ -92,7 +94,7 @@ def test_audio_and_video_durations_match_within_one_frame(mixed):
     ep, video, out = mixed
     a, v = ffprobe(out, "stream=duration", "a:0"), ffprobe(out, "stream=duration", "v:0")
     assert abs(float(a["duration"]) - float(v["duration"])) <= 1 / 30
-    assert render.frame_count(out) == render.frame_count(video)
+    assert ffmpeg.frame_count(out) == ffmpeg.frame_count(video)
 
 
 def test_sources_json_marks_numpy_synth(mixed):
@@ -125,7 +127,7 @@ def test_mix_is_reused_and_never_overwritten(mixed):
 
 def test_silent_stub_episode_still_mixes(tmp_path):
     ep = mini(tmp_path, audio=False)
-    tts.synthesize(ep)
+    narration.synthesize(ep)
     out = sound.mix(ep, render.render_episode(ep, "smoke"))
     assert sound.mix_report(out)["normalized"] is False                   # clicks alone are not pushed to -16 LUFS
     assert sound.measure(out)["true_peak"] <= -2.0
@@ -140,7 +142,7 @@ def test_bgm_sits_under_the_voice_and_dips_on_the_rule(tmp_path):
     ep = voiced_mini(tmp_path, mutate=lambda tl: (with_bgm()(tl), scene(tl, "s06").update(beat="rule")))
     (ep / "bgm").mkdir()
     t = np.arange(SR * 2) / SR                                            # shorter than the episode: must loop
-    tts.write_wav(ep / "bgm" / "track.wav", 0.5 * np.sin(2 * np.pi * 330 * t))
+    wav.write_wav(ep / "bgm" / "track.wav", 0.5 * np.sin(2 * np.pi * 330 * t))
     assert validate(ep) == []
     tl, bgm = T.load(ep), sound.build_bgm_track(ep)
     assert len(bgm) == round(T.total_duration(tl) * SR)
@@ -159,7 +161,7 @@ def test_bgm_sits_under_the_voice_and_dips_on_the_rule(tmp_path):
 def test_bgm_without_a_usable_licence_is_rejected(tmp_path, change, word):
     ep = demo(tmp_path, with_bgm(**change))
     (ep / "bgm").mkdir()
-    tts.write_wav(ep / "bgm" / "track.wav", np.zeros(SR))
+    wav.write_wav(ep / "bgm" / "track.wav", np.zeros(SR))
     hits = [p for p in validate(ep, require_audio=False) if p.field.startswith("bgm")]
     assert hits and word in hits[0].message
 
@@ -194,7 +196,7 @@ def test_smoke_preview_of_mix_and_subs_is_not_recorded(tmp_path):
     assert sound.mix_main([str(ep), "--mode", "smoke"]) == 0
     assert subs.subs_main([str(ep), "--mode", "smoke"]) == 0
     assert manifest.read(ep)["steps"] == {}
-    assert subs.latest_video(ep).name.count("smoke") == 1
+    assert still.latest_video(ep).name.count("smoke") == 1
 
 
 def test_noisy_recording_fails_the_mix(tmp_path):                # review I4: the pauses between scenes are digital silence
@@ -204,7 +206,6 @@ def test_noisy_recording_fails_the_mix(tmp_path):                # review I4: th
 
 
 def test_every_kind_of_voice_has_a_line_in_the_sources(tmp_path):
-    from codecraft.validate import BACKENDS
     for backend in BACKENDS:
         ep = mini(tmp_path / backend, mutate=lambda tl: tl["episode"]["voice"].update(backend=backend, name=""))
         row = json.loads(sound.write_sources(ep).read_text(encoding="utf-8"))[0]

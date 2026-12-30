@@ -1,4 +1,5 @@
-from codecraft import FONTS_DIR, preflight
+from codecraft.paths import FONTS_DIR
+from codecraft.workflow import preflight
 
 
 def test_preflight_passes_here(capsys):

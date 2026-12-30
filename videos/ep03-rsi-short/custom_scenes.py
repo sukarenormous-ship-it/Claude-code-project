@@ -3,11 +3,11 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from codecraft import draw, text
-from codecraft.core import Box
+from codecraft.drawing import draw, text
+from codecraft.drawing.core import Box
+from codecraft.drawing.theme import ease_out, ramp, rgb
+from codecraft.episode.timeline import MARKER_RE, speech_clock, weight
 from codecraft.scenes import Scene
-from codecraft.theme import ease_out, ramp, rgb
-from codecraft.timeline import MARKER_RE, _weight, speech_clock
 
 INK, SUB, BLUE, GREEN, AMBER, RED, GREY, LINE = (rgb(c) for c in (
     "#0F172A", "#475569", "#0284C7", "#16A34A", "#D97706", "#DC2626", "#94A3B8", "#E2E8F0"))
@@ -25,7 +25,7 @@ class Board(Scene):
         plain = bare.replace("|", "")
         k = plain.index(phrase)
         cut = next(i for i in range(len(bare) + 1) if len(bare[:i].replace("|", "")) == k)
-        return speech_clock(self.spec)(_weight(bare[:cut]))
+        return speech_clock(self.spec)(weight(bare[:cut]))
 
     def T(self, im, x, y, s, px, col=INK, weight="bold", a="m", id=None):
         """Text whose first line is centred on y."""

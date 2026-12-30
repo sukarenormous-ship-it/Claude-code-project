@@ -4,9 +4,9 @@ import json
 import pytest
 
 import cc
-from codecraft import facts, glossary
+from codecraft.facts import decisions, glossary, reviewer, rules
 from helpers import demo, scene as _s
-from test_facts import ALL, checked, code, gate, reply, retime, send
+from test_facts import checked, gate, reply, retime, send
 
 
 def say(tmp_path, words, sid="s04"):
@@ -16,7 +16,7 @@ def say(tmp_path, words, sid="s04"):
 
 
 def words(ep, level="block"):
-    return [f for f in facts.check(ep) if f.level == level and (":word:" in f.claim_id or ":term:" in f.claim_id)]
+    return [f for f in rules.check(ep) if f.level == level and (":word:" in f.claim_id or ":term:" in f.claim_id)]
 
 
 def settle(ep, **entry):
@@ -65,9 +65,9 @@ def test_a_project_entry_replaces_the_channel_entry_for_the_same_word(tmp_path):
 @gate
 def test_settling_a_word_means_checking_again(tmp_path):
     ep = demo(tmp_path)
-    assert checked(ep) == 0 and facts.blockers(ep) == []
+    assert checked(ep) == 0 and decisions.blockers(ep) == []
     settle(ep, use="slippage", avoid=["slippage"])
-    assert [f.claim_id for f in facts.blockers(ep)] == ["stale"]
+    assert [f.claim_id for f in decisions.blockers(ep)] == ["stale"]
 
 
 @pytest.mark.parametrize("text", ['{"terms": [', '{"terms": "fee"}', '{"terms": [{"means": "no word"}]}', '{"terms": [{"use": "fee", "avoid": "x"}]}'])
@@ -99,7 +99,7 @@ def test_what_the_reviewer_says_about_language_reaches_the_user(tmp_path):
     ep = demo(tmp_path)
     cc.main(["facts", str(ep), "brief"])
     assert send(ep, tmp_path, {**reply(), "language": [LANG]}) == 0
-    (f,) = [f for f in facts.check_review(ep) if "language" in f.claim_id]
+    (f,) = [f for f in reviewer.check_review(ep) if "language" in f.claim_id]
     assert f.level == "judge" and f.claim_id == "s04:language:1"
     assert "กฎที่ชนะ" in f.thai and "สำนวนแปล" in f.thai and "กลยุทธ์ที่ชนะ" in f.thai
     assert "[ภาษา]" in (ep / "facts.md").read_text(encoding="utf-8")

@@ -1,6 +1,6 @@
-from codecraft import lint
-from codecraft.core import Box, Ctx
-from codecraft.theme import THEMES
+from codecraft.drawing.core import Box, Ctx
+from codecraft.drawing.theme import THEMES
+from codecraft.video import lint
 
 CTX = Ctx(W=1080, H=1920, fps=30, theme=THEMES["light_editorial"], band=400)
 OK = Box("title", "text", 100, 100, 600, 180, font_px=64)

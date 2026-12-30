@@ -1,6 +1,6 @@
 import pytest
 
-from codecraft import timeline as T
+from codecraft.episode import subtitle_cues, timeline as T
 from helpers import FIXTURE, scene
 
 
@@ -86,7 +86,7 @@ def test_scenes_follow_each_other_like_one_person_talking():       # user note: 
     ("กำไร 5% ต่อปี", "กำไร ห้าเปอร์เซ็นต์ ต่อปี"),
 ])
 def test_numbers_and_initials_take_as_long_as_they_sound(shown, spoken):
-    assert abs(T._sounded(shown) - T._sounded(spoken)) <= 2
+    assert abs(T.sounded(shown) - T.sounded(spoken)) <= 2
 
 
 def test_marker_after_a_long_number_waits_for_it():
@@ -106,6 +106,5 @@ def test_a_heard_time_replaces_the_estimate_and_moves_what_follows():
 
 
 def test_subtitles_follow_heard_times_too():
-    from codecraft import subs
-    words = subs.word_times({**HEARD, "heard_at": {"a": 3.2}})
+    words = subtitle_cues.word_times({**HEARD, "heard_at": {"a": 3.2}})
     assert [round(a, 2) for a, _, _ in words] == [0.2, 3.2, 4.7]

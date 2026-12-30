@@ -1,0 +1,175 @@
+"""What every scene shares: the Scene class, its cached sprites, and pictures by name."""
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from ..drawing import draw, text
+from ..drawing.core import Box, Ctx
+from ..drawing.theme import rgb
+from ..episode import timeline as T
+from ..paths import ART_DIR
+
+RISE = 18             # px an element rises while it fades in
+
+
+class SceneError(Exception):
+    """A scene cannot be drawn as specified. The message names the scene and prop."""
+
+
+@dataclass(frozen=True)
+class Sprite:
+    """A pre-rendered element, cropped to its ink, with the boxes it contains."""
+    img: Image.Image
+    x: int
+    y: int
+    boxes: tuple
+
+
+def art_path(ep_dir, name: str) -> Path:
+    """A picture by name: "art:owl-think" is the skill's own drawing, anything else is a file in the episode folder."""
+    return ART_DIR / f"{name[4:]}.png" if name.startswith("art:") else Path(ep_dir) / name
+
+
+def art_image(scene, prop: str, name: str, max_w: int, max_h: int) -> Image.Image:
+    """The picture cropped to its ink and sized to fit the box."""
+    path = art_path(scene.ctx.ep_dir, name)
+    if not path.is_file():
+        raise SceneError(f"[{scene.id}] props.{prop}: {name} not found; put a PNG in the episode folder, or use one of: "
+                         + ", ".join(f"art:{p.stem}" for p in sorted(ART_DIR.glob("*.png"))))
+    pic = Image.open(path).convert("RGBA")
+    pic = pic.crop(pic.getbbox())
+    k = min(max_w / pic.width, max_h / pic.height)
+    return pic.resize((max(1, round(pic.width * k)), max(1, round(pic.height * k))), Image.LANCZOS)
+
+
+def _shift(boxes, dy: int) -> list[Box]:
+    return [replace(b, y0=b.y0 + dy, y1=b.y1 + dy) for b in boxes]
+
+
+class Scene:
+    """Base class. Subclass it in an episode's custom_scenes.py when no template fits.
+
+    Override:
+        layout(self)                      -- compute geometry once (optional)
+        draw_static(self, img) -> [Box]   -- paint what never moves onto the RGB image
+        render(self, t, hero=True) -> (RGBA layer or None, [Box])
+                                          -- paint what changes at scene time t
+        roi(self) -> (x0, y0, x1, y1)     -- the zone where the motion happens
+
+    Use self.ctx (frame size, theme, scale), self.area (content rectangle above
+    the subtitle band), self.p (the scene's props), self.at(value) (resolve an
+    `at` value to seconds), self.dur (scene length in seconds).
+    `hero=False` must hide the one element the scene is about; probe uses it.
+    """
+
+    HAS_HERO = True
+
+    def __init__(self, spec: dict, ctx: Ctx, times: dict | None = None):
+        self.spec, self.ctx, self.p = spec, ctx, spec.get("props") or {}
+        self.id = spec.get("id", "?")
+        if spec.get("duration") is None:
+            raise SceneError(f"[{self.id}] duration: missing; run `cc tts`, or set it by hand on a silent scene")
+        self.dur = float(spec["duration"])
+        self.mt = times if times is not None else T.marker_times(spec)
+        portrait = ctx.H > ctx.W
+        m = ctx.px(72 if portrait else 110)
+        self.area = (m, ctx.px(120 if portrait else 70), ctx.W - m, ctx.H - ctx.band - ctx.px(40))
+        self._static: Image.Image | None = None
+        self._static_boxes: list[Box] = []
+        self._sprites: dict = {}
+        self.layout()
+
+    # ---- helpers for subclasses ----
+    def at(self, value, default=None) -> float:
+        if value is None:
+            value = default
+        try:
+            return T.resolve_at(value, self.dur, self.mt)
+        except ValueError as e:
+            raise SceneError(f"[{self.id}] {e}")
+
+    def col(self, role: str) -> tuple[int, int, int]:
+        """Theme colour by role: text, text2, bg, grid, card, or a tone name."""
+        return rgb(self.ctx.theme[role])
+
+    def fit(self, prop: str, s: str, max_w: int, max_h: int, sizes, weight: str = "bold"):
+        try:
+            return text.fit(s, int(max_w), int(max_h), [self.ctx.px(v) for v in sizes], weight)
+        except text.TextOverflow as e:
+            raise SceneError(f"[{self.id}] props.{prop}: {e}")
+
+    def sprite(self, key, painter) -> Sprite:
+        """Render `painter(layer) -> [Box]` once and keep it cropped."""
+        if key not in self._sprites:
+            lay = draw.layer(self.ctx)
+            boxes = painter(lay) or []
+            bbox = lay.getchannel("A").getbbox() or (0, 0, 1, 1)
+            self._sprites[key] = Sprite(lay.crop(bbox), bbox[0], bbox[1], tuple(boxes))
+        return self._sprites[key]
+
+    def place(self, lay: Image.Image, sp: Sprite, alpha: float = 1.0, rise: bool = False) -> list[Box]:
+        """Composite a sprite at `alpha`; with rise=True it lifts into place as it fades in."""
+        if alpha <= 0.02:
+            return []
+        dy = round((1 - alpha) * self.ctx.px(RISE)) if rise else 0
+        y = sp.y + dy
+        src_y = max(0, -y)
+        lay.alpha_composite(draw.fade(sp.img, alpha), (sp.x, max(0, y)), (0, src_y))
+        return _shift(sp.boxes, dy)
+
+    def background(self) -> Image.Image:
+        ctx = self.ctx
+        img = Image.new("RGB", (ctx.W, ctx.H), ctx.theme["bg"])
+        draw.grid(img, ctx)
+        if ctx.theme["grid_style"] == "line":          # dark theme: soft radial vignette
+            yy, xx = np.mgrid[0:ctx.H, 0:ctx.W]
+            r = np.hypot((xx - ctx.W / 2) / (ctx.W / 2), (yy - ctx.H / 2) / (ctx.H / 2))
+            k = 1.0 - 0.28 * np.clip((r - 0.55) / 0.6, 0, 1) ** 2
+            img = Image.fromarray((np.asarray(img) * k[..., None]).astype(np.uint8), "RGB")
+        return img
+
+    # ---- overridables ----
+    def layout(self) -> None:
+        pass
+
+    def draw_static(self, img: Image.Image) -> list[Box]:
+        return []
+
+    def render(self, t: float, hero: bool = True):
+        return None, []
+
+    def roi(self) -> tuple[int, int, int, int]:
+        return self.area
+
+    # ---- fixed API used by render / probe / lint ----
+    def static_layer(self) -> Image.Image:
+        if self._static is None:
+            img = self.background()
+            self._static_boxes = list(self.draw_static(img) or [])
+            self._static = img
+        return self._static
+
+    def dynamic_layer(self, t: float, hero: bool = True):
+        return self.render(t, hero)[0]
+
+    def boxes(self, t: float) -> list[Box]:
+        self.static_layer()
+        return self._static_boxes + list(self.render(t, True)[1])
+
+    def frame(self, t: float, hero: bool = True) -> Image.Image:
+        return draw.composite(self.static_layer(), self.render(t, hero)[0])
+
+    def _pad(self, box, pad: int) -> tuple[int, int, int, int]:
+        return (max(0, box[0] - pad), max(0, box[1] - pad),
+                min(self.ctx.W, box[2] + pad), min(self.ctx.H - self.ctx.band, box[3] + pad))
+
+
+def source_label_text(label) -> str:
+    if isinstance(label, dict):
+        parts = [label.get("source"), label.get("range"), label.get("assumptions")]
+        return " · ".join(str(x) for x in parts if x)
+    return str(label or "")

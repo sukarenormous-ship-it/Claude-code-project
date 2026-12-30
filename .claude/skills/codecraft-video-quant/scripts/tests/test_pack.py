@@ -6,7 +6,10 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from codecraft import manifest, pack, render, sound, subs, timeline as T, tts
+from codecraft.episode import manifest, timeline as T
+from codecraft.video import render, sound, subs
+from codecraft.voice import narration
+from codecraft.workflow import pack, steps
 from helpers import mini, scene, voiced_mini
 
 SEO = {"title": "Backtest สวย ≠ กำไรจริง", "description": "ทำไม Backtest ถึงหลอกเรา", "tags": ["Backtest", "Quant"]}
@@ -22,7 +25,7 @@ def finish(ep):
                        ("qc", final), ("review", final)):
         manifest.mark_step(ep, step, output=str(path.relative_to(ep)))
     for g in (2, 3, 5):
-        manifest.approve(ep, g, "ok")
+        steps.approve(ep, g, "ok")
     (ep / "seo.json").write_text(json.dumps(SEO, ensure_ascii=False), encoding="utf-8")
     return ep
 
@@ -66,7 +69,7 @@ def test_refuses_when_timeline_changed_after_qc(ep):
 
 def test_refuses_stub_audio(tmp_path):
     ep = mini(tmp_path, audio=False)
-    tts.synthesize(ep)
+    narration.synthesize(ep)
     refused(finish(ep), "stub")
 
 
@@ -80,7 +83,7 @@ def test_approval_of_an_earlier_cut_does_not_count(ep):
     # the user approved one version; the video then changed and went through every step again
     edit_manifest(ep, lambda m: m["approved_gates"]["5"].update(fingerprint="0" * 64))
     refused(ep, "Step 5")
-    assert "Step 5" in manifest.next_step(ep)
+    assert "Step 5" in steps.next_step(ep)
 
 
 def test_refuses_without_seo_text(ep):
@@ -147,7 +150,7 @@ def test_pack_main(ep, capsys):
     assert pack.pack_main([str(ep)]) == 0
     out = capsys.readouterr().out
     assert "publish" in out.lower() and "v1" in out
-    assert manifest.next_step(ep).startswith("Step 6 done")
+    assert steps.next_step(ep).startswith("Step 6 done")
     edit_manifest(ep, lambda m: m["approved_gates"].pop("5"))
     assert pack.pack_main([str(ep)]) == 1
 

@@ -4,8 +4,10 @@ import wave
 import numpy as np
 import pytest
 
-from codecraft import manifest, timeline as T
+from codecraft.drawing.theme import ILLUSTRATIVE
+from codecraft.episode import manifest, timeline as T
 from codecraft.validate import validate, validate_main
+from codecraft.workflow import steps
 from helpers import demo, record_takes, scene, voiced_mini
 
 
@@ -121,30 +123,30 @@ def test_validate_main_exit_codes_and_json(tmp_path, capsys):
 
 def test_gate_approve_only_stop_gates(tmp_path):
     ep = demo(tmp_path)
-    manifest.approve(ep, 2, "storyboard ok")
+    steps.approve(ep, 2, "storyboard ok")
     assert manifest.read(ep)["approved_gates"]["2"]["note"] == "storyboard ok"
     with pytest.raises(ValueError):
-        manifest.approve(ep, 4, "nope")
+        steps.approve(ep, 4, "nope")
 
 
 def test_init_creates_valid_episode_and_refuses_to_overwrite(tmp_path):
     ep = tmp_path / "videos" / "ep01-test"
-    assert manifest.init_main([str(ep)]) == 0
+    assert steps.init_main([str(ep)]) == 0
     assert validate(ep, require_audio=False) == []
     assert (ep / "manifest.json").is_file() and (ep / "audio_cache").is_dir()
-    assert manifest.init_main([str(ep)]) == 2
+    assert steps.init_main([str(ep)]) == 2
 
 
 def test_status_lists_episodes_and_next_step(tmp_path, capsys, monkeypatch):
     ep = demo(tmp_path)
     monkeypatch.chdir(tmp_path)
-    assert manifest.status_main([]) == 0
+    assert steps.status_main([]) == 0
     assert "ep00-demo" in capsys.readouterr().out
-    assert manifest.status_main([str(ep)]) == 0
+    assert steps.status_main([str(ep)]) == 0
     out = capsys.readouterr().out
     assert "next:" in out and "Step 2" in out
-    manifest.approve(ep, 2, "ok"); manifest.approve(ep, 3, "ok")
-    manifest.status_main([str(ep)])
+    steps.approve(ep, 2, "ok"); steps.approve(ep, 3, "ok")
+    steps.status_main([str(ep)])
     out = capsys.readouterr().out
     assert "Step 4" in out and "cc tts" in out
 
@@ -154,8 +156,8 @@ def test_status_asks_for_a_real_voice_once_the_storyboard_is_approved(tmp_path):
     tl = T.load(ep)
     tl["episode"]["voice"]["backend"] = "stub"
     T.save(ep, tl)
-    manifest.approve(ep, 2, "ok"); manifest.approve(ep, 3, "ok")
-    assert manifest.next_step(ep).startswith("Step 4") and "voice.backend" in manifest.next_step(ep)
+    steps.approve(ep, 2, "ok"); steps.approve(ep, 3, "ok")
+    assert steps.next_step(ep).startswith("Step 4") and "voice.backend" in steps.next_step(ep)
 
 
 def test_words_too_wide_for_a_subtitle_are_caught_before_tts(tmp_path):
@@ -170,14 +172,13 @@ def test_status_prints_gate_commands_that_work_as_written(tmp_path):
     import re
     ep = demo(tmp_path)
     for gate in ("2", "3"):
-        hint = manifest.next_step(ep)
+        hint = steps.next_step(ep)
         args = re.search(r"`cc gate (.+?) --note", hint).group(1).split()
         assert args == [str(ep), "approve", gate]
-        assert manifest.gate_main([*args, "--note", "ok"]) == 0
+        assert steps.gate_main([*args, "--note", "ok"]) == 0
 
 
 def test_simulated_results_kept_in_a_file_may_be_labelled_illustrative(tmp_path):
-    from codecraft.validate import ILLUSTRATIVE
     def use(label):
         def m(tl):
             next(s for s in tl["scenes"] if s["id"] == "s03")["props"].update(
@@ -190,23 +191,19 @@ def test_simulated_results_kept_in_a_file_may_be_labelled_illustrative(tmp_path)
 
 def test_init_slug_leaves_out_the_episode_number(tmp_path):
     ep = tmp_path / "videos" / "ep07-kelly-sizing"
-    assert manifest.init_main([str(ep)]) == 0
+    assert steps.init_main([str(ep)]) == 0
     e = T.load(ep)["episode"]
     assert (e["id"], e["slug"]) == ("ep07", "kelly-sizing")
 
 
 def test_status_times_lists_scene_starts_and_markers(tmp_path, capsys):
     ep = demo(tmp_path)
-    assert manifest.status_main([str(ep), "--times"]) == 0
+    assert steps.status_main([str(ep), "--times"]) == 0
     out = capsys.readouterr().out
     tl = T.load(ep)
     s02 = next(s for s in tl["scenes"] if s["id"] == "s02")
     name, t = next(iter(T.marker_times(s02).items()))
     assert f"#{name} {t:.2f}" in out and f"{T.scene_starts(tl)['s03']:.2f}" in out
-
-
-def _tl(fn):
-    return lambda tl: fn(tl)
 
 
 def _s(tl, sid): return next(s for s in tl["scenes"] if s["id"] == sid)

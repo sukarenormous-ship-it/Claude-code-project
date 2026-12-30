@@ -1,0 +1,116 @@
+"""SignalBars: what happened after a signal beside an ordinary day, and how often luck does as well."""
+from __future__ import annotations
+
+from PIL import ImageDraw
+
+from ..drawing import text
+from ..drawing.theme import ease_out, ramp
+from .board import MID, SMALL, Board, cols, rows
+
+TRACK_MAX = 25          # the "out of 100 random tries" track shows at least this much
+
+
+class SignalBars(Board):
+    """After the signal against ordinary days, on one scale; then how often luck does as well, and the verdict."""
+
+    def plan(self):
+        c, p, P = self.ctx, self.p, self.portrait
+        luck, verdict, extra = p.get("luck"), p.get("verdict"), p.get("extra")
+        extra_h = c.px((170 if P else 126) if extra.get("then") else 110) if extra else 0
+        head, main, note = rows(self.area, [c.px(200 if P else 150), None, c.px(80 if P else 50)], c.px(22))
+        title, count = rows(head, [None, c.px(56 if P else 46)], c.px(6))
+        self.fixed(self.words("title", p["title"], title, MID, weight="extrabold"),
+                   self.words("count", p.get("count", ""), count, SMALL, self.col("text2"), "medium"), self.note(note))
+        gap = c.px(28)
+        if P:
+            sizes = [c.px(290) if luck else 0, c.px(120) if verdict else 0, extra_h]
+            chart, a, b, e = rows(main, [None, *sizes], gap)
+        else:
+            chart, side = (cols(main, 0.52, c.px(70)) if luck or verdict or extra else (main, main))
+            a, b, e = rows(side, [None, c.px(112) if verdict else 0, extra_h], gap)
+        # the two bars: a value above each (below it when negative), its name under the chart
+        vals = [float(b_["value"]) for b_ in p["bars"]]
+        plot, names = rows(chart, [None, c.px(70)], c.px(10))
+        lo, hi, room = min(0.0, *vals), max(0.0, *vals), c.px(112)
+        self.top, bottom = plot[1] + room, plot[3] - (room if lo < 0 else 0)
+        self.unit_px = (bottom - self.top) / ((hi - lo) or 1.0)
+        self.zero = round(self.top + hi * self.unit_px)
+        self.spots = []
+        for i, (bar, half) in enumerate(zip(p["bars"], cols(plot, 0.5, 0))):
+            cx, w = (half[0] + half[2]) // 2, min(c.px(300), round((half[2] - half[0]) * 0.7))
+            col = self.tone(bar["tone"]) if bar.get("tone") else self.col("text2")
+            decimals = len(str(bar["value"]).split(".")[1]) if "." in str(bar["value"]) else 0
+            self.spots.append((cx, w, col, vals[i], decimals, self.at(bar.get("at"), 0.4 + 1.2 * i)))
+            self.fixed(self.words(f"bars[{i}].label", bar["label"], (half[0], names[1], half[2], names[3]), SMALL, self.col("text2"), "medium"))
+        self.value_px = self.ctx.px(82)
+        ends = plot[0], plot[2]
+        self.fixed(lambda lay: ImageDraw.Draw(lay).line((ends[0], self.zero, ends[1], self.zero), fill=self.col("text") + (255,), width=c.px(6)) or [])
+        self.level_at = self.at(p["level_at"]) if "level_at" in p else None
+        self.ends = ends
+        self.luck = None
+        if luck:
+            words, track, marks = rows(a, [None, c.px(46), c.px(62)], c.px(26))
+            if not P:                                   # beside the bars there is height to spare: keep the three together
+                spare = max(0, (words[3] - words[1]) - c.px(170))
+                words = (words[0], words[1] + spare, words[2], words[3])
+            self.track, self.span = track, max(TRACK_MAX, min(100, luck["value"] * 1.25))
+            self.luck = (float(luck["value"]), float(luck["limit"]), self.at(luck.get("at"), self.dur * 0.45))
+            unit = luck.get("unit", "รอบ")
+            tag = lambda v: (int(max(track[0], min(track[2] - c.px(300), self.tx(v) - c.px(150)))), marks[1])
+            col = self.tone("do" if self.luck[0] < self.luck[1] else "warn")
+            near = abs(self.tx(self.luck[0]) - self.tx(self.luck[1])) < c.px(300)
+            self.later("luck", self.luck[2], self.words("luck.text", luck["text"], words, MID),
+                       lambda lay: ImageDraw.Draw(lay).rounded_rectangle(track, c.px(22), fill=self.col("grid") + (255,)) or [])
+            limit = (track[0], marks[1], tag(self.luck[1])[0] + c.px(300), marks[3])
+            value = (tag(self.luck[0])[0], marks[1], track[2], marks[3])
+            if near:                                    # close together on the track: limit on the left, value on the right
+                limit, value = cols(marks, 0.5, c.px(20))
+            self.later("limit", self.luck[2] + 0.4, self.words("luck.limit", f"เกณฑ์: ไม่ถึง {luck['limit']:g} {unit}", limit, SMALL, self.tone("risk"), align="l"))
+            self.later("value", self.luck[2] + 1.8, self.words("luck.value", f"{luck['value']:g} {unit}", value, SMALL, col, "extrabold", "l" if not near else "r"))
+            self.luck_col = col
+        if verdict:
+            self.later("verdict", self.at(verdict.get("at"), self.dur * 0.7), self.pill("verdict.text", verdict["text"], b, self.tone(verdict.get("tone"), "warn"), "verdict"))
+        if extra:
+            inner = (e[0] + c.px(24), e[1] + c.px(8), e[2] - c.px(24), e[3] - c.px(8))
+            self.said("extra", extra, inner, SMALL, self.at(extra.get("at"), self.dur * 0.8), self.panel(e, self.tone(extra.get("tone"), "warn"), id="extra"))
+
+    def tx(self, v: float) -> float:
+        """Where v out of 100 sits on the luck track."""
+        return self.track[0] + (self.track[2] - self.track[0]) * v / self.span
+
+    def bar_rect(self, i: int, t: float):
+        """The bar at time t, or None before its cue."""
+        cx, w, _, v, _, at = self.spots[i]
+        g = ease_out((t - at) / 1.1) if t > at else 0
+        if g <= 0:
+            return None
+        edge = round(self.zero - v * self.unit_px * g)
+        return (cx - w // 2, min(edge, self.zero), cx + w // 2, max(edge, self.zero))
+
+    def moving(self, lay, t, hero):
+        c, d, boxes = self.ctx, ImageDraw.Draw(lay), []
+        for i, (cx, _, col, v, decimals, at) in enumerate(self.spots):
+            r = self.bar_rect(i, t) if hero else None
+            if r is None:
+                continue
+            d.rectangle(r, fill=col + (255,))
+            g = ease_out((t - at) / 1.1)
+            y = r[1] - round(self.value_px * 1.42) if v >= 0 else r[3] + c.px(4)
+            boxes.append(text.draw_text(lay, (cx, y), f"{v * g:+.{decimals}f}{self.p.get('unit', '%')}", self.value_px,
+                                        self.col("text") + (255,), "extrabold", anchor="ma", box_id=f"value{i}"))
+        if self.level_at is not None and (a := ramp(t, self.level_at, None, c.fps)) > 0:
+            y = round(self.zero - self.spots[1][3] * self.unit_px)          # the level of ordinary days, across both bars
+            d.rectangle((self.ends[0], y - c.px(4), self.ends[0] + (self.ends[1] - self.ends[0]) * a, y + c.px(4)), fill=self.tone("risk") + (255,))
+        return boxes
+
+    def render(self, t, hero=True):
+        lay, boxes = super().render(t, hero)
+        if self.luck and t > self.luck[2]:
+            c, d, (value, limit, at) = self.ctx, ImageDraw.Draw(lay), self.luck
+            x0, y0, x1, y1 = self.track
+            fill = self.tx(value * ease_out((t - at - 0.4) / 1.4)) if t > at + 0.4 else x0
+            if fill - x0 > c.px(44):
+                d.rounded_rectangle((x0, y0, fill, y1), c.px(22), fill=self.luck_col + (255,))
+            alpha = round(255 * ramp(t, at, None, c.fps))
+            d.line((self.tx(limit), y0 - c.px(22), self.tx(limit), y1 + c.px(16)), fill=self.tone("risk") + (alpha,), width=c.px(8))
+        return lay, boxes

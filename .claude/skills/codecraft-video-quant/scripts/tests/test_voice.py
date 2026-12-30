@@ -5,8 +5,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from codecraft import manifest, subs, timeline as T, tts, voice
+from codecraft.episode import subtitle_cues, timeline as T
 from codecraft.validate import validate
+from codecraft.voice import local, narration, transcript, wav
 from helpers import mini, scene, speechy
 
 REAL = json.loads((Path(__file__).parent / "fixtures" / "heard-rsi.json").read_text(encoding="utf-8"))
@@ -17,23 +18,23 @@ REAL = json.loads((Path(__file__).parent / "fixtures" / "heard-rsi.json").read_t
 @pytest.mark.parametrize("sid", ["s02", "s04", "s05", "s06"])
 def test_markers_land_where_the_words_are_spoken(sid):
     r = REAL[sid]
-    got = voice.match(r["display_text"], r["words"])
+    got = transcript.match(r["display_text"], r["words"])
     assert got["coverage"] >= 0.95
     assert {k: got["times"][k] for k in r["by_hand"]} == pytest.approx(r["by_hand"], abs=0.2)
 
 
 def test_every_subtitle_break_gets_a_time_too():
     r = REAL["s04"]
-    times = voice.match(r["display_text"], r["words"])["times"]
+    times = transcript.match(r["display_text"], r["words"])["times"]
     assert set(times) == set(T.anchors(r["display_text"])) and any(k[0] == "|" for k in times)
     in_order = [times[k] for k in T.anchors(r["display_text"])]
     assert in_order == sorted(in_order)
 
 
 def test_a_misread_english_word_is_named():
-    assert voice.match(REAL["s02"]["display_text"], REAL["s02"]["words"])["misread"] == []
+    assert transcript.match(REAL["s02"]["display_text"], REAL["s02"]["words"])["misread"] == []
     r = REAL["s02-misread"]
-    assert voice.match(r["display_text"], r["words"])["misread"] == ["overbought"]
+    assert transcript.match(r["display_text"], r["words"])["misread"] == ["overbought"]
 
 
 def test_a_skipped_sentence_leaves_its_marker_without_a_time():
@@ -41,13 +42,13 @@ def test_a_skipped_sentence_leaves_its_marker_without_a_time():
     ends = np.cumsum([len(w[0]) for w in r["words"]])
     said = "".join(w[0] for w in r["words"])
     k, n = (int(np.searchsorted(ends, said.index(p), "right")) for p in ("ช่วงทั่ว", "แทบ"))
-    got = voice.match(r["display_text"], r["words"][:k] + r["words"][n:])
+    got = transcript.match(r["display_text"], r["words"][:k] + r["words"][n:])
     assert "b" not in got["times"] and {"a", "v", "cut"} <= set(got["times"])
     assert got["coverage"] < 0.9
 
 
 def test_nothing_heard():
-    got = voice.match("แต่ [#a]ราคา", [])
+    got = transcript.match("แต่ [#a]ราคา", [])
     assert got == {"times": {}, "coverage": 0.0, "misread": []}
 
 
@@ -59,7 +60,7 @@ def test_nothing_heard():
     ("S&P 500 ตั้งแต่ปี 1970", "S&P 500 ตั้งแต่ปี 1970"),              # names and years are read well as written
 ])
 def test_numbers_are_spelled_out_for_the_voice(written, said):
-    assert voice.spoken(written) == said
+    assert transcript.spoken(written) == said
 
 
 # ---- cc tts with the local voice; the two model calls are replaced ----
@@ -76,7 +77,7 @@ def studio(tmp_path, monkeypatch):
             takes = calls["script"].get(j["id"], [{}])
             n = sum(1 for name, _ in calls["said"] if name.startswith(j["key"][:12]))
             j["take"] = takes[min(n, len(takes)) - 1]
-            tts.write_wav(Path(j["out"]), speechy(2.5, f0=j["take"].get("f0", 120.0)))
+            wav.write_wav(Path(j["out"]), speechy(2.5, f0=j["take"].get("f0", 120.0)))
             calls[Path(j["out"]).name] = (j["id"], j["take"])
 
     def listen(wavs):
@@ -87,58 +88,58 @@ def studio(tmp_path, monkeypatch):
             step = 2.4 / len(text)
             out[str(w)] = [[c, round(i * step, 3), round((i + 1) * step, 3)] for i, c in enumerate(text)]
         return out
-    monkeypatch.setattr(voice, "speak", speak)
-    monkeypatch.setattr(voice, "listen", listen)
-    monkeypatch.setattr(voice, "ready", lambda: True)
+    monkeypatch.setattr(local, "speak", speak)
+    monkeypatch.setattr(local, "listen", listen)
+    monkeypatch.setattr(local, "ready", lambda: True)
     return ep, calls
 
 
 def test_local_voice_speaks_listens_and_times_the_markers(studio):
     ep, calls = studio
-    assert tts.synthesize(ep) == ["s01", "s06"]
+    assert narration.synthesize(ep) == ["s01", "s06"]
     tl = T.load(ep)
     for s in tl["scenes"]:
         assert set(s["heard_at"]) == set(T.anchors(s["display_text"]))
     assert validate(ep) == []
-    assert tts.synthesize(ep) == [] and len(calls["said"]) == 2         # nothing changed: nothing is spoken again
+    assert narration.synthesize(ep) == [] and len(calls["said"]) == 2         # nothing changed: nothing is spoken again
 
 
 def test_a_bad_take_is_spoken_again_and_the_good_one_kept(studio):
     ep, calls = studio
     calls["script"]["s01"] = [{"f0": 230.0}, {"heard": "คนละเรื่องกันเลย"}, {}]
-    tts.synthesize(ep)
+    narration.synthesize(ep)
     assert [n.split("-")[-1] for n, _ in calls["said"] if calls[n][0] == "s01"] == ["1.wav", "2.wav", "3.wav"]
-    assert tts.f0_median(ep / "audio_cache" / "s01.wav") == pytest.approx(120, abs=5)
+    assert wav.f0_median(ep / "audio_cache" / "s01.wav") == pytest.approx(120, abs=5)
     assert validate(ep) == []
 
 
 def test_three_bad_takes_name_the_scene_and_keep_the_others(studio):
     ep, calls = studio
     calls["script"]["s01"] = [{"heard": "คนละเรื่องกันเลย"}]
-    with pytest.raises(tts.TTSError, match="s01.*3 takes"):
-        tts.synthesize(ep)
+    with pytest.raises(wav.TTSError, match="s01.*3 takes"):
+        narration.synthesize(ep)
     assert not (ep / "audio_cache" / "s01.wav").exists() and (ep / "audio_cache" / "s06.wav").exists()
 
 
 def test_an_interrupted_run_does_not_speak_finished_takes_again(studio):
     ep, calls = studio
-    tts.synthesize(ep)
+    narration.synthesize(ep)
     (ep / "audio_cache" / "s01.wav").unlink()
-    assert tts.synthesize(ep) == ["s01"] and len(calls["said"]) == 2
+    assert narration.synthesize(ep) == ["s01"] and len(calls["said"]) == 2
 
 
 def test_retake_speaks_a_new_take(studio):
     ep, calls = studio
-    tts.synthesize(ep)
-    tts.synthesize(ep, only=["s01"], retake=["s01"])
+    narration.synthesize(ep)
+    narration.synthesize(ep, only=["s01"], retake=["s01"])
     assert [n.split("-")[-1] for n, _ in calls["said"] if calls[n][0] == "s01"] == ["1.wav", "2.wav"]
 
 
 def test_missing_local_voice_says_how_to_get_it(studio, monkeypatch):
     ep, _ = studio
-    monkeypatch.setattr(voice, "ready", lambda: False)
-    with pytest.raises(tts.NeedsApproval, match="cc voice setup"):
-        tts.synthesize(ep)
+    monkeypatch.setattr(local, "ready", lambda: False)
+    with pytest.raises(narration.NeedsApproval, match="cc voice setup"):
+        narration.synthesize(ep)
 
 
 # ---- a recorded voice, and the gate ----
@@ -147,7 +148,7 @@ def recorded(tmp_path):
     ep = mini(tmp_path, audio=False, mutate=lambda tl: tl["episode"]["voice"].update(backend="file", gender="male"))
     (ep / "vo_in").mkdir()
     for sid in ("s01", "s06"):
-        tts.write_wav(ep / "vo_in" / f"{sid}.wav", speechy(2.5, f0=120.0))
+        wav.write_wav(ep / "vo_in" / f"{sid}.wav", speechy(2.5, f0=120.0))
     return ep
 
 
@@ -156,7 +157,7 @@ def test_a_marker_that_was_not_heard_stops_the_deliverable(tmp_path):
     tl = T.load(ep)
     scene(tl, "s01")["display_text"] = "[#now]" + scene(tl, "s01")["display_text"]
     T.save(ep, tl)
-    tts.synthesize(ep)                                                  # no listening tools on this machine
+    narration.synthesize(ep)                                                  # no listening tools on this machine
     why = [p for p in validate(ep) if p.field == "heard_at"]
     assert [p.scene_id for p in why] == ["s01"] and "now" in why[0].message
     assert not [p for p in validate(ep, require_audio=False) if p.field == "heard_at"]      # a draft may guess
@@ -171,29 +172,29 @@ def test_a_silent_stub_needs_no_heard_times(tmp_path):
     tl = T.load(ep)
     scene(tl, "s01")["display_text"] = "[#now]" + scene(tl, "s01")["display_text"]
     T.save(ep, tl)
-    tts.synthesize(ep)
+    narration.synthesize(ep)
     assert validate(ep) == []
 
 
 def test_a_marker_added_later_is_timed_without_listening_again(studio, monkeypatch):
     ep, calls = studio
-    tts.synthesize(ep)
+    narration.synthesize(ep)
     tl = T.load(ep)
     s = scene(tl, "s01")
     first = T.cue_parts(s["display_text"])[1]
     s["display_text"] = s["display_text"].replace(first, "[#new]" + first, 1)
     T.save(ep, tl)
-    monkeypatch.setattr(voice, "listen", lambda wavs: pytest.fail("listened again"))
-    assert tts.synthesize(ep) == []
+    monkeypatch.setattr(local, "listen", lambda wavs: pytest.fail("listened again"))
+    assert narration.synthesize(ep) == []
     assert "new" in scene(T.load(ep), "s01")["heard_at"] and len(calls["said"]) == 2
 
 
 def test_subtitles_start_when_the_words_are_heard():
     r = REAL["s04"]
-    times = voice.match(r["display_text"], r["words"])["times"]
+    times = transcript.match(r["display_text"], r["words"])["times"]
     s = {"id": "s04", "display_text": r["display_text"], "duration": 10.3,
          "heard_at": {k: round(v + T.LEAD_IN, 2) for k, v in times.items()}}
-    starts = {w: a for a, _, w in subs.word_times(s)}
+    starts = {w: a for a, _, w in subtitle_cues.word_times(s)}
     assert starts["แทบไม่ต่างกัน"] == pytest.approx(r["by_hand"]["v"] + T.LEAD_IN, abs=0.2)
 
 
@@ -203,7 +204,7 @@ def test_a_misread_english_word_is_a_last_resort_and_is_reported(studio, capsys)
     scene(tl, "s01")["display_text"] = "เกิน 70 เรียก overbought |คือราคาขึ้นมาแรงมาก"
     T.save(ep, tl)
     calls["script"]["s01"] = [{"heard": "เกิน 70 เรียก Overboard คือราคาขึ้นมาแรงมาก"}]
-    assert tts.tts_main([str(ep)]) == 0
+    assert narration.tts_main([str(ep)]) == 0
     out = capsys.readouterr().out
     assert "CHECK s01: overbought" in out and "--retake s01" in out
     assert sum(calls[n][0] == "s01" for n, _ in calls["said"]) == 3
@@ -211,10 +212,10 @@ def test_a_misread_english_word_is_a_last_resort_and_is_reported(studio, capsys)
 
 @pytest.mark.parametrize("f0,now", [(120.0, 120.0), (165.0, 147.0), (210.0, 210.0)])
 def test_finish_lowers_a_slightly_high_take_and_sets_the_pace(tmp_path, f0, now):
-    if " rubberband " not in voice._filters():
+    if " rubberband " not in local._filters():
         pytest.skip("this ffmpeg has no rubberband")
     raw, out = tmp_path / "raw.wav", tmp_path / "out.wav"
-    tts.write_wav(raw, speechy(3.3, f0=f0))
-    voice.finish(raw, out, 1.1, (85, 155))
-    x, sr = tts.read_wav(out)
-    assert len(x) / sr == pytest.approx(3.0, abs=0.08) and tts.f0_median(out) == pytest.approx(now, rel=0.03)
+    wav.write_wav(raw, speechy(3.3, f0=f0))
+    local.finish(raw, out, 1.1, (85, 155))
+    x, sr = wav.read_wav(out)
+    assert len(x) / sr == pytest.approx(3.0, abs=0.08) and wav.f0_median(out) == pytest.approx(now, rel=0.03)

@@ -1,17 +1,9 @@
-import json
-import os
-
-import pytest
 from PIL import Image
 
-from codecraft import fingerprint, manifest, render, timeline as T
-from helpers import demo, ffprobe, mini, scene, voiced_mini
-
-
-def edit(ep, fn):
-    tl = json.loads((ep / "timeline.json").read_text(encoding="utf-8"))
-    fn(tl)
-    (ep / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False, indent=2), encoding="utf-8")
+from codecraft.episode import fingerprint, manifest, timeline as T
+from codecraft.video import render, still
+from codecraft.workflow import steps
+from helpers import demo, edit, ffprobe, mini, scene, voiced_mini
 
 
 def scene_files(ep, mode="smoke"):
@@ -115,13 +107,13 @@ def test_scenes_option_renders_only_those(tmp_path):
 
 def test_still_at_episode_time_maps_to_right_scene(tmp_path):
     ep = demo(tmp_path)
-    a = render.still(ep, at=12.4)                # s01 3.5 + s02 7.0 = 10.5, so 12.4 is s03 at t=1.9
-    b = render.still(ep, scene_id="s03", t=1.9)
+    a = still.still(ep, at=12.4)                # s01 3.5 + s02 7.0 = 10.5, so 12.4 is s03 at t=1.9
+    b = still.still(ep, scene_id="s03", t=1.9)
     assert Image.open(a).tobytes() == Image.open(b).tobytes()
     assert Image.open(a).size == (1080, 1920)
-    assert render.still_main([str(ep), "--at", "12.4"]) == 0
-    assert render.still_main([str(ep), "--scene", "s03"]) == 2           # --scene needs --t
-    assert render.still_main([str(ep), "--scene", "nope", "--t", "1"]) == 2
+    assert still.still_main([str(ep), "--at", "12.4"]) == 0
+    assert still.still_main([str(ep), "--scene", "s03"]) == 2           # --scene needs --t
+    assert still.still_main([str(ep), "--scene", "nope", "--t", "1"]) == 2
 
 
 def test_fingerprint_changes_with_timeline_data_and_custom_code(tmp_path):
@@ -139,22 +131,22 @@ def test_fingerprint_changes_with_timeline_data_and_custom_code(tmp_path):
 
 def test_status_reports_stale_steps(tmp_path):
     ep = voiced_mini(tmp_path, seconds=0.8)
-    manifest.approve(ep, 2, "ok"); manifest.approve(ep, 3, "ok")
+    steps.approve(ep, 2, "ok"); steps.approve(ep, 3, "ok")
     manifest.mark_step(ep, "probe")
-    assert "render --mode smoke" in manifest.next_step(ep)
+    assert "render --mode smoke" in steps.next_step(ep)
     edit(ep, lambda tl: scene(tl, "s06")["props"].update(cta="แก้ทีหลัง"))
-    assert "cc probe" in manifest.next_step(ep)                         # the timeline changed since the probe
+    assert "cc probe" in steps.next_step(ep)                         # the timeline changed since the probe
 
 
 def test_still_accepts_the_time_format_of_the_review_page(tmp_path, capsys):
     ep = mini(tmp_path)
-    assert render.still_main([str(ep), "--at", "00:00.8"]) == 0
+    assert still.still_main([str(ep), "--at", "00:00.8"]) == 0
     assert "s01-t000800" in capsys.readouterr().out
 
 
 def test_two_renders_at_once_do_not_share_a_part_file(tmp_path, monkeypatch):
     ep, parts = mini(tmp_path), []
-    monkeypatch.setattr(render, "_run_ffmpeg", lambda args, feed=None: parts.append(args[-1]))
+    monkeypatch.setattr(render, "run_ffmpeg", lambda args, feed=None: parts.append(args[-1]))
     monkeypatch.setattr(render, "frame_count", lambda p: 10 ** 6)
     tl = T.load(ep)
     ctx = T.make_ctx(tl, ep, 0.5)

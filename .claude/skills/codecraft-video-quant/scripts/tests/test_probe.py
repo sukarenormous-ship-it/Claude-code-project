@@ -3,9 +3,12 @@ import json
 import pytest
 from PIL import Image, ImageDraw
 
-from codecraft import fingerprint, manifest, probe, scenes, timeline as T
-from codecraft.core import Ctx
-from codecraft.theme import FORMATS, THEMES
+from codecraft import scenes
+from codecraft.drawing.core import Ctx
+from codecraft.drawing.theme import THEMES
+from codecraft.episode import fingerprint, manifest, timeline as T
+from codecraft.video import lint, probe
+from codecraft.workflow import steps
 from helpers import FIXTURE, demo, mini, scene, voiced_mini
 
 TL = T.load(FIXTURE)
@@ -62,7 +65,7 @@ def test_hero_vs_control_thresholds(sid, theme):
 def test_hero_check_fails_when_hero_is_a_speck(tmp_path):
     ep = demo(tmp_path)
     (ep / "custom_scenes.py").write_text(
-        "from PIL import ImageDraw\nfrom codecraft import draw\nfrom codecraft.scenes import Scene\n"
+        "from PIL import ImageDraw\nfrom codecraft.drawing import draw\nfrom codecraft.scenes import Scene\n"
         "class Speck(Scene):\n"
         "    def render(self, t, hero=True):\n"
         "        lay = draw.layer(self.ctx)\n"
@@ -80,7 +83,7 @@ STATIC_SCENE = ("from codecraft.scenes import Scene\n"
                 "class Still(Scene):\n"
                 "    HAS_HERO = False\n"
                 "    def draw_static(self, img):\n"
-                "        from codecraft import text\n"
+                "        from codecraft.drawing import text\n"
                 "        return [text.draw_text(img, (60, 200), 'นิ่ง', self.ctx.px(120), self.col('text'))]\n")
 
 
@@ -133,7 +136,7 @@ def test_probe_no_audio_is_a_preview(tmp_path):
 def test_probe_reports_lint_problem_with_scene(tmp_path, capsys):
     ep = mini(tmp_path)
     (ep / "custom_scenes.py").write_text(
-        "from codecraft import draw, text\nfrom codecraft.scenes import Scene\n"
+        "from codecraft.drawing import draw, text\nfrom codecraft.scenes import Scene\n"
         "class Low(Scene):\n"
         "    def render(self, t, hero=True):\n"
         "        lay = draw.layer(self.ctx)\n"
@@ -162,7 +165,6 @@ def test_contact_sheet_has_3_columns_per_scene():
 
 
 def test_fixture_layout_is_lint_clean_in_both_formats():
-    from codecraft import lint
     for fmt in ("T-Q1", "T-Q2"):
         tl = json.loads(json.dumps(TL))
         tl["episode"]["format"] = fmt
@@ -178,10 +180,10 @@ def test_fixture_layout_is_lint_clean_in_both_formats():
 def test_probe_also_counts_as_the_smoke_step(tmp_path):
     # probe renders the smoke video itself, so status must not ask for it again
     ep = voiced_mini(tmp_path, seconds=0.8)
-    manifest.approve(ep, 2, "ok"); manifest.approve(ep, 3, "ok")
+    steps.approve(ep, 2, "ok"); steps.approve(ep, 3, "ok")
     assert probe.probe_main([str(ep), "--json"]) == 0
     assert manifest.current_output(ep, "smoke").name.count("smoke") == 1
-    assert "render --mode full" in manifest.next_step(ep)
+    assert "render --mode full" in steps.next_step(ep)
 
 
 def test_freeze_message_gives_the_time_inside_the_scene(tmp_path, monkeypatch):

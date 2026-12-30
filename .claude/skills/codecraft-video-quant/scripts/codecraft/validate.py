@@ -9,12 +9,15 @@ import json
 import wave
 from pathlib import Path
 
-from . import chart_kit, shape, text
-from . import timeline as T
-from .core import Problem
-from .theme import FORMATS, THEMES, TONES
+from .drawing import chart_kit, text
+from .drawing.core import Problem
+from .drawing.theme import FORMATS, ILLUSTRATIVE, THEMES, TONES
+from .episode import shape, timeline as T
+from .episode.manifest import read
+from .episode.subtitle_cues import FONT_PX, cues_for_scene, SubsError
+from .episode.takes import stale
+from .scenes.base import art_path
 
-ILLUSTRATIVE = "Illustrative / ข้อมูลจำลอง"
 SFX_NAMES = ("click", "tick", "pop", "blip")
 CHARTS = ("equity", "drawdown", "distribution", "bars")
 SIMS = ("gbm", "returns_normal")
@@ -126,7 +129,6 @@ def _check_props(s: dict, ep_dir: Path) -> list[Problem]:
         if value not in TONES:
             add(path, f"{value!r} is not a tone; choose one of: {_choices(TONES)}")
 
-    from .scenes import art_path
     for path, name in (("props.picture", props.get("picture")), ("props.rule.picture", (props.get("rule") or {}).get("picture")
                        if tpl == "GuessCards" else None)):
         if name and not art_path(ep_dir, name).is_file():
@@ -290,7 +292,6 @@ def _check_audio(s: dict, episode: dict, ep_dir: Path, mapping: dict, fps: int, 
     sid = s["id"]
     if not s.get("display_text"):
         return []
-    from .tts import stale
     if why := stale(ep_dir, s, episode, mapping, m):
         return [Problem(sid, *why)]
     expected = T.snap_up(T.LEAD_IN + _wav_seconds(ep_dir / "audio_cache" / f"{sid}.wav") + T.HOLD, fps)
@@ -307,7 +308,6 @@ def _check_audio(s: dict, episode: dict, ep_dir: Path, mapping: dict, fps: int, 
 
 def _check_subtitles(s: dict, episode: dict) -> list[Problem]:
     """Can the narration be cut into subtitle cues? Fixing it later would change the paid narration."""
-    from .subs import FONT_PX, SubsError, cues_for_scene
     f, style = FORMATS.get(episode.get("format")), episode.get("subtitle_style")
     if not s.get("display_text") or f is None or style not in FONT_PX:
         return []
@@ -345,7 +345,6 @@ def validate(ep_dir: Path | str, require_audio: bool = True, retiming: bool = Fa
     out = _check_episode(episode) + _check_bgm(episode, ep_dir)
     fps = FORMATS.get(episode.get("format"), FORMATS["T-Q1"])["fps"]
     mapping = T.load_pronunciation(ep_dir)
-    from .manifest import read
     m = read(ep_dir)
     seen: set[str] = set()
     for s in scenes:

@@ -1,14 +1,17 @@
 """The scenes every chart-signal episode reuses: hook with a picture, guess, bars, results table, what it does and does not mean."""
 import copy
-import json
 
 import numpy as np
 import pytest
 
-from codecraft import facts, fingerprint, lint, scenes, timeline as T
-from codecraft.theme import FORMATS, THEMES
-from codecraft.core import Ctx
+from codecraft import scenes
+from codecraft.drawing import theme
+from codecraft.drawing.core import Ctx
+from codecraft.drawing.theme import FORMATS, THEMES
+from codecraft.episode import fingerprint, timeline as T
+from codecraft.facts import claims
 from codecraft.validate import validate
+from codecraft.video import lint
 from helpers import mini, scene
 
 LABEL = {"range": "ม.ค. 1970 – ธ.ค. 2026", "assumptions": "20 วันทำการ ไม่รวมปันผล fee และ slippage"}
@@ -121,18 +124,28 @@ def test_validate_names_the_wrong_prop(tmp_path, name, change, field):
 
 
 def test_numbers_and_verdicts_reach_the_content_check():
-    seen = dict(facts.viewer_text({"props": PROPS["SignalBars"]}))
+    seen = dict(claims.viewer_text({"props": PROPS["SignalBars"]}))
     assert seen["props.bars[0].value"] == "1.15" and seen["props.luck.value"] == "18" and seen["props.luck.limit"] == "5"
     assert not [k for k in seen if k.endswith(("tone", ".at"))]
-    seen = dict(facts.viewer_text({"props": PROPS["ResultGrid"]}))
+    seen = dict(claims.viewer_text({"props": PROPS["ResultGrid"]}))
     assert seen["props.rows[3].results[1]"] == "ผ่าน" and seen["props.rows[0].results[0]"] == "ไม่ผ่าน"
-    assert "props.cards[0].move" not in dict(facts.viewer_text({"props": PROPS["GuessCards"]}))
+    assert "props.cards[0].move" not in dict(claims.viewer_text({"props": PROPS["GuessCards"]}))
 
 
 def test_shared_pictures_are_part_of_the_fingerprint(tmp_path, monkeypatch):
     before = fingerprint.code_hash()
     (tmp_path / "owl.png").write_bytes(b"x")
     monkeypatch.setattr(fingerprint, "ART_DIR", tmp_path)
+    assert fingerprint.code_hash() != before
+
+
+@pytest.mark.parametrize("name", ["scenes/new.py", "workflow/page.html"])
+def test_code_in_a_subfolder_is_part_of_the_fingerprint(tmp_path, monkeypatch, name):
+    monkeypatch.setattr(fingerprint, "CODE_DIR", tmp_path)
+    (tmp_path / name).parent.mkdir()
+    (tmp_path / name).write_text("a")
+    before = fingerprint.code_hash()
+    (tmp_path / name).write_text("b")
     assert fingerprint.code_hash() != before
 
 
@@ -164,7 +177,7 @@ def test_a_chart_draws_indicator_lines_on_the_same_axis(tmp_path):
     sc = scenes.build_scene(tl["scenes"][0], T.make_ctx(tl, ep, 0.5))
     assert sc.y_all.max() == 219                                       # the axis makes room for the line
     assert any(b.id == "legend0" for b in sc.boxes(0.0)) and lint.check(sc.boxes(sc.dur - 0.1), sc.ctx) == []
-    warn = np.array(scenes.tone(sc.ctx.theme, "warn"))
+    warn = np.array(theme.tone(sc.ctx.theme, "warn"))
     def drawn(t):
         x0, y0, x1, y1 = sc.plot
         return (np.abs(np.asarray(sc.frame(t), int)[y0:y1, x0:x1] - warn).max(axis=2) < 12).sum()
@@ -222,7 +235,7 @@ def test_recounting_the_tries_can_start_before_the_conclusion_is_shown():
 
 def test_the_second_line_is_part_of_what_the_viewer_reads():
     s = {"id": "s01", "beat": "tradeoff", "template": "SignalBars", "display_text": "ก", "props": {**PROPS["SignalBars"], **SECOND["SignalBars"]}}
-    assert any("ยังสรุปไม่ได้" in str(x) for x in facts.viewer_text(s))
+    assert any("ยังสรุปไม่ได้" in str(x) for x in claims.viewer_text(s))
 
 
 def test_the_pass_mark_heading_can_wait_for_the_word_pass():

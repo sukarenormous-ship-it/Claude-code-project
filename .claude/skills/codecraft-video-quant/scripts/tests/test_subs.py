@@ -1,14 +1,15 @@
 import hashlib
-import json
 import subprocess
 
 import numpy as np
 import pytest
 from PIL import Image
 
-from codecraft import manifest, render, subs, text, timeline as T
-from codecraft.theme import FORMATS, rgb, tone
-from helpers import FIXTURE, demo, mini, scene
+from codecraft.drawing import text
+from codecraft.drawing.theme import FORMATS, rgb, tone
+from codecraft.episode import manifest, subtitle_cues, timeline as T
+from codecraft.video import ffmpeg, render, still, subs
+from helpers import FIXTURE, demo, mini
 
 TL = T.load(FIXTURE)
 SPOKEN = [s for s in TL["scenes"] if s.get("display_text")]
@@ -21,7 +22,7 @@ def one(display, duration=6.0, sid="s02"):
 @pytest.mark.parametrize("style,fmt", [("A", "T-Q1"), ("B", "T-Q2")])
 @pytest.mark.parametrize("s", SPOKEN, ids=lambda s: s["id"])
 def test_cues_tile_the_voiced_span_without_overlap(s, style, fmt):
-    cues = subs.cues_for_scene(s, FORMATS[fmt]["sub_max_w"], style)
+    cues = subtitle_cues.cues_for_scene(s, FORMATS[fmt]["sub_max_w"], style)
     assert cues[0].start == pytest.approx(T.LEAD_IN) and cues[-1].end == pytest.approx(s["duration"] - T.HOLD)
     for a, b in zip(cues, cues[1:]):
         assert a.end == pytest.approx(b.start) and a.end > a.start
@@ -34,40 +35,40 @@ def test_cues_tile_the_voiced_span_without_overlap(s, style, fmt):
 @pytest.mark.parametrize("style,limit", [("A", 790), ("B", 1200)])
 def test_cue_never_wider_than_limit(style, limit):
     long = "เริ่มจาก ข้อมูลราคา แล้วสร้าง Signal ก่อนผ่าน Risk Check และค่อยส่งคำสั่ง ไปที่ตลาดจริง ทุกครั้งที่มีโอกาส"
-    cues = subs.cues_for_scene(one(long), limit, style)
+    cues = subtitle_cues.cues_for_scene(one(long), limit, style)
     assert len(cues) > 1
-    assert all(text.measure(c.text, subs.FONT_PX[style], "bold")[0] <= limit for c in cues)
+    assert all(text.measure(c.text, subtitle_cues.FONT_PX[style], "bold")[0] <= limit for c in cues)
     assert " ".join(c.text for c in cues) == long
 
 
 def test_overwide_part_fails_naming_scene_and_text():
     word = "ข้อความไทยยาวมากที่ไม่มีเว้นวรรคเลยแม้แต่ที่เดียวในประโยคนี้ทั้งหมด"
-    with pytest.raises(subs.SubsError) as e:
-        subs.cues_for_scene(one(f"สั้น {word}"), 790, "A")
+    with pytest.raises(subtitle_cues.SubsError) as e:
+        subtitle_cues.cues_for_scene(one(f"สั้น {word}"), 790, "A")
     assert "s02" in str(e.value) and word in str(e.value) and "|" in str(e.value)
 
 
 def test_shorts_cue_has_at_most_4_words():
-    cues = subs.cues_for_scene(one("ก ข ค ง จ ฉ ช ซ ฌ"), 790, "A")
+    cues = subtitle_cues.cues_for_scene(one("ก ข ค ง จ ฉ ช ซ ฌ"), 790, "A")
     assert max(len(c.words) for c in cues) <= 4
     assert min(len(c.words) for c in cues) >= 2                          # 9 words: 3+3+3, never a lone leftover
 
 
 def test_pipe_and_markers_absent_from_rendered_text(tmp_path):
-    cues = subs.cues_for_scene(one("เริ่ม|จาก [#signal]Signal | แล้ว [#risk]Risk"), 790, "A")
+    cues = subtitle_cues.cues_for_scene(one("เริ่ม|จาก [#signal]Signal | แล้ว [#risk]Risk"), 790, "A")
     assert " ".join(c.text for c in cues) == "เริ่ม จาก Signal แล้ว Risk"
     ass = subs.write_ass(demo(tmp_path)).read_text(encoding="utf-8")
     assert "|" not in ass and "[#" not in ass
 
 
 def test_symbol_only_word_still_gets_time():
-    cues = subs.cues_for_scene(one("Backtest ≠ Live"), 790, "A")
+    cues = subtitle_cues.cues_for_scene(one("Backtest ≠ Live"), 790, "A")
     assert all(e > s for c in cues for s, e, _ in c.words)
 
 
 def test_characters_ass_would_interpret_are_rejected():
-    with pytest.raises(subs.SubsError) as e:
-        subs.cues_for_scene(one("ใช้ {x} ในสูตร"), 790, "A")
+    with pytest.raises(subtitle_cues.SubsError) as e:
+        subtitle_cues.cues_for_scene(one("ใช้ {x} ในสูตร"), 790, "A")
     assert "s02" in str(e.value) and "{" in str(e.value)
 
 
@@ -89,7 +90,7 @@ def test_style_b_emits_plain_bar(tmp_path):
     ep = demo(tmp_path, lambda tl: tl["episode"].update(subtitle_style="B"))
     ass = subs.write_ass(ep).read_text(encoding="utf-8")
     lines = [l for l in ass.splitlines() if l.startswith("Dialogue")]
-    n = sum(len(subs.cues_for_scene(s, 790, "B")) for s in T.load(ep)["scenes"])
+    n = sum(len(subtitle_cues.cues_for_scene(s, 790, "B")) for s in T.load(ep)["scenes"])
     assert len(lines) == n and ass_colour("accent") not in ass.split("[Events]")[1]
 
 
@@ -143,12 +144,12 @@ def test_burn_changes_pixels_only_in_band(burned):
 def test_burned_width_matches_what_was_measured(burned):
     ep, mixed, out = burned
     s = T.load(ep)["scenes"][0]
-    cue = subs.cues_for_scene(s, 790, "A")[0]
+    cue = subtitle_cues.cues_for_scene(s, 790, "A")[0]
     t = (cue.start + cue.end) / 2
     a, b = (np.asarray(grab(v, t), dtype=np.int16) for v in (mixed, out))
     xs = np.flatnonzero((np.abs(a - b).max(axis=2)[760:] > 60).any(axis=0))
     drawn = (xs[-1] - xs[0]) * 2                                         # smoke video is half size
-    assert drawn == pytest.approx(text.measure(cue.text, subs.FONT_PX["A"], "bold")[0], rel=0.05)
+    assert drawn == pytest.approx(text.measure(cue.text, subtitle_cues.FONT_PX["A"], "bold")[0], rel=0.05)
 
 
 def test_highlight_colour_is_visible_in_the_burned_video(burned):
@@ -172,19 +173,19 @@ def test_burn_keeps_audio_stream_identical(burned):
 def test_burn_keeps_every_frame_and_the_original(burned):
     ep, mixed, out = burned
     assert out != mixed and mixed.is_file()
-    assert render.frame_count(out) == render.frame_count(mixed) == round(T.total_duration(T.load(ep)) * 30)
+    assert ffmpeg.frame_count(out) == ffmpeg.frame_count(mixed) == round(T.total_duration(T.load(ep)) * 30)
 
 
 def test_still_from_video_shows_subtitles(burned):
     ep, _, out = burned
-    png = subs.video_still(ep, T.LEAD_IN + 0.5)
+    png = still.video_still(ep, T.LEAD_IN + 0.5)
     assert np.abs(np.asarray(Image.open(png).convert("RGB"), dtype=np.int16)
                   - np.asarray(grab(out, T.LEAD_IN + 0.5), dtype=np.int16)).max() == 0
-    assert render.still_main([str(ep), "--video", "--at", "0.9"]) == 0
+    assert still.still_main([str(ep), "--video", "--at", "0.9"]) == 0
 
 
 def test_still_from_video_without_one_says_what_to_run(tmp_path, capsys):
-    assert render.still_main([str(demo(tmp_path)), "--video", "--at", "1"]) == 1
+    assert still.still_main([str(demo(tmp_path)), "--video", "--at", "1"]) == 1
     assert "cc subs" in capsys.readouterr().out
 
 
@@ -211,7 +212,7 @@ def test_style_b_bar_is_one_clean_rectangle(tmp_path):
 
 
 def _lines(text, dur=6.0, style="A", limit=790):
-    return [c.text for c in subs.cues_for_scene({"id": "s01", "display_text": text, "duration": dur}, limit, style)]
+    return [c.text for c in subtitle_cues.cues_for_scene({"id": "s01", "display_text": text, "duration": dur}, limit, style)]
 
 
 def test_cues_break_at_the_written_breaks_before_plain_spaces():
@@ -237,4 +238,4 @@ def test_still_from_video_uses_the_current_version_not_the_newest_file(tmp_path)
     old.write_bytes(b"a")
     manifest.mark_step(ep, "subs", output=str(old.relative_to(ep)))
     new.write_bytes(b"b")
-    assert subs.latest_video(ep) == old
+    assert still.latest_video(ep) == old

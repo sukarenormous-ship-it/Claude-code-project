@@ -2,10 +2,11 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from codecraft import chart_kit, diagram_kit, draw, text
-from codecraft.chart_kit import ChartDataError, drawdown, load_series
-from codecraft.core import Ctx
-from codecraft.theme import THEMES, rgb
+from codecraft.drawing import chart_kit, diagram_kit, draw, text
+from codecraft.drawing.chart_kit import ChartDataError, drawdown, load_series
+from codecraft.drawing.core import Ctx
+from codecraft.drawing.theme import THEMES, rgb
+from codecraft.video import lint
 from helpers import FIXTURE
 
 CTX = Ctx(W=1080, H=1920, fps=30, theme=THEMES["light_editorial"], band=400, ep_dir=FIXTURE)
@@ -166,7 +167,6 @@ def test_badge_hides_lines_that_pass_behind_it():
 
 
 def test_bar_height_agrees_with_the_axis_and_negative_bars_hang_from_zero():
-    from codecraft.core import Ctx
     ctx = Ctx(W=400, H=400, fps=30, theme=THEMES["light_editorial"], band=0, scale=1.0)
     area, y = (0, 0, 400, 300), np.array([10.0, -5.0, 5.0, 10.0])
     lay = Image.new("RGBA", (400, 400), (0, 0, 0, 0))
@@ -181,7 +181,6 @@ def test_bar_height_agrees_with_the_axis_and_negative_bars_hang_from_zero():
 
 @pytest.mark.parametrize("y", [[5, -8, 3, -12, 6, 2], [-1, -5, -3], [100, 50, 75]])
 def test_every_bar_reads_its_own_value_on_the_axis(y):         # review C1
-    from codecraft.core import Ctx
     ctx = Ctx(W=600, H=400, fps=30, theme=THEMES["light_editorial"], band=0, scale=1.0)
     y, area = np.asarray(y, float), (0, 20, 600, 380)
     lay = Image.new("RGBA", (600, 400), (0, 0, 0, 0))
@@ -212,7 +211,6 @@ def test_drawdown_of_cumulative_profit_explains_what_it_needs():
 
 
 def test_badge_text_is_visible_to_overlap_lint():               # review I3
-    from codecraft import lint
     lay = draw.layer(CTX)
     boxes = [draw.badge(lay, (100, 100), "Overfitting", CTX, "risk", box_id="a"),
              draw.badge(lay, (140, 110), "Slippage", CTX, "warn", box_id="b")]

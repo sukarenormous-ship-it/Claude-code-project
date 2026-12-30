@@ -8,7 +8,7 @@ import urllib.parse
 
 import pytest
 
-from codecraft import evidence, facts
+from codecraft.facts import evidence, report, rules
 from helpers import demo
 
 FILLER = "<p>" + "Background reading on model selection and validation. " * 20 + "</p>"
@@ -122,7 +122,7 @@ def test_a_script_that_fails_is_reported_with_its_error(tmp_path):
 
 def test_numbers_that_cannot_be_reproduced_block(tmp_path):
     ep = claims(scripted(tmp_path, writes="13.9"), "c4", evidence={"script": "data/gen.py"}, kind="computed")
-    (f,) = facts.check_evidence(ep, offline=True)
+    (f,) = rules.check_evidence(ep, offline=True)
     assert "data/gen.py" in f.message and "13.9" in f.message
 
 
@@ -130,10 +130,10 @@ def test_rerun_is_remembered_until_the_data_changes(tmp_path, monkeypatch):
     ep = claims(scripted(tmp_path), "c4", evidence={"script": "data/gen.py"}, kind="computed")
     calls, real = [], evidence.rerun
     monkeypatch.setattr(evidence, "rerun", lambda *a, **k: calls.append(a) or real(*a, **k))
-    facts.check_evidence(ep), facts.check_evidence(ep)
+    rules.check_evidence(ep), rules.check_evidence(ep)
     assert len(calls) == 1
     (ep / "data" / "summary.json").write_text(json.dumps({"cost": {"lost_pct": 50}}))
-    assert any("50" in f.message for f in facts.check_evidence(ep)) and len(calls) == 2
+    assert any("50" in f.message for f in rules.check_evidence(ep)) and len(calls) == 2
 
 
 def test_passage_found_across_tags_and_spacing(web):
@@ -147,7 +147,7 @@ def test_words_hidden_in_scripts_do_not_count(web):
 
 def test_invented_passage_is_absent_and_blocks(tmp_path, web):
     assert evidence.find_passage(web.url + "/ok", FAKE) == "absent"
-    (f,) = [f for f in facts.check_evidence(sourced(tmp_path, web.url + "/ok", FAKE)) if f.level == "block"]
+    (f,) = [f for f in rules.check_evidence(sourced(tmp_path, web.url + "/ok", FAKE)) if f.level == "block"]
     assert f.claim_id == "c2:passage" and "does not contain" in f.message
 
 
@@ -157,13 +157,13 @@ def test_blocked_site_is_unreachable_not_absent(tmp_path, web, path):
 
 
 def test_unreachable_page_goes_to_the_user_as_not_confirmed(tmp_path, web):
-    found = facts.check_evidence(sourced(tmp_path, web.url + "/forbidden"))
+    found = rules.check_evidence(sourced(tmp_path, web.url + "/forbidden"))
     assert not [f for f in found if f.level == "block"]
     assert any(f.claim_id == "c2" and "not confirmed" in f.message for f in found if f.level == "judge")
 
 
 def test_nothing_is_opened_when_offline(tmp_path, web):
-    found = facts.check_evidence(sourced(tmp_path, web.url + "/ok"), offline=True)
+    found = rules.check_evidence(sourced(tmp_path, web.url + "/ok"), offline=True)
     assert web.hits == [] and any(f.claim_id == "c2" and f.level == "judge" for f in found)
 
 
@@ -180,15 +180,15 @@ def test_only_web_addresses_are_opened(tmp_path):
 
 def test_pages_are_opened_once(tmp_path, web):
     ep = sourced(tmp_path, web.url + "/ok")
-    facts.check_evidence(ep), facts.check_evidence(ep)
+    rules.check_evidence(ep), rules.check_evidence(ep)
     assert web.hits == ["/ok"]
-    facts.check_evidence(ep, refetch=True)
+    rules.check_evidence(ep, refetch=True)
     assert web.hits == ["/ok", "/ok"]
 
 
 def test_a_page_that_could_not_be_opened_is_tried_again_next_run(tmp_path, web):
     ep = sourced(tmp_path, web.url + "/forbidden")
-    facts.check_evidence(ep), facts.check_evidence(ep)
+    rules.check_evidence(ep), rules.check_evidence(ep)
     assert web.hits == ["/forbidden", "/forbidden"]      # a refusal may be a busy moment; only real answers are kept
 
 
@@ -200,26 +200,26 @@ def page_of(ep):
 
 def test_report_does_not_vouch_for_a_source_nobody_opened(tmp_path, web):
     ep = sourced(tmp_path, web.url + "/forbidden", FAKE)
-    assert facts.run(ep) is not None
-    report = page_of(ep)
-    assert "ระบบเทรดเริ่มจาก Data" not in report.split("## ผ่านแล้ว")[1]
-    assert "ยังไม่ได้ยืนยันแหล่งอ้างอิง 1" in report.split("## ต้องแก้")[0]
+    assert report.run(ep) is not None
+    page = page_of(ep)
+    assert "ระบบเทรดเริ่มจาก Data" not in page.split("## ผ่านแล้ว")[1]
+    assert "ยังไม่ได้ยืนยันแหล่งอ้างอิง 1" in page.split("## ต้องแก้")[0]
 
 
 def test_report_says_found_only_for_a_page_that_was_read(tmp_path, web):
     ep = sourced(tmp_path, web.url + "/ok")
-    facts.run(ep)
+    report.run(ep)
     assert "พบข้อความที่อ้างในหน้านี้" in page_of(ep).split("## ผ่านแล้ว")[1]
 
 
 def test_offline_is_not_reported_as_a_page_that_refused(tmp_path, web):
-    (f,) = [f for f in facts.check_evidence(sourced(tmp_path, web.url + "/ok"), offline=True)]
+    (f,) = [f for f in rules.check_evidence(sourced(tmp_path, web.url + "/ok"), offline=True)]
     assert "ยังไม่ได้เปิด" in f.thai and "เปิดหน้านี้ไม่ได้" not in f.thai
 
 
 def test_a_page_that_does_not_exist_is_named_as_such(tmp_path, web):
     assert evidence.find_passage(web.url + "/gone", REAL) == "missing"
-    (f,) = facts.check_evidence(sourced(tmp_path, web.url + "/gone"))
+    (f,) = rules.check_evidence(sourced(tmp_path, web.url + "/gone"))
     assert f.level == "judge" and "404" in f.message and "ไม่พบหน้านี้" in f.thai
 
 
@@ -233,7 +233,7 @@ def test_a_page_cut_off_by_the_size_limit_is_not_called_absent(web):
 
 
 def test_absent_explains_what_the_tool_cannot_see(tmp_path, web):
-    (f,) = facts.check_evidence(sourced(tmp_path, web.url + "/ok", FAKE))
+    (f,) = rules.check_evidence(sourced(tmp_path, web.url + "/ok", FAKE))
     assert "JavaScript" in f.message and "accept" in f.message
 
 
@@ -241,7 +241,7 @@ def test_a_script_that_writes_nothing_proves_nothing(tmp_path):
     ep = scripted(tmp_path)
     (ep / "data" / "gen.py").write_text("print('all good')\n")
     claims(ep, "c4", kind="computed", evidence={"script": "data/gen.py"}, numbers={"12": "data/summary.json#cost.lost_pct"})
-    (f,) = facts.check_evidence(ep, offline=True)
+    (f,) = rules.check_evidence(ep, offline=True)
     assert f.level == "block" and "does not write data/summary.json" in f.message and "ไม่ได้เขียน" in f.thai
 
 
@@ -250,7 +250,7 @@ def test_a_script_run_from_the_episode_folder_is_compared_too(tmp_path):
     (ep / "data" / "gen.py").write_text("import json, random\njson.dump({'cost': {'lost_pct': random.random()}}, "
                                         "open('data/summary.json', 'w'))\n")
     claims(ep, "c4", kind="computed", evidence={"script": "data/gen.py"}, numbers={"12": "data/summary.json#cost.lost_pct"})
-    (f,) = facts.check_evidence(ep, offline=True)
+    (f,) = rules.check_evidence(ep, offline=True)
     assert "cost.lost_pct" in f.message and "12.4" in f.message
 
 
@@ -269,13 +269,13 @@ def test_a_script_failure_is_tried_again_and_worded_as_a_failure(tmp_path, monke
             raise x
         return x
     monkeypatch.setattr(evidence, "rerun", fake)
-    (f,) = facts.check_evidence(ep, offline=True)
+    (f,) = rules.check_evidence(ep, offline=True)
     assert "ModuleNotFoundError" in f.message and "รันไม่สำเร็จ" in f.thai and "ไม่ตรง" not in f.thai
-    assert facts.check_evidence(ep, offline=True) == []
+    assert rules.check_evidence(ep, offline=True) == []
 
 
 def test_a_broken_memory_file_is_started_again(tmp_path, web):
     ep = sourced(tmp_path, web.url + "/ok")
     (ep / "build" / "facts").mkdir(parents=True)
     (ep / "build" / "facts" / "evidence.json").write_text('{"page:')
-    assert facts.check_evidence(ep) == []
+    assert rules.check_evidence(ep) == []

@@ -2,6 +2,8 @@
 import json
 import shutil
 from pathlib import Path
+from codecraft.episode import manifest, timeline as T
+from codecraft.voice import narration, wav
 
 FIXTURE = Path(__file__).parent / "fixtures" / "ep00-demo"
 
@@ -11,10 +13,15 @@ def demo(tmp_path: Path, mutate=None) -> Path:
     ep = tmp_path / "videos" / "ep00-demo"
     shutil.copytree(FIXTURE, ep)
     if mutate:
-        tl = json.loads((ep / "timeline.json").read_text(encoding="utf-8"))
-        mutate(tl)
-        (ep / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False, indent=2), encoding="utf-8")
+        edit(ep, mutate)
     return ep
+
+
+def edit(ep: Path, fn) -> None:
+    """Change an episode's timeline.json in place."""
+    tl = json.loads((ep / "timeline.json").read_text(encoding="utf-8"))
+    fn(tl)
+    (ep / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def scene(tl: dict, sid: str) -> dict:
@@ -35,7 +42,6 @@ def write_wav(path: Path, seconds: float, sr: int = 48000, freq: float = 0.0) ->
 
 def record_takes(ep: Path) -> None:
     """Tell the manifest that each scene's WAV was made from its current words."""
-    from codecraft import manifest, timeline as T
     tl = T.load(ep)
     manifest.update(ep, tts_made_from={s["id"]: s.get("tts_hash") for s in tl["scenes"]},
                     tts_backends={s["id"]: tl["episode"]["voice"]["backend"] for s in tl["scenes"]})
@@ -43,7 +49,6 @@ def record_takes(ep: Path) -> None:
 
 def mini(tmp_path: Path, wav_seconds: float = 0.4, audio: bool = True, mutate=None) -> Path:
     """A fast two-scene episode (TitleHook + EndCard) with matching audio, for render tests."""
-    from codecraft import timeline as T
     def prep(tl):
         tl["scenes"] = [s for s in tl["scenes"] if s["id"] in ("s01", "s06")]
         for s in tl["scenes"]:
@@ -82,7 +87,6 @@ def speechy(seconds: float, sr: int = 48000, f0: float = 200.0, noise: float = 0
 
 def voiced_mini(tmp_path: Path, seconds: float = 2.5, noise: float = 0.0, mutate=None) -> Path:
     """The two-scene episode narrated by speech-like audio through the `file` backend."""
-    from codecraft import tts
     def prep(tl):
         tl["episode"]["voice"]["backend"] = "file"
         if mutate:
@@ -90,6 +94,6 @@ def voiced_mini(tmp_path: Path, seconds: float = 2.5, noise: float = 0.0, mutate
     ep = mini(tmp_path, audio=False, mutate=prep)
     (ep / "vo_in").mkdir()
     for i, sid in enumerate(("s01", "s06")):
-        tts.write_wav(ep / "vo_in" / f"{sid}.wav", speechy(seconds, noise=noise, seed=i))
-    tts.synthesize(ep)
+        wav.write_wav(ep / "vo_in" / f"{sid}.wav", speechy(seconds, noise=noise, seed=i))
+    narration.synthesize(ep)
     return ep

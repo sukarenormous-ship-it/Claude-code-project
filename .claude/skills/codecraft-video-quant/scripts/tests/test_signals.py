@@ -1,12 +1,12 @@
 """Does a chart signal beat an ordinary day? Checked against a slow, obvious version of every calculation."""
 import json
-import subprocess
-import sys
 
 import numpy as np
 import pytest
 
-from codecraft import evidence, signals as S
+from codecraft import signals as S
+from codecraft.facts import evidence
+from codecraft.signals import prices
 
 
 @pytest.fixture(scope="module")
@@ -112,6 +112,6 @@ def test_a_data_script_can_import_the_test_when_the_check_reruns_it(tmp_path):
 
 def test_fetch_reads_the_feed_and_skips_missing_days(monkeypatch):
     feed = {"chart": {"result": [{"timestamp": [0, 86400, 172800], "indicators": {"quote": [{"close": [1.0, None, 3.0]}]}}]}}
-    monkeypatch.setattr(S, "_get", lambda url: json.dumps(feed).encode())
+    monkeypatch.setattr(prices, "_get", lambda url: json.dumps(feed).encode())
     t, c = S.fetch("^GSPC")
     assert list(t) == [0, 172800] and list(c) == [1.0, 3.0]

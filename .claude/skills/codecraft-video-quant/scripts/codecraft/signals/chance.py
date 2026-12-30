@@ -1,0 +1,45 @@
+"""Does a signal beat an ordinary day?
+
+The signal is known at a day's close, so the trade starts at the NEXT close and is held `days` trading
+days. The average change after a signal is compared with the average over every day of the same market. Then the whole pattern of
+signals is slid to every other position in the history (which keeps signals that come in clusters together), and
+`p` is the share of positions that do at least as well. There are no random numbers, so a rerun gives the same answer.
+Changes are price only: no dividends, fee or slippage. Decide the rule, the holding time and the markets before looking at any
+result, and report every one that was tried.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+PASS_BELOW = 0.05
+
+
+def after(signal: np.ndarray, price: np.ndarray, days: int, expect: str, among: np.ndarray | None = None) -> dict:
+    """What happened in the `days` trading days after each signal, against ordinary days and against chance.
+
+    expect: "up" when the signal should be followed by better changes than usual, "down" when by worse ones.
+    among: only these days count, for the signals and for the ordinary days (e.g. days in an uptrend, or a later half).
+    """
+    if expect not in ("up", "down"):
+        raise ValueError(f'expect must be "up" or "down", not {expect!r}')
+    n = len(price) - days - 1
+    later, hit = (price[1 + days:] / price[1:-days] - 1) * 100, np.asarray(signal[:n], bool)
+    if among is not None:
+        later, hit = later[among[:n]], hit[among[:n]]
+    count = int(hit.sum())
+    if not count:
+        raise ValueError("the signal never happens in these days, so there is nothing to compare")
+    real, sign = later[hit].mean(), 1 if expect == "up" else -1
+    moved = np.fft.irfft(np.fft.rfft(later) * np.conj(np.fft.rfft(hit.astype(float))), len(later))[1:] / count
+    p = float((sign * moved >= sign * real).mean())
+    return {"signals": count, "after_pct": round(float(real), 3), "normal_pct": round(float(later.mean()), 3),
+            "after_median_pct": round(float(np.median(later[hit])), 3), "normal_median_pct": round(float(np.median(later)), 3),
+            "up_share_pct": round(float((later[hit] > 0).mean() * 100), 1),
+            "normal_up_share_pct": round(float((later > 0).mean() * 100), 1),
+            "days": days, "p": round(p, 4), "random_as_good_of_100": round(p * 100), "passed": round(p, 4) < PASS_BELOW}
+
+
+def totals(results) -> dict:
+    """How many tests passed, and how many would pass by luck alone if no signal did anything."""
+    results = list(results)
+    return {"tests": len(results), "passed": sum(r["passed"] for r in results), "expected_by_chance": round(len(results) * PASS_BELOW, 2)}

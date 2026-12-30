@@ -6,9 +6,11 @@ import numpy as np
 import pytest
 from PIL import Image, ImageChops
 
-from codecraft import chart_kit, scenes, timeline as T
-from codecraft.core import Ctx
-from codecraft.theme import FORMATS, THEMES
+from codecraft import scenes
+from codecraft.drawing import chart_kit
+from codecraft.drawing.core import Ctx
+from codecraft.drawing.theme import FORMATS, THEMES
+from codecraft.episode import timeline as T
 from helpers import FIXTURE, scene
 
 TL = T.load(FIXTURE)
@@ -177,7 +179,7 @@ def test_custom_scene_loads_from_episode_file(tmp_path):
     shutil.copytree(FIXTURE, tmp_path / "ep")
     (tmp_path / "ep" / "custom_scenes.py").write_text(
         "from codecraft.scenes import Scene\n"
-        "from codecraft import draw\n"
+        "from codecraft.drawing import draw\n"
         "class Pulse(Scene):\n"
         "    def render(self, t, hero=True):\n"
         "        lay = draw.layer(self.ctx)\n"
