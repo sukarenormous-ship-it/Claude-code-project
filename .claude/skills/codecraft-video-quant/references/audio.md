@@ -36,7 +36,9 @@ Audio is generated before any picture. Scene length follows the voice, never the
   them. To add one, let the voice say it in English, where it keeps the last sounds (t, -ld) that it drops in Thai:
   `cc voice word drawdown "The worst drop is called the drawdown. Then it recovers." /tmp/drawdown.wav`, send the user the file, and copy
   it into that folder only after they say it sounds right. Scenes spoken before that need `cc tts --retake`. Judge these by ear:
-  the listening tool may still write such a word differently when it stands in a Thai sentence.
+  the listening tool may still write such a word differently when it stands in a Thai sentence. Look at how a word ends: when the
+  puff of air after a last d, b or g is as loud as the vowel, the ear hears t, p or k (`oversold` was heard as "oversolt"); bring
+  that puff down by about 14 dB and keep 30 ms of it.
 - A deliverable render is refused while a marker has no heard time. Only drafts (`--no-audio`) and `stub` may estimate.
   When one cannot be found (less than 90% of the script was heard), retake the scene, or set that `heard_at` by hand (a time that was heard replaces it).
 

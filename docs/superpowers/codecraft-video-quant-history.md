@@ -25,6 +25,8 @@ Why the skill is the way it is, newest first. The skill itself does not read thi
   and was heard as "ข้าวหน้า". The reference's words now end with a space.
 - Found by a second reading of the model's code, not yet built: its own guard against a take that never stops cannot fire on Thai text (Thai is about
   two tokens a letter), `cc voice word` listens in Thai to an English sentence, and the pitch of a take moves by 20 Hz with the loudness gate.
+- **"oversold" was heard as "oversolt".** In the recorded word the puff of air after the d was as loud as the vowel (27 to 30 dB in
+  the high band, the same as the t of `overbought`). It is now 14 dB lower and 30 ms long; the sound listener still hears a d.
 - The earlier voice and its words are in `assets/voices/earlier/`.
 
 ## Changes in 2026-12-30.23
