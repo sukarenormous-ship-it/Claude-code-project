@@ -18,6 +18,7 @@ COMMANDS = {
     "status": ("codecraft.manifest:status_main", "where an episode stands and what to run next"),
     "gate": ("codecraft.manifest:gate_main", "record a user approval of a STOP gate"),
     "validate": ("codecraft.validate:validate_main", "check timeline.json against every rule"),
+    "scene-api": ("codecraft.scenes:scene_api_main", "print the contract for a custom scene (no episode folder)"),
 }
 
 

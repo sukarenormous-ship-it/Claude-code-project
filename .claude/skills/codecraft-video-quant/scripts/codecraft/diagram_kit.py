@@ -8,8 +8,8 @@ from .core import Box, Ctx
 from .theme import rgb
 
 INACTIVE_ALPHA = 0.48          # spec: inactive nodes dim to 40-55%
-LABEL_SIZES = (64, 56, 48, 42, 36)
-SUB_SIZES = (38, 34, 30, 26)
+LABEL_SIZES = (84, 72, 64, 56, 48, 42, 36)
+SUB_SIZES = (44, 38, 34, 30, 26)
 
 
 def layout_nodes(nodes: list[dict], layout: str, area) -> dict[str, tuple[int, int, int, int]]:
@@ -42,22 +42,37 @@ def layout_nodes(nodes: list[dict], layout: str, area) -> dict[str, tuple[int, i
     return out
 
 
+def fit_node(box, label: str, sub: str | None, ctx: Ctx, max_label_px: int | None = None,
+             max_sub_px: int | None = None):
+    """Text sizes for a node: (label_px, label_lines, sub_px, sub_lines). Raises TextOverflow.
+
+    Pass the smallest sizes found across a diagram as the caps so every node matches.
+    """
+    x0, y0, x1, y1 = box
+    pad = ctx.px(24)
+    inner_w, inner_h = (x1 - x0) - 2 * pad, (y1 - y0) - 2 * pad
+    lsizes = [ctx.px(s) for s in LABEL_SIZES if max_label_px is None or ctx.px(s) <= max_label_px]
+    lpx, llines = text.fit(label, inner_w, int(inner_h * (0.58 if sub else 1.0)), lsizes, "bold")
+    if not sub:
+        return lpx, llines, 0, []
+    ssizes = [ctx.px(s) for s in SUB_SIZES if max_sub_px is None or ctx.px(s) <= max_sub_px]
+    spx, slines = text.fit(sub, inner_w, int(inner_h - text.text_block_height(len(llines), lpx)), ssizes, "medium")
+    return lpx, llines, spx, slines
+
+
 def draw_node(lay: Image.Image, box, label: str, sub: str | None, ctx: Ctx,
-              alpha: float, active: bool, box_id: str = "node") -> list[Box]:
+              alpha: float, active: bool, box_id: str = "node",
+              max_label_px: int | None = None, max_sub_px: int | None = None) -> list[Box]:
     """One node card with its label. Active nodes get the accent border and full opacity."""
     x0, y0, x1, y1 = box
     tmp = Image.new("RGBA", lay.size, (0, 0, 0, 0))
     accent = rgb(ctx.theme["accent"])
     draw.card(tmp, box, ctx, border=accent if active else None, border_w=6 if active else 3)
     pad = ctx.px(24)
-    inner_w, inner_h = (x1 - x0) - 2 * pad, (y1 - y0) - 2 * pad
-    label_h = inner_h * (0.58 if sub else 1.0)
-    lpx, llines = text.fit(label, inner_w, int(label_h), [ctx.px(s) for s in LABEL_SIZES], "bold")
+    inner_h = (y1 - y0) - 2 * pad
+    lpx, llines, spx, slines = fit_node(box, label, sub, ctx, max_label_px, max_sub_px)
     block = text.text_block_height(len(llines), lpx)
-    sub_block = 0
-    if sub:
-        spx, slines = text.fit(sub, inner_w, int(inner_h - block), [ctx.px(s) for s in SUB_SIZES], "medium")
-        sub_block = text.text_block_height(len(slines), spx)
+    sub_block = text.text_block_height(len(slines), spx) if sub else 0
     top = y0 + pad + (inner_h - block - sub_block) // 2
     cx = (x0 + x1) // 2
     boxes = [Box(box_id, "shape", int(x0), int(y0), int(x1), int(y1))]

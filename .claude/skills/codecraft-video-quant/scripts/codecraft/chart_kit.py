@@ -108,7 +108,7 @@ def draw_axes(img: Image.Image, area, x, y, ctx: Ctx, pct: bool = False,
     x0, y0, x1, y1 = area
     yr = y_range(np.asarray(y), zero_based)
     boxes: list[Box] = []
-    size = ctx.px(30)
+    size = ctx.px(34)
     for i in range(ticks + 1):
         v = yr[0] + (yr[1] - yr[0]) * i / ticks
         py = int(y1 - (y1 - y0) * i / ticks)
