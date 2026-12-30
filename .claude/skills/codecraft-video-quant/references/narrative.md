@@ -63,6 +63,25 @@ does not hold.
   those sources at Gate 2, and add the entry (`use`, `means`, `avoid`, `approved` with the user's
   words and the date) only after their yes. One decision per term; it then holds for every episode.
 - Keep it to three or four new terms in a 60 s script. More than that, and a general viewer is lost.
+  A term said once and never used again is not worth teaching: cut it.
+
+## Thai that a Thai would say
+
+The ideas come from English sources. A sentence carried over word for word is the commonest fault in
+these scripts, and no program catches it.
+
+- Start from the idea, not from the English sentence. Ask: how would a Thai trader tell this to a
+  friend over coffee? Write that. Then check it still says what the data says.
+- Things do not act like people in Thai. A strategy does not "memorise noise" (`จำความบังเอิญ`), a
+  backtest does not "lie": say what happened (`แค่บังเอิญเข้ากับราคาช่วงนั้นพอดี`).
+- English idioms do not travel: `harder to fool` → `มั่นใจได้มากขึ้นหน่อย`, not `โดนหลอกยากขึ้น`;
+  `no better than a coin flip` → `พอๆ กับเดาสุ่ม`.
+- One word, one meaning inside a scene. `แบบ` as "variant", as "kind" and in `แบบนี้แหละ` in one
+  sentence loses the listener.
+- Keep the verb and its ending together (`ไป...มา`, `เอา...ไป`); no clause wedged between them.
+- Read every line aloud before Gate 2. If you would not say it, the viewer will not follow it.
+- When the user calls a phrase unnatural, record it: add the phrase to `avoid` under what the channel
+  says instead in [glossary.json](glossary.json), so `cc facts` stops it next time.
 
 ## Claims the viewer can trust
 
