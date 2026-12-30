@@ -226,6 +226,12 @@ def test_a_number_stays_with_the_word_it_counts():
     assert any("200 แบบ" in c for c in out)
 
 
+def test_a_count_out_of_a_total_is_one_line():
+    # seen in a finished clip: "ขึ้นหรือลงล่ะ ขึ้น 25 จาก" then "28 ครั้ง ซื้อวันไหนก็ได้"
+    out = _lines("แล้วถ้านับแค่ว่า|ขึ้นหรือลงล่ะ |ขึ้น 25 จาก 28 ครั้ง |ซื้อวันไหนก็ได้ |ก็ขึ้นราว 21 ครั้งอยู่แล้ว", 8.0)
+    assert any("ขึ้น 25 จาก 28 ครั้ง" in c for c in out), out
+
+
 def test_repeat_mark_never_starts_a_cue():
     for text in ("กำไรพุ่งขึ้นไปเรื่อย ๆ ทุกเดือนทุกปี ไม่มีหยุดพักเลย", "ลองกฎเทรดใหม่ไปเรื่อย ๆ จนเจอกฎที่ดีที่สุด"):
         assert not any(c.startswith("ๆ") for c in _lines(text))

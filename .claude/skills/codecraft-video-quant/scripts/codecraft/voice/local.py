@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import shutil
@@ -41,15 +42,16 @@ def ready() -> bool:
 
 
 def _work(task: str, payload) -> dict:
-    """Run worker.py in the voice environment. It loads one model, does the whole list, and exits."""
-    with tempfile.TemporaryDirectory() as tmp:
+    """Run worker.py in the voice environment. It loads one model, does the whole list, and exits. A second run waits for the first."""
+    with open(HOME / "busy", "w") as turn, tempfile.TemporaryDirectory() as tmp:
+        fcntl.flock(turn, fcntl.LOCK_EX)
         ask, answer = Path(tmp) / "ask.json", Path(tmp) / "answer.json"
         ask.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
         r = subprocess.run([str(_python()), str(WORKER), task, str(HOME), str(ask), str(answer)],
                            stderr=subprocess.PIPE, text=True, env={**os.environ, "HF_HUB_OFFLINE": "1"})
         if r.returncode == -9:
             raise VoiceError(f"the voice was stopped by the system while trying to {task}, most likely for lack of memory: it needs about 8 GB. "
-                             "Close other heavy programs, keep to one voice run at a time, and run the command again (finished scenes are kept)")
+                             "Close other heavy programs and run the command again (finished scenes are kept)")
         if r.returncode or not answer.is_file():
             raise VoiceError(f"the voice tools failed while trying to {task}: {' | '.join(r.stderr.strip().splitlines()[-3:])}")
         return json.loads(answer.read_text(encoding="utf-8"))

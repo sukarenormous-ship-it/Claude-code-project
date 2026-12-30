@@ -1,6 +1,8 @@
 """The local voice: what is sent to be spoken, what was heard back, and where each marker really is."""
 import json
+import re
 import sys
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -50,7 +52,20 @@ def test_a_skipped_sentence_leaves_its_marker_without_a_time():
 
 def test_nothing_heard():
     got = transcript.match("แต่ [#a]ราคา", [])
-    assert got == {"times": {}, "coverage": 0.0, "misread": []}
+    assert got == {"times": {}, "coverage": 0.0, "misread": [], "dropped": []}
+
+
+@pytest.mark.parametrize("script,heard,dropped", [      # the first two are from finished clips: 97% of the letters were heard, so they passed
+    ("ใครๆ ก็บอกว่า RSI เกิน 70 ให้ขาย", "ใครๆ ก็บอกว่า RSI 70 ให้ขาย", ["เกิน"]),
+    ("แต่ไม่ได้แปลว่า golden cross ใช้ไม่ได้นะครับ", "แต่ไม่แปลว่า golden cross ใช้ไม่ได้นะครับ", ["ได้"]),
+    ("แบบนี้ยังไม่ผ่านเกณฑ์", "แบบนี้ยังผ่านเกณฑ์", ["ไม่"]),
+    ("หุ้น ทองคำ และ Bitcoin รวม 8 ตัว", "หุ้น ทองคำ และ บิตคอย รวม 8 ตัว", []),        # an English word written in Thai letters
+    ("แค่บังเอิญก็ได้ เฉลี่ยบวก 1.17%", "แค่บางเอินก็ได้ เฉลี่ยบวก 1.17%", []),             # spelt as it sounds
+])
+def test_a_word_that_was_not_said_is_named(script, heard, dropped):
+    words = [[w, i * 0.3, i * 0.3 + 0.3] for i, w in enumerate(re.findall(r"\S+\s*", heard))]
+    got = transcript.match(script, words)["dropped"]
+    assert len(got) == len(dropped) and all(f"[{d}]" in g for g, d in zip(got, dropped)), got
 
 
 # ---- what is sent to be spoken ----
@@ -60,6 +75,7 @@ def test_nothing_heard():
     ("สุ่ม 100 รอบ", "สุ่มหนึ่งร้อยรอบ"),
     ("แต่ใน 100 คนที่ไม่ดู RSI ก็มีประมาณ 17 คน", "แต่ในหนึ่งร้อยคนที่ไม่ดู RSI ก็มีประมาณสิบเจ็ดคน"),       # a pause before คน sounded read out
     ("มีเช็ค 10 ใบ ถามกลับ 3 ข้อ ได้ 5 ล้านบาท", "มีเช็คสิบใบ ถามกลับสามข้อ ได้ห้าล้านบาท"),
+    ("ขึ้น 25 จาก 28 ครั้ง ผ่าน 3 ใน 80 แบบ", "ขึ้นยี่สิบห้าจากยี่สิบแปดครั้ง ผ่านสามในแปดสิบแบบ"),
     ("หลังหลุด 30 แล้วซื้อ", "หลังหลุดสามสิบ แล้วซื้อ"),                      # not something counted: the breath stays
     ("S&P 500 ตั้งแต่ปี 1970", "S&P 500 ตั้งแต่ปี 1970"),              # names and years are read well as written
 ])
@@ -242,6 +258,19 @@ def test_a_misread_english_word_is_a_last_resort_and_is_reported(studio, capsys)
     assert "CHECK s01" not in capsys.readouterr().out                      # work on another scene does not bring it up again
 
 
+def test_a_take_that_drops_a_word_is_spoken_again(studio, capsys):
+    ep, calls = studio
+    tl = T.load(ep)
+    line = "แบบนี้ยังไม่ผ่านเกณฑ์ |เพราะคนที่ไม่ดูก็ทำได้เท่ากัน |ต้องลองกับข้อมูลใหม่ก่อน"
+    scene(tl, "s01")["display_text"] = line
+    T.save(ep, tl)
+    lost = line.replace("ยังไม่ผ่าน", "ยังผ่าน", 1).replace("|", "")
+    calls["script"]["s01"] = [{"heard": lost}, {"heard": line.replace("|", "")}]
+    assert narration.tts_main([str(ep)]) == 0
+    assert "CHECK s01" not in capsys.readouterr().out                      # the second take said everything
+    assert sum(calls[n][0] == "s01" for n, _ in calls["said"]) == 2
+
+
 LINE = "เกิน 70 เรียก overbought |[#up]คือราคาขึ้นมาแรงมาก"
 
 
@@ -304,10 +333,25 @@ def test_finish_lowers_a_slightly_high_take_and_sets_the_pace(tmp_path, f0, now)
 
 
 def test_a_voice_stopped_for_lack_of_memory_says_so(tmp_path, monkeypatch):
-    """The system stops the biggest program without a word when memory runs out, e.g. when two voice runs go at once."""
+    """The system stops the biggest program without a word when memory runs out."""
     killed = tmp_path / "killed.py"
     killed.write_text("import os, signal\nos.kill(os.getpid(), signal.SIGKILL)\n")
+    monkeypatch.setattr(local, "HOME", tmp_path)
     monkeypatch.setattr(local, "WORKER", killed)
     monkeypatch.setattr(local, "_python", lambda: sys.executable)
-    with pytest.raises(local.VoiceError, match="memory.*one voice run at a time"):
+    with pytest.raises(local.VoiceError, match="lack of memory.*8 GB"):
         local._work("listen", [])
+
+
+def test_two_voice_runs_take_turns(tmp_path, monkeypatch):
+    """Each needs about 8 GB: at the same time, the system stopped one of them, three times."""
+    log, worker = tmp_path / "log", tmp_path / "worker.py"
+    worker.write_text(f"import sys, time\nlog = open({str(log)!r}, 'ab', buffering=0)\nlog.write(b'in ')\ntime.sleep(0.4)\nlog.write(b'out ')\n"
+                      "open(sys.argv[4], 'w').write('{}')\n")
+    monkeypatch.setattr(local, "HOME", tmp_path)
+    monkeypatch.setattr(local, "WORKER", worker)
+    monkeypatch.setattr(local, "_python", lambda: Path(sys.executable))
+    runs = [threading.Thread(target=local._work, args=("listen", [])) for _ in range(2)]
+    [r.start() for r in runs]
+    [r.join() for r in runs]
+    assert log.read_text().split() == ["in", "out", "in", "out"]

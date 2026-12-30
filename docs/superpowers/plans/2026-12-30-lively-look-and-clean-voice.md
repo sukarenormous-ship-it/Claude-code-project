@@ -19,10 +19,14 @@ Voice, scene s05 (DNSMOS, out of 5, higher is cleaner). The first three rows are
 | Today's reference, straight from the model | 3.84 | 3.54 | 3.15 |
 | Same file, sped up 1.1 (what `finish()` does) | 3.65 | 3.32 | 2.88 |
 | Same file, sped up 1.1 and pitch lowered (what `finish()` does to a high take) | 3.50 | 2.85 | 2.43 |
-| Cleaned reference, straight from the model | 4.02 | 3.19 | 2.94 |
+| Cleaned reference (hard), straight from the model | 4.02 | 3.19 | 2.94 |
+| Today's reference, 25 steps instead of 10, straight from the model | 4.12 | 3.55 | 3.31 |
+| The row above, made softer with ffmpeg (`bass` +9 dB at 260 Hz, `treble` -2 dB at 5.5 kHz) | 4.11 | 3.57 | 3.31 |
+| For comparison: scene s05 of the clip the user heard | 3.25 | 3.47 | 2.80 |
 
 - Speeding up and lowering the pitch damages the speech itself. That is the echo.
-- Cleaning the old reference lowers the noise but costs clarity, so a **new** clean reference is the better way. Today's reference was asked to be "slightly fast": the hurry comes from there too.
+- Cleaning the old reference hard lowers the noise but costs clarity. It is not needed: more steps give the same low noise and keep the
+  clarity, and the softening costs none. (One line, one take each: Task 1 repeats it on more lines.) Today's reference was asked to be "slightly fast": the hurry comes from there too.
 - Pace while speaking: sample 1 about 13 characters a second, ours 15 to 19. Pauses: samples 1 to 4 in 10 s, ours 7 to 9.
 - Low part of the voice against the middle: samples 0 to -5 dB, ours -13 dB. That is why it sounds thin.
 
@@ -60,7 +64,8 @@ Picture (share of the time that anything moves): samples 84 %, 99 %, 95 %; ours 
 - [ ] **Step 1:** Generate four new reference voices from a description: a Thai man in his thirties, low, soft, close to the microphone, dry room, **relaxed pace** (2 descriptions, 2 seeds each).
 - [ ] **Step 2:** Keep those that score at least 4.0 on noise and 3.5 on speech, with a pitch of 95 to 150 Hz.
 - [ ] **Step 3:** Speak the line of scene s05 with today's voice and with the two best, no speed-up. For each, measure noise, speech, pace and pauses.
-- [ ] **Step 4:** Add a warm version of the best one (low shelf at 260 Hz, +6 dB) and measure that it did not lose clarity.
+- [ ] **Step 4:** For each voice, today's included: 25 steps and the softening. Speech must not score lower than the same take without it.
+      Time how long 25 steps take against 10, with nothing else running.
 - [ ] **Step 5:** Send the samples, today's voice included, numbered, with no recommendation hidden in the file names.
 
 **STOP 1: the user chooses a voice.**
@@ -68,12 +73,12 @@ Picture (share of the time that anything moves): samples 84 %, 99 %, 95 %; ours 
 ### Task 2: Finished speech is never stretched
 
 **Files:**
-- Modify: `scripts/codecraft/voice/local.py` (`finish`, `make_word`, `speak`), `scripts/codecraft/validate.py`
+- Modify: `scripts/codecraft/voice/local.py` (`finish`, `make_word`, `speak`), `voice/worker.py` (`inference_timesteps=25`), `scripts/codecraft/validate.py`
 - Test: `scripts/tests/test_voice.py`, `scripts/tests/test_validate.py`
 - Guide: `references/audio.md`
 
 **Interfaces:**
-- Produces: `finish(raw: Path, out: Path, warm: float = 0.0) -> None`: 48 kHz mono, and the low shelf when `warm` (dB) is not 0. It has no speed and no pitch.
+- Produces: `finish(raw: Path, out: Path) -> None`: 48 kHz mono and the softening (`SOFT`, one ffmpeg filter line). It has no speed and no pitch.
 
 - [ ] **Step 1: Write the failing tests** (`hum` is a new helper in the test file: a steady tone written as a WAV)
 

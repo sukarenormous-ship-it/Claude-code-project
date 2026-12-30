@@ -18,7 +18,8 @@ Audio is generated before any picture. Scene length follows the voice, never the
   the range of the chosen voice is rejected. A generated voice only slightly too high is lowered instead.
 - **It listens to every take** and writes `heard_at` into `timeline.json`: when each `[#marker]` and each subtitle break is
   really spoken. Pictures, sounds and subtitles follow those times. A line starting `CHECK` names an English word that was heard as
-  another word (`overbought` as `overboard`): listen, then `--retake`, or respell it in `pronunciation_map.json`.
+  another word (`overbought` as `overboard`), or Thai words that seem to be missing (`ไม่[ได้]แปลว่า`), when none of the 3 takes was right.
+  Listen, then `--retake`, or respell the word in `pronunciation_map.json`. A missing `ไม่` turns the meaning around: never let one pass.
 - **English words the `local` voice says badly in a Thai sentence come from recordings**: `assets/voices/male-words/`, one file per
   word, the file name is the word (`overbought`, `oversold`). `cc tts` puts them into every take by itself. To add one:
   `cc voice word drawdown "The worst drop is called the drawdown. Then it recovers." /tmp/drawdown.wav`, send the user the file, and copy
@@ -29,7 +30,7 @@ Audio is generated before any picture. Scene length follows the voice, never the
 
 | Backend (`episode.voice.backend`) | Use | Cost |
 |---|---|---|
-| `local` | **The channel's male voice** (VoxCPM2, on this machine). `cc voice setup` installs it once per machine: 2 min 39 s and 8.7 GB of disk when measured. It needs about 8 GB of memory while it speaks, so one voice run at a time. Numbers are read as Thai words; up to 3 takes a scene until one passes. Use `"speed": 1.1`, the pace approved for the RSI Short | none |
+| `local` | **The channel's male voice** (VoxCPM2, on this machine). `cc voice setup` installs it once per machine: 2 min 39 s and 8.7 GB of disk when measured. It needs about 8 GB of memory while it speaks, so a second voice run waits for the first. Numbers are read as Thai words; up to 3 takes a scene until one passes. Use `"speed": 1.1`, the pace approved for the RSI Short | none |
 | `gemini` | Google AI Studio, model `gemini-3.8-flash-tts` (supports Thai; the `-lite` model does not). Needs `GEMINI_API_KEY` | **Paid: confirm with the user first** |
 | `file` | Human VO, or takes made elsewhere. Put `sNN.wav` files in `vo_in/`. Heard and timed the same way when `cc voice setup` has been run | none |
 | `stub` | Silent placeholders sized from the script, for layout work before the voice exists | none |

@@ -2,6 +2,15 @@
 
 Why the skill is the way it is, newest first. The skill itself does not read this file; what holds today is in its `references/`.
 
+## Changes in 2026-12-30.20
+
+From the finished Golden Cross trial (a Short from nothing to a clip that passes `cc qc`, by an AI that had never seen the project):
+
+- A take that loses a Thai word is spoken again, and named when no take is right. 97% of the letters were heard, so "ไม่ได้แปลว่า" said as
+  "ไม่แปลว่า" passed without a word. Tried on all 18 spoken scenes of two clips: 3 were named, all 3 real; one is "เกิน" in "RSI เกิน 70".
+- A count out of a total stays on one subtitle line ("25 จาก 28 ครั้ง"): digits used up the four-word limit.
+- A second voice run waits for the first. Two at once were stopped by the system for lack of memory, three times.
+
 ## Changes in 2026-12-30.19
 
 - A number and what it counts are said in one breath: "100 คน" was sent to the voice as "หนึ่งร้อย คน", with a pause in the middle. Only a few

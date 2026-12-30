@@ -9,12 +9,13 @@ import numpy as np
 from ..episode import timeline as T
 
 MIN_COVERAGE = 0.9      # share of the script's characters that must be heard; good takes give 0.95-1.00
+DROPPED = 3             # a word is lost when this many Thai letters of the script have nothing in their place (ไม่, ได้, เกิน)
 NEAR = 8                # a marker's time counts only when this many characters after it...
 NEAR_HIT = 3            # ...hold this many that were heard
 
 WORD_RE = re.compile(r"[A-Za-z]+(?:&[A-Za-z]+)*")
-# what a number counts: said in one breath with it
-_UNITS = ("คน|ตัว|ใบ|ข้อ|ขั้น|แบบ|อัน|ชุด|กลุ่ม|คู่|เส้น|จุด|ไม้|หุ้น|กองทุน|ตลาด|หน่วย|สัญญา|รอบ|ครั้ง|เท่า|"
+# what a number counts, or is counted out of: said in one breath with it
+_UNITS = ("จาก|ใน|คน|ตัว|ใบ|ข้อ|ขั้น|แบบ|อัน|ชุด|กลุ่ม|คู่|เส้น|จุด|ไม้|หุ้น|กองทุน|ตลาด|หน่วย|สัญญา|รอบ|ครั้ง|เท่า|"
           "วินาที|นาที|ชั่วโมง|วัน|สัปดาห์|เดือน|ไตรมาส|ปี|ร้อย|พัน|หมื่น|แสน|ล้าน|บาท|ดอลลาร์|เหรียญ|เปอร์เซ็นต์")
 _YEAR = r"(?<![\d.,])(?:19|20|25)\d\d(?![\d.,%])"
 # `keep`: a number inside an English name ("S&P 500"), or a year: the voice reads these well as written
@@ -70,6 +71,19 @@ def _misread(script: str, heard: str) -> list[str]:
     return out
 
 
+def _dropped(script: str, words: list) -> list[str]:
+    """Thai words of the script that were not said, each with the letters around it: "ไม่[ได้]แปลว". Nearly every letter was heard,
+    so the share alone does not show it, and a lost ไม่ turns the meaning around. A word spelt as it sounds is not one."""
+    want, got, out = _letters(script), _heard_letters(words)[0], []
+    for op, i, j, k, l in difflib.SequenceMatcher(None, want, got, autojunk=False).get_opcodes() if got else ():
+        if op == "equal" or sum(not c.isascii() for c in want[i:j]) - (l - k) < DROPPED:
+            continue
+        while i and want[i - 1] == want[j - 1] and want[i - 1] in "เแโใไ":      # a word begins with its leading vowel: [เกิน]เ, not เ[กินเ]
+            i, j = i - 1, j - 1
+        out.append("".join([*want[max(0, i - 6):i], "[", *want[i:j], "]", *want[j:j + 6]]))
+    return out
+
+
 def _lay(script: str, words: list) -> tuple[list[str], list[float], list[int], dict[int, int]]:
     """The script's letters; the time and the heard word of every heard letter; and which heard letter each script letter is."""
     want, (got, when, which) = _letters(script), _heard_letters(words)
@@ -78,7 +92,7 @@ def _lay(script: str, words: list) -> tuple[list[str], list[float], list[int], d
 
 
 def match(display_text: str, words: list) -> dict:
-    """Lay the script over what was heard: {"times": {anchor: seconds in the WAV}, "coverage": 0..1, "misread": [...]}.
+    """Lay the script over what was heard: {"times": {anchor: seconds in the WAV}, "coverage": 0..1, "misread": [...], "dropped": [...]}.
 
     The words come from the script and the times from the voice. Between characters that agree, time is shared out.
     An anchor whose own words were not heard gets no time: a missing sentence must be noticed, not guessed over.
@@ -93,7 +107,7 @@ def match(display_text: str, words: list) -> dict:
     # an English word that was not matched may be read well and written in Thai letters, so it counts neither way
     counted = [j for j, c in enumerate(want) if j in hit or not c.isascii()]
     return {"times": times, "coverage": round(len(hit) / max(1, len(counted)), 3),
-            "misread": _misread(script, "".join(w for w, _, _ in words))}
+            "misread": _misread(script, "".join(w for w, _, _ in words)), "dropped": _dropped(script, words)}
 
 
 def where(display_text: str, words: list, wanted: list[str]) -> list[tuple]:

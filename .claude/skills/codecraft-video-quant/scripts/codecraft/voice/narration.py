@@ -81,11 +81,11 @@ def _from_the_bank(s: dict, heard: list, gender: str, misread: list[str]) -> tup
 
 
 def _speak_local(ep_dir: Path, jobs: list[dict], voice: dict, retake: list[str]) -> list[str]:
-    """Speak, listen, and speak again what came out wrong. A take with a misread English word is a last resort."""
+    """Speak, listen, and speak again what came out wrong. A take with a misread English word or a lost Thai word is a last resort."""
     scenes, takes = {s["id"]: s for s in T.load(ep_dir)["scenes"]}, ep_dir / "audio_cache" / "takes"
     takes.mkdir(parents=True, exist_ok=True)
     first = {j["id"]: len(list(takes.glob(f"{j['key']}-*.wav"))) if j["id"] in retake else 0 for j in jobs}
-    best: dict[str, tuple] = {}         # sid -> (misread, take, heard, places for recorded words)
+    best: dict[str, tuple] = {}         # sid -> (what is wrong in it, take, heard, places for recorded words)
     why: dict[str, str] = {}
     todo = list(jobs)
 
@@ -109,8 +109,9 @@ def _speak_local(ep_dir: Path, jobs: list[dict], voice: dict, retake: list[str])
             sid, take = j["id"], path[j["id"]]
             why[sid], misread = _judge(scenes[sid], take, heard[str(take)], voice["gender"])
             found, misread = _from_the_bank(scenes[sid], heard[str(take)], voice["gender"], misread)
-            if not why[sid] and (sid not in best or len(misread) < len(best[sid][0])):
-                best[sid] = (misread, take, heard[str(take)], found)
+            wrong = misread + transcript.match(scenes[sid]["display_text"], heard[str(take)])["dropped"]
+            if not why[sid] and (sid not in best or len(wrong) < len(best[sid][0])):
+                best[sid] = (wrong, take, heard[str(take)], found)
             if sid in best and not best[sid][0]:
                 keep(j)
                 todo.remove(j)
@@ -282,5 +283,9 @@ def _show_done(ep: Path, backend: str, done: list[str], unchanged: list[str], on
     if backend == "stub":
         print("stub audio is silent: good for layout work, and `cc pack` will refuse it")
     for s in (s for s in tl["scenes"] if s.get("display_text") and (not only or s["id"] in only)):
-        if misread := transcript.match(s["display_text"], heard_words(ep, s["id"]) or [])["misread"]:
-            print(f"CHECK {s['id']}: {', '.join(misread)} did not sound right; listen, then `cc tts --retake {s['id']}` if so")
+        got = transcript.match(s["display_text"], heard_words(ep, s["id"]) or [])
+        again = f"listen, then `cc tts --retake {s['id']}` if so"
+        if got["misread"]:
+            print(f"CHECK {s['id']}: {', '.join(got['misread'])} did not sound right; {again}")
+        if got["dropped"]:
+            print(f"CHECK {s['id']}: words in [ ] seem to be missing: {', '.join(got['dropped'])}; {again}")

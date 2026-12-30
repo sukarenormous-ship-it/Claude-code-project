@@ -33,15 +33,15 @@ def word_times(scene: dict) -> list[tuple[float, float, str]]:
     return out
 
 
-def _split(widths_ok, n: int, max_words: int, cost) -> list[tuple[int, int]]:
+def _split(fits, n: int, cost) -> list[tuple[int, int]]:
     """The cheapest way to cut n words into cues that fit: [(first, last + 1)].
 
     `cost(i, j)` is a tuple compared in order; costs add up over the cues.
     """
     best: list = [((0, 0, 0.0), None)] + [None] * n
     for j in range(1, n + 1):
-        for i in range(max(0, j - max_words), j):
-            if best[i] is None or not widths_ok(i, j):
+        for i in range(j):
+            if best[i] is None or not fits(i, j):
                 continue
             cand = (tuple(a + b for a, b in zip(best[i][0], cost(i, j))), i)
             if best[j] is None or cand[0] < best[j][0]:
@@ -72,12 +72,15 @@ def cues_for_scene(scene: dict, sub_max_w: int, style: str) -> list[Cue]:
         n += len(T.cue_parts(chunk))
         written.add(n)
 
+    def fits(i, j):
+        """A number is read together with the word beside it, so it does not count as a word: "25 จาก 28 ครั้ง" stays whole."""
+        return sum(not w[-1].isdigit() for w in words[i:j]) <= MAX_WORDS[style] and width(i, j) <= sub_max_w
+
     def break_cost(j):
         """Cutting at a plain space splits a phrase; after a number or before a repeat mark is worse."""
         if j in written:
             return 0
         return 100 if words[j].startswith("ๆ") else 3 if words[j - 1][-1].isdigit() else 1
     # first the fewest cuts inside a phrase, then the fewest cues, then the most even ones
-    spans = _split(lambda i, j: width(i, j) <= sub_max_w, len(words), MAX_WORDS[style],
-                   lambda i, j: (break_cost(j), 1, (width(i, j) / sub_max_w) ** 2))
+    spans = _split(fits, len(words), lambda i, j: (break_cost(j), 1, (width(i, j) / sub_max_w) ** 2))
     return [Cue(timed[i][0], timed[j - 1][1], " ".join(words[i:j]), timed[i:j]) for i, j in spans]
