@@ -28,9 +28,9 @@ PROPS = {
                              {"title": "หลุด 30", "sub": "แล้วซื้อ", "tone": "do", "move": "down", "at": 1.5}],
                    "rule": {"title": "เกณฑ์ผ่าน", "text": "คนที่ไม่ดู RSI ทำได้เท่านี้\nไม่ถึง 5 ใน 100 คน", "picture": "art:scales", "at": 3.0},
                    "source_label": LABEL},
-    "SignalBars": {"title": "หลุด 30 แล้วซื้อ", "count": "เกิดสัญญาณ 151 ครั้ง",
-                   "bars": [{"label": "หลังหลุด 30", "value": 1.15, "tone": "do", "at": 0.5}, {"label": "ช่วงทั่วไป", "value": 0.71, "at": 1.5}],
-                   "luck": {"text": "ไม่ดู RSI 100 คน ทำได้เท่านี้ราว 18 คน", "value": 18, "limit": 5, "at": 3.0},
+    "SignalBars": {"title": "หลุด 30 แล้วซื้อ", "count": "เกิดสัญญาณ 150 ครั้ง",
+                   "bars": [{"label": "หลังหลุด 30", "value": 1.17, "tone": "do", "at": 0.5}, {"label": "ช่วงทั่วไป", "value": 0.71, "at": 1.5}],
+                   "luck": {"text": "ไม่ดู RSI 100 คน ทำได้เท่านี้ราว 17 คน", "value": 17, "limit": 5, "at": 3.0},
                    "verdict": {"text": "ยังไม่ผ่าน", "tone": "warn", "at": 5.0},
                    "extra": {"text": "ลองเพิ่มทีหลัง: 40 กับ 60 วัน ผ่าน", "at": 6.0}, "source_label": LABEL},
     "ResultGrid": {"title": "ทดสอบ 16 แบบ ผ่าน 1 แบบ", "columns": [{"title": "ข้าม 70 ขาย", "tone": "risk"}, {"title": "หลุด 30 ซื้อ", "tone": "do"}],
@@ -78,7 +78,7 @@ def test_the_hero_is_big_enough_to_see(name):
 def test_bars_share_one_scale_and_grow_from_zero():
     sc = build("SignalBars")
     a, b = (sc.bar_rect(i, 8.0) for i in (0, 1))
-    assert (a[3] - a[1]) / (b[3] - b[1]) == pytest.approx(1.15 / 0.71, rel=0.03)
+    assert (a[3] - a[1]) / (b[3] - b[1]) == pytest.approx(1.17 / 0.71, rel=0.03)
     assert sc.bar_rect(1, 1.4) is None and sc.bar_rect(0, 0.7)[3] == a[3]
 
 
@@ -129,7 +129,7 @@ def test_validate_names_the_wrong_prop(tmp_path, name, change, field):
 
 def test_numbers_and_verdicts_reach_the_content_check():
     seen = dict(claims.viewer_text({"props": PROPS["SignalBars"]}))
-    assert seen["props.bars[0].value"] == "1.15" and seen["props.luck.value"] == "18" and seen["props.luck.limit"] == "5"
+    assert seen["props.bars[0].value"] == "1.17" and seen["props.luck.value"] == "17" and seen["props.luck.limit"] == "5"
     assert not [k for k in seen if k.endswith(("tone", ".at"))]
     seen = dict(claims.viewer_text({"props": PROPS["ResultGrid"]}))
     assert seen["props.rows[3].results[1]"] == "ผ่าน" and seen["props.rows[0].results[0]"] == "ไม่ผ่าน"
@@ -252,4 +252,4 @@ def test_the_track_counts_whole_sets_of_trades_never_rounds_or_periods(monkeypat
     said, words = [], scenes.TEMPLATES["SignalBars"].words
     monkeypatch.setattr(scenes.TEMPLATES["SignalBars"], "words", lambda self, name, text, *a, **k: (said.append(text), words(self, name, text, *a, **k))[1])
     build("SignalBars")
-    assert "18 แบบ" in said and "เกณฑ์: ไม่ถึง 5 แบบ" in said
+    assert "17 แบบ" in said and "เกณฑ์: ไม่ถึง 5 แบบ" in said

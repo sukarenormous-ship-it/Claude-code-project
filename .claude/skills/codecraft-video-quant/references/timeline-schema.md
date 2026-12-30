@@ -104,10 +104,10 @@ own time, `"then": {"text": "ไม่ถึง 5 คน", "at": "#rule"}`: a bo
 | `CanSay` | What the result does not say, and what it does | `cannot`, `can`: `{title, text, at?}` |
 
 ```json
-{"template": "SignalBars", "display_text": "หลังหลุด 30 | [#a]เฉลี่ยบวก 1.15% | ช่วงทั่วไป [#b]0.71% | แต่คนที่ไม่ดู RSI ทุก 100 คน | [#luck]ก็มีประมาณ 18 คน | ที่ทำได้เท่านี้ | [#no]เลยยังไม่ผ่านครับ",
- "props": {"title": "หลุด 30 แล้วซื้อ", "count": "เกิดสัญญาณ 151 ครั้ง",
-  "bars": [{"label": "หลังหลุด 30", "value": 1.15, "tone": "do", "at": "#a"}, {"label": "ช่วงทั่วไป", "value": 0.71, "at": "#b"}],
-  "luck": {"text": "ไม่ดู RSI 100 คน ทำได้เท่านี้ราว 18 คน", "value": 18, "limit": 5, "unit": "คน", "at": "#luck"},
+{"template": "SignalBars", "display_text": "หลังหลุด 30 | [#a]เฉลี่ยบวก 1.17% | ช่วงทั่วไป [#b]0.71% | แต่ใน 100 คนที่ไม่ดู RSI | [#luck]ก็มีประมาณ 17 คน | ที่ทำได้เท่านี้ | [#no]เลยยังไม่ผ่านครับ",
+ "props": {"title": "หลุด 30 แล้วซื้อ", "count": "เกิดสัญญาณ 150 ครั้ง",
+  "bars": [{"label": "หลังหลุด 30", "value": 1.17, "tone": "do", "at": "#a"}, {"label": "ช่วงทั่วไป", "value": 0.71, "at": "#b"}],
+  "luck": {"text": "ไม่ดู RSI 100 คน ทำได้เท่านี้ราว 17 คน", "value": 17, "limit": 5, "unit": "คน", "at": "#luck"},
   "verdict": {"text": "ยังไม่ผ่าน", "tone": "warn", "at": "#no"},
   "source_label": {"source": "S&P 500 รายวัน", "range": "ม.ค. 1970 – ธ.ค. 2026", "assumptions": "20 วันทำการถัดไป ไม่รวมปันผล fee และ slippage"}}}
 ```

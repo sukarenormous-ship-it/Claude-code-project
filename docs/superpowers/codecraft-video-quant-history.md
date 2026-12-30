@@ -7,6 +7,11 @@ Why the skill is the way it is, newest first. The skill itself does not read thi
 - `signals.rsi` gave 50 for the days before it can be worked out, so a first real value under 30 counted as a fall below 30 that nobody
   saw. It is now empty (NaN), like every other indicator. An independent content reviewer found it by recounting. S&P 500, RSI below
   30: 151 signals became 150, +1.15% became +1.17%, 18 in 100 became 17. No test in the RSI episode changed from pass to fail or back.
+- `cc validate` now stops two past problems that were only written rules: a cue later than 1 s in a spoken scene must hang on a `[#marker]`
+  (typed seconds do not move with the voice, which is how pictures once ran ahead of it), and an episode longer than its format aims at
+  (90 s for a Short) says so. The second is a note: the user may allow the length.
+- The guides carry the corrected RSI numbers and the newest proposed wording (`ใน 100 คนที่ไม่ดู RSI ก็มีประมาณ 17 คน`): with the number
+  after the name, the ear hears `RSI 100`.
 
 ## Changes in 2026-12-30.16
 

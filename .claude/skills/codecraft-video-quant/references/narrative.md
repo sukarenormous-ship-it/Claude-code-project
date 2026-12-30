@@ -44,11 +44,12 @@ window and says it was picked. If other settings you tried gave a different resu
 
 **Saying a p value.** What is counted: the same number of trades with the same gaps between them, moved together to
 other days (`others` in the result, 14,344 for the S&P 500), and how often their AVERAGE is as good. Say it as people who do not use
-the signal: `แต่คนที่ไม่ดู RSI ทุก 100 คน ก็มีประมาณ 18 คนที่ทำได้เท่านี้ เกิน 5 คน เลยยังไม่ผ่าน` (proposed 2026-12-30, waiting for the
+the signal: `แต่ใน 100 คนที่ไม่ดู RSI ก็มีประมาณ 17 คนที่ทำได้เท่านี้ เกิน 5 คน เลยยังไม่ผ่าน` (proposed 2026-12-30, waiting for the
 user's yes), and say once that these people are imagined. Counts, because a second % beside a return sounds like a profit. Not these:
-- `ช่วงอื่นทุก 100 ช่วง ก็มี 18 ช่วงที่ได้ดีเท่านี้`: heard as single 20-day periods, and of those 49 in 100 do this well, not 18.
+- `ช่วงอื่นทุก 100 ช่วง ก็มี 17 ช่วงที่ได้ดีเท่านี้`: heard as single 20-day periods, and of those about half do this well, not 17 in 100.
+- `RSI ทุก 100 คน`: the ear joins `RSI` and the number. Put the number before the name: `ใน 100 คนที่ไม่ดู RSI`.
 - `สุ่ม 100 รอบ`: nothing is random, and it is not 100.
-- `โอกาสบังเอิญ 18%`: the viewer hears that the other 82% is real.
+- `โอกาสบังเอิญ 17%`: the viewer hears that the other 83% is real.
 
 For the same reason ask which side `ได้ผลกว่า`, not `แม่นกว่า`, when the measure is the average return.
 Do not ask `มีใครเคยพิสูจน์ไหม` when published tests exist; ask `จริงไหม`.
@@ -86,7 +87,7 @@ Short:
 | 2. Why believed | [ศัพท์] คือ [คำอธิบายสั้นๆ] คนเลยเชื่อว่า [เหตุผล] |
 | 3. Guess | เราลองกับ [ข้อมูล] ตั้งแต่ปี [ปี] ถ้า [เกณฑ์] ถึงจะนับว่าผ่าน คิดว่า [ก หรือ ข] ครับ |
 | 4. Answer, side one | หลัง [สัญญาณ] เฉลี่ย [ผล] ช่วงทั่วไป [ตัวเทียบ] |
-| 5. Answer, side two | ส่วน [อีกด้าน] เฉลี่ย [ผล] แต่คนที่ไม่ดู [สัญญาณ] ทุก 100 คน ก็มีประมาณ [กี่คน] ที่ทำได้เท่านี้ |
+| 5. Answer, side two | ส่วน [อีกด้าน] เฉลี่ย [ผล] แต่ใน 100 คนที่ไม่ดู [สัญญาณ] ก็มีประมาณ [กี่คน] ที่ทำได้เท่านี้ |
 | 6. Others | พอลองครบ [กี่ตัว] รวม [กี่ครั้ง] ผ่าน [กี่ครั้ง] |
 | 7. Conclusion, question | ไม่ได้แปลว่า [ใช้ไม่ได้] แต่ [ข้อสรุป] ครั้งหน้าถามกลับไปว่า [คำถาม] |
 
@@ -213,8 +214,8 @@ Lines the user has settled. Read them before writing; they show the voice better
 | Before | After | Why |
 |---|---|---|
 | ช่วงที่ผ่านมา ปกติใช้ 14 วัน ฝั่งขึ้นหรือฝั่งลงแรงกว่ากัน | ช่วง 14 วันที่ผ่านมา ฝั่งขึ้นหรือฝั่งลงแรงกว่ากัน | a clause wedged into the sentence |
-| สุ่มช่วงเวลามาเทียบ 100 รอบ ถ้ามีไม่ถึง 5 รอบที่ได้ดีเท่าของจริง | (proposed) แล้วสมมติคนที่ไม่ดู RSI เลย ซื้อขายจำนวนครั้งเท่ากัน เว้นจังหวะเหมือนกัน แค่คนละวัน ถ้าทุก 100 คน มีไม่ถึง 5 คนที่ทำได้ดีเท่า RSI | says what is counted; `ช่วง` was tried and gave the wrong number |
-| แต่เราลองเพิ่มทีหลัง เลยยังสรุปไม่ได้ | แต่อันนี้เรามาลองตอนเห็นผลแล้ว ลองไปเรื่อยๆ เดี๋ยวก็เจออันที่ผ่าน เลยยังไม่กล้าสรุป | the reason was missing |
+| สุ่มช่วงเวลามาเทียบ 100 รอบ ถ้ามีไม่ถึง 5 รอบที่ได้ดีเท่าของจริง | (proposed) แล้วเทียบกับคนสมมติ 100 คนที่ไม่ดู RSI ซื้อขายบ่อยเท่ากัน แค่คนละวัน ถ้ามีไม่ถึง 5 คนที่ทำได้ดีเท่า RSI | says what is counted; `ช่วง` was tried and gave the wrong number |
+| แต่เราลองเพิ่มทีหลัง เลยยังสรุปไม่ได้ | (proposed) แต่เรามาลองตอนรู้แล้วว่า 20 วันไม่ผ่าน อาจได้ผลจริงหรือแค่บังเอิญก็ได้ ต้องลองกับข้อมูลใหม่ก่อน | the reason was missing; `ลองไปเรื่อยๆ เดี๋ยวก็เจออันที่ผ่าน` said it was luck, which nobody knows |
 | ตัวละสองฝั่ง | ลองทั้ง 70 ทั้ง 30 | `ฝั่ง` already meant something else |
 | 70 กับ 30 ยังไม่ใช่คำสั่งซื้อขาย | ไม่ใช่ว่าเห็น 70 แล้วต้องขาย เห็น 30 แล้วต้องซื้อ | `คำสั่งซื้อขาย` is an order in a trading app |
 
