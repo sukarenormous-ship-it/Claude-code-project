@@ -233,8 +233,8 @@ def test_a_count_out_of_a_total_is_one_line():
 
 
 def test_repeat_mark_never_starts_a_cue():
-    for text in ("กำไรพุ่งขึ้นไปเรื่อย ๆ ทุกเดือนทุกปี ไม่มีหยุดพักเลย", "ลองกฎเทรดใหม่ไปเรื่อย ๆ จนเจอกฎที่ดีที่สุด"):
-        assert not any(c.startswith("ๆ") for c in _lines(text))
+    for speech in ("กำไรพุ่งขึ้นไปเรื่อย ๆ ทุกเดือนทุกปี ไม่มีหยุดพักเลย", "ลองกฎเทรดใหม่ไปเรื่อย ๆ จนเจอกฎที่ดีที่สุด"):
+        assert not any(c.startswith("ๆ") for c in _lines(speech))
 
 
 def test_still_from_video_uses_the_current_version_not_the_newest_file(tmp_path):

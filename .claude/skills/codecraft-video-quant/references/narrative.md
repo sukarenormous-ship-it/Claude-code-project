@@ -4,13 +4,13 @@ Read at step 1 (topic) and step 2 (script).
 
 ## Contents
 
-[Format presets](#format-presets) · [Testing a belief: the channel's own story](#testing-a-belief-the-channels-own-story) · [Length](#length) · [Five-beat pattern](#five-beat-pattern) · [Openings](#openings) · [Script pacing](#script-pacing) · [Words the channel uses](#words-the-channel-uses) · [Thai that a Thai would say](#thai-that-a-thai-would-say) · [Claims the viewer can trust](#claims-the-viewer-can-trust)
+[Format presets](#format-presets) · [Testing a belief: the channel's own story](#testing-a-belief-the-channels-own-story) · [Length](#length) · [Five-beat pattern](#five-beat-pattern) · [Openings](#openings) · [Script pacing](#script-pacing) · [Words the channel uses](#words-the-channel-uses) · [Talk like a kind teacher](#talk-like-a-kind-teacher) · [Thai that a Thai would say](#thai-that-a-thai-would-say) · [Claims the viewer can trust](#claims-the-viewer-can-trust)
 
 ## Format presets
 
 | ID | Format | Runtime and grid | Structure |
 |---|---|---|---|
-| `T-Q1` | Short explainer | aim for 45–70 s, up to 90 s ([Length](#length)) · `1080×1920 @ 30 fps` | Contrarian Hook (3 s) → Flow + Case → Gain vs Trade-off → `DO / DON'T` → CTA |
+| `T-Q1` | Short explainer | 45–70 s for one idea, over two minutes for a tested belief with two sides ([Length](#length)) · `1080×1920 @ 30 fps` | Contrarian Hook (3 s) → Flow + Case → Gain vs Trade-off → `DO / DON'T` → CTA |
 | `T-Q2` | Long deep-dive | 2.5–6 min · `1920×1080 @ 30 fps` | Hook (15–20 s) → **3 Acts** (each: Hook → Mechanism / Chart → Trade-off → Rule) → Summary + End Card |
 
 ## Testing a belief: the channel's own story
@@ -31,11 +31,12 @@ this story replaces the preset's structure: no `DO / DON'T` scene is needed.
 7. **Conclude no more than the evidence**: `ยังไม่เห็นหลักฐาน`, not `ใช้ไม่ได้`. Leave a question the viewer can
    use on the next claim they hear.
 8. **A belief with two sides gets both sides tested and told** (buy and sell, up and down). If only one
-   was tested, say so in the scene. The two sides often come out differently, and that is the story.
+   was tested, say so in the scene. The two sides often come out differently, and that is the story. In a Short the second side of a buy-only belief
+   (golden cross, then death cross) gets one short scene, or its own video and a line on screen.
 
 **Show the thinking, never claim the title.** The channel does not present its maker as a quant: no `คำถามของ quant`,
 `quant อย่างเรา`, `ปิดแบบ quant`, in speech, on screen, or in the title, description and tags. Viewers may conclude it
-themselves from how the video tests things. Say `เรา`, or talk to the viewer (`อย่าดูทีละภาพครับ`). The word itself is
+themselves from how the video tests things. The speaker says `ผม` (the user's choice, 2026-12-30; a female voice says `เรา`) and talks to the viewer (`อย่าดูทีละภาพครับ`). The word itself is
 fine when the topic is the field or other people (`กองทุน quant`).
 
 **The test period is always on screen.** Every scene that shows a result from real data shows the market, the
@@ -45,11 +46,11 @@ window and says it was picked. If other settings you tried gave a different resu
 
 **Saying a p value.** What is counted: the same number of trades with the same gaps between them, moved together to
 other days (`others` in the result, 14,344 for the S&P 500), and how often their AVERAGE is as good. Say it as people who do not use
-the signal: `แต่ใน 100 คนที่ไม่ดู RSI ก็มีประมาณ 17 คนที่ทำได้เท่านี้ เกิน 5 คน เลยยังไม่ผ่าน` (proposed 2026-12-30, waiting for the
-user's yes), and say once that these people are imagined. Counts, because a second % beside a return sounds like a profit. Not these:
+the signal, set up once (`ผมเลยสมมติคนขึ้นมา 100 คน ซื้อขายกี่ครั้งก็เท่ากัน แค่เลือกวันโดยไม่ดู RSI`), then counted: `แต่อย่าเพิ่งดีใจนะ เพราะ 100 คนที่ไม่ดู
+RSI เมื่อกี้ ก็มีราวๆ 17 คนที่ทำได้ดีเท่านี้ ผมตั้งไว้ว่าต้องไม่ถึง 5 ก็เลยยังไม่ผ่าน`. Counts, because a second % beside a return sounds like a profit. Not these:
 - `ช่วงอื่นทุก 100 ช่วง ก็มี 17 ช่วงที่ได้ดีเท่านี้`: heard as single 20-day periods, and of those about half do this well, not 17 in 100.
 - `RSI ทุก 100 คน`: the ear joins `RSI` and the number. Put the number before the name: `ใน 100 คนที่ไม่ดู RSI`.
-- `สุ่ม 100 รอบ`: nothing is random, and it is not 100.
+- `สุ่ม 100 รอบ`, `ซื้อมั่วๆ`: nothing is random, and it is not 100. Readers keep suggesting these words, because they are easy; they are still wrong.
 - `โอกาสบังเอิญ 17%`: the viewer hears that the other 83% is real.
 
 For the same reason ask which side `ได้ผลกว่า`, not `แม่นกว่า`, when the measure is the average return.
@@ -60,7 +61,8 @@ Run a data script from the episode's `data/` with the toolkit on its path: `PYTH
 viewers raise next). Its first lines show how.
 
 Fix the rule, the period and the pass mark before looking at any result, and count every variant tried:
-the video states how many tests were run and how many would pass by luck. Choose the holding period from how
+the video states how many tests were run and how many would pass by luck. The voice gives the tests planned
+beforehand, and the screen says what they share (`ถือ 20 วันเหมือนกันทุกรอบ`); a pass found afterwards was told in its own scene, and the full count goes in the description. Choose the holding period from how
 long the signal is meant to last (20 trading days for a fast one such as RSI; about 250 for a slow one such as a 50/200-day cross), and say it.
 Days are trading days: 250 is a year for a stock index, 8 months for Bitcoin. For a rule with an exit (buy here, sell there) mark every day it is in the
 market with `S.between(buy, sell)` and test one day at a time (`days=1`). `after` judges the average and, as `up_p`, how often the price rose: when the two
@@ -88,14 +90,18 @@ Short:
 
 | Beat | Fill in |
 |---|---|
-| 1. Belief | ใครๆ ก็บอกว่า [ความเชื่อ] แล้วมันจริงไหมครับ |
-| 2. Why believed | [ศัพท์] คือ [คำอธิบายสั้นๆ] คนเลยเชื่อว่า [เหตุผล] |
-| 3. Guess | เราลองกับ [ข้อมูล] ตั้งแต่ปี [ปี] ถ้า [เกณฑ์] ถึงจะนับว่าผ่าน คิดว่า [ก หรือ ข] ครับ |
-| 3a. When the set-up takes more than about 10 s | give it its own scene (`FlowDiagram`: data, signal, holding time, who it is compared with), then the guess; one picture cannot stay alive for 20 s of speech |
-| 4. Answer, side one | หลัง [สัญญาณ] เฉลี่ย [ผล] ช่วงทั่วไป [ตัวเทียบ] |
-| 5. Answer, side two | ส่วน [อีกด้าน] เฉลี่ย [ผล] แต่ใน 100 คนที่ไม่ดู [สัญญาณ] ก็มีประมาณ [กี่คน] ที่ทำได้เท่านี้ |
-| 6. Others | พอลองครบ [กี่ตัว] รวม [กี่ครั้ง] ผ่าน [กี่ครั้ง] |
-| 7. Conclusion, question | ไม่ได้แปลว่า [ใช้ไม่ได้] แต่ [ข้อสรุป] ครั้งหน้าถามกลับไปว่า [คำถาม] |
+| 1. Belief | what people say, in their words; the question; an offer to go and look together |
+| 2. Why believed | the term in one breath (what it looks at, what high and low mean), why the belief makes sense. Grant that it does |
+| 3. The test | the data, since when, what is watched, for how long |
+| 3a. Luck | why one good number is not enough, with something from daily life (many people tossing coins); then the 100 people and the pass mark |
+| 3b. Guess | its own short scene, after a pause: two answers, both believable |
+| 4. Answer, side one | the verdict first in plain words, then the number, then the same thing on ordinary days |
+| 5. Answer, side two | the verdict, the number, then how many of the 100 did as well |
+| 6. Others | how many markets, how many tries, how many passed, how many luck alone would pass (go back to the coins) |
+| 7. Conclusion, question | reassure the person who uses it; no more than the evidence; one or two questions they can keep |
+
+One picture cannot stay alive for 20 s of speech, so the set-up is several scenes. The words for all of these: the Short in [example-rsi.md](example-rsi.md). How the 100 people are counted stays as it is there, because other words were untrue;
+the comparison from daily life should be the topic's own (coins, guessing an exam, grades).
 
 Long: opening (belief, question) → part 1 origin (where from, what it measures, the number is a setting) →
 part 2 use (how people really use it, then the turn) → part 3 test (pass mark, each result, the total, the
@@ -109,15 +115,17 @@ is your job:
 - A beat that does not fit is changed or replaced, not filled with empty words. A topic with nothing to test takes
   another structure altogether.
 - At step 2 tell the user what you changed from the template and why, in a line or two.
-- Write each line as a Thai would tell it to a friend; the brackets are places for ideas, not for words.
+- The table names ideas, on purpose without sentences: a sentence with gaps in it gets filled in, and sounds filled in. Tell it ([Talk like a kind teacher](#talk-like-a-kind-teacher)).
 
 ## Length
 
 A complete story comes before the target time. When a script needs a little more to make sense (a condition,
 the other side, the reason a viewer would ask for), do not cut it to hit the number: propose the extra time to
 the user, saying how many seconds and what they buy, and show the shorter version's gap. The user decides.
-Cut repetition first. The RSI Short in the example runs about 95 s: the user allowed it, because both sides and the pass mark needed the room. It
-is a model of the shape, not of the length. When the user has set a hard limit, keep to it and tell them what was left out.
+The user's rule (2026-12-30): a complete piece comes before the number of seconds. When something must go, drop a whole idea; never squeeze the
+words, because dropped `ถ้า`, `ก็`, `มัน` is what makes a script sound read out. Cut repetition first. A belief with two sides, told kindly, takes over two minutes (the RSI Short in the
+example does); 45 to 70 s is for a topic with one idea. YouTube takes a vertical video of up to 3 minutes as a Short, so stay under 170 s. When the
+user has set a hard limit, keep to it and tell them what was left out.
 
 ## Five-beat pattern
 
@@ -150,10 +158,8 @@ For the five-beat pattern (a tested belief opens with `AskHook`). Say in `script
   650–800 Thai words.
 - Treat this as a drafting budget only. Real scene durations come from the generated WAVs
   (`cc tts`), never from an estimate.
-- Write speech, not prose. Read each line aloud: join sentences with spoken connectors
-  (เนี่ย, ก็, แหละ, เลย, นะครับ / นะคะ), as if telling a friend.
 - Put a space only where a speaker would breathe: every space becomes a pause. A subtitle break inside a breath is a `|` with no
-  space beside it (`แล้วเทียบกับ|คนสมมติ 100 คน|ที่ไม่ดู RSI |แค่คนละวัน`: one pause).
+  space beside it (`เพราะ 100 คน|ที่ไม่ดู RSI เมื่อกี้ |ก็มีราวๆ 17 คน`: one pause).
 - Keep English terms in English letters (`noise`, not `นอยส์`) so they get an English accent.
 - Do not end a scene on a short key word. Put one or two light words after it, or the voice may
   swallow it: `กลยุทธ์ที่แค่โชคดีด้วยเหมือนกัน`, not `กลยุทธ์ที่แค่โชคดี`.
@@ -175,6 +181,29 @@ does not hold.
   words and the date) only after their yes. One decision per term; it then holds for every episode.
 - There is no limit on how many terms stay in English. The only test is which wording the viewer
   understands better: when the English term is clearer, use it.
+
+## Talk like a kind teacher
+
+What the user asked for (2026-12-30): the way Thai people really talk, from someone kind who wants you to understand. The first RSI script was polished
+three times and still sounded like a table read aloud, because it was written as one. So do not polish: **write down the facts of one scene,
+close them, and tell a friend who has just started, aloud. Write what your mouth said.** Then open the facts and check every number and condition.
+
+A told line has these; a line without them was written, not told:
+
+| | Told | Written |
+|---|---|---|
+| Answer first, then the number | ขายไปก็ไม่ได้ช่วยอะไร ผ่านไป 20 วัน ราคายังขึ้นต่อเฉลี่ย 0.78% | ข้าม 70 แล้ว อีก 20 วันเฉลี่ยบวก 0.78% ช่วงทั่วไปบวก 0.71% |
+| The small words are there (`มัน`, `ก็`, `ถ้า`, `พอ`, `แล้ว`, `เลย`) | ซึ่งปกติผ่านไป 20 วัน มันก็ขึ้นเฉลี่ย 0.71% อยู่แล้ว | ช่วงทั่วไปบวก 0.71% |
+| At most three new things in one breath | ผมเลยสมมติคนขึ้นมา 100 คน / ซื้อขายกี่ครั้งก็เท่ากัน / แค่เลือกวันโดยไม่ดู RSI | แล้วเทียบกับคนสมมติ 100 คนที่ไม่ดู RSI ซื้อขายบ่อยเท่ากัน แค่คนละวัน ถ้ามีไม่ถึง 5 คน... |
+| Words people use | ปกติ, ฟลุก, รอบ, ขึ้นเฉลี่ย, หลุด 30 | ช่วงทั่วไป, บังเอิญผ่าน, แบบ, เฉลี่ยบวก, คนสมมติ |
+| Somebody is spoken to, every scene or two | อย่าเพิ่งดีใจนะ / จำเรื่องโยนเหรียญได้ไหมครับ | nothing but statements |
+
+Kindness is in what is explained, not in more `ครับ`:
+
+- The hardest idea gets something from daily life first (`เหมือนให้คนเยอะๆ มาโยนเหรียญ`, `เหมือนเปลี่ยนกติกาหลังรู้ผลแล้ว`), and a later scene goes back to it.
+- Say why the belief makes sense before testing it, and look after the person who holds it: `ใครใช้ RSI อยู่ ไม่ต้องตกใจนะครับ`.
+- Doubt your own good result aloud: `แต่ผมยังไม่กล้าเชื่อนะครับ`.
+- Leave out `ไม่ยากเลย`, `ง่ายๆ`: the viewer who is lost there feels slow. About one `ครับ` a scene is enough.
 
 ## Thai that a Thai would say
 
@@ -204,6 +233,7 @@ user sees a script (a translated article too):
    > คุณเป็นคนไทยที่กำลังฟังคลิปนี้ครั้งแรก ไม่ใช่ผู้เชี่ยวชาญ ไม่ต้องเปิดไฟล์หรือค้นอะไร อ่านทีละบรรทัดตามลำดับ รอบเดียว แล้วตอบเป็นตาราง
    > ทุกบรรทัด: (ก) เข้าใจว่าบรรทัดนี้บอกอะไร พูดด้วยคำของตัวเอง ถ้าไม่เข้าใจให้บอกว่าตรงไหน (ข) ท่อนไหนที่คนไทยไม่พูดแบบนี้เวลาคุยกัน
    > ยกท่อนนั้นมา และบอกว่าคุณจะพูดว่าอะไร ถ้าไม่มีให้เขียนว่า "ไม่มี" อย่าหาเรื่องแก้เพื่อให้มีคำตอบ
+   > ท้ายตารางตอบสั้นๆ: คนพูดฟังเป็นคนแบบไหน และมีตรงไหนที่ฟังเหมือนอ่านให้ฟัง ดูถูกคนฟัง หรือเยิ่นเย้อบ้าง
 
    For an article, `ฟังคลิป` becomes `อ่านบทความ` and `พูดแบบนี้เวลาคุยกัน` becomes `เขียนแบบนี้`.
 2. Compare (ก) with what the line is meant to say. A line understood wrongly comes first, however smooth it is.
@@ -211,7 +241,9 @@ user sees a script (a translated article too):
    because passing a test is not proof. For a line that says how something was counted, work out from the data the number its words
    literally describe; when that is not the number in the line, the line is wrong. Do this before the user
    settles the words (`cc facts` comes later, at step 3): once, a sentence was approved first and found wrong after.
-4. Send only the lines you rewrote for being misunderstood to one more fresh reader. Then stop: show the user the script and what is
+4. When the reader stumbles on more than a few lines, or hears someone reading, do not patch the lines: a patched script passed this step and the user still heard
+   "คำพูดมันยังแปลกๆ". Give a fresh agent the facts alone, without your lines, have it tell them to a friend, and write from that.
+5. Send only the lines you rewrote for being misunderstood to one more fresh reader. Then stop: show the user the script and what is
    still open. The user decides; an AI reader is not a Thai viewer.
 
 With no way to start a fresh agent, read the Thai alone, aloud, yourself, and tell the user that it was you.
@@ -221,8 +253,8 @@ Lines the user has settled. Read them before writing; they show the voice better
 | Before | After | Why |
 |---|---|---|
 | ช่วงที่ผ่านมา ปกติใช้ 14 วัน ฝั่งขึ้นหรือฝั่งลงแรงกว่ากัน | ช่วง 14 วันที่ผ่านมา ฝั่งขึ้นหรือฝั่งลงแรงกว่ากัน | a clause wedged into the sentence |
-| สุ่มช่วงเวลามาเทียบ 100 รอบ ถ้ามีไม่ถึง 5 รอบที่ได้ดีเท่าของจริง | (proposed) แล้วเทียบกับคนสมมติ 100 คนที่ไม่ดู RSI ซื้อขายบ่อยเท่ากัน แค่คนละวัน ถ้ามีไม่ถึง 5 คนที่ทำได้ดีเท่า RSI | says what is counted; `ช่วง` was tried and gave the wrong number |
-| แต่เราลองเพิ่มทีหลัง เลยยังสรุปไม่ได้ | (proposed) แต่เรามาลองตอนรู้แล้วว่า 20 วันไม่ผ่าน อาจได้ผลจริงหรือแค่บังเอิญก็ได้ ต้องลองกับข้อมูลใหม่ก่อน | the reason was missing; `ลองไปเรื่อยๆ เดี๋ยวก็เจออันที่ผ่าน` said it was luck, which nobody knows |
+| ข้าม 70 แล้ว อีก 20 วันเฉลี่ยบวก 0.78% ช่วงทั่วไปบวก 0.71% แทบไม่ต่างกัน ขายไปก็ไม่ได้เปรียบ | ขายไปก็ไม่ได้ช่วยอะไรครับ ผ่านไป 20 วัน ราคายังขึ้นต่อเฉลี่ย 0.78% ซึ่งปกติผ่านไป 20 วัน มันก็ขึ้นเฉลี่ย 0.71% อยู่แล้ว แทบไม่ต่างกันเลย | the answer first; `ช่วงทั่วไป`, `ได้เปรียบ` are report words |
+| แต่เราลองเพิ่มทีหลัง เลยยังสรุปไม่ได้ | แต่ผมยังไม่กล้าเชื่อนะ เพราะมาลองตอนที่รู้แล้วว่า 20 วันไม่ผ่าน อาจจะดีจริงหรือฟลุกก็ได้ ต้องไปลองกับข้อมูลใหม่ก่อน | the reason was missing; `ลองไปเรื่อยๆ เดี๋ยวก็เจออันที่ผ่าน` said it was luck, which nobody knows |
 | ตัวละสองฝั่ง | ลองทั้ง 70 ทั้ง 30 | `ฝั่ง` already meant something else |
 | 70 กับ 30 ยังไม่ใช่คำสั่งซื้อขาย | ไม่ใช่ว่าเห็น 70 แล้วต้องขาย เห็น 30 แล้วต้องซื้อ | `คำสั่งซื้อขาย` is an order in a trading app |
 

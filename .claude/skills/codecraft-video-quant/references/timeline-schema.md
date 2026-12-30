@@ -104,9 +104,9 @@ own time, `"then": {"text": "ไม่ถึง 5 คน", "at": "#rule"}`: a bo
 | `CanSay` | What the result does not say, and what it does | `cannot`, `can`: `{title, text, at?, text_at?}` (`text_at`: the text comes on its own word); `can` also takes `tone` |
 
 ```json
-{"template": "SignalBars", "display_text": "หลังหลุด 30|[#a]เฉลี่ยบวก 1.17% |ช่วงทั่วไป [#b]0.71% |แต่ใน 100 คนที่ไม่ดู RSI|[#luck]ก็มีประมาณ 17 คน|ที่ทำได้เท่านี้ |[#no]เลยยังไม่ผ่านครับ",
+{"template": "SignalBars", "display_text": "ส่วนฝั่ง 30 ดูดีกว่าครับ|[#a]ขึ้นเฉลี่ย 1.17% |ปกติก็ขึ้น[#b]แค่ 0.71% |แต่อย่าเพิ่งดีใจนะ |เพราะ 100 คน|ที่ไม่ดู RSI เมื่อกี้ |[#luck]ก็มีราวๆ 17 คน|ที่ทำได้ดีเท่านี้ |[#no]เลยยังไม่ผ่าน",
  "props": {"title": "หลุด 30 แล้วซื้อ", "count": "เกิดสัญญาณ 150 ครั้ง",
-  "bars": [{"label": "หลังหลุด 30", "value": 1.17, "tone": "do", "at": "#a"}, {"label": "ช่วงทั่วไป", "value": 0.71, "at": "#b"}],
+  "bars": [{"label": "หลังหลุด 30", "value": 1.17, "tone": "do", "at": "#a"}, {"label": "ปกติ", "value": 0.71, "at": "#b"}],
   "luck": {"text": "ไม่ดู RSI 100 คน ทำได้เท่านี้ราว 17 คน", "value": 17, "limit": 5, "unit": "คน", "at": "#luck"},
   "verdict": {"text": "ยังไม่ผ่าน", "tone": "warn", "at": "#no"},
   "source_label": {"source": "S&P 500 รายวัน", "range": "ม.ค. 1970 – ธ.ค. 2026", "assumptions": "20 วันทำการถัดไป ไม่รวมปันผล fee และ slippage"}}}

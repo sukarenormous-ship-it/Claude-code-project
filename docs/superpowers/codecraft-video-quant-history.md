@@ -2,6 +2,18 @@
 
 Why the skill is the way it is, newest first. The skill itself does not read this file; what holds today is in its `references/`.
 
+## Changes in 2026-12-30.22
+
+"คำพูดมันยังแปลกๆ ไม่เหมือนมนุษย์คนไทยคุยกัน" (the user, about a script that had passed three rounds of polishing and an outside reader).
+
+- **Cause:** the script was written as a table (signal, result, ordinary day) and then smoothed. Words were squeezed to save seconds, so `ถ้า`, `ก็`,
+  `มัน` were the first to go. The fill-in template of the guide had the same shape, so the Golden Cross trial came out in the same voice.
+- **What worked:** closing the script and telling the story from the facts. The user chose that wording, asked for a kinder teacher, and said of
+  the result "ผมชอบบทคุณครูใจดีนะ เข้าใจง่ายขึ้นมาก". The speaker now says `ผม`; a complete piece comes before the number of seconds.
+- The guide holds this as "Talk like a kind teacher"; the template names ideas instead of half sentences; the example Short is the new script.
+- A listener who knew nothing stumbled on the 100 people in all three versions, and asked for "สุ่ม" or "มั่วๆ" each time. Both are untrue, so the coins
+  explain luck first, and the 100 people come after.
+
 ## Changes in 2026-12-30.21
 
 The voice of the RSI draft echoed, hissed, and hit too hard (the user, by ear). What was found, and the sound the user chose from nine versions:

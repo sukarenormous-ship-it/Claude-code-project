@@ -98,6 +98,11 @@ Picture (share of the time that anything moves): samples 84 %, 99 %, 95 %; ours 
 
 ## Part B: the look, first on three scenes
 
+**The script changed after this plan was written** (2026-12-30: "ผมชอบบทคุณครูใจดีนะ เข้าใจง่ายขึ้นมาก"). It has 12 scenes, in
+`references/example-rsi.md`. What that changes below: the 100 people appear in their own scene (3a) and light up in the answer (5); the coins need
+a drawn picture (3a) that comes back in "What about other markets?" (6); the guess is a scene of its own (3b). The length is the user's to judge by the
+finished clip: "ถ้าเกินไปหน่อยแต่งานสมบูรณ์ ผมเลือกความสมบูรณ์".
+
 ### Task 5: `episode.look`, and the movements
 
 **Files:**
@@ -185,7 +190,7 @@ def test_only_the_passed_test_is_stamped(lively_grid):
 
 **Files:** the RSI episode's working copy (outside the repository).
 
-- [ ] **Step 1:** Set `look` to `lively`; apply the four approved changes of on-screen words (s05b "อีก 7 ตัว ไม่ผ่านเลย", s03 "เทียบเป็น 100 คน", s06 "ผลทุกแบบไม่รวมปันผล…", s08 "คุณดู RSI ที่เส้นไหน 70/30 หรือ 80/20?"). The spoken words stay as they are.
+- [ ] **Step 1:** Set `look` to `lively`; apply the four approved changes of on-screen words (s05b "อีก 7 ตัว ไม่ผ่านเลย", s03 "เทียบเป็น 100 คน", s06 "ผลทุกแบบไม่รวมปันผล…", s08 "คุณดู RSI ที่เส้นไหน 70/30 หรือ 80/20?"). The spoken words are the new script's.
 - [ ] **Step 2:** Speak s01, s05 and s06 in the new voice; render and mix only these. Sounds: one soft `tick` for a falling card, `pop` for a tag, never on two things at once.
 - [ ] **Step 3:** Measure: something new at least every 3 s, noise at least 4.0, pauses at most 5 in 10 s. Look at the frames.
 - [ ] **Step 4:** Send the 33 s, beside the same three scenes of the old clip.
@@ -206,7 +211,7 @@ def test_only_the_passed_test_is_stamped(lively_grid):
 - [ ] **Step 1:** Failing test: a lively scene with an owl and nothing new for 5 s is stopped by `cc probe`; the same scene with a tag in the middle passes.
 - [ ] **Step 2:** Implement, then bring the four scenes into the look. All tests, 42 frames.
 - [ ] **Step 3:** Speak all scenes, content check on the changed words, `cc probe`, `render`, `mix`, `subs`, `qc`, `review`.
-- [ ] **Step 4:** Tell the user the exact length. At the slower pace with fewer pauses it is expected between 95 and 108 s; above 98 s the user decides: keep it, or which words to cut.
+- [ ] **Step 4:** Tell the user the exact length. The new script runs well over two minutes; the user chose a complete piece over the number of seconds. Say it, and cut nothing without asking.
 
 **STOP 3: the user approves the clip.** Then the episode in the repository is replaced (without prices and video).
 
