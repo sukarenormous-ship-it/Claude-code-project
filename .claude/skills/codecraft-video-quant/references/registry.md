@@ -85,6 +85,8 @@ whole model family believes.
 - User decision (2026-12-30): `กฎ` for *trading rule* reads as a translation; the channel says
   `กลยุทธ์`. `in-sample`, `out-of-sample`, `fee`, `equity curve` stay in English. Entries whose
   `approved` is empty are a starter list the user has not confirmed one by one.
+- User decision (2026-12-30): no limit on the number of English terms in a script; use the English term
+  whenever it is the clearer one.
 
 ## Changes in 2026-12-30.9
 

@@ -62,8 +62,8 @@ does not hold.
 - A term the glossary does not hold: search how Thai sources write it, show the user the choices and
   those sources at Gate 2, and add the entry (`use`, `means`, `avoid`, `approved` with the user's
   words and the date) only after their yes. One decision per term; it then holds for every episode.
-- Keep it to three or four new terms in a 60 s script. More than that, and a general viewer is lost.
-  A term said once and never used again is not worth teaching: cut it.
+- There is no limit on how many terms stay in English. The only test is which wording the viewer
+  understands better: when the English term is clearer, use it.
 
 ## Thai that a Thai would say
 
