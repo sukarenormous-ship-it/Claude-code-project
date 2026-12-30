@@ -26,11 +26,11 @@ PROPS = {
     "GuessCards": {"title": "อันไหนได้ผลกว่ากัน?", "title_at": 6.0,
                    "cards": [{"title": "ข้าม 70", "sub": "แล้วขาย", "tone": "risk", "move": "up"},
                              {"title": "หลุด 30", "sub": "แล้วซื้อ", "tone": "do", "move": "down", "at": 1.5}],
-                   "rule": {"title": "เกณฑ์ผ่าน", "text": "เทียบกับช่วงอื่น 14,344 ช่วง\nได้ดีเท่านี้ ไม่ถึง 5 ใน 100", "picture": "art:scales", "at": 3.0},
+                   "rule": {"title": "เกณฑ์ผ่าน", "text": "คนที่ไม่ดู RSI ทำได้เท่านี้\nไม่ถึง 5 ใน 100 คน", "picture": "art:scales", "at": 3.0},
                    "source_label": LABEL},
     "SignalBars": {"title": "หลุด 30 แล้วซื้อ", "count": "เกิดสัญญาณ 151 ครั้ง",
                    "bars": [{"label": "หลังหลุด 30", "value": 1.15, "tone": "do", "at": 0.5}, {"label": "ช่วงทั่วไป", "value": 0.71, "at": 1.5}],
-                   "luck": {"text": "ช่วงอื่นทุก 100 ช่วง ได้ดีเท่านี้ราว 18", "value": 18, "limit": 5, "at": 3.0},
+                   "luck": {"text": "ไม่ดู RSI 100 คน ทำได้เท่านี้ราว 18 คน", "value": 18, "limit": 5, "at": 3.0},
                    "verdict": {"text": "ยังไม่ผ่าน", "tone": "warn", "at": 5.0},
                    "extra": {"text": "ลองเพิ่มทีหลัง: 40 กับ 60 วัน ผ่าน", "at": 6.0}, "source_label": LABEL},
     "ResultGrid": {"title": "ทดสอบ 16 แบบ ผ่าน 1 แบบ", "columns": [{"title": "ข้าม 70 ขาย", "tone": "risk"}, {"title": "หลุด 30 ซื้อ", "tone": "do"}],
@@ -209,8 +209,8 @@ def test_the_pointer_is_past_each_level_when_it_is_named():
     assert 30 < sc.level(0.5) < 70 and sc.level(2.5 + 0.6) > 70 and sc.level(4.5 + 0.8) < 30 and sc.level(7.9) > 30
 
 
-SECOND = {"GuessCards": {"rule": {"title": "เกณฑ์ผ่าน", "text": "เทียบกับช่วงอื่น 14,344 ช่วง", "picture": "art:scales", "at": 2.0,
-                                  "then": {"text": "ได้ดีเท่านี้ ไม่ถึง 5 ใน 100", "at": 5.0}}},
+SECOND = {"GuessCards": {"rule": {"title": "เกณฑ์ผ่าน", "text": "คนที่ไม่ดู RSI ทำได้เท่านี้", "picture": "art:scales", "at": 2.0,
+                                  "then": {"text": "ไม่ถึง 5 ใน 100 คน", "at": 5.0}}},
           "SignalBars": {"extra": {"text": "ลองทีหลัง: 40 กับ 60 วัน ผ่าน", "at": 2.0, "then": {"text": "แต่ลองเพิ่มทีหลัง ยังสรุปไม่ได้", "at": 5.0}}},
           "ResultGrid": {"luck": {"text": "ลอง 16 แบบ", "at": 2.0, "then": {"text": "บังเอิญผ่านได้ราว 1 แบบ", "at": 5.0}}}}
 
@@ -244,8 +244,8 @@ def test_the_pass_mark_heading_can_wait_for_the_word_pass():
     assert "rule.title" not in shown(6.0) and "rule.title" in shown(7.5) and "rule.text" in shown(3.5)
 
 
-def test_the_track_counts_other_periods_not_random_rounds(monkeypatch):
+def test_the_track_counts_whole_sets_of_trades_never_rounds_or_periods(monkeypatch):
     said, words = [], scenes.TEMPLATES["SignalBars"].words
     monkeypatch.setattr(scenes.TEMPLATES["SignalBars"], "words", lambda self, name, text, *a, **k: (said.append(text), words(self, name, text, *a, **k))[1])
     build("SignalBars")
-    assert "18 ช่วง" in said and "เกณฑ์: ไม่ถึง 5 ช่วง" in said
+    assert "18 แบบ" in said and "เกณฑ์: ไม่ถึง 5 แบบ" in said

@@ -42,10 +42,14 @@ first and last month of the data, and the holding period: `S&P 500 รายว�
 need not be spoken. When several markets have different starts, show each start. An example chart shows its own
 window and says it was picked. If other settings you tried gave a different result, say so on screen too.
 
-**Saying a p value.** It is how often luck alone does this well, not the chance that the result is luck. Say
-`ช่วงอื่นทุก 100 ช่วง ก็มีประมาณ 18 ช่วงที่ได้ดีเท่านี้`: counts, because a second % beside a return sounds like a profit.
-Never `สุ่ม 100 รอบ`: every other position in the history is compared, so say how many (`others` in the result, 14,344 for
-the S&P 500). Never `โอกาสบังเอิญ 18%`: the viewer hears that the other 82% is real.
+**Saying a p value.** What is counted: the same number of trades with the same gaps between them, moved together to
+other days (`others` in the result, 14,344 for the S&P 500), and how often their AVERAGE is as good. Say it as people who do not use
+the signal: `แต่คนที่ไม่ดู RSI ทุก 100 คน ก็มีประมาณ 18 คนที่ทำได้เท่านี้ เกิน 5 คน เลยยังไม่ผ่าน` (proposed 2026-12-30, waiting for the
+user's yes), and say once that these people are imagined. Counts, because a second % beside a return sounds like a profit. Not these:
+- `ช่วงอื่นทุก 100 ช่วง ก็มี 18 ช่วงที่ได้ดีเท่านี้`: heard as single 20-day periods, and of those 49 in 100 do this well, not 18.
+- `สุ่ม 100 รอบ`: nothing is random, and it is not 100.
+- `โอกาสบังเอิญ 18%`: the viewer hears that the other 82% is real.
+
 For the same reason ask which side `ได้ผลกว่า`, not `แม่นกว่า`, when the measure is the average return.
 Do not ask `มีใครเคยพิสูจน์ไหม` when published tests exist; ask `จริงไหม`.
 
@@ -82,7 +86,7 @@ Short:
 | 2. Why believed | [ศัพท์] คือ [คำอธิบายสั้นๆ] คนเลยเชื่อว่า [เหตุผล] |
 | 3. Guess | เราลองกับ [ข้อมูล] ตั้งแต่ปี [ปี] ถ้า [เกณฑ์] ถึงจะนับว่าผ่าน คิดว่า [ก หรือ ข] ครับ |
 | 4. Answer, side one | หลัง [สัญญาณ] เฉลี่ย [ผล] ช่วงทั่วไป [ตัวเทียบ] |
-| 5. Answer, side two | ส่วน [อีกด้าน] เฉลี่ย [ผล] แต่ช่วงอื่นทุก 100 ช่วง ก็มีประมาณ [กี่ช่วง] ที่ได้ดีเท่านี้ |
+| 5. Answer, side two | ส่วน [อีกด้าน] เฉลี่ย [ผล] แต่คนที่ไม่ดู [สัญญาณ] ทุก 100 คน ก็มีประมาณ [กี่คน] ที่ทำได้เท่านี้ |
 | 6. Others | พอลองครบ [กี่ตัว] รวม [กี่ครั้ง] ผ่าน [กี่ครั้ง] |
 | 7. Conclusion, question | ไม่ได้แปลว่า [ใช้ไม่ได้] แต่ [ข้อสรุป] ครั้งหน้าถามกลับไปว่า [คำถาม] |
 
@@ -196,7 +200,9 @@ user sees a script (a translated article too):
    For an article, `ฟังคลิป` becomes `อ่านบทความ` and `พูดแบบนี้เวลาคุยกัน` becomes `เขียนแบบนี้`.
 2. Compare (ก) with what the line is meant to say. A line understood wrongly comes first, however smooth it is.
 3. Rewrite with the source and the data open. Never paste a suggestion in unchecked: `ถึงจะเชื่อว่าไม่ฟลุก` was smooth, and wrong,
-   because passing a test is not proof.
+   because passing a test is not proof. For a line that says how something was counted, work out from the data the number its words
+   literally describe; when that is not the number in the line, the line is wrong. Run the content check on such lines before the user
+   settles them: once, a sentence was approved first and found wrong after.
 4. Send only the lines you rewrote for being misunderstood to one more fresh reader. Then stop: show the user the script and what is
    still open. The user decides; an AI reader is not a Thai viewer.
 
@@ -207,7 +213,7 @@ Lines the user has settled. Read them before writing; they show the voice better
 | Before | After | Why |
 |---|---|---|
 | ช่วงที่ผ่านมา ปกติใช้ 14 วัน ฝั่งขึ้นหรือฝั่งลงแรงกว่ากัน | ช่วง 14 วันที่ผ่านมา ฝั่งขึ้นหรือฝั่งลงแรงกว่ากัน | a clause wedged into the sentence |
-| สุ่มช่วงเวลามาเทียบ 100 รอบ ถ้ามีไม่ถึง 5 รอบที่ได้ดีเท่าของจริง | เอาไปเทียบกับช่วงอื่นอีกกว่า 14,000 ช่วง ถ้าทุก 100 ช่วง มีไม่ถึง 5 ช่วงที่ได้ดีเท่านี้ | what is counted is named each time |
+| สุ่มช่วงเวลามาเทียบ 100 รอบ ถ้ามีไม่ถึง 5 รอบที่ได้ดีเท่าของจริง | (proposed) แล้วสมมติคนที่ไม่ดู RSI เลย ซื้อขายจำนวนครั้งเท่ากัน เว้นจังหวะเหมือนกัน แค่คนละวัน ถ้าทุก 100 คน มีไม่ถึง 5 คนที่ทำได้ดีเท่า RSI | says what is counted; `ช่วง` was tried and gave the wrong number |
 | แต่เราลองเพิ่มทีหลัง เลยยังสรุปไม่ได้ | แต่อันนี้เรามาลองตอนเห็นผลแล้ว ลองไปเรื่อยๆ เดี๋ยวก็เจออันที่ผ่าน เลยยังไม่กล้าสรุป | the reason was missing |
 | ตัวละสองฝั่ง | ลองทั้ง 70 ทั้ง 30 | `ฝั่ง` already meant something else |
 | 70 กับ 30 ยังไม่ใช่คำสั่งซื้อขาย | ไม่ใช่ว่าเห็น 70 แล้วต้องขาย เห็น 30 แล้วต้องซื้อ | `คำสั่งซื้อขาย` is an order in a trading app |

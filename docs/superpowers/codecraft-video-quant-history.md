@@ -10,8 +10,12 @@ Why the skill is the way it is, newest first. The skill itself does not read thi
   English-Chinese and German-English); without the source, meaning drifts (arXiv 2306.03856); long lists of rules are over-applied
   (EAMT 2024, 1.35). None of these tested Thai. On the RSI script one reader misunderstood two lines, one of them newly written.
 - `สุ่ม 100 รอบ` is gone from the guides and from the bar scene's own words: it was never 100 random tries.
+- Its approved replacement, `ช่วงอื่นทุก 100 ช่วง ก็มีประมาณ 18 ช่วง`, was wrong, and an independent content reviewer caught it: heard
+  as single 20-day periods the number is 49 (S&P 500, RSI below 30), 18 belongs to all 151 trades moved together. Recomputed from
+  the prices: 48.9 and 17.7. Cause: the words were settled with the user before the content check read them. The second pass now
+  says to check such lines first. The replacement that counts imagined people waits for the user.
 - Past problems put back one at a time into a copy of the RSI Short, to see what stops them. Numbers, sources, ruled-out words, a
-  missing test period and text that does not fit were stopped. Three phrases were not, or only because the claim was quoted word for
+  missing test period and text that does not fit were stopped. Three phrases were not stopped, or only because the claim was quoted word for
   word; they are now in `glossary.json`. Still only a written rule: length, and a cue typed in seconds instead of tied to a word.
 
 ## Changes in 2026-12-30.15
