@@ -207,11 +207,27 @@ def _check_subtitles(s: dict, episode: dict) -> list[Problem]:
     return []
 
 
+def _check_bgm(ep: dict, ep_dir: Path) -> list[Problem]:
+    bgm = ep.get("bgm")
+    if not bgm:
+        return []
+    out = []
+    if not bgm.get("file") or not (ep_dir / bgm["file"]).is_file():
+        out.append(Problem("episode", "bgm.file", f"{bgm.get('file')!r} not found in the episode folder"))
+    if bgm.get("license") not in ("cc0", "cc-by"):
+        out.append(Problem("episode", "bgm.license", f"{bgm.get('license')!r} is not usable; choose one of: cc0, cc-by"))
+    if not bgm.get("source"):
+        out.append(Problem("episode", "bgm.source", "missing; give the source URL of the track"))
+    if bgm.get("license") == "cc-by" and not bgm.get("attribution"):
+        out.append(Problem("episode", "bgm.attribution", "a cc-by track needs an attribution line"))
+    return out
+
+
 def validate(ep_dir: Path | str, require_audio: bool = True) -> list[Problem]:
     ep_dir = Path(ep_dir)
     tl = T.load(ep_dir)
     episode, scenes = tl.get("episode") or {}, tl.get("scenes") or []
-    out = _check_episode(episode)
+    out = _check_episode(episode) + _check_bgm(episode, ep_dir)
     if not scenes:
         return out + [Problem("episode", "scenes", "the timeline has no scenes")]
     fps = FORMATS.get(episode.get("format"), FORMATS["T-Q1"])["fps"]

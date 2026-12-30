@@ -57,3 +57,30 @@ def ffprobe(path, entries: str, stream: str = "v:0") -> dict:
                           "-of", "json", str(path)], capture_output=True, text=True, check=True).stdout
     data = json.loads(out)
     return {**data.get("format", {}), **(data.get("streams") or [{}])[0]}
+
+
+def speechy(seconds: float, sr: int = 48000, f0: float = 200.0, noise: float = 0.0, seed: int = 1):
+    """Voice-like test signal: harmonics of f0 in syllable-sized bursts, with speech-like peaks."""
+    import numpy as np
+    t = np.arange(int(seconds * sr)) / sr
+    x = sum(np.sin(2 * np.pi * f0 * k * t + k) / k for k in range(1, 12))
+    env = np.clip(np.sin(2 * np.pi * 3.5 * t), 0, 1) ** 0.5 * (0.6 + 0.4 * np.sin(2 * np.pi * 0.7 * t))
+    x = x * env
+    x[:: sr // 5] *= 3                                                    # a few sharp peaks
+    x = 0.2 * x / np.abs(x).max()
+    return x + noise * np.random.default_rng(seed).standard_normal(len(x))
+
+
+def voiced_mini(tmp_path: Path, seconds: float = 2.5, noise: float = 0.0, mutate=None) -> Path:
+    """The two-scene episode narrated by speech-like audio through the `file` backend."""
+    from codecraft import tts
+    def prep(tl):
+        tl["episode"]["voice"]["backend"] = "file"
+        if mutate:
+            mutate(tl)
+    ep = mini(tmp_path, audio=False, mutate=prep)
+    (ep / "vo_in").mkdir()
+    for i, sid in enumerate(("s01", "s06")):
+        tts.write_wav(ep / "vo_in" / f"{sid}.wav", speechy(seconds, noise=noise, seed=i))
+    tts.synthesize(ep)
+    return ep

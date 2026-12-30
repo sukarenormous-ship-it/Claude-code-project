@@ -215,9 +215,11 @@ def video_still(ep_dir: Path | str, at: float) -> Path:
 
 
 def subs_main(argv: list[str]) -> int:
-    """cc subs <episode_dir> [--json]"""
+    """cc subs <episode_dir> [--mode full|smoke] [--json]"""
     ap = argparse.ArgumentParser(prog="cc subs", description="Write build/subs.ass and burn it into the mixed video.")
     ap.add_argument("episode_dir")
+    ap.add_argument("--mode", choices=("full", "smoke"), default="full",
+                    help="smoke: a quick half-size preview with sound, not recorded as the step")
     ap.add_argument("--json", action="store_true", help="print a short machine-readable result")
     a = ap.parse_args(argv)
     ep = Path(a.episode_dir)
@@ -226,17 +228,22 @@ def subs_main(argv: list[str]) -> int:
         for p in problems:
             print(f"  {p}")
         return 1
-    mixed = manifest.current_output(ep, "mix")
-    if mixed is None:
-        print("no mixed video matches the current timeline. Run `cc mix` first.")
-        return 1
+    from . import sound
     try:
+        if a.mode == "smoke":
+            mixed = sound.mix(ep, render.render_episode(ep, "smoke"))
+        else:
+            mixed = manifest.current_output(ep, "mix")
+        if mixed is None:
+            print("no mixed video matches the current timeline. Run `cc mix` first.")
+            return 1
         write_ass(ep)
         out = burn(ep, mixed)
-    except (SubsError, render.RenderError, ValueError) as e:
+    except (SubsError, sound.SoundError, render.RenderError, ValueError) as e:
         print(f"subs failed: {e}")
         return 1
-    manifest.mark_step(ep, "subs", output=str(out.relative_to(ep)))
+    if a.mode == "full":
+        manifest.mark_step(ep, "subs", output=str(out.relative_to(ep)))
     tl = T.load(ep)
     style = tl["episode"]["subtitle_style"]
     look = [str(video_still(ep, T.scene_starts(tl)[s["id"]] + s["duration"] / 2))

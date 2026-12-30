@@ -104,6 +104,9 @@ def badge(lay: Image.Image, xy, label: str, ctx: Ctx, tone_name: str, px: int = 
     total = w + 2 * pad_x
     x0 = int(xy[0] - {"l": 0, "m": total // 2, "r": total}[anchor])
     y0 = int(xy[1])
+    # an opaque base in the page colour first, so a border or curve behind never runs through the words
+    ImageDraw.Draw(lay).rounded_rectangle((x0, y0, x0 + total, y0 + h), radius=h // 2,
+                                          fill=rgb(ctx.theme["bg"]) + (255,))
     pill = Image.new("RGBA", lay.size, (0, 0, 0, 0))
     ImageDraw.Draw(pill).rounded_rectangle((x0, y0, x0 + total, y0 + h), radius=h // 2,
                                            fill=colour + (BADGE_FILL_ALPHA,), outline=colour + (255,),

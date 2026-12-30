@@ -150,3 +150,16 @@ def test_fit_picks_largest_size_that_fits():
 def test_fit_raises_when_nothing_fits():
     with pytest.raises(text.TextOverflow):
         text.fit("ก" * 60, 200, 100, (56, 40))
+
+
+def test_badge_hides_lines_that_pass_behind_it():
+    from PIL import ImageDraw
+    ctx = Ctx(W=600, H=300, fps=30, theme=THEMES["light_editorial"], band=0)
+    def shot(with_line):
+        lay = draw.layer(ctx)
+        if with_line:
+            ImageDraw.Draw(lay).line((0, 134, 600, 134), fill=(0, 0, 0, 255), width=8)
+        box = draw.badge(lay, (100, 100), "slippage", ctx, "warn")
+        img = draw.composite(Image.new("RGB", (600, 300), ctx.theme["bg"]), lay)
+        return np.asarray(img.crop((box.x0 + 10, box.y0 + 4, box.x1 - 10, box.y1 - 4)))
+    assert np.array_equal(shot(True), shot(False))

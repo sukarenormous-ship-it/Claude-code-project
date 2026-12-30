@@ -22,6 +22,7 @@ COMMANDS = {
     "probe": ("codecraft.probe:probe_main", "check motion, layout and freezes before the full render"),
     "still": ("codecraft.render:still_main", "save one frame as a PNG to look at"),
     "render": ("codecraft.render:render_main", "render scenes and join them (--mode smoke|full)"),
+    "mix": ("codecraft.sound:mix_main", "add narration, effects and music, and set loudness"),
     "subs": ("codecraft.subs:subs_main", "burn subtitles into the mixed video"),
     "scene-api": ("codecraft.scenes:scene_api_main", "print the contract for a custom scene (no episode folder)"),
 }
