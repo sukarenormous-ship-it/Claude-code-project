@@ -1,0 +1,291 @@
+"""Per-scene narration: synthesize or import, check, cache, and time every scene from its audio."""
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import urllib.error
+import urllib.request
+import wave
+from pathlib import Path
+
+import numpy as np
+
+from . import manifest
+from . import timeline as T
+from .theme import FORMATS
+from .timeline import apply_pronunciation, cache_key  # noqa: F401  (part of this module's interface)
+from .validate import validate
+
+SR = 48000
+F0_RANGE = {"male": (85, 155), "female": (165, 255)}
+STUB_CHARS_PER_SECOND = 14          # rough Thai narration pace, used only to size silent placeholders
+# https://aistudio.google.com/docs/speech-generation (read 2026-12-30)
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
+GEMINI_TIMEOUT = 180
+
+
+class TTSError(Exception):
+    """A take could not be made or was rejected. The message names the scene."""
+
+
+class NeedsApproval(Exception):
+    """A paid call was needed but not confirmed, or the key is missing."""
+
+
+# ---- audio helpers ----
+
+def read_wav(path: Path) -> tuple[np.ndarray, int]:
+    """A 16-bit WAV as mono float (-1..1) and its sample rate."""
+    with wave.open(str(path), "rb") as w:
+        sr, ch = w.getframerate(), w.getnchannels()
+        data = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float64) / 32768
+    return (data.reshape(-1, ch).mean(axis=1) if ch > 1 else data), sr
+
+
+def write_wav(path: Path, samples: np.ndarray, sr: int = SR) -> None:
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes((np.clip(samples, -1, 1) * 32767).astype(np.int16).tobytes())
+
+
+def to_48k_mono(src: Path, dst: Path) -> None:
+    r = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(src), "-ac", "1", "-ar", str(SR),
+                        "-c:a", "pcm_s16le", "-f", "wav", str(dst)], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise TTSError(f"{src} is not readable audio: {r.stderr.strip()[-300:]}")
+
+
+def f0_median(wav_path: Path | str) -> float:
+    """Median voice pitch in Hz over the voiced frames (autocorrelation), or 0.0 if none."""
+    x, sr = read_wav(Path(wav_path))
+    size, hop = int(sr * 0.05), int(sr * 0.02)
+    lo, hi = int(sr / 400), int(sr / 60)
+    if len(x) < size or np.abs(x).max() < 1e-3:
+        return 0.0
+    frames = np.lib.stride_tricks.sliding_window_view(x, size)[::hop]
+    rms = np.sqrt((frames ** 2).mean(axis=1))
+    pitches = []
+    n_fft = 2 ** int(np.ceil(np.log2(size * 2)))
+    for f in frames[rms > max(1e-3, 0.25 * rms.max())]:
+        f = f - f.mean()
+        ac = np.fft.irfft(np.abs(np.fft.rfft(f, n_fft)) ** 2)[:hi + 2]
+        ac = ac / ((ac[0] or 1.0) * (1 - np.arange(len(ac)) / size))      # undo the window's taper
+        peak = ac[lo:hi + 1].max()
+        if peak < 0.5:
+            continue                                                      # unvoiced
+        # first local maximum close to the best one, so a multiple of the period is not taken
+        for k in range(lo, hi + 1):
+            if ac[k] >= 0.9 * peak and ac[k] >= ac[k - 1] and ac[k] >= ac[k + 1]:
+                pitches.append(sr / k)
+                break
+    return float(np.median(pitches)) if pitches else 0.0
+
+
+# ---- backends: each writes a 48 kHz mono WAV to `out` ----
+
+def _stub(text: str, out: Path) -> None:
+    write_wav(out, np.zeros(int(SR * max(1.0, len(text) / STUB_CHARS_PER_SECOND))))
+
+
+def gemini_body(text: str, voice: dict) -> dict:
+    item: dict = {"type": "text", "text": text}
+    speed = float(voice.get("speed", 1.0))
+    style = [voice["style"]] if voice.get("style") else []
+    if speed != 1.0:        # the API has no numeric speed: pace is asked for in words
+        style.append(f"speaking {'faster' if speed > 1 else 'slower'} than normal, about {speed:g}x pace")
+    if style:
+        item["annotations"] = [{"type": "speech_metadata", "style": ", ".join(style)}]
+    return {"model": voice["model"], "input": [{"type": "user_input", "content": [item]}],
+            "response_format": {"type": "audio"},
+            "generation_config": {"speech_config": [{"voice": voice["name"]}]}}
+
+
+def _gemini(sid: str, text: str, voice: dict, out: Path) -> None:
+    req = urllib.request.Request(GEMINI_URL, method="POST",
+                                 data=json.dumps(gemini_body(text, voice), ensure_ascii=False).encode("utf-8"),
+                                 headers={"Content-Type": "application/json",
+                                          "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
+    try:
+        with urllib.request.urlopen(req, timeout=GEMINI_TIMEOUT) as r:
+            payload = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        raise TTSError(f"[{sid}] Gemini returned HTTP {e.code}: {e.read().decode(errors='replace')[:400]}")
+    except (urllib.error.URLError, TimeoutError) as e:
+        raise TTSError(f"[{sid}] Gemini could not be reached: {e}")
+    blocks = [c for s in payload.get("steps", []) if s.get("type") == "model_output"
+              for c in s.get("content", []) if c.get("type") == "audio" and c.get("data")]
+    if not blocks:
+        raise TTSError(f"[{sid}] Gemini returned no audio (response keys: {', '.join(payload)})")
+    raw = out.with_name(out.name + ".raw")
+    raw.write_bytes(base64.b64decode(blocks[-1]["data"]))
+    try:
+        to_48k_mono(raw, out)
+    finally:
+        raw.unlink()
+
+
+# ---- planning and running ----
+
+def _digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _take_path(ep_dir: Path, key: str) -> Path:
+    """Paid takes are kept by content, so going back to earlier wording is free."""
+    return ep_dir / "audio_cache" / "takes" / f"{key}.wav"
+
+
+def plan(ep_dir: Path | str, only: list[str] | None = None) -> list[dict]:
+    """Scenes whose audio is missing or out of date: [{id, text, key, paid}]."""
+    ep_dir = Path(ep_dir)
+    tl = T.load(ep_dir)
+    episode, mapping = tl["episode"], T.load_pronunciation(ep_dir)
+    backend, m = episode["voice"]["backend"], manifest.read(ep_dir)
+    sources, made_by = m.get("vo_sources", {}), m.get("tts_backends", {})
+    out = []
+    for s in tl["scenes"]:
+        if not s.get("display_text") or (only and s["id"] not in only):
+            continue
+        key = T.expected_tts_hash(s, episode, mapping)
+        wav = ep_dir / "audio_cache" / f"{s['id']}.wav"
+        src = ep_dir / "vo_in" / f"{s['id']}.wav"
+        fresh = wav.is_file() and s.get("tts_hash") == key and made_by.get(s["id"]) == backend
+        if fresh and backend == "file" and src.is_file():
+            fresh = sources.get(s["id"]) == _digest(src)
+        if not fresh:
+            out.append({"id": s["id"], "text": T.tts_text_for(s, mapping), "key": key,
+                        "paid": backend == "gemini" and not _take_path(ep_dir, key).is_file()})
+    return out
+
+
+def _check_pitch(sid: str, wav: Path, gender: str) -> None:
+    f0, (lo, hi) = f0_median(wav), F0_RANGE[gender]
+    if not lo <= f0 <= hi:
+        raise TTSError(f"[{sid}] take rejected: median pitch {f0:.0f} Hz is outside the {gender} range "
+                       f"{lo}-{hi} Hz. Check voice.gender and voice.name, or make the take again")
+
+
+def _store(ep_dir: Path, sid: str, key: str, wav_seconds: float, backend: str, source: str | None) -> None:
+    """Record one finished scene at once, so a later failure never loses it."""
+    tl = T.load(ep_dir)
+    spec = next(s for s in tl["scenes"] if s["id"] == sid)
+    spec["duration"] = T.snap_up(T.LEAD_IN + wav_seconds + T.HOLD, FORMATS[tl["episode"]["format"]]["fps"])
+    spec["tts_hash"] = key
+    T.save(ep_dir, tl)
+    m = manifest.read(ep_dir)
+    sources, made_by = dict(m.get("vo_sources", {})), {**m.get("tts_backends", {}), sid: backend}
+    if source:
+        sources[sid] = source
+    # one silent placeholder makes the whole episode a stub: `cc pack` must refuse it
+    in_use = {made_by[s["id"]] for s in tl["scenes"] if s["id"] in made_by}
+    manifest.update(ep_dir, tts_backend="stub" if "stub" in in_use else backend, tts_backends=made_by,
+                    vo_sources=sources)
+
+
+def synthesize(ep_dir: Path | str, only: list[str] | None = None, confirm_paid: bool = False) -> list[str]:
+    """Bring audio_cache/ up to date. Returns the ids of the scenes that were regenerated."""
+    ep_dir = Path(ep_dir)
+    voice = T.load(ep_dir)["episode"]["voice"]
+    backend = voice["backend"]
+    jobs = plan(ep_dir, only)
+    if any(j["paid"] for j in jobs):
+        if not os.environ.get("GEMINI_API_KEY"):
+            raise NeedsApproval("GEMINI_API_KEY is not set. Ask the user to add it in their environment settings; "
+                                "never ask for a key in the chat.")
+        if not confirm_paid:
+            raise NeedsApproval("this run would call a paid API. Show the user `cc tts --dry-run`, and add "
+                                "--confirm-paid only after they agree to this run.")
+    if backend == "gemini" and jobs and not (voice.get("model") and voice.get("name")):
+        raise TTSError("episode.voice.model and episode.voice.name must be set for the gemini backend")
+    cache = ep_dir / "audio_cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    done = []
+    for j in jobs:
+        sid, final, source = j["id"], cache / f"{j['id']}.wav", None
+        with tempfile.TemporaryDirectory(dir=cache) as tmp:
+            part = Path(tmp) / "take.wav"
+            if backend == "stub":
+                _stub(j["text"], part)
+            elif backend == "file":
+                src = ep_dir / "vo_in" / f"{sid}.wav"
+                if not src.is_file():
+                    raise TTSError(f"[{sid}] vo_in/{sid}.wav is missing; record it and put it there")
+                to_48k_mono(src, part)
+                source = _digest(src)
+            else:
+                take = _take_path(ep_dir, j["key"])
+                if take.is_file():
+                    shutil.copyfile(take, part)
+                else:
+                    _gemini(sid, j["text"], voice, part)
+            if backend != "stub":
+                _check_pitch(sid, part, voice["gender"])
+            if backend == "gemini":
+                take.parent.mkdir(exist_ok=True)
+                shutil.copyfile(part, take)
+            with wave.open(str(part)) as w:
+                seconds = w.getnframes() / w.getframerate()
+            os.replace(part, final)
+        _store(ep_dir, sid, j["key"], seconds, backend, source)
+        done.append(sid)
+    return done
+
+
+def tts_main(argv: list[str]) -> int:
+    """cc tts <episode_dir> [--scenes s01,s02] [--dry-run] [--confirm-paid] [--json]"""
+    ap = argparse.ArgumentParser(prog="cc tts", description="Make or import the narration, and set every scene's "
+                                 "duration from it. Only scenes whose words or voice changed are redone.")
+    ap.add_argument("episode_dir")
+    ap.add_argument("--scenes", help="comma-separated scene ids; default: every scene that needs it")
+    ap.add_argument("--dry-run", action="store_true", help="list what would be sent and its character count")
+    ap.add_argument("--confirm-paid", action="store_true", help="the user agreed to the cost of this run")
+    ap.add_argument("--json", action="store_true", help="print a short machine-readable result")
+    a = ap.parse_args(argv)
+    ep = Path(a.episode_dir)
+    problems = validate(ep, require_audio=False)
+    if problems:
+        print(f"timeline has {len(problems)} problem(s); no audio made:")
+        for p in problems:
+            print(f"  {p}")
+        return 1
+    tl = T.load(ep)
+    backend, ids = tl["episode"]["voice"]["backend"], [s["id"] for s in tl["scenes"]]
+    only = [s for s in a.scenes.split(",") if s] if a.scenes else None
+    if only and (unknown := [s for s in only if s not in ids]):
+        print(f"unknown scene id(s): {', '.join(unknown)}; scenes are: {', '.join(ids)}")
+        return 2
+    if a.dry_run:
+        jobs = plan(ep, only)
+        chars, paid = sum(len(j["text"]) for j in jobs), sum(len(j["text"]) for j in jobs if j["paid"])
+        if a.json:
+            print(json.dumps({"backend": backend, "scenes": [{"id": j["id"], "chars": len(j["text"]), "paid": j["paid"]}
+                                                             for j in jobs], "chars": chars, "paid_chars": paid}))
+        else:
+            for j in jobs:
+                print(f"  {j['id']}  {len(j['text']):>4} chars  {'PAID' if j['paid'] else 'free'}  {j['text']}")
+            print(f"{len(jobs)} scene(s), {chars} characters, backend {backend}; paid characters: {paid}")
+        return 0
+    try:
+        done = synthesize(ep, only, a.confirm_paid)
+    except NeedsApproval as e:
+        print(e)
+        return 2
+    except TTSError as e:
+        print(f"tts failed: {e}")
+        return 1
+    total = T.total_duration(T.load(ep))
+    if a.json:
+        print(json.dumps({"backend": backend, "generated": done, "duration": total}))
+    else:
+        print(f"{backend}: {len(done)} scene(s) regenerated ({', '.join(done) or 'none'}); episode is {total:.1f}s")
+        if backend == "stub":
+            print("stub audio is silent: good for layout work, and `cc pack` will refuse it")
+    return 0

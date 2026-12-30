@@ -1,0 +1,266 @@
+import base64
+import io
+import json
+import wave
+
+import numpy as np
+import pytest
+
+from codecraft import manifest, timeline as T, tts
+from codecraft.validate import validate
+from helpers import demo, scene, write_wav
+
+
+def edit(ep, fn):
+    tl = json.loads((ep / "timeline.json").read_text(encoding="utf-8"))
+    fn(tl)
+    (ep / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def set_voice(**kw):
+    return lambda tl: tl["episode"]["voice"].update(kw)
+
+
+def wav_bytes(seconds=1.0, freq=200.0, sr=24000):
+    t = np.arange(int(seconds * sr)) / sr
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+        w.writeframes((np.sin(2 * np.pi * freq * t) * 9000).astype(np.int16).tobytes())
+    return buf.getvalue()
+
+
+def test_cache_key_changes_with_each_input():
+    base = tts.cache_key("สวัสดี", "Kore", 1.0, "m1")
+    assert base == tts.cache_key("สวัสดี", "Kore", 1.0, "m1") and len(base) == 64
+    assert len({base, tts.cache_key("สวัสดีครับ", "Kore", 1.0, "m1"), tts.cache_key("สวัสดี", "Puck", 1.0, "m1"),
+                tts.cache_key("สวัสดี", "Kore", 1.1, "m1"), tts.cache_key("สวัสดี", "Kore", 1.0, "m2")}) == 5
+
+
+def test_stub_generates_every_scene_and_validates(tmp_path):
+    ep = demo(tmp_path)
+    assert tts.synthesize(ep) == ["s01", "s02", "s03", "s04", "s05", "s06"]
+    assert validate(ep) == []
+    assert tts.synthesize(ep) == []                                     # nothing changed: nothing regenerated
+
+
+def test_editing_one_scene_regenerates_only_that_scene(tmp_path):
+    ep = demo(tmp_path)
+    tts.synthesize(ep)
+    before = {p.name: p.stat().st_mtime_ns for p in (ep / "audio_cache").glob("s*.wav")}
+    edit(ep, lambda tl: scene(tl, "s02").update(display_text=scene(tl, "s02")["display_text"] + " เสมอ"))
+    assert tts.synthesize(ep) == ["s02"]
+    after = {p.name: p.stat().st_mtime_ns for p in (ep / "audio_cache").glob("s*.wav")}
+    assert [n for n in before if before[n] != after[n]] == ["s02.wav"]
+
+
+def test_pronunciation_map_applies_to_tts_text_not_display_text(tmp_path):
+    ep = demo(tmp_path)
+    (ep.parent / "pronunciation_map.json").write_text(json.dumps({"Backtest": "แบ็คเทสต์"}, ensure_ascii=False))
+    tl = T.load(ep)
+    s = next(x for x in tl["scenes"] if "Backtest" in x["display_text"])
+    spoken = T.tts_text_for(s, T.load_pronunciation(ep))
+    assert "แบ็คเทสต์" in spoken and "Backtest" not in spoken
+    tts.synthesize(ep)
+    assert "Backtest" in scene(T.load(ep), s["id"])["display_text"]      # what is shown is untouched
+
+
+def test_changing_pronunciation_map_entry_regenerates_only_affected_scenes(tmp_path):
+    ep = demo(tmp_path)
+    tts.synthesize(ep)
+    affected = [s["id"] for s in T.load(ep)["scenes"] if "slippage" in s["display_text"]]
+    assert affected and len(affected) < 6
+    (ep.parent / "pronunciation_map.json").write_text(json.dumps({"slippage": "สลิปเพจ"}, ensure_ascii=False))
+    assert [p.field for p in validate(ep)] == ["tts_hash"] * len(affected)   # Review Focus 2
+    assert tts.synthesize(ep) == affected
+
+
+def test_f0_of_120hz_tone_is_male_range(tmp_path):
+    write_wav(tmp_path / "m.wav", 1.5, freq=120.0)
+    f0 = tts.f0_median(tmp_path / "m.wav")
+    assert abs(f0 - 120) < 3 and tts.F0_RANGE["male"][0] <= f0 <= tts.F0_RANGE["male"][1]
+
+
+def test_f0_of_200hz_tone_is_female_range(tmp_path):
+    write_wav(tmp_path / "f.wav", 1.5, freq=200.0)
+    f0 = tts.f0_median(tmp_path / "f.wav")
+    assert abs(f0 - 200) < 4 and tts.F0_RANGE["female"][0] <= f0 <= tts.F0_RANGE["female"][1]
+
+
+def test_f0_of_silence_is_zero(tmp_path):
+    write_wav(tmp_path / "s.wav", 1.0)
+    assert tts.f0_median(tmp_path / "s.wav") == 0.0
+
+
+def file_episode(tmp_path, freq=200.0, gender="female"):
+    ep = demo(tmp_path, set_voice(backend="file", gender=gender))
+    for i in range(1, 7):
+        write_wav(ep / "vo_in" / f"s0{i}.wav", 1.2, sr=44100, freq=freq)
+    return ep
+
+
+def test_file_backend_copies_and_resamples_to_48k(tmp_path):
+    ep = file_episode(tmp_path)
+    assert len(tts.synthesize(ep)) == 6
+    with wave.open(str(ep / "audio_cache" / "s01.wav")) as w:
+        assert (w.getframerate(), w.getnchannels(), w.getsampwidth()) == (48000, 1, 2)
+        assert abs(w.getnframes() / 48000 - 1.2) < 0.01
+    assert validate(ep) == [] and tts.synthesize(ep) == []
+    write_wav(ep / "vo_in" / "s03.wav", 2.0, sr=44100, freq=210.0)       # the narrator re-records one scene
+    assert tts.synthesize(ep) == ["s03"]
+
+
+def test_take_outside_gender_range_is_rejected(tmp_path):
+    ep = file_episode(tmp_path, freq=120.0, gender="female")
+    with pytest.raises(tts.TTSError) as e:
+        tts.synthesize(ep)
+    assert "s01" in str(e.value) and "120" in str(e.value) and "165" in str(e.value)
+    assert not (ep / "audio_cache" / "s01.wav").exists()
+
+
+def test_file_backend_missing_wav_names_scene(tmp_path):
+    ep = file_episode(tmp_path)
+    (ep / "vo_in" / "s04.wav").unlink()
+    with pytest.raises(tts.TTSError) as e:
+        tts.synthesize(ep)
+    assert "s04" in str(e.value) and "vo_in/s04.wav" in str(e.value)
+
+
+def test_stub_backend_marks_manifest(tmp_path):
+    ep = demo(tmp_path)
+    tts.synthesize(ep)
+    assert manifest.read(ep)["tts_backend"] == "stub"
+
+
+def test_duration_is_frame_snapped(tmp_path):
+    ep = demo(tmp_path)
+    tts.synthesize(ep)
+    for s in T.load(ep)["scenes"]:
+        frames = s["duration"] * 30
+        assert abs(frames - round(frames)) < 1e-6
+        with wave.open(str(ep / "audio_cache" / f"{s['id']}.wav")) as w:
+            voiced = w.getnframes() / w.getframerate()
+        assert 0 <= s["duration"] - (T.LEAD_IN + voiced + T.HOLD) < 1 / 30 + 1e-6
+
+
+class FakeResponse:
+    def __init__(self, payload): self.payload = payload
+    def read(self): return json.dumps(self.payload).encode()
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+
+
+def fake_gemini(calls, freq=200.0):
+    def urlopen(req, timeout=None):
+        calls.append({"url": req.full_url, "headers": {k.lower(): v for k, v in req.header_items()},
+                      "body": json.loads(req.data.decode())})
+        audio = base64.b64encode(wav_bytes(1.0, freq)).decode()
+        return FakeResponse({"steps": [{"type": "model_output", "content": [{"type": "audio", "data": audio}]}]})
+    return urlopen
+
+
+GEMINI = dict(backend="gemini", model="gemini-3.8-flash-tts", name="Kore", speed=1.0, gender="female")
+
+
+def test_gemini_backend_request_shape(tmp_path, monkeypatch):
+    ep = demo(tmp_path, set_voice(**GEMINI))
+    calls = []
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(tts.urllib.request, "urlopen", fake_gemini(calls))
+    assert tts.synthesize(ep, only=["s01"], confirm_paid=True) == ["s01"]
+    (call,) = calls
+    assert call["url"] == "https://generativelanguage.googleapis.com/v1beta/interactions"
+    assert call["headers"]["x-goog-api-key"] == "test-key"
+    body = call["body"]
+    assert body["model"] == "gemini-3.8-flash-tts"
+    assert body["response_format"] == {"type": "audio"}
+    assert body["generation_config"] == {"speech_config": [{"voice": "Kore"}]}
+    item = body["input"][0]["content"][0]
+    assert body["input"][0]["type"] == "user_input" and item["type"] == "text"
+    assert item["text"] == T.tts_text_for(scene(T.load(ep), "s01"), {})
+    with wave.open(str(ep / "audio_cache" / "s01.wav")) as w:
+        assert w.getframerate() == 48000
+    assert "test-key" not in (ep / "manifest.json").read_text() + (ep / "timeline.json").read_text()
+
+
+def test_gemini_take_is_kept_so_reverting_text_costs_nothing(tmp_path, monkeypatch):
+    ep = demo(tmp_path, set_voice(**GEMINI))
+    calls = []
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(tts.urllib.request, "urlopen", fake_gemini(calls))
+    original = scene(T.load(ep), "s01")["display_text"]
+    tts.synthesize(ep, only=["s01"], confirm_paid=True)
+    edit(ep, lambda tl: scene(tl, "s01").update(display_text=original + " จริงไหม"))
+    tts.synthesize(ep, only=["s01"], confirm_paid=True)
+    edit(ep, lambda tl: scene(tl, "s01").update(display_text=original))
+    assert tts.synthesize(ep, only=["s01"]) == ["s01"]                   # no --confirm-paid needed: no API call
+    assert len(calls) == 2
+
+
+def test_gemini_speed_becomes_a_style_annotation(tmp_path, monkeypatch):
+    ep = demo(tmp_path, set_voice(**{**GEMINI, "speed": 1.15, "style": "calm"}))
+    calls = []
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setattr(tts.urllib.request, "urlopen", fake_gemini(calls))
+    tts.synthesize(ep, only=["s01"], confirm_paid=True)
+    (ann,) = calls[0]["body"]["input"][0]["content"][0]["annotations"]
+    assert ann["type"] == "speech_metadata" and "calm" in ann["style"] and "faster" in ann["style"]
+
+
+def test_gemini_http_error_names_scene_and_status(tmp_path, monkeypatch):
+    import urllib.error
+    ep = demo(tmp_path, set_voice(**GEMINI))
+    def boom(req, timeout=None):
+        raise urllib.error.HTTPError(req.full_url, 400, "Bad Request", {}, io.BytesIO(b'{"error":"invalid_request"}'))
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setattr(tts.urllib.request, "urlopen", boom)
+    with pytest.raises(tts.TTSError) as e:
+        tts.synthesize(ep, only=["s01"], confirm_paid=True)
+    assert "s01" in str(e.value) and "400" in str(e.value) and "invalid_request" in str(e.value)
+
+
+def test_dry_run_lists_scenes_and_char_count_without_calling_backend(tmp_path, monkeypatch, capsys):
+    ep = demo(tmp_path, set_voice(**GEMINI))
+    monkeypatch.setattr(tts.urllib.request, "urlopen", lambda *a, **k: pytest.fail("backend called"))
+    assert tts.tts_main([str(ep), "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    total = sum(len(T.tts_text_for(s, {})) for s in T.load(ep)["scenes"])
+    assert all(f"s0{i}" in out for i in range(1, 7)) and str(total) in out and "paid" in out.lower()
+    assert not (ep / "audio_cache").exists()
+
+
+def test_gemini_without_confirm_paid_exits_2(tmp_path, monkeypatch, capsys):
+    ep = demo(tmp_path, set_voice(**GEMINI))
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setattr(tts.urllib.request, "urlopen", lambda *a, **k: pytest.fail("backend called"))
+    assert tts.tts_main([str(ep)]) == 2
+    out = capsys.readouterr().out
+    assert "--confirm-paid" in out and "--dry-run" in out
+
+
+def test_gemini_without_api_key_exits_2_with_instructions(tmp_path, monkeypatch, capsys):
+    ep = demo(tmp_path, set_voice(**GEMINI))
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    assert tts.tts_main([str(ep), "--confirm-paid"]) == 2
+    out = capsys.readouterr().out
+    assert "GEMINI_API_KEY" in out and "environment" in out and "chat" in out
+
+
+def test_tts_main_stub_runs_and_reports(tmp_path, capsys):
+    ep = demo(tmp_path)
+    assert tts.tts_main([str(ep), "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["generated"] == ["s01", "s02", "s03", "s04", "s05", "s06"] and result["backend"] == "stub"
+    assert result["duration"] == T.total_duration(T.load(ep))
+
+
+def test_partly_replaced_stub_audio_still_counts_as_stub(tmp_path):
+    ep = demo(tmp_path)
+    tts.synthesize(ep)
+    edit(ep, set_voice(backend="file"))
+    for i in range(1, 7):
+        write_wav(ep / "vo_in" / f"s0{i}.wav", 1.2, freq=200.0)
+    assert tts.synthesize(ep, only=["s02"]) == ["s02"]
+    assert manifest.read(ep)["tts_backend"] == "stub"                    # five scenes are still silent
+    assert tts.synthesize(ep) == ["s01", "s03", "s04", "s05", "s06"]
+    assert manifest.read(ep)["tts_backend"] == "file"
