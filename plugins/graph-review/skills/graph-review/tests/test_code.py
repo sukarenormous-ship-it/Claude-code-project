@@ -1,4 +1,4 @@
-"""เทสต์ส่วนตรวจโค้ด — repo จำลองใน fixtures/code ฝังข้อผิดไว้ครบทุกการตรวจ
+"""Tests for the code checks — the mock repo in fixtures/code has a fault planted for every check
 
     python3 -m unittest discover -s <skill>/tests
 """
@@ -18,8 +18,8 @@ import extract_code as ec  # noqa: E402
 
 FIXTURE = os.path.join(HERE, "fixtures", "code")
 
-# เวลาแก้ไฟล์ปลอม (แทน git) — make_data.py แก้หลัง data.json → data.json ค้าง (รายงานที่ต้นเหตุ
-# พร้อมปลายน้ำ report.py และหน้า data.html) · static.json แก้มือหลังหน้า static.html → หน้าค้าง
+# Fake file edit times (instead of git) — make_data.py edited after data.json → data.json stale (reported at the
+# root cause with downstream report.py and page data.html) · static.json hand-edited after page static.html → page stale
 CLOCK = {
     "scripts/make_data.py": 200, "out/data.json": 100,
     "scripts/report.py": 50, "out/report.json": 150,
@@ -69,7 +69,7 @@ class PlantedFaults(unittest.TestCase):
         extra = {k: v for k, v in self.got.items() if k not in EXPECTED}
         wrong = {k: (self.got[k], v) for k, v in EXPECTED.items() if k in self.got and self.got[k] != v}
         self.assertEqual((missing, extra, wrong), ({}, {}, {}),
-                         "พลาด / เกิน / ระดับผิด (ได้, ควรได้)")
+                         "missing / extra / wrong severity (got, expected)")
 
     def test_no_false_dead_code(self):
         dead = {k.split("|")[1] for k in self.got if k.startswith("C2|")}
@@ -81,15 +81,15 @@ class PlantedFaults(unittest.TestCase):
 
     def test_name_in_string_is_not_a_call(self):
         callers = self.an.radj.get("sym:web/lib.js::Lib.secret", set())
-        self.assertEqual(callers, set(), "ชื่อ secret() ในสตริงของ app.js ต้องไม่นับเป็นการเรียก")
+        self.assertEqual(callers, set(), "the name secret() in a string in app.js must not count as a call")
 
     def test_run_order(self):
-        self.assertIsNone(self.an.run_order(), "มีวง loop_a ⇄ loop_b จึงต้องไม่มีลำดับรัน")
+        self.assertIsNone(self.an.run_order(), "the loop_a ⇄ loop_b cycle means there must be no run order")
         order = self.an._order_even_with_cycles()
         self.assertLess(order.index("scripts/make_data.py"), order.index("scripts/report.py"))
 
     def test_self_update_is_not_a_cycle(self):
-        """สคริปต์ที่อ่านผลเดิมของตัวเอง (เช่น --check) แล้วเขียนทับ = อัปเดตในที่ ไม่ใช่วงจร"""
+        """A script that reads its own previous output (e.g. --check) then overwrites it = in-place update, not a cycle"""
         g = ec.CodeGraph(self.cfg)
         g.node("mod:s.py", kind="module", lang="py", file="s.py", line=1)
         g.node("file:o.json", kind="file", file="o.json", glob=False)
@@ -102,7 +102,7 @@ class PlantedFaults(unittest.TestCase):
 
 
 class Staleness(unittest.TestCase):
-    """P3: รายงานที่ต้นเหตุ · ตรายืนยัน · เทียบเนื้อหาแบบไม่นับ comment"""
+    """P3: reported at the root cause · verification stamps · content comparison ignoring comments"""
 
     def run_p3(self, verified=None, blobs=None):
         cfg = ec.load_code_config(os.path.join(FIXTURE, "graph-review.json"))
@@ -116,18 +116,18 @@ class Staleness(unittest.TestCase):
         self.assertEqual(root["downstream"], ["scripts/report.py"])
         self.assertEqual(root["outputs"], ["out/report.json"])
         self.assertEqual(root["pages"], ["pages/data.html"])
-        self.assertNotIn("P3|out/report.json", got, "ปลายน้ำรวมไว้ที่ต้นเหตุ ไม่แตกเป็นผลแยก")
+        self.assertNotIn("P3|out/report.json", got, "downstream is folded into the root cause, not split into separate findings")
 
     def test_stamp_with_matching_blob_clears(self):
-        stamp = [{"output": "out/data.json", "input": "scripts/make_data.py", "blob": "b1", "reason": "--check ผ่าน"}]
+        stamp = [{"output": "out/data.json", "input": "scripts/make_data.py", "blob": "b1", "reason": "--check passed"}]
         got = self.run_p3(stamp, {"scripts/make_data.py": "b1"})
         self.assertNotIn("P3|out/data.json", got)
         self.assertNotIn("P3|verified|out/data.json|scripts/make_data.py", got)
 
     def test_stamp_expires_when_input_changes_again(self):
-        stamp = [{"output": "out/data.json", "input": "scripts/make_data.py", "blob": "b1", "reason": "--check ผ่าน"}]
+        stamp = [{"output": "out/data.json", "input": "scripts/make_data.py", "blob": "b1", "reason": "--check passed"}]
         got = self.run_p3(stamp, {"scripts/make_data.py": "b2"})
-        self.assertIn("เวอร์ชันก่อน", got["P3|out/data.json"]["message"])
+        self.assertIn("earlier input version", got["P3|out/data.json"]["message"])
         self.assertEqual(got["P3|verified|out/data.json|scripts/make_data.py"]["severity"], "info")
 
     def test_normalize_ignores_comments_and_docstrings(self):
@@ -153,8 +153,8 @@ class Staleness(unittest.TestCase):
             write("out.json", "1")
             git("add", ".")
             git("commit", "-q", "-m", "a")
-            os.utime(os.path.join(repo, "gen.py"), (2e9, 2e9))  # ให้ไฟล์ใหม่กว่า commit แน่ ๆ
-            write("gen.py", "# แก้แค่ comment\ndef main():\n    return 1\n")
+            os.utime(os.path.join(repo, "gen.py"), (2e9, 2e9))  # make the file definitely newer than the commit
+            write("gen.py", "# comment-only edit\ndef main():\n    return 1\n")
             os.utime(os.path.join(repo, "gen.py"), (2e9, 2e9))
             self.assertFalse(ac.GitHistory(repo).changed_since("gen.py", "out.json"))
             write("gen.py", "def main():\n    return 2\n")
@@ -207,7 +207,7 @@ class Python(unittest.TestCase):
     def test_cyclomatic(self):
         self.assertEqual(ec.cyclomatic(self.fn("def f():\n    return 1")), 1)
         src = "def f(x):\n    if x and y:\n        return 1\n    for i in x:\n        pass\n    return [a for a in x if a]"
-        # 1 + if + and + for + comprehension(1) + เงื่อนไขใน comprehension(1)
+        # 1 + if + and + for + comprehension(1) + condition in the comprehension(1)
         self.assertEqual(ec.cyclomatic(self.fn(src)), 6)
 
     def test_nested_function_counted_separately(self):
@@ -257,13 +257,13 @@ class JavaScript(unittest.TestCase):
         _, graph, _ = load_fixture()
         lib = graph.nodes["sym:web/lib.js::Lib.unusedApi"]
         self.assertTrue(lib.get("exported"))
-        self.assertNotIn("sym:web/lib.js::Lib.VERSION", graph.nodes, "VERSION: '1.0' เป็นค่า ไม่ใช่ฟังก์ชัน")
+        self.assertNotIn("sym:web/lib.js::Lib.VERSION", graph.nodes, "VERSION: '1.0' is a value, not a function")
         self.assertEqual(graph.js_order["web/index.html"],
                          ["mod:web/lib.js", "mod:web/app.js", "mod:web/later.js"])
 
 
 class PathlibSysPath(unittest.TestCase):
-    """เทสต์ที่ต่อ sys.path ด้วย pathlib ต้องนับว่าเดินถึงโมดูลที่ import (เจอจริงใน repo ที่เขียนแบบนี้ทั้งชุด)"""
+    """Tests that extend sys.path via pathlib must count as reaching the module they import (seen in a real repo written this way throughout)"""
 
     def test_test_reaches_module(self):
         import tempfile

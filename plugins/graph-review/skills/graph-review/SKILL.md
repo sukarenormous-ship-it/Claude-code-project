@@ -12,56 +12,57 @@ description: >-
   Not for logic bugs, style, or checking whether content is correct.
 ---
 
-# Graph Review — ตรวจความสัมพันธ์ด้วยกราฟ
+# Graph Review — check relationships with a graph
 
-สคริปต์สร้างกราฟและตรวจ (Python stdlib ล้วน รันจากในโฟลเดอร์ของ repo ไหนก็ได้ ไม่ต้องมี config)
-Claude อ่านบริบทจริง ตัดสิน และอธิบาย — ไม่คำนวณกราฟเอง
+The scripts build the graph and run the checks (pure Python stdlib; run from inside any repo, no config needed).
+Claude reads the real context, judges and explains — it does not compute the graph itself.
 
-เขียน path เต็มในทุกคำสั่ง และรันทีละคำสั่ง ไม่เก็บ path ในตัวแปร shell — ไม่อย่างนั้นระบบจะถามอนุญาตทุกครั้ง
-(ถ้า `${CLAUDE_SKILL_DIR}` ไม่ถูกแทนค่า เช่นบน claude.ai ให้ใช้โฟลเดอร์ที่ SKILL.md นี้อยู่)
+Write the full path in every command and run one command at a time; do not keep the path in a shell variable —
+otherwise every call asks for permission.
+(If `${CLAUDE_SKILL_DIR}` is not substituted, e.g. on claude.ai, use the folder this SKILL.md is in.)
 
-## เขียนหรือแก้โค้ด
+## Writing or editing code
 
-| ตอนไหน | คำสั่ง | ได้อะไร |
+| When | Command | What you get |
 |---|---|---|
-| **ก่อน** แก้/ลบ/เปลี่ยนชื่อของเดิม | `python3 "${CLAUDE_SKILL_DIR}/scripts/look.py" ชื่อ [ชื่อ…]` | ตัวโค้ด · ผู้เรียกพร้อมบรรทัดที่เรียก · สิ่งที่มันใช้ · เทสต์ที่เดินถึง |
-| **หลัง** แก้เสร็จ | `python3 "${CLAUDE_SKILL_DIR}/scripts/check_change.py"` | ปัญหาที่เพิ่งเกิด · บรรทัดที่แก้แต่ไม่มีเทสต์คุม (ไม่เกินราว 1 นาที) |
-| **ก่อน merge** | `python3 "${CLAUDE_SKILL_DIR}/scripts/check_change.py" main` แล้ว `/code-review` | ข้างบนทั้ง branch + บั๊กเชิงตรรกะ ซึ่งกราฟหาไม่ได้ |
+| **Before** editing/deleting/renaming existing code | `python3 "${CLAUDE_SKILL_DIR}/scripts/look.py" name [name…]` | The source · callers with the calling line · what it uses · tests that reach it |
+| **After** editing | `python3 "${CLAUDE_SKILL_DIR}/scripts/check_change.py"` | Newly introduced problems · changed lines no test covers (about 1 minute at most) |
+| **Before merging** | `python3 "${CLAUDE_SKILL_DIR}/scripts/check_change.py" main` then `/code-review` | The above for the whole branch + logic bugs, which the graph cannot find |
 
-`look.py` รับ `ชื่อ` · `ไฟล์::ชื่อ` · `ไฟล์:บรรทัด` · `ไฟล์` (สรุปทั้งไฟล์) และ `A B --path` (A เรียกไปถึง B ทางไหน)
-ใช้แทนการ grep หาชื่อแล้วเปิดทีละไฟล์ — โค้ดที่แสดงคือเนื้อไฟล์ปัจจุบัน ไม่ต้องอ่านซ้ำ
+`look.py` takes `name` · `file::name` · `file:line` · `file` (whole-file summary) and `A B --path` (how A reaches B).
+Use it instead of grepping a name and opening files one by one — the source shown is the current file content; no need to re-read it.
 
-**ไม่ต้องใช้** เมื่อแก้จุดเล็กที่ใช้ในไฟล์เดียว หรือ repo ไม่มีเทสต์และไม่มีผู้เรียกข้ามไฟล์ — รันเทสต์ตามปกติพอ
+**Skip it** for a small edit to something used in one file, or when the repo has no tests and no cross-file callers — just run the tests as usual.
 
-หลัง `check_change.py`:
-- ปัญหาที่เพิ่งเกิด → แก้ก่อนไปต่อ
-- บรรทัดที่เทสต์ไม่คุม → เปิดอ่าน แล้วเลือก: เขียนเทสต์ (ตัวเลข เงิน ความเสี่ยง การเขียนไฟล์) หรือบอกผู้ใช้ว่าไม่คุ้มเพราะอะไร (ข้อความหน้าจอ) · ห้ามเขียนเทสต์ที่ลอกโค้ดเพียงเพื่อให้รายงานเงียบ
-- มันรันเทสต์ของ repo ซ้ำหลายรอบกับโค้ดที่ถูกทำให้ผิด **บนสำเนาชั่วคราว** · ถ้าเทสต์ต่อฐานข้อมูล บริการ หรือบัญชีจริง ให้ใช้ `--no-tests`
+After `check_change.py`:
+- Newly introduced problems → fix before moving on.
+- Lines no test covers → read them, then choose: write a test (numbers, money, risk, file writes) or tell the user why it is not worth it (UI text). Never write a test that copies the code just to silence the report.
+- It reruns the repo's tests many times against deliberately broken code, **on a temporary copy**. If the tests touch a real database, service or account, use `--no-tests`.
 
-ความหมาย จุดบอด และตัวเลือก: `references/checks-change.md`
+Meaning, blind spots and options: `references/checks-change.md`
 
-## ตรวจทั้ง repo · ตรวจหนังสือ · ดูผลกระทบ
+## Whole-repo review · book review · impact
 
-**อ่าน `references/full-review.md` ก่อนเริ่ม** — ขั้นตอน รูปแบบรายงาน คำสั่งทั้งหมด และกฎการยกเว้น
+**Read `references/full-review.md` before starting** — steps, report format, all commands and the ignore rules.
 
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_code.py" --keys --json <scratchpad>/findings.json   # โค้ดทั้ง repo
-python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_code.py" --diff main        # ที่แก้ทั้งหมดกระทบใคร ต้องรันเทสต์ไหน ผลิตไฟล์ไหนใหม่
-python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_code.py" --order            # ลำดับรันสคริปต์ที่ผลิตไฟล์ให้กัน
-python3 "${CLAUDE_SKILL_DIR}/scripts/analyze.py" --keys --json <scratchpad>/findings.json        # หนังสือ HTML (ต้องมี config)
+python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_code.py" --keys --json <scratchpad>/findings.json   # all code in the repo
+python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_code.py" --diff main        # who the changes affect, which tests to run, which files to regenerate
+python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_code.py" --order            # run order of scripts that produce files for each other
+python3 "${CLAUDE_SKILL_DIR}/scripts/analyze.py" --keys --json <scratchpad>/findings.json        # HTML book (needs a config)
 ```
 
-- ผลเป็น heuristic: อ่านบริบทจริงทุกข้อที่เป็น error/warn ก่อนรายงาน
-- ห้ามลบโค้ดตามผล “ไม่มีใครเรียก” โดยไม่ค้นชื่อนั้นทั้ง repo ก่อน
-- แก้โค้ดหรือหนังสือเฉพาะเมื่อผู้ใช้สั่ง · repo ของคนอื่นอ่านอย่างเดียว
-- ห้ามแก้สคริปต์ของ skill เพื่อให้ผลเงียบ
+- Results are heuristic: read the real context of every error/warn before reporting it.
+- Never delete code on a "nothing calls it" result without searching the whole repo for that name first.
+- Edit code or books only when the user asks · other people's repos are read-only.
+- Never edit the skill's scripts to silence a result.
 
-## ไฟล์อ้างอิง — เปิดเฉพาะที่ต้องใช้
+## Reference files — open only what you need
 
-| เรื่อง | ไฟล์ |
+| Topic | File |
 |---|---|
-| ผลของ `look.py` / `check_change.py` แปลว่าอะไร จุดบอด | `references/checks-change.md` |
-| ขั้นตอนตรวจทั้งคลัง คำสั่ง กฎ | `references/full-review.md` |
-| คัดกรองว่าผลไหนจริง พร้อมตัวอย่าง | `references/triage.md` |
+| What `look.py` / `check_change.py` output means, blind spots | `references/checks-change.md` |
+| Whole-repo review steps, commands, rules | `references/full-review.md` |
+| Triage: which results are real, with examples | `references/triage.md` |
 | C1–C6 P1–P4 · S1–S5 · B1–B8 | `references/checks-code.md` · `checks-seam.md` · `checks-book.md` |
-| config และ JSON | `references/schema.md` |
+| Config and JSON | `references/schema.md` |

@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""ES modules / TypeScript / CommonJS → กราฟ (ต่อจาก extract_code.py)
+"""ES modules / TypeScript / CommonJS → graph (extends extract_code.py)
 
-ไฟล์ที่ใช้ import/export (หรือ require) ผูกกันด้วยชื่อที่ import อย่างชัดเจน ไม่ใช่ชื่อ global
-จึงแยกตัวอ่านออกจาก JSExtractor (ซึ่งอ่านสคริปต์ธรรมดาที่โหลดด้วย <script src>)
+Files using import/export (or require) are linked by explicitly imported names, not globals,
+so this reader is separate from JSExtractor (which reads plain scripts loaded with <script src>)
 
-สิ่งที่อ่าน (ไม่ parse เต็ม — ใช้ตัวตัดคำของ extract_code แล้วจับรูปแบบที่ระดับบนสุดของไฟล์):
-- import ทุกรูป: default · { a, b as c } · * as ns · type-only · side effect · import() · require()
-- export ทุกรูป: export function/class/const/type/interface/enum · export default · export { a as b }
-  · export { x } from · export * from (ไล่ตามสาย re-export จนถึงตัวจริง)
-- path: relative, tsconfig/jsconfig "paths" + "baseUrl", เติมนามสกุลและ index.* เอง, .js → .ts
-- การใช้: ชื่อที่ import หรือชื่อระดับบนสุดของไฟล์ที่ถูกอ้างในฟังก์ชันไหน (ข้ามตัวแปรท้องถิ่นชื่อชนกัน)
-  · ns.x ของ import * as ns · <Component> ใน JSX
-- complexity แบบนับคำ (if/for/while/case/catch/&&/||/??/ternary) ของฟังก์ชันระดับบนสุด
+What it reads (no full parse — uses extract_code's lexer, then matches patterns at the file's top level):
+- every import form: default · { a, b as c } · * as ns · type-only · side effect · import() · require()
+- every export form: export function/class/const/type/interface/enum · export default · export { a as b }
+  · export { x } from · export * from (follows the re-export chain to the real definition)
+- path: relative, tsconfig/jsconfig "paths" + "baseUrl", adds extensions and index.* itself, .js → .ts
+- uses: which function references an imported name or one of the file's top-level names (skips same-named locals)
+  · ns.x of import * as ns · <Component> in JSX
+- token-counted complexity (if/for/while/case/catch/&&/||/??/ternary) of top-level functions
 """
 
 import json
@@ -50,7 +50,7 @@ DECL = re.compile(
 DECISIONS = re.compile(r"(?<![\w$.])(?:if|for|while|case|catch)\b|&&|\|\||\?\?(?!=)|\?(?![.?:)\],=])(?=\s)")
 
 
-# ไฟล์ที่ framework/เครื่องมือเรียกเอง (ไม่มีใคร import) — export ของไฟล์พวกนี้ถือว่าถูกใช้
+# files the framework/tools call themselves (nothing imports them) — their exports count as used
 ENTRY_FILE = re.compile(
     r"(^|/)(src/)?app/(.*/)?(page|layout|template|loading|error|global-error|not-found|default|route|icon|apple-icon"
     r"|opengraph-image|twitter-image|sitemap|robots|manifest)\.[cm]?[jt]sx?$"   # Next.js app router
@@ -63,8 +63,8 @@ PATH_LIKE = re.compile(r"""["'`]?(\.{0,2}/?[\w@.-]+(?:/[\w@.-]+)*\.[cm]?[jt]sx?)
 
 
 def entry_files(repo, known):
-    """ไฟล์ entry จากแบบแผน + ที่ package.json (main/module/bin/exports/scripts) และ config ต่าง ๆ ชี้ไป
-    known: path จริงของไฟล์โค้ดทั้งหมด → คืน set ของ path จริง"""
+    """Entry files by convention + those that package.json (main/module/bin/exports/scripts) and other configs point to
+    known: real paths of all code files → returns a set of real paths"""
     out = {p for p in known if ENTRY_FILE.search(os.path.relpath(p, repo))}
     texts = []
     for name in ("package.json", "wrangler.toml", "wrangler.json", "wrangler.jsonc", "vercel.json", "netlify.toml"):
@@ -90,12 +90,12 @@ def _strip_jsonc(text):
 
 
 class Resolver:
-    """specifier → ไฟล์จริงใน repo (None = แพ็กเกจภายนอก, "missing:…" = path ที่ชี้ไปไฟล์ที่ไม่มี)"""
+    """specifier → real file in the repo (None = external package, "missing:…" = path to a file that does not exist)"""
 
     def __init__(self, repo, known):
         self.repo = repo
-        self.known = known  # path จริงทั้งหมดที่อ่าน
-        self.aliases = []   # (ก่อน *, หลัง *, [ปลายทางที่ยังมี *], มี * ไหม) — ตัวที่เจาะจงกว่ามาก่อน
+        self.known = known  # all real paths read
+        self.aliases = []   # (before *, after *, [targets still containing *], has *?) — more specific first
         self.base_url = None
         for name in ("tsconfig.json", "jsconfig.json"):
             path = os.path.join(repo, name)
@@ -111,7 +111,7 @@ class Resolver:
             for pat, targets in (opts.get("paths") or {}).items():
                 pre, star, post = pat.partition("*")
                 self.aliases.append((pre, post, [os.path.join(base, t) for t in targets], bool(star)))
-            self.aliases.sort(key=lambda a: (a[3], -len(a[0])))  # กติกา TS: ตรงตัวก่อน แล้ว prefix ยาวสุด
+            self.aliases.sort(key=lambda a: (a[3], -len(a[0])))  # TS rule: exact match first, then longest prefix
             break
 
     def _try(self, path):
@@ -127,11 +127,11 @@ class Resolver:
         return None
 
     def resolve(self, from_file, spec):
-        spec = spec.split("?")[0]  # ./x.svg?url ของ vite
+        spec = spec.split("?")[0]  # vite's ./x.svg?url
         if spec.startswith("."):
             raw = os.path.normpath(os.path.join(os.path.dirname(from_file), spec))
             if os.path.isfile(raw) and not raw.endswith(RESOLVE_EXT):
-                return None  # .css/.svg/รูป — ไม่ใช่โค้ด
+                return None  # .css/.svg/images — not code
             hit = self._try(os.path.join(os.path.dirname(from_file), spec))
             return hit or "missing:" + os.path.relpath(os.path.normpath(os.path.join(os.path.dirname(from_file), spec)),
                                                        self.repo)
@@ -140,7 +140,7 @@ class Resolver:
                                                 and spec.endswith(suffix)):
                 rest = spec[len(prefix):len(spec) - len(suffix)] if star else ""
                 for t in targets:
-                    path = t.replace("*", rest, 1)  # * อยู่กลางปลายทางได้: "./src/*.ts"
+                    path = t.replace("*", rest, 1)  # * may sit mid-target: "./src/*.ts"
                     if os.path.isfile(path) and not path.endswith(RESOLVE_EXT):
                         return None
                     hit = self._try(path)
@@ -151,7 +151,7 @@ class Resolver:
             hit = self._try(os.path.join(self.base_url, spec))
             if hit:
                 return hit
-        return None  # แพ็กเกจจาก node_modules หรือ built-in
+        return None  # node_modules package or built-in
 
 
 class ESMFile:
@@ -164,11 +164,11 @@ class ESMFile:
         self.code, self.strings = js_blank(self.src, jsx=path.endswith(JSX_EXT))
         self.depth = js_depths(self.code)
         self.spans = []        # (start, end, sid)
-        self.top = {}          # ชื่อระดับบนสุด → sid
-        self.exports = {}      # ชื่อที่ export → ("sym", sid) | ("local", ชื่อ) | ("from", ไฟล์|None, ชื่อ)
-        self.star = []         # export * from → ไฟล์
-        self.bindings = {}     # ชื่อท้องถิ่น → ("named", ไฟล์, ชื่อ) | ("ns", ไฟล์)
-        self.skip = []         # ช่วงที่ไม่ใช่การใช้ (ประโยค import/export {…})
+        self.top = {}          # top-level name → sid
+        self.exports = {}      # exported name → ("sym", sid) | ("local", name) | ("from", file|None, name)
+        self.star = []         # export * from → file
+        self.bindings = {}     # local name → ("named", file, name) | ("ns", file)
+        self.skip = []         # spans that are not uses (import/export {…} statements)
         self.decl_pos = set()
         self.lang = "ts" if path.endswith((".ts", ".tsx", ".mts", ".cts")) else "js"
 
@@ -176,7 +176,7 @@ class ESMFile:
         return self.src.count("\n", 0, pos) + 1
 
     def spec_at(self, pos):
-        """อ่าน string literal ที่เริ่มที่ pos จากต้นฉบับ (ในโค้ดที่ตัดแล้วเนื้อสตริงเป็นช่องว่าง)"""
+        """Read the string literal starting at pos from the original source (string contents are blank in the stripped code)"""
         q = self.src[pos]
         end = self.src.find(q, pos + 1)
         return self.src[pos + 1:end], end + 1
@@ -191,7 +191,7 @@ def is_esm(path):
     except (OSError, UnicodeDecodeError):
         return False
     depth = js_depths(code)
-    return any(depth[m.start()] == 0 for m in MODULE_SYNTAX.finditer(code))  # ไม่นับ if (typeof module …) { … }
+    return any(depth[m.start()] == 0 for m in MODULE_SYNTAX.finditer(code))  # ignores if (typeof module …) { … }
 
 
 class ESMExtractor:
@@ -210,14 +210,14 @@ class ESMExtractor:
             self.imports(f)
             self.export_lists(f)
         for f in self.files:
-            # ไม่มี export เลย (หรือมี #!) = สคริปต์ที่รันด้วย node/tsx โดยตรง ไม่ใช่ไลบรารีที่รอให้ใคร import
+            # no exports at all (or has #!) = a script run directly with node/tsx, not a library waiting to be imported
             self.g.nodes[f.mid]["script"] = not (f.exports or f.star) or f.src.startswith("#!")
         for f in self.files:
             self.refs(f)
             self.complexity(f)
             self.g.strings.update(x for x in f.strings if len(x) < 80)
 
-    # ── ประกาศระดับบนสุด ──
+    # ── top-level declarations ──
     def _sym(self, f, name, kind, start, end, exported=False):
         sid = f"sym:{f.rel}::{name}"
         self.g.node(sid, kind=kind, lang=f.lang, file=f.rel, line=f.line(start), end=f.line(max(start, end - 1)),
@@ -229,8 +229,8 @@ class ESMExtractor:
         return sid
 
     def _fn_end(self, code, start):
-        """ท้ายตัวฟังก์ชัน: ข้ามพารามิเตอร์และชนิดที่คืน (อาจเป็น { … } ของ TS) แล้วปิดปีกกาตัว body
-        ไม่มี body (overload/declare) → ท้ายประโยค"""
+        """End of the function body: skip the parameters and return type (may be a TS { … }), then close the body's braces
+        no body (overload/declare) → end of statement"""
         i = js_close(code, code.find("(", start))
         while i < len(code):
             c = code[i]
@@ -239,7 +239,7 @@ class ESMExtractor:
             if c == "{":
                 before = code[:i].rstrip()[-1:]
                 if before in (":", "|", "&", "<", ",", "("):
-                    i = js_close(code, i)  # ชนิดแบบ object
+                    i = js_close(code, i)  # object type
                     continue
                 return js_close(code, i)
             if c in "([":
@@ -256,7 +256,7 @@ class ESMExtractor:
         self._cjs_exports(f)
 
     def _decl_span(self, code, m):
-        """(ชื่อ, ชนิด, ท้าย) ของ function/class/type ที่ DECL จับได้"""
+        """(name, kind, end) of a function/class/type matched by DECL"""
         if m.group("tkind"):
             brace = code.find("{", m.end())
             whole = m.group("tkind") != "type" and brace >= 0
@@ -269,7 +269,7 @@ class ESMExtractor:
         code = f.code
         exported = bool(m.group("export"))
         default = exported and "default" in m.group("export")
-        if m.group("var"):  # const a = 1, b = () => … — หลายตัวในประโยคเดียว
+        if m.group("var"):  # const a = 1, b = () => … — several in one statement
             for name, a, b, value_at in _declarators(code, m.start("var"), js_stmt_end(code, m.end())):
                 kind = "function" if JS_FN_VALUE.match(code[value_at:b]) else "value"
                 f.decl_pos.add(a)
@@ -285,7 +285,7 @@ class ESMExtractor:
             f.exports["default"] = ("sym", f.top[name])
 
     def _export_default(self, f):
-        """export default X (ชื่อ) หรือ export default <นิพจน์> ที่ไม่ใช่ function/class"""
+        """export default X (a name) or export default <expression> that is not a function/class"""
         code = f.code
         for m in EXPORT_DEFAULT.finditer(code):
             if f.depth[m.start()] != 0 or "default" in f.exports:
@@ -377,7 +377,7 @@ class ESMExtractor:
         for rx, kind in ((IMPORT_DYN, "dyn"), (REQUIRE, "require")):
             for m in rx.finditer(code):
                 if f.src[m.end()] == "`":
-                    continue  # path ประกอบตอนรัน
+                    continue  # path built at runtime
                 spec, end = f.spec_at(m.end())
                 target = self.resolver.resolve(f.path, spec)
                 lazy = kind == "dyn" or f.depth[m.start()] != 0
@@ -426,16 +426,16 @@ class ESMExtractor:
                 if pm:
                     f.exports[pm.group(2) or pm.group(1)] = ("local", pm.group(1))
 
-    # ── หาตัวจริงของชื่อที่ export ──
+    # ── resolving exported names ──
     def lookup(self, path, name, seen=None):
-        """sid ของ name ที่ไฟล์ path export (ไล่ตาม re-export) · None = ไม่ได้ export · "" = ตามต่อไม่ได้"""
+        """sid of name as exported by file path (follows re-exports) · None = not exported · "" = cannot follow further"""
         seen = seen or set()
         if (path, name) in seen:
             return ""
         seen.add((path, name))
         f = self.by_path.get(path)
         if f is None:
-            return ""  # .json หรือไฟล์นอก roots
+            return ""  # .json or a file outside roots
         ent = f.exports.get(name)
         if ent:
             if ent[0] == "sym":
@@ -460,7 +460,7 @@ class ESMExtractor:
     def _mark_exported(self, sid):
         self.g.nodes[sid]["exported"] = True
 
-    # ── การใช้ ──
+    # ── uses ──
     def owner(self, f, pos):
         for s, e, sid in f.spans:
             if s <= pos < e:
@@ -489,7 +489,7 @@ class ESMExtractor:
             self.g.edge(owner, target, "uses", line=key[2], load=owner == f.mid)
 
     def _named_imports(self, f):
-        """ชื่อที่ import → sid ตัวจริง · import ชื่อที่ปลายทางไม่ได้ export → เส้น missing (ผิดตอนรัน)"""
+        """Imported name → real sid · importing a name the target does not export → missing edge (fails at runtime)"""
         g = self.g
         resolved = {}
         for name, b in f.bindings.items():
@@ -507,11 +507,11 @@ class ESMExtractor:
         if name in JS_KEYWORDS or pos in f.decl_pos:
             return False
         if pos > 0 and code[pos - 1] == "." and code[pos - 2:pos] != "..":
-            return False  # obj.name (แต่ ...name คือการใช้)
+            return False  # obj.name (but ...name is a use)
         return not any(s <= pos < e for s, e in f.skip) and not self._is_key(f, m)
 
     def _target(self, f, m, resolved):
-        """ชื่อนี้ชี้ไปโหนดไหน: ชื่อที่ import · ns.x ของ import * as ns · ชื่อระดับบนของไฟล์เอง"""
+        """Which node this name points to: an imported name · ns.x of import * as ns · the file's own top-level name"""
         name = m.group(1)
         b = f.bindings.get(name)
         if not b:
@@ -529,7 +529,7 @@ class ESMExtractor:
 
     @staticmethod
     def _is_key(f, m):
-        """key ใน { name: … } (ไม่ใช่ shorthand) — ไม่ใช่การใช้ชื่อนั้น"""
+        """A key in { name: … } (not shorthand) — not a use of that name"""
         after = f.code[m.end():m.end() + 3]
         if not re.match(r"\s*:(?!:)", after) or f.depth[m.start()] == 0:
             return False
@@ -559,11 +559,11 @@ class ESMExtractor:
 
 
 def _declarators(code, start, end):
-    """const a = 1, b = () => … → [(ชื่อ, ต้น, ท้าย, ตำแหน่งค่า)] แยกด้วย , ที่ระดับบนสุดของประโยค"""
+    """const a = 1, b = () => … → [(name, start, end, value position)], split on , at the statement's top level"""
     head = re.compile(rf"\s*({IDENT})\s*(?:!?\s*:\s*(?:[^=;]|=>)+?)?\s*=(?![=>])")
     segs = []
     for a, b in _split_top(code, start, end):
-        # , ใน Record<string, string> ไม่ได้แยกตัวแปร: ต่อเข้ากับก้อนก่อนจนกว่าจะเจอ "ชื่อ =" ตัวใหม่
+        # the , in Record<string, string> does not separate variables: merge into the previous chunk until a new "name =" appears
         if segs and (not head.match(code[segs[-1][0]:segs[-1][1]]) or not head.match(code[a:b])):
             segs[-1] = (segs[-1][0], b)
         else:

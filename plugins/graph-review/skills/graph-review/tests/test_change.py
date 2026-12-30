@@ -1,4 +1,4 @@
-"""เทสต์ look.py และ check_change.py — repo git ชั่วคราวที่มีทั้ง Python และ JS"""
+"""Tests for look.py and check_change.py — a temporary git repo with both Python and JS"""
 
 import contextlib
 import io
@@ -24,7 +24,7 @@ BASE = {
     "shop.py": "from fees import fee\n\n\ndef total(n):\n    return fee(n) + 1\n",
 }
 CHANGED = {
-    # คุมแล้ว: ลูกค้าทั่วไปไม่เข้าเงื่อนไข · ไม่คุม: กรณี vip=True ทั้งเงื่อนไขและค่าที่คืน
+    # covered: ordinary customers skip the condition · not covered: the vip=True case, both the condition and the return value
     "fees.py": "def fee(n, vip=False):\n    if vip and n > 10:\n        return 0\n    return n * 2\n",
     "shop.py": "from fees import fee\n\n\ndef total(n):\n    return fee(n) + 2\n",
 }
@@ -86,10 +86,10 @@ class CheckChange(Repo):
         code, text, data = self.check()
         lines = {(s["file"], s["line"]) for s in data["mutation"]["survived"]}
         self.assertEqual(lines, {("fees.py", 2), ("fees.py", 3)}, text)
-        self.assertEqual(data["mutation"]["killed"], 1, "กลับเงื่อนไขแล้ว fee(3) ต้องผิด")
+        self.assertEqual(data["mutation"]["killed"], 1, "with the condition negated, fee(3) must be wrong")
         self.assertEqual([(u["file"], u["symbol"]) for u in data["untested"]], [("shop.py", "total")])
-        self.assertEqual(list(data["mutation"]["partly_red"]), ["test_fees.py"], "ข้อที่ล้มอยู่ก่อนไม่ทำให้ทั้งไฟล์ใช้ไม่ได้")
-        self.assertEqual(snapshot(self.repo), before, "ห้ามแตะไฟล์จริง")
+        self.assertEqual(list(data["mutation"]["partly_red"]), ["test_fees.py"], "an already-failing test must not make the whole file unusable")
+        self.assertEqual(snapshot(self.repo), before, "must not touch the real files")
         self.assertEqual(code, 0)
 
     def test_new_broken_import_is_an_error(self):
@@ -99,14 +99,14 @@ class CheckChange(Repo):
         self.assertIn("a.js:1", text)
 
     def test_old_problem_is_not_new(self):
-        """หน้า HTML โหลดไฟล์ที่ build ทีหลัง: เตือนอยู่ก่อนแล้ว ห้ามขึ้นว่าเพิ่งเกิด"""
+        """An HTML page loads a file built later: already warned about before, so it must not show as newly introduced"""
         write(self.repo, {"site/index.html": '<script src="built.js"></script><script src="own.js"></script>',
                           "site/own.js": "var x = 1;\n", ".gitignore": "site/built.js\n"})
         self.commit()
         write(self.repo, CHANGED)
         code, text, _ = self.check("--no-tests")
         self.assertEqual(code, 0, text)
-        self.assertIn("(0) — ไม่พบ", text)
+        self.assertIn("(0) — none found", text)
 
     def test_base_is_chosen(self):
         self.git("checkout", "-qb", "work")
@@ -114,10 +114,10 @@ class CheckChange(Repo):
         self.assertEqual(cc.default_base(self.repo)[0], "HEAD")
         self.commit()
         main = subprocess.run(["git", "-C", self.repo, "rev-parse", "main"], capture_output=True, text=True).stdout.strip()
-        self.assertEqual(cc.default_base(self.repo)[0], main, "commit หมดแล้ว → จุดที่แยกจาก branch หลัก")
+        self.assertEqual(cc.default_base(self.repo)[0], main, "all committed → the fork point from the main branch")
 
     def test_tests_in_subfolder_and_package(self):
-        """tests/ ธรรมดา และ tests/ ที่เป็น package รันจากรากของ repo ได้ทั้งคู่"""
+        """A plain tests/ and a tests/ package both run from the repo root"""
         test = BASE["test_fees.py"].replace("    def test_broken_before(self):\n        self.fail('เดิม')\n", "")
         os.remove("test_fees.py")
         for extra in ({}, {"tests/__init__.py": ""}):
@@ -130,7 +130,7 @@ class CheckChange(Repo):
                 self.assertEqual((data["mutation"]["killed"], data["mutation"]["red_tests"]), (1, []), text)
 
     def test_src_layout_uses_the_copy(self):
-        """โค้ดใน src/ ต้องโหลดจากสำเนา แม้มีตัวที่ติดตั้งไว้ชื่อเดียวกัน (ชี้มาที่ของจริง)"""
+        """Code in src/ must load from the copy even when an installed one has the same name (pointing at the real one)"""
         test = "import unittest\nfrom pk.fees import fee\n\n\nclass T(unittest.TestCase):\n    def test_fee(self):\n        self.assertEqual(fee(3), 6)\n"
         write(self.repo, {"src/pk/__init__.py": "", "src/pk/fees.py": BASE["fees.py"], "tests/test_pk.py": test})
         self.commit()
@@ -142,16 +142,16 @@ class CheckChange(Repo):
         self.assertEqual((data["mutation"]["killed"], data["mutation"]["survived"]), (2, []), text)
 
     def test_file_the_tests_never_run(self):
-        """เทสต์ import แบบ lazy แต่ไม่เคยเรียก: กราฟบอกว่าเดินถึง แต่ไฟล์ไม่ถูกโหลด"""
+        """The test imports lazily but never calls it: the graph says it is reached, but the file is never loaded"""
         write(self.repo, {"late.py": "def late(n):\n    return n + 1\n",
                           "test_late.py": "import unittest\n\n\ndef helper():\n    from late import late\n    return late(1)\n\n\n"
                                           "class T(unittest.TestCase):\n    def test_a(self):\n        self.assertTrue(helper)\n"})
         _, text, data = self.check()
         self.assertEqual((list(data["mutation"]["not_loaded"]), data["mutation"]["survived"]), (["late.py"], []), text)
-        self.assertIn("ไม่มีเทสต์ไหนรันไฟล์นี้", text)
+        self.assertIn("no test runs this file", text)
 
     def test_helper_started_by_a_test_does_not_eat_the_budget(self):
-        """ตัวช่วยใน tests/ ที่รอ stdin รันเดี่ยวแล้วค้าง ต้องไม่ถูกนับเป็นเทสต์"""
+        """A helper in tests/ that waits on stdin hangs when run alone; it must not count as a test"""
         write(self.repo, {"m.js": "export const f = (a) => a\n",
                           "tests/client.js": 'import { f } from "../m.js"\nimport { readFileSync } from "node:fs"\n'
                                              'f(readFileSync(0, "utf8"))\n',
@@ -173,7 +173,7 @@ class CheckChange(Repo):
         self.addCleanup(setattr, mutate, "MIN_TIMEOUT", mutate.MIN_TIMEOUT)
         mutate.MIN_TIMEOUT = 1
         self.addCleanup(setattr, mutate, "mutants_of", mutate.mutants_of)
-        mutate.mutants_of = lambda rel, src, lines: [{"line": 3, "what": "วน", "strong": True,
+        mutate.mutants_of = lambda rel, src, lines: [{"line": 3, "what": "loop", "strong": True,
                                                       "src": src.replace("i < n", "True")}] if rel == "fees.py" else []
         _, text, data = self.check()
         self.assertEqual((data["mutation"]["killed"], data["mutation"]["survived"]), (1, []), text)
@@ -183,12 +183,12 @@ class CheckChange(Repo):
         write(self.repo, {"test_fees.py": BASE["test_fees.py"].replace("fee(3), 6", "fee(4), 8")})
         code, text, data = self.check()
         self.assertEqual((code, data["mutation"]["total"], data["untested"]), (0, 0, []), text)
-        self.assertIn("แก้ 1 ไฟล์", text)
+        self.assertIn("changed files 1", text)
 
     def test_budget_is_respected(self):
         write(self.repo, CHANGED)
         _, text, data = self.check("--budget", "0")
-        self.assertEqual(data["mutation"]["survived"], [], "ไม่ได้รันต้องไม่อ้างว่ารอด")
+        self.assertEqual(data["mutation"]["survived"], [], "what was not run must not be claimed as survived")
 
 
 class Mutants(unittest.TestCase):
@@ -198,18 +198,18 @@ class Mutants(unittest.TestCase):
     def test_python(self):
         src = "def f(a: int | None, ไทย):\n    if a in (1, 2) and ไทย <= 3:\n        return (a\n                + 1)\n    return 'x' + a\n"
         self.assertEqual(self.changes("m.py", src),
-                         {(2, "กลับเงื่อนไข"), (2, "and → or"), (2, "in → not in"), (2, "<= → <"), (3, "return ค่า → None"),
-                          (3, "+ → -"), (5, "return ค่า → None")})
+                         {(2, "negate condition"), (2, "and → or"), (2, "in → not in"), (2, "<= → <"), (3, "return value → None"),
+                          (3, "+ → -"), (5, "return value → None")})
         self.assertEqual({ln for ln, _ in self.changes("m.py", src, {5})}, {5})
 
     def test_js_leaves_strings_types_and_comments(self):
         src = ('type A = { a: string } | (B && C)\nconst s = "a && b" // x && y\nconst t = "n" + n\n'
                "if (a && !b) go()\nconst f = (x: number) => x * 2\n")
-        self.assertEqual(self.changes("m.ts", src), {(4, "&& → ||"), (4, "กลับเงื่อนไข"), (5, "* → /")})
+        self.assertEqual(self.changes("m.ts", src), {(4, "&& → ||"), (4, "negate condition"), (5, "* → /")})
 
     @staticmethod
     def order(points, alive=()):
-        """points: [(ไฟล์, ฟังก์ชัน, บรรทัด, strong)] → ลำดับที่ Picker เลือก เมื่อฟังก์ชันใน alive มีบั๊กรอดทุกจุด"""
+        """points: [(file, function, line, strong)] → the order Picker picks, when every bug in the functions in alive survives"""
         picker, out = mutate.Picker([dict(zip(("file", "symbol", "line", "strong"), p)) for p in points]), []
         while (it := picker.next()) is not None:
             picker.report(it, it["symbol"] in alive)
@@ -219,13 +219,13 @@ class Mutants(unittest.TestCase):
     def test_long_function_does_not_take_all(self):
         got = self.order([("a.py", "long", i, True) for i in range(9)] + [("a.py", "edge", 50, False), ("a.py", "short", 60, True)])
         self.assertEqual({s for s, _ in got[:2]}, {"long", "short"})
-        self.assertEqual(got[-1][0], "edge", "ขอบเขต < ไว้ท้ายสุด")
-        self.assertEqual(len(set(got)), 11, "ครบทุกจุด ไม่ซ้ำ")
+        self.assertEqual(got[-1][0], "edge", "the < boundary goes last")
+        self.assertEqual(len(set(got)), 11, "every point, no duplicates")
 
     def test_digs_where_a_fault_survived_then_moves_on(self):
         got = self.order([("a.py", f, base + i, True) for f, base in (("bad", 0), ("good", 100), ("fine", 200)) for i in range(6)], {"bad"})
         self.assertEqual([s for s, _ in got[:3]], ["bad"] * 3)
-        self.assertNotIn("bad", [s for s, _ in got[3:10]], "รอดครบ 3 = ไม่มีเทสต์คุมทั้งฟังก์ชัน ไปที่อื่นก่อน")
+        self.assertNotIn("bad", [s for s, _ in got[3:10]], "3 survived = no test covers the whole function; go elsewhere first")
 
     def test_screens_get_a_quarter(self):
         got = self.order([("a.py", "calc", i, True) for i in range(12)] + [("b.tsx", f"ui{i}", i, True) for i in range(12)])
@@ -233,11 +233,11 @@ class Mutants(unittest.TestCase):
         self.assertEqual(len(got), 24)
 
     def test_every_js_condition_is_closed(self):
-        got = [m for m in mutate.js_mutants("if (f(a, (b))) go()\n", None) if m["what"] == "กลับเงื่อนไข"]
+        got = [m for m in mutate.js_mutants("if (f(a, (b))) go()\n", None) if m["what"] == "negate condition"]
         self.assertEqual(got[0]["src"], "if (!(f(a, (b)))) go()\n")
 
 
-@unittest.skipUnless(shutil.which("node"), "ไม่มี node")
+@unittest.skipUnless(shutil.which("node"), "no node")
 class NodeTests(Repo):
     def test_js(self):
         write(self.repo, {"package.json": '{"type":"module"}', "m.js": "export const f = (a) => a + 1\n",
@@ -246,10 +246,10 @@ class NodeTests(Repo):
         self.commit()
         write(self.repo, {"m.js": "export const f = (a, b) => a + 1 + (b && 2 || 0)\n"})
         _, text = self.call(cc.main)
-        self.assertRegex(text, r"เทสต์จับได้ 3 · ไม่รู้ตัว 1\n  ⚠️ m.js  f .*\n       1: \+ → -")
+        self.assertRegex(text, r"caught by tests 3 · undetected 1\n  ⚠️ m.js  f .*\n       1: \+ → -")
 
     def test_runner_in_a_sub_package_and_its_cache(self):
-        """monorepo: vitest อยู่ใน package ย่อย · แคชที่มันเขียนต้องไม่ลง node_modules ของจริง"""
+        """monorepo: vitest lives in a sub-package · the cache it writes must not land in the real node_modules"""
         stub = ('#!/usr/bin/env node\nconst fs=require("fs"),cp=require("child_process");fs.mkdirSync("node_modules/.vite");'
                 'const f=process.argv.slice(2).filter(x=>x.endsWith(".js"));'
                 'process.exit(cp.spawnSync("node",["--input-type=module","-e",f.map(x=>`import "./${x}"`).join("\\n")]).status)\n')
@@ -261,7 +261,7 @@ class NodeTests(Repo):
         self.commit()
         write(self.repo, {"ui/m.js": "export const f = (a) => a + 1\n"})
         _, text = self.call(cc.main)
-        self.assertIn("เทสต์จับได้ 1 · ไม่รู้ตัว 0", text)
+        self.assertIn("caught by tests 1 · undetected 0", text)
         self.assertEqual(os.listdir("ui/node_modules"), [".bin"])
 
 
@@ -281,11 +281,11 @@ class Look(Repo):
         self.assertIn("total → fee: shop.py::total → fees.py::fee", self.call(look.main, "total", "fee", "--path")[1])
         code, text = self.call(look.main, "totl")
         self.assertEqual(code, 1)
-        self.assertIn("ใกล้เคียง: total", text)
+        self.assertIn("similar: total", text)
 
     def test_methods_of_unknown_type_are_shown(self):
         write(self.repo, {"k.py": "class K:\n    def save(self):\n        return 1\n\n\ndef use(x):\n    x.save()\n"})
-        self.assertRegex(self.call(look.main, "K.save")[1], r"ดูเองว่าใช่ตัวนี้ไหม \(1\)\n  k.py:7")
+        self.assertRegex(self.call(look.main, "K.save")[1], r"check whether it is this one \(1\)\n  k.py:7")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""ทดสอบอัลกอริทึมใน graphcore บนกราฟเล็กที่รู้คำตอบ
+"""Tests graphcore's algorithms on small graphs with known answers
 
     python3 -m unittest discover -s <skill>/tests
 """
@@ -60,14 +60,14 @@ class Topo(unittest.TestCase):
         self.assertEqual({frozenset(c) for c in ctx.exception.cycles}, {frozenset({"a", "b"})})
 
     def test_longest_path(self):
-        # a→b→d และ a→d : ความลึกของ d ต้องเป็น 2 ไม่ใช่ 1
+        # a→b→d and a→d : d's depth must be 2, not 1
         depth = g.longest_path_lengths({"a": ["b", "d"], "b": ["d"]})
         self.assertEqual(depth, {"a": 0, "b": 1, "d": 2})
 
 
 class Articulation(unittest.TestCase):
     def test_bridge_node(self):
-        # สามเหลี่ยม a-b-c ต่อกับ d ผ่าน c → c คือคอขวด
+        # triangle a-b-c joins d through c → c is the bottleneck
         adj = {"a": ["b"], "b": ["c"], "c": ["a", "d"]}
         self.assertEqual(g.articulation_points(adj), ["c"])
 

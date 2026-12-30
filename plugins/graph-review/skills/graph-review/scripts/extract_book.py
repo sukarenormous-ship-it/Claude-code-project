@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""สร้างกราฟของหนังสือ HTML: หน้า · ศัพท์ · ลิงก์ · การอ้างอิง · การใช้ศัพท์
+"""Build the graph of an HTML book: pages · terms · links · references · term uses
 
     python3 extract_book.py [--config tools/graph-review.json] [--out graph.json]
 
-โหนด
-  page:<stem>     ไฟล์ .html ใน docs_dir (บทของเล่มมี book และ order)
-  term:<ชื่อ>      ศัพท์จากกล่องศัพท์ใหม่ของแต่ละบท
-  ext:<stem>      เล่มภายนอกที่ประกาศไว้ใน config (ไม่อยู่ใน repo นี้)
-  missing:<path>  ปลายทางที่ไม่มีอยู่จริง
-เส้น
-  links_to   <a href> ที่คลิกได้ (มี anchor และผลตรวจ anchor)
-  refers_to  <code>stem</code> ที่อ้างถึงบทอื่นแบบไม่ใช่ลิงก์
-  defines    บท → ศัพท์ที่อยู่ในกล่องศัพท์ของบทนั้น
-  mentions   หน้า → ศัพท์ที่ถูกใช้ในเนื้อหน้า (ไม่นับกล่องที่ config ยกเว้น)
+Nodes
+  page:<stem>     .html file in docs_dir (a book's chapters have book and order)
+  term:<name>     term from each chapter's glossary box
+  ext:<stem>      external book declared in config (not in this repo)
+  missing:<path>  target that does not exist
+Edges
+  links_to   clickable <a href> (with the anchor and its check result)
+  refers_to  <code>stem</code> that refers to another chapter without a link
+  defines    chapter → terms in that chapter's glossary box
+  mentions   page → terms used in the page body (boxes ignored by config are not counted)
 
-ทุกเส้นมีเลขบรรทัดเป็นหลักฐาน ใช้ได้ทั้งเป็นโมดูล (build) และรันเดี่ยวเพื่อดู graph.json
+Every edge carries a line number as evidence. Usable as a module (build) or run on its own to view graph.json
 """
 
 import argparse
@@ -46,8 +46,8 @@ CONFIG_NAMES = ["graph-review.json", ".graph-review.json", os.path.join(".claude
 
 
 def find_config(path=None, required=True):
-    """หา config: ใช้ path ที่ให้มา หรือไล่ขึ้นจากโฟลเดอร์ปัจจุบันจนถึงรากของ git repo
-    หาชื่อใน CONFIG_NAMES · required=False → ไม่เจอคืน None (โหมดไม่มี config ของการตรวจโค้ด)"""
+    """Find the config: use the given path, or walk up from the current folder to the git repo root
+    looking for the names in CONFIG_NAMES · required=False → return None if not found (the code checks' no-config mode)"""
     if path:
         return os.path.abspath(path)
     here = os.getcwd()
@@ -59,7 +59,7 @@ def find_config(path=None, required=True):
         parent = os.path.dirname(here)
         if parent == here or os.path.isdir(os.path.join(here, ".git")):
             if required:
-                raise SystemExit(f"ไม่พบ config ({' / '.join(CONFIG_NAMES)}) — ระบุด้วย --config")
+                raise SystemExit(f"config not found ({' / '.join(CONFIG_NAMES)}) — pass it with --config")
             return None
         here = parent
 
@@ -75,7 +75,7 @@ def load_config(path=None):
     m = cfg.setdefault("mentions", {})
     m.setdefault("min_latin", 3)
     m.setdefault("min_thai", 4)
-    m.setdefault("exclude_tags", ["script", "style", "head", "code", "pre", "nav"])  # nav = ป้ายลิงก์นำทาง ไม่ใช่เนื้อบท
+    m.setdefault("exclude_tags", ["script", "style", "head", "code", "pre", "nav"])  # nav = navigation link labels, not chapter body
     m.setdefault("exclude_box_titles", [])
     m.setdefault("exclude_classes", [])
     m.setdefault("exclude_regex", [])
@@ -87,10 +87,10 @@ def load_config(path=None):
     return cfg
 
 
-# ───────────────────────── ข้อความและตำแหน่ง ─────────────────────────
+# ───────────────────────── text and positions ─────────────────────────
 
 def clean(fragment):
-    """HTML → ข้อความล้วน ช่องว่างเดียว"""
+    """HTML → plain text, single spaces"""
     text = htmllib.unescape(re.sub(r"<[^>]+>", " ", fragment))
     return re.sub(r"\s+", " ", text).strip()
 
@@ -100,7 +100,7 @@ def natural_key(s):
 
 
 def element_end(html, start, name):
-    """ตำแหน่งท้ายแท็กปิดที่คู่กับแท็กเปิดชื่อ name ที่ start (นับชั้นซ้อน)"""
+    """Position just past the closing tag that pairs with the opening tag `name` at start (counts nesting)"""
     depth = 0
     for m in TAG.finditer(html, start):
         if m.group(2).lower() != name:
@@ -115,7 +115,7 @@ def element_end(html, start, name):
 
 
 def blank(text, spans):
-    """แทนช่วงใน spans ด้วยช่องว่างยาวเท่าเดิม — ตำแหน่งตัวอักษร (จึงเลขบรรทัด) ไม่เลื่อน"""
+    """Replace the ranges in spans with spaces of the same length — character offsets (hence line numbers) do not shift"""
     if not spans:
         return text
     out = []
@@ -141,7 +141,7 @@ class Page:
         self.ids = set(IDS.findall(self.html))
         self.book = None
         self.order = None
-        # html ที่ปิด comment/script/style แล้ว — ใช้หาลิงก์ (ลิงก์ใน comment ไม่นับ)
+        # html with comments/script/style blanked — used to find links (links in comments do not count)
         dead = [m.span() for m in re.finditer(r"<!--.*?-->", self.html, re.S)]
         for tag in ("script", "style"):
             dead += [m.span() for m in re.finditer(rf"<{tag}\b.*?</{tag}>", self.html, re.S | re.I)]
@@ -155,10 +155,10 @@ class Page:
         return os.path.relpath(self.path)
 
 
-# ───────────────────────── กล่องและเนื้อหา ─────────────────────────
+# ───────────────────────── boxes and body ─────────────────────────
 
 def boxes(page):
-    """ทุกกล่อง .bx: (start, end, ชื่อกล่อง)"""
+    """Every .bx box: (start, end, box title)"""
     out = []
     for m in OPEN_WITH_CLASS.finditer(page.live):
         if m.group(1).lower() != "div" or "bx" not in m.group(2).split():
@@ -170,19 +170,19 @@ def boxes(page):
 
 
 INLINE_TAGS = {"a", "abbr", "b", "strong", "em", "i", "u", "span", "sup", "sub", "small", "mark", "wbr"}
-CELL_TAGS = {"td", "th"}  # ช่องในแถวเดียวกันยังเป็นบริบทเดียวกัน (คั่นด้วยช่องว่าง ไม่ใช่ขึ้นบรรทัด)
+CELL_TAGS = {"td", "th"}  # cells of one row are still one context (separated by a space, not a newline)
 ENTITY = re.compile(r"&(?:[a-zA-Z]+|#\d+|#x[0-9a-fA-F]+);")
 
 
 class BodyText:
-    """ข้อความล้วนของหน้า พร้อมแผนที่กลับไปตำแหน่งใน HTML เดิม (เพื่อบอกเลขบรรทัด)
+    """Plain text of a page, with a map back to offsets in the original HTML (to report line numbers)
 
-    แท็ก inline (<strong>, <abbr> …) ถูกลบทิ้งเฉย ๆ เพื่อไม่ให้คำไทยที่มีแท็กคั่นกลางขาดจากกัน
-    แท็กอื่นและส่วนที่ยกเว้นกลายเป็นขึ้นบรรทัด (ขอบของย่อหน้า/ช่องตาราง) · entity เช่น &amp; ถูกถอดเป็นตัวอักษร
+    Inline tags (<strong>, <abbr> …) are simply removed, so a Thai word with a tag in the middle is not split
+    Other tags and ignored parts become newlines (paragraph/table-cell edges) · entities such as &amp; are decoded to characters
     """
 
     def __init__(self, html, drop_spans):
-        events = []  # (start, end, แทนด้วย)
+        events = []  # (start, end, replacement)
         for s, e in merge_spans(drop_spans):
             events.append((s, e, "\n"))
         k = 0
@@ -223,7 +223,7 @@ class BodyText:
 
 
 def block_window(text, s, e, window):
-    """ช่วงรอบคำที่ s:e ไม่เกิน window ตัวอักษร และไม่ข้ามขอบย่อหน้า/ช่องตาราง"""
+    """Range around the word at s:e, at most window characters and not crossing a paragraph/table-cell edge"""
     lo = max(s - window, text.rfind("\n", 0, s) + 1)
     nxt = text.find("\n", e)
     hi = min(e + window, nxt if nxt >= 0 else len(text))
@@ -241,7 +241,7 @@ def merge_spans(spans):
 
 
 def body_text(page, cfg):
-    """BodyText ของหน้า โดยตัดส่วนที่ไม่นับเป็น "การใช้ศัพท์" ตาม config ออก"""
+    """BodyText of a page, with the parts that do not count as "term use" per config cut out"""
     mcfg = cfg["mentions"]
     html = page.live
     spans = []
@@ -260,13 +260,13 @@ def body_text(page, cfg):
     return BodyText(html, spans)
 
 
-# ───────────────────────── กล่องศัพท์ ─────────────────────────
+# ───────────────────────── glossary box ─────────────────────────
 
 def split_aliases(term, from_strong):
-    """ชื่อเรียกอื่นของศัพท์: 'Implied vol (IV)' → IV, 'Derivative/อนุพันธ์' → ทั้งสองคำ
+    """Other names of a term: 'Implied vol (IV)' → IV, 'Derivative/อนุพันธ์' → both words
 
-    วงเล็บนับเป็นชื่อเรียกเฉพาะรูปแบบ <strong>คำ (ชื่อย่อ)</strong> — ในรูปแบบ
-    'คำ (นิยาม)' วงเล็บคือคำอธิบาย ไม่ใช่ชื่อ
+    Parentheses count as an alias only in the form <strong>term (short name)</strong> — in the form
+    'term (definition)' the parentheses are an explanation, not a name
     """
     out = [term]
     base = term
@@ -275,18 +275,18 @@ def split_aliases(term, from_strong):
         base = m.group(1).strip()
         out.append(base)
         paren = m.group(2).strip()
-        # วงเล็บนับเป็นชื่อเรียกเมื่อเป็นตัวย่อ/สัญลักษณ์ (ไม่มีช่องว่าง) หรือคำแปลอีกภาษาล้วน ๆ
-        # เช่น (IV), (base rate), (ความได้เปรียบ) — ไม่ใช่คำขยายปนภาษาอย่าง (ของ edge)
+        # parentheses count as an alias when they hold an abbreviation/symbol (no space) or a pure translation in the other language
+        # e.g. (IV), (base rate), (ความได้เปรียบ) — not a mixed-language qualifier like (ของ edge)
         other_script = bool(THAI.search(paren)) != bool(THAI.search(base))
         pure = not (THAI.search(paren) and LATIN.search(paren))
         if " " not in paren or (other_script and pure):
             out.append(paren)
     parts = [p.strip() for p in base.split("/")]
-    if len(parts) == 2 and all(parts):  # แยกเฉพาะคู่ — 'a/b/c' มักเป็นรายการ ไม่ใช่ชื่อพ้อง
+    if len(parts) == 2 and all(parts):  # split pairs only — 'a/b/c' is usually a list, not synonyms
         first, second = parts
         words = second.split()
         if " " not in first and len(words) == 2 and not THAI.search(base):
-            # 'Local/Stochastic Vol' = Local Vol กับ Stochastic Vol — ไม่ใช่คำว่า 'Local' เดี่ยว ๆ
+            # 'Local/Stochastic Vol' = Local Vol and Stochastic Vol — not the word 'Local' on its own
             out += [f"{first} {words[1]}", second]
         else:
             out += parts
@@ -299,15 +299,15 @@ def split_aliases(term, from_strong):
 
 GLOSS_BLOCK_SEP = re.compile(r"<br\s*/?>|</?(?:li|p|ul|ol)\b[^>]*>")
 GLOSS_LABEL = re.compile(r"<strong>[^<]*:</strong>|<strong>\s*(?:3 คำที่ต้องจำก่อน|ที่เหลือ)\s*</strong>|🔴|⚪")
-GLOSS_REFERENCE_TIER = re.compile(r"⚪|ไว้เปิดอ้างอิง")  # ชั้น "คำอื่นไว้เปิดอ้างอิง" — ไม่จำเป็นต้องโผล่ในเนื้อบท
-GLOSS_POINTER = re.compile(r"[↩→]\s*<code>")  # รายการที่ชี้ไปบทที่เป็นบ้านของคำ
+GLOSS_REFERENCE_TIER = re.compile(r"⚪|ไว้เปิดอ้างอิง")  # the "other terms kept for reference" tier — need not appear in the chapter body
+GLOSS_POINTER = re.compile(r"[↩→]\s*<code>")  # item pointing to the chapter that is the term's home
 GLOSS_STRONG_DEF = re.compile(r"<strong>(.*?)</strong>\s*=", re.S)
 GLOSS_ITEM_SEP = re.compile(r"\s·\s")
-MAX_TERM_LEN = 40  # ยาวกว่านี้ = ประโยค ไม่ใช่ศัพท์ (เช่น "Part นี้ไม่มีศัพท์ใหม่ ...")
+MAX_TERM_LEN = 40  # longer than this = a sentence, not a term (e.g. "This Part has no new terms ...")
 
 
 def spans_between(text, sep):
-    """ช่วง (start, end) ของข้อความระหว่างตัวคั่น"""
+    """(start, end) ranges of the text between separators"""
     pos = 0
     for m in sep.finditer(text):
         yield pos, m.start()
@@ -316,13 +316,13 @@ def spans_between(text, sep):
 
 
 def parse_glossary(inner, offset0, page):
-    """ดึงศัพท์จาก HTML ในกล่องศัพท์ รองรับสามรูปแบบในคลังนี้
+    """Extract terms from the HTML inside a glossary box; supports the three formats in this repo
 
-    1. <strong>คำ</strong> = นิยาม · ...               (math, pillars, nq — นิยามมี '·' ได้)
-    2. 🔴 <strong>ป้าย:</strong> คำ (นิยาม) · ...       (theory, pillars)
-    3. ⚪ <strong>ป้าย:</strong> คำ · คำ · ...          (ไม่มีนิยาม)
-    แยกเป็นช่วงตาม <li>/<p>/<br> ก่อน ช่วงที่มี <strong>คำ</strong> = ใช้แท็กเป็นขอบศัพท์
-    ช่วงอื่นแยกด้วย ' · ' คืน [(คำ, from_strong, บรรทัด, ชั้น)] — ชั้น "reference" คือรายการ ⚪
+    1. <strong>term</strong> = definition · ...               (math, pillars, nq — the definition may contain '·')
+    2. 🔴 <strong>label:</strong> term (definition) · ...       (theory, pillars)
+    3. ⚪ <strong>label:</strong> term · term · ...          (no definition)
+    Split into blocks by <li>/<p>/<br> first. A block with <strong>term</strong> = uses the tags as term boundaries
+    Other blocks are split on ' · '. Returns [(term, from_strong, line, tier)] — tier "reference" is the ⚪ items
     """
     out = []
     for bs, be in spans_between(inner, GLOSS_BLOCK_SEP):
@@ -342,14 +342,14 @@ def parse_glossary(inner, offset0, page):
         for term, from_strong, at, seg in items:
             term = term.rstrip(":").strip()
             if term and len(term) <= MAX_TERM_LEN:
-                # คำที่ชี้ไปบทอื่น (↩ ทบทวน / → ดูเต็ม) = บ้านของนิยามอยู่ที่บทนั้น ไม่ใช่นิยามซ้ำ (Write Once)
+                # a term that points to another chapter (↩ review / → see in full) = the definition's home is that chapter, not a duplicate definition (Write Once)
                 out.append((term, from_strong, page.line(offset0 + bs + at),
                             "pointer" if GLOSS_POINTER.search(seg) else tier))
     return out
 
 
 def glossary_terms(page, cfg):
-    """[(คำ, from_strong, บรรทัด)] จากกล่องศัพท์ของหน้า หรือ None ถ้าไม่มีกล่อง"""
+    """[(term, from_strong, line)] from the page's glossary box, or None if there is no box"""
     title = cfg["glossary"]["box_title"]
     for s, e, t in boxes(page):
         if t.startswith(title):
@@ -359,7 +359,7 @@ def glossary_terms(page, cfg):
     return None
 
 
-# ───────────────────────── การจับคำ ─────────────────────────
+# ───────────────────────── matching ─────────────────────────
 
 def is_matchable(alias, cfg):
     m = cfg["mentions"]
@@ -369,7 +369,7 @@ def is_matchable(alias, cfg):
 
 
 def case_sensitive(alias):
-    """ตัวย่อ (ตัวใหญ่ ≥ 2 ตัว เช่น GARCH, VaR) จับแบบตรงตัว — คำทั่วไปไม่สนตัวพิมพ์"""
+    """Abbreviations (≥ 2 capitals, e.g. GARCH, VaR) match exactly — ordinary words ignore case"""
     return sum(c.isupper() for c in alias) >= 2
 
 
@@ -379,8 +379,8 @@ def norm(alias, ci=False):
 
 
 def trie_pattern(words):
-    """รวมคำเป็น regex แบบ trie: เร็วกว่า a|b|c หลายร้อยคำ และจับคำที่ยาวที่สุดก่อนเสมอ
-    ช่องว่างในคำจับช่องว่างกี่ตัวก็ได้"""
+    """Combine words into a trie-shaped regex: faster than a|b|c over hundreds of words and always matches the longest word first
+    A space in a word matches any amount of whitespace"""
     trie = {}
     for w in words:
         node = trie
@@ -402,10 +402,10 @@ def trie_pattern(words):
 
 
 class Matcher:
-    """จับทุกศัพท์ในข้อความ — นับศัพท์ซ้อนด้วย ('Gaussian copula' เป็นการใช้ทั้งคำนั้นและ 'copula')
+    """Match every term in a text — nested terms count too ('Gaussian copula' is a use of both that term and 'copula')
 
-    ภาษาอังกฤษต้องตรงขอบคำ · ตัวย่อตรงตัวพิมพ์ · ภาษาไทยไม่มีขอบคำให้ตรวจ จึงพึ่ง min_thai
-    คืน [(start, end, term_id)] เรียงตามตำแหน่ง
+    English must match at word boundaries · abbreviations match case · Thai has no word boundaries to check, so it relies on min_thai
+    Returns [(start, end, term_id)] sorted by position
     """
 
     BOUND = r"[A-Za-z0-9]"
@@ -431,7 +431,7 @@ class Matcher:
                 self.rx[kind] = re.compile(rf"(?<!{self.BOUND})(?=({body})(?!{self.BOUND}))", flags)
 
     def _prefix_terms(self, kind, word):
-        """ศัพท์ที่เป็นส่วนต้นของคำที่จับได้และจบตรงขอบคำ เช่น 'Delta' ใน 'Delta-Gamma approximation'"""
+        """Terms that are a prefix of the matched word and end at a word boundary, e.g. 'Delta' in 'Delta-Gamma approximation'"""
         table = self.lookup[kind]
         for i in range(len(word) - 1, 0, -1):
             if kind != "th" and (re.match(self.BOUND, word[i]) and re.match(self.BOUND, word[i - 1])):
@@ -450,7 +450,7 @@ class Matcher:
                     hits.add((s, s + len(word), tid))
                 for i, ptid in self._prefix_terms(kind, word):
                     hits.add((s, s + i, ptid))
-        # คำเดียวกันที่ซ้อนอยู่ในตัวเอง (เช่นจับ 'Sharpe ratio' แล้วไม่ต้องนับ 'Sharpe' ของศัพท์เดียวกันซ้ำ)
+        # the same term nested in itself (e.g. after matching 'Sharpe ratio', do not count that term's 'Sharpe' again)
         out = []
         for s, e, tid in sorted(hits, key=lambda h: (h[0], -(h[1] - h[0]))):
             if any(o_tid == tid and o_s <= s and e <= o_e for o_s, o_e, o_tid in out[-8:]):
@@ -459,11 +459,11 @@ class Matcher:
         return out
 
 
-# ───────────────────────── สร้างกราฟ ─────────────────────────
+# ───────────────────────── build the graph ─────────────────────────
 
 def group_by_shared_keys(key_sets):
-    """union-find: รายการที่มี key ร่วมกันแม้แค่ตัวเดียวอยู่กลุ่มเดียวกัน (ต่อกันเป็นทอด ๆ ได้)
-    คืน list ของกลุ่ม แต่ละกลุ่มเป็น index เรียงตามลำดับเดิม"""
+    """union-find: items sharing even one key are in the same group (links chain transitively)
+    Returns a list of groups, each a list of indexes in the original order"""
     parent = list(range(len(key_sets)))
 
     def find(i):
@@ -491,11 +491,11 @@ class BookGraph:
         self.pages = {}
         self.books = []  # [{"id", "title", "order": [stem...], "not_in_toc": [...]}]
         self.terms = {}  # tid → {"label", "aliases", "matchable", "defined_at": [(stem, line, tier)]}
-        self.edges = []  # dict ต่อเส้น
+        self.edges = []  # one dict per edge
         self.nodes_extra = {}  # ext:/missing: → kind
-        self.no_glossary = []  # บทที่ไม่มีกล่องศัพท์
+        self.no_glossary = []  # chapters without a glossary box
 
-    # ── หน้าและเล่ม ──
+    # ── pages and books ──
     def load_pages(self):
         for path in sorted(glob.glob(os.path.join(self.cfg["_docs"], "*.html")), key=natural_key):
             stem = os.path.basename(path)[:-5]
@@ -504,7 +504,7 @@ class BookGraph:
     def link_order(self, stem):
         page = self.pages.get(stem.removesuffix(".html"))
         if not page:
-            raise SystemExit(f"config: order_from ชี้ไป {stem} ซึ่งไม่มีอยู่")
+            raise SystemExit(f"config: order_from points to {stem}, which does not exist")
         seen = []
         for href in ANCHOR_HREF.findall(page.live):
             target = href.split("#")[0]
@@ -536,7 +536,7 @@ class BookGraph:
                                "order_from": spec.get("order_from"),
                                "preview": [s for s in spec.get("preview", []) if s in members]})
 
-    # ── ศัพท์ ──
+    # ── terms ──
     def load_terms(self):
         ignore = {norm(item["term"], ci=True) for item in self.cfg.get("ignore_terms", [])}
 
@@ -551,7 +551,7 @@ class BookGraph:
                     continue
                 raw.append((stem, term, split_aliases(term, from_strong), line, tier))
 
-        # รวมศัพท์ที่มีชื่อเรียกร่วมกัน (union-find) → นิยามซ้ำจะเห็นเป็นโหนดเดียวที่มีหลายจุดนิยาม
+        # merge terms that share an alias (union-find) → a duplicate definition shows as one node with several definition sites
         groups = group_by_shared_keys(
             [{norm(term, ci=True)} | {norm(a, ci=True) for a in aliases if is_matchable(a, self.cfg)}
              for _, term, aliases, _, _ in raw])
@@ -579,7 +579,7 @@ class BookGraph:
     def _chapter_stems(self):
         return [s for b in self.books for s in b["order"]]
 
-    # ── การใช้ศัพท์ ──
+    # ── term uses ──
     def load_mentions(self):
         alias_to_term = {}
         for tid, t in self.terms.items():
@@ -599,7 +599,7 @@ class BookGraph:
                 word = norm(text[s:e])
                 if word not in rec["as"]:
                     rec["as"].append(word)
-                # มีคำชี้ไปข้างหน้าอยู่ใกล้ ๆ ("เจอกันใน Part II", "การ์ดถัดไป") = ผู้เขียนตั้งใจอ้างล่วงหน้า
+                # a forward pointer nearby ("see you in Part II", "the next card") = the author means to reference ahead
                 near = bool(pointer and pointer.search(text, *block_window(text, s, e, window)))
                 rec["pointed"] += near
                 if rec["first_pointed"] is None:
@@ -610,7 +610,7 @@ class BookGraph:
                                    "count": len(rec["lines"]), "as": rec["as"][:5],
                                    "pointed": rec["pointed"], "first_pointed": rec["first_pointed"]})
 
-    # ── ลิงก์และการอ้างอิง ──
+    # ── links and references ──
     def _resolve_stem(self, stem):
         if stem in self.pages:
             return "page:" + stem, "page"
@@ -666,7 +666,7 @@ class BookGraph:
         if kind in ("external", "missing", "file"):
             self.nodes_extra[nid] = kind
 
-    # ── ส่งออก ──
+    # ── export ──
     def to_json(self):
         nodes = []
         for stem, p in self.pages.items():
@@ -697,7 +697,7 @@ def build(cfg):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="สร้างกราฟหนังสือเป็น graph.json")
+    ap = argparse.ArgumentParser(description="Build the book graph as graph.json")
     ap.add_argument("--config")
     ap.add_argument("--out", default="-")
     args = ap.parse_args(argv)
@@ -708,7 +708,7 @@ def main(argv=None):
     else:
         with open(args.out, "w", encoding="utf-8") as fh:
             fh.write(data)
-        print(f"เขียน {args.out}: {len(g.pages)} หน้า · {len(g.terms)} ศัพท์ · {len(g.edges)} เส้น",
+        print(f"wrote {args.out}: {len(g.pages)} pages · {len(g.terms)} terms · {len(g.edges)} edges",
               file=sys.stderr)
     return 0
 

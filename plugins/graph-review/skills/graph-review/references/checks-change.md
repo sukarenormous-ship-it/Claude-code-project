@@ -1,63 +1,63 @@
-# ก่อนแก้และหลังแก้ — `look.py` และ `check_change.py`
+# Before and after editing — `look.py` and `check_change.py`
 
-## `look.py` — ดูให้ครบก่อนแก้
+## `look.py` — see everything before editing
 
-| ส่วน | มาจากไหน | ระวัง |
+| Part | Where it comes from | Watch out |
 |---|---|---|
-| ตัวโค้ด | ไฟล์ปัจจุบันบนดิสก์ พร้อมเลขบรรทัด | ยาวเกิน 80 บรรทัดถูกตัด → `--lines` |
-| ผู้เรียก | เส้น `uses` ที่ชี้มาที่ตัวนี้ พร้อมข้อความของบรรทัดที่เรียก | เปลี่ยนพารามิเตอร์หรือค่าที่คืน ต้องแก้ทุกที่ในรายการ |
-| ชื่อเมธอดเดียวกันที่อื่น | ค้น `.ชื่อ` ทั้ง repo เพราะตัวตรวจไม่รู้ชนิดของตัวแปร | เป็นแค่ผู้ต้องสงสัย เปิดดูเองว่าใช่ตัวนี้ไหม |
-| เทสต์ที่เดินถึง | BFS ย้อนเส้น ใกล้สุดก่อน | เดินถึง ≠ ตรวจผล — `check_change.py` ตอบข้อหลัง |
-| สำเนาเหมือนกัน | C4 | แก้ตัวหนึ่งแล้วต้องแก้อีกตัว |
+| Source | the current file on disk, with line numbers | over 80 lines is cut → `--lines` |
+| Callers | `uses` edges pointing at this item, with the text of the calling line | if parameters or the return value change, update every place listed |
+| Same method name elsewhere | searches `.name` across the repo, because the checker does not know variable types | only suspects; open them and check whether it is this one |
+| Tests that reach it | BFS back along edges, nearest first | reaching ≠ checking the result — `check_change.py` answers the latter |
+| Identical copy | C4 | edit one, then edit the other too |
 
-“ผู้เรียก: ไม่พบ” ไม่ได้แปลว่าลบได้: ค้นชื่อทั้ง repo ก่อน รวมเอกสาร config และสคริปต์นอกภาษาที่รองรับ
-แนวคิด “คำสั่งเดียวได้ครบ” มาจาก `codegraph_explore` ของ [codegraph](https://github.com/colbymchenry/codegraph) (MIT) โค้ดเขียนใหม่ทั้งหมด
+“Callers: none found” does not mean it can be deleted: search the name across the repo first, including docs, config and scripts in unsupported languages.
+The “one command gives you everything” idea comes from `codegraph_explore` in [codegraph](https://github.com/colbymchenry/codegraph) (MIT); all code is written from scratch.
 
-## `check_change.py` — หลังแก้
+## `check_change.py` — after editing
 
-เทียบกับ: `BASE` ที่ระบุ → ถ้าไม่ระบุและมีงานค้าง ใช้ `HEAD` → ถ้า commit หมดแล้ว ใช้จุดที่แยกจาก branch หลัก
+Compared with: the given `BASE` → if none given and there is uncommitted work, `HEAD` → if all committed, the fork point from the main branch
 
-**1. ปัญหาที่เพิ่งเกิด** — S1, S2, S3, S5 ของ `seam.py` (ดู `checks-seam.md`) เฉพาะที่ไม่มีใน BASE
+**1. Newly introduced problems** — S1, S2, S3, S5 of `seam.py` (see `checks-seam.md`), only those not in BASE
 
-**2. เทสต์คุมบรรทัดที่แก้ไหม** — mutation testing เฉพาะบรรทัดที่แก้:
-1. สร้างบั๊กทีละจุด: กลับเงื่อนไข · `and`↔`or` · `==`↔`!=` · `+`↔`-` · `*`↔`/` · `<`↔`<=` · `return ค่า`→`None` (Python) · `Math.min`↔`max` (JS)
-2. กราฟบอกว่าเทสต์ไฟล์ไหนเดินถึงจุดนั้น จึงไม่ต้องรันทั้งชุด · รันไฟล์ที่ใกล้สุดก่อน
-3. ก่อนใส่บั๊กในไฟล์ไหน ทำให้พังทั้งไฟล์หนึ่งครั้ง — ถ้าเทสต์ยังผ่าน แปลว่าเทสต์ไม่ได้โหลดไฟล์นั้น รายงานครั้งเดียวแล้วข้าม
-4. เทสต์ล้ม = จับได้ · ผ่านทุกไฟล์ = ไม่มีเทสต์คุมพฤติกรรมตรงนั้น
+**2. Are the changed lines covered by a test** — mutation testing of the changed lines only:
+1. Plant one bug at a time: negate condition · `and`↔`or` · `==`↔`!=` · `+`↔`-` · `*`↔`/` · `<`↔`<=` · `return value`→`None` (Python) · `Math.min`↔`max` (JS)
+2. The graph says which test files reach that point, so the whole suite need not run · the nearest file runs first
+3. Before planting bugs in a file, break the whole file once — if the tests still pass, they never load that file; reported once, then skipped
+4. A test fails = caught · every file passes = no test covers that behaviour
 
-งานใหญ่ลองไม่ครบในเวลาที่มี จึงให้โค้ดคำนวณ 3 ส่วน หน้าจอ (`.tsx/.jsx`) 1 ส่วน · ในโค้ดคำนวณ ฟังก์ชันที่มีบั๊กรอดแล้วได้ลองต่อก่อน
-(เหตุผลและตัวเลขที่ใช้เลือกวิธีนี้อยู่ใน docstring ของ `Picker` ใน `scripts/mutate.py`)
+A big change cannot be fully tried in the time available, so calculation code gets 3 shares and screens (`.tsx/.jsx`) 1 · within calculation code, a function where a bug already survived is tried further first
+(the reasons and numbers behind this choice are in the `Picker` docstring in `scripts/mutate.py`)
 
-| ข้อความ | แปลว่า | ทำอะไร |
+| Message | Means | What to do |
 |---|---|---|
-| ไม่มีเทสต์ไหนรันไฟล์นี้ | ทำให้พังทั้งไฟล์แล้วเทสต์ยังผ่าน — แน่นอนกว่าข้อถัดไป | เหมือนข้อถัดไป |
-| ไม่มีเทสต์ไหนเดินถึง | ไม่มีเทสต์แตะโค้ดนี้เลย (ตามกราฟ) | เขียนเทสต์ หรือบอกผู้ใช้ว่าตรวจด้วยวิธีไหนแทน |
-| เทสต์ไม่รู้ตัว | รันผ่านบรรทัดนี้ (หรือใกล้เคียง) แต่ผลผิดแล้วไม่มีใครทัก | ตามขั้นคัดกรองข้างล่าง |
-| เดินผ่านแต่ไม่ได้ตรวจผลของส่วนนี้เลย | บั๊กทุกจุดในฟังก์ชันรอดหมด | ดูก่อนข้ออื่น |
-| ค่าตรงขอบพอดี | `<` กับ `<=` ไม่ต่างในสายตาเทสต์ | สนใจเฉพาะเมื่อค่าเท่ากันพอดีเกิดได้จริง (จำนวนนับ, ระดับราคา) |
-| ข้อที่ล้มอยู่ก่อน | เทียบเฉพาะข้อที่ล้ม **เพิ่ม** | บอกผู้ใช้ว่าล้มอยู่ก่อนแล้ว ไม่ใช่เพราะงานนี้ |
-| ยังไม่ได้ลอง N จุด | ครบเวลาหรือจำนวน — ไม่ได้แปลว่าผ่าน | งานสำคัญ: `--budget 180` |
+| no test runs this file | breaking the whole file still passes the tests — more certain than the next row | same as the next row |
+| no test reaches it | no test touches this code at all (per the graph) | write a test, or tell the user how it is verified instead |
+| undetected | tests run this line (or one near it), but nothing notices the wrong result | follow the triage steps below |
+| pass through but never check this part's result | every bug in the function survived | look at this before the others |
+| exact boundary values | tests cannot tell `<` from `<=` | matters only when exact equality can really occur (counts, price levels) |
+| tests already failing | only **additional** failures are compared | tell the user they were already failing, not because of this work |
+| N points not tried yet | time or count limit reached — does not mean passed | important work: `--budget 180` |
 
-### คัดกรอง
-1. เปิดบรรทัดนั้น แล้วหาอินพุตจริงสักตัวที่ทำให้ผลต่างออกไป — หาไม่ได้ = ไม่ใช่ช่องโหว่ ข้ามได้
-2. ผลที่ผิดคือตัวเลข คำเตือน สถานะ หรือไฟล์ที่เขียน → เขียนเทสต์ด้วยอินพุตนั้น แล้วรันซ้ำ
-3. เป็นข้อความหรือสีบนหน้าจอ → บอกผู้ใช้สั้น ๆ พอ
-4. ห้ามเขียนเทสต์ที่ลอกโค้ดหรือค้นข้อความในซอร์สเพียงเพื่อให้รายงานเงียบ
+### Triage
+1. Open the line and find one real input that makes the result differ — none found = not a gap, skip it
+2. The wrong result is a number, warning, status or written file → write a test with that input, then re-run
+3. It is on-screen text or colour → a short note to the user is enough
+4. Never write a test that copies the code or searches the source text just to silence the report
 
-### แม่นแค่ไหน (ธันวาคม 2026)
-ลองกับ 5 commit จริงของโปรเจกต์ TS + Python: รายงาน 41 จุด ผู้ตัดสินอิสระอ่านและลองรันโค้ดทีละจุด →
-ช่องโหว่จริง 25 · เล็กน้อย (ข้อความ สี) 8 · ไม่ใช่ 8 (ในนี้ 3 จุดมีเทสต์เบราว์เซอร์ที่รันด้วยมือคุมอยู่)
-ลองกับโปรเจกต์นอก: click (pytest, `src/`) · zustand (vitest, pnpm) · luxon (jest) → จุดที่รายงานว่ารอด 10 จุดแรก รอดจริงทั้ง 10 เมื่อรันเทสต์ทั้งชุด
-ใช้เวลาไม่เกินราว 1 นาทีเมื่อใช้ค่าเริ่มต้น แต่งานใหญ่ลองได้แค่ส่วนหนึ่ง: จาก 339 จุด ลองได้ราว 60
-วัดเฉพาะว่า “ขาดเทสต์จริงไหม” — ยังไม่มีหลักฐานว่าจุดที่รายงานคือจุดที่จะเกิดบั๊กในภายหลัง
+### How accurate (December 2026)
+Tried on 5 real commits of a TS + Python project: 41 points reported; an independent judge read and ran the code point by point →
+real gaps 25 · minor (text, colour) 8 · not gaps 8 (3 of these are covered by manually run browser tests).
+Tried on outside projects: click (pytest, `src/`) · zustand (vitest, pnpm) · luxon (jest) → the first 10 points reported as survived all truly survived when the full test suite ran.
+Takes no more than about 1 minute with defaults, but a big change is only partly tried: of 339 points, about 60 were tried.
+Measures only “is a test really missing” — no evidence yet that reported points are where bugs will later occur.
 
-### ความปลอดภัยและจุดบอด
-- เทสต์เบราว์เซอร์/e2e ที่กราฟตามไม่ถึงจะไม่ถูกรัน → บรรทัดหน้าจออาจมีเทสต์คุมอยู่แล้ว ดูโฟลเดอร์ e2e ก่อน
-- ทำบนสำเนาของไฟล์ที่ git เห็น ในโฟลเดอร์ชั่วคราว ลบทิ้งเมื่อจบ · package ใน `node_modules` เป็น symlink ไปของจริง แต่แคชของตัวรันเขียนลงสำเนา · `TMPDIR` ชี้เข้าโฟลเดอร์ชั่วคราว
-- แต่โค้ดที่ถูกทำให้ผิด **ถูกรันจริง** — เทสต์ที่ต่อฐานข้อมูล ส่งข้อความ หรือเขียนไฟล์นอก repo ให้ใช้ `--no-tests`
-- รู้จัก `unittest` · `pytest` · `node --test` · สคริปต์ `.mjs/.js/.cjs` ที่ assert เอง · `vitest`/`jest` ที่ติดตั้งแล้ว (รวม monorepo ที่ติดตั้งใน package ย่อย)
-- เทสต์ที่ช้ากว่าราว 1/3 ของเวลาที่ให้ (ไม่เกิน 20 วินาที) ไม่ถูกใช้ตัดสิน — รายงานจะบอกชื่อ
-- โปรเจกต์ที่ต้องตั้ง `TZ`/`LANG` หรือตัวแปรอื่นก่อนรันเทสต์ ให้ตั้งก่อนเรียก `check_change.py` ด้วย
-- เทสต์ที่ต้องใช้ไฟล์ใน `.gitignore` หรือคำสั่ง git จะล้มบนสำเนา → ขึ้นเป็น “ล้มอยู่ก่อน”
-- เทสต์ที่เรียกโค้ดผ่านทางที่กราฟไม่เห็น (subprocess, HTTP) จะไม่ถูกเลือก → อาจรายงานว่าไม่คุมทั้งที่คุม
-- ไม่บอกว่าโค้ดถูก: เทสต์ที่ยืนยันค่าผิดก็จับบั๊กได้เหมือนกัน — บั๊กเชิงตรรกะใช้ `/code-review`
+### Safety and blind spots
+- Browser/e2e tests the graph cannot follow are not run → screen lines may already be covered by a test; check the e2e folder first
+- Works on a copy of the files git sees, in a temp folder, deleted at the end · packages in `node_modules` are symlinks to the real ones, but runner caches are written into the copy · `TMPDIR` points into the temp folder
+- But the deliberately broken code **really runs** — for tests that connect to a database, send messages or write files outside the repo, use `--no-tests`
+- Knows `unittest` · `pytest` · `node --test` · self-asserting `.mjs/.js/.cjs` scripts · installed `vitest`/`jest` (including monorepos that install them in a sub-package)
+- Tests slower than about 1/3 of the time budget (at most 20 seconds) are not used to judge — the report names them
+- Projects that need `TZ`/`LANG` or other variables set before running tests: set them before calling `check_change.py` too
+- Tests that need files in `.gitignore` or git commands fail on the copy → shown as “already failing”
+- Tests that call code by a route the graph cannot see (subprocess, HTTP) are not selected → may be reported as not covered when covered
+- Does not say the code is correct: a test asserting a wrong value catches bugs just the same — for logic bugs use `/code-review`

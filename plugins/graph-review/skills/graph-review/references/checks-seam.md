@@ -1,26 +1,26 @@
-# การตรวจรอยต่อ — งานใหม่เข้ากับของเดิมไหม
+# Seam check — does the new work fit the existing code
 
-`seam.py BASE` เทียบโค้ดตอนนี้กับ BASE (commit ก่อนเริ่มงาน) แล้วรายงานเฉพาะตรงที่ของใหม่แตะของเดิม
-งานทั่วไปใช้ `check_change.py` ซึ่งรวม S1–S3, S5 ไว้แล้ว ใช้ `seam.py` ตรง ๆ เมื่ออยากไล่ทุกจุดที่แตะกันในงานใหญ่
-อ่านอย่างเดียว: โค้ดที่ BASE ถูกแตกลงโฟลเดอร์ชั่วคราวด้วย `git archive`
+`seam.py BASE` compares the code now with BASE (the commit before the work started) and reports only where new code touches existing code.
+Ordinary work uses `check_change.py`, which already includes S1–S3, S5; use `seam.py` directly to walk every touch point in a big change.
+Read-only: the code at BASE is extracted to a temp folder with `git archive`.
 
-| รหัส | จับอะไร | ระดับ |
+| Code | Catches | Level |
 |---|---|---|
-| S1 | ผลของ `analyze_code.py` ที่ไม่มีใน BASE — แยกหนี้เก่าออกจากของที่เพิ่งเพิ่ม | ตามผลเดิม · ความซับซ้อน (C3) เป็น info เสมอ |
-| S2 | เส้น import/เรียก ระหว่างของใหม่กับของเดิม ทั้งสองทิศ — นับไฟล์ใหม่ และฟังก์ชันใหม่ในไฟล์เดิม (key ลงท้าย `|new`/`|old`) | info |
-| S3 | ใช้ชื่อเดียวกันโดยไม่ import: `localStorage`/`sessionStorage`/`indexedDB` · `/api/…` · ไฟล์ข้อมูล · env | เรียก route ที่ไม่มี = error · route ใหม่ไม่มีใครเรียก = warn · ที่เหลือ info |
-| S4 | ของที่ export ในไฟล์ใหม่ หรือของเดิมที่ถูกแก้ แต่ไม่มีเทสต์เดินถึง (`check_change.py` ตอบข้อนี้ได้ละเอียดกว่า) | warn |
-| S5 | กฎ CSS ในไฟล์ใหม่ที่มีแต่ class ของเดิม จึงมีผลกับหน้าเดิม | warn |
+| S1 | `analyze_code.py` findings not in BASE — separates old debt from what was just added | same as the original finding · complexity (C3) is always info |
+| S2 | import/call edges between new code and existing code, both directions — counts new files and new functions in existing files (key ends in `|new`/`|old`) | info |
+| S3 | same name used without an import: `localStorage`/`sessionStorage`/`indexedDB` · `/api/…` · data files · env | calling a missing route = error · new route nothing calls = warn · the rest info |
+| S4 | exports in new files, or changed existing code, that no test reaches (`check_change.py` answers this in more detail) | warn |
+| S5 | CSS rules in new files that use only existing classes, so they affect existing pages | warn |
 
-## คัดกรอง
-- S2 ทิศ "ของเดิมใช้ของใหม่" คือจุดที่ของเดิมพังได้ ดูก่อน
-- S3 ที่ใช้ร่วมกัน: เปิดทั้งสองฝั่งแล้วดูว่ารูปแบบข้อมูลตรงกัน และใครล้าง ใครสำรอง
-- S4 ที่เป็น route หรือตัวอ่านไฟล์ → เขียนเทสต์ · เป็นหน้าจอที่ตรวจด้วยเบราว์เซอร์ → บอกว่าชุดไหนครอบ
+## Triage
+- S2 in the "existing code uses new code" direction is where existing code can break; look there first
+- S3 shared items: open both sides and check that the data format matches, and who clears it, who backs it up
+- S4 that is a route or file reader → write a test · a screen checked in the browser → say which suite covers it
 
-## จุดบอด (ต้องตรวจเองทุกครั้ง)
-- เงื่อนไขตามชื่อหน้า/โหมดของเดิมที่ไม่รู้จักค่าใหม่ (`tab !== "settings"`) → ค้นทุกที่ที่เทียบตัวแปรนั้น
-- สองส่วนที่อยู่หน้าเดียวกันแต่ไม่รู้ว่าอีกฝั่งเปลี่ยน → ต้องใช้พร้อมกันจริงในเบราว์เซอร์
-- กติกาในเอกสารของ repo (ไฟล์ checksum, ชุดตรวจที่ต้องรัน) → อ่านเอกสารส่งต่องานและสคริปต์ตรวจรวม แล้วรันให้ครบ
-- ตัวเลข → เทียบกับเครื่องคำนวณเดิมด้วยข้อมูลชุดเดียวกัน
-- พฤติกรรมของหน้าเดิม → เดินหน้าเว็บแบบทำซ้ำได้ก่อนและหลัง แล้วเทียบ · สองเซิร์ฟเวอร์ห้ามใช้ `node_modules` เดียวกัน (แคชของ bundler ชนกัน)
-- ชื่อที่ประกอบตอนรัน (`"/api/" + x`) และ class ที่ใส่จากตัวแปร
+## Blind spots (check by hand every time)
+- Conditions on existing page/mode names that do not know the new value (`tab !== "settings"`) → search everywhere that variable is compared
+- Two parts on the same page, neither aware the other changed → must be used together for real in the browser
+- Rules in the repo's docs (checksum files, check suites that must run) → read the handoff docs and the combined check script, then run them all
+- Numbers → compare with the existing calculation engine on the same data
+- Behaviour of existing pages → walk the site reproducibly before and after, then compare · two servers must never share one `node_modules` (bundler caches collide)
+- Names built at runtime (`"/api/" + x`) and classes set from variables

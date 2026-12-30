@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""สร้างกราฟของโค้ด: โมดูล · ฟังก์ชัน/คลาส · import · การอ้างชื่อ · ไฟล์ที่สคริปต์อ่าน/เขียน
+"""Build the code graph: modules · functions/classes · imports · name references · files scripts read/write
 
     python3 extract_code.py [--config tools/graph-review.json] [--root DIR ...] [--out graph.json]
 
-Python อ่านด้วย ast (แม่นตามโครงสร้างจริง) · JS อ่านด้วยตัวตัดคำแบบเบา (ฟังก์ชันระดับบนสุด
-ที่เป็น global ของหน้าเว็บ) — ไม่ได้รันโค้ดใด ๆ ทั้งสิ้น
+Python is read with ast (structurally exact) · JS with a light lexer (top-level functions
+that are page globals) — no code is ever run
 
-โหนด
-  mod:<path>                  โมดูล/ไฟล์โค้ด (โค้ดระดับบนสุดของไฟล์ = โหนดนี้)
-  sym:<path>::<qualname>      ฟังก์ชัน คลาส หรือเมธอด (Class.method)
-  file:<path>                 ไฟล์ข้อมูลที่สคริปต์อ่าน/เขียน (path เทียบ repo)
-  ext:<ชื่อ>                   ของนอกระบบ เช่น โฟลเดอร์ข้อมูลจาก environment variable
-เส้น
-  imports   โมดูล → โมดูล (lazy=True เมื่อ import อยู่ในฟังก์ชัน)
-  uses      ผู้ใช้ → ฟังก์ชัน/คลาสที่ถูกอ้างชื่อ (เรียก ส่งเป็น callback หรืออ้างเฉย ๆ)
-  member    คลาส → เมธอดที่ถูกเรียกได้ (dunder, ชื่อที่ถูกอ้างเป็น .attr, override ของคลาสภายนอก)
-  writes    สคริปต์ → ไฟล์ที่เปิดเขียน · reads ไฟล์ → สคริปต์ที่เปิดอ่าน
-  loads     หน้า HTML → ไฟล์ JS ตามลำดับ <script src>
+Nodes
+  mod:<path>                  module/code file (the file's top-level code = this node)
+  sym:<path>::<qualname>      function, class or method (Class.method)
+  file:<path>                 data file a script reads/writes (repo-relative path)
+  ext:<name>                  something external, e.g. a data folder from an environment variable
+Edges
+  imports   module → module (lazy=True when the import is inside a function)
+  uses      user → function/class referenced by name (called, passed as a callback, or just mentioned)
+  member    class → methods that can be called (dunder, names referenced as .attr, overrides of external classes)
+  writes    script → file it opens for writing · reads file → script that opens it for reading
+  loads     HTML page → JS files in <script src> order
 """
 
 import argparse
@@ -31,7 +31,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import extract_book as eb  # noqa: E402  (ใช้ find_config ร่วมกัน)
+import extract_book as eb  # noqa: E402  (shares find_config)
 import extract_esm  # noqa: E402
 from jslex import (IDENT, JS_DECL, JS_FN_VALUE, JS_IDENT, JS_IIFE, JS_KEYWORDS, JS_MEMBER,  # noqa: E402,F401
                    TEST_FILE, js_blank, js_close, js_depths, js_locals, js_stmt_end)
@@ -54,7 +54,7 @@ def git_toplevel(path):
 
 
 def _auto_html(repo):
-    """หน้า HTML ใน repo ที่โหลด JS ของ repo เอง (<script src="…"> ที่ไม่ใช่ URL)"""
+    """HTML pages in the repo that load the repo's own JS (<script src="…"> that is not a URL)"""
     out = []
     for rel in tracked_files(repo) or []:
         if not rel.endswith(".html"):
@@ -72,14 +72,14 @@ def _auto_html(repo):
 
 
 def load_code_config(path=None, roots=None, html=None):
-    """config ส่วน "code" — ไม่มี config ก็ได้: --root ระบุเอง หรือใช้ทั้ง git repo (ไฟล์ที่ git ติดตาม)"""
+    """The config's "code" section — config is optional: pass --root, or use the whole git repo (git-tracked files)"""
     cpath = None if roots else eb.find_config(path, required=bool(path))
     cfg = None
     if cpath:
         with open(cpath, encoding="utf-8") as fh:
             cfg = json.load(fh).get("code")
         if not cfg and path:
-            raise SystemExit(f"{os.path.relpath(cpath)} ไม่มีส่วน \"code\" — ระบุด้วย --root แทนได้")
+            raise SystemExit(f"{os.path.relpath(cpath)} has no \"code\" section — pass --root instead")
     if cfg:
         base = os.path.dirname(cpath)
         cfg["_path"] = cpath
@@ -93,8 +93,8 @@ def load_code_config(path=None, roots=None, html=None):
         else git_toplevel(base)
     cfg["_html"] = [os.path.normpath(os.path.join(base, h)) for h in cfg.get("html_entries", [])]
     cfg.setdefault("exclude", DEFAULT_EXCLUDE)
-    cfg.setdefault("complexity", {"info": 11, "warn": 21})  # ขอบเกรด C และ D ของ radon
-    # JS/TS นับ && || ?? และ ternary ด้วย (แบบ ESLint) — JSX ที่แสดงผลตามเงื่อนไขทำให้ค่าสูงกว่า Python มาก
+    cfg.setdefault("complexity", {"info": 11, "warn": 21})  # radon's grade C and D thresholds
+    # JS/TS also counts && || ?? and ternaries (like ESLint) — conditional JSX rendering makes values much higher than Python
     cfg.setdefault("complexity_js", {"info": 21, "warn": 41})
     cfg.setdefault("duplicate_min_nodes", 40)
     cfg.setdefault("pipeline", {})
@@ -103,7 +103,7 @@ def load_code_config(path=None, roots=None, html=None):
 
 
 def tracked_files(repo):
-    """ไฟล์ที่ git ติดตาม + ไฟล์ใหม่ที่ไม่ถูก .gitignore (path เทียบ repo) · ไม่ใช่ git → None"""
+    """Git-tracked files + new files not in .gitignore (repo-relative paths) · not a git repo → None"""
     import subprocess
     try:
         r = subprocess.run(["git", "-C", repo, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
@@ -114,7 +114,7 @@ def tracked_files(repo):
 
 
 def source_files(cfg):
-    """ไฟล์โค้ดใต้ roots · ใน git repo ใช้เฉพาะไฟล์ที่ git เห็น (เคารพ .gitignore → ข้าม node_modules, build)"""
+    """Code files under roots · in a git repo only files git sees (respects .gitignore → skips node_modules, build)"""
     tracked = tracked_files(cfg["_repo"])
     if tracked is not None:
         universe = [os.path.normpath(os.path.join(cfg["_repo"], p)) for p in tracked]
@@ -135,7 +135,7 @@ def source_files(cfg):
     return sorted(set(out))
 
 
-# ───────────────────────── กราฟ ─────────────────────────
+# ───────────────────────── graph ─────────────────────────
 
 class CodeGraph:
     def __init__(self, cfg):
@@ -143,11 +143,11 @@ class CodeGraph:
         self.repo = cfg["_repo"]
         self.nodes = {}   # id → dict
         self.edges = []
-        self.weak_attrs = set()    # ชื่อที่ถูกอ้างเป็น .attr ที่ไหนสักแห่ง
-        self.strings = set()       # string literal ทุกตัว (getattr/dispatch ด้วยชื่อ)
-        self.complexity = []       # (sym_id, ค่า, บรรทัด)
-        self.fingerprints = {}     # hash ของตัวฟังก์ชัน → [sym_id]
-        self.js_order = {}         # หน้า html → [mod_id ตามลำดับโหลด]
+        self.weak_attrs = set()    # names referenced as .attr somewhere
+        self.strings = set()       # every string literal (getattr/dispatch by name)
+        self.complexity = []       # (sym_id, value, line)
+        self.fingerprints = {}     # function body hash → [sym_id]
+        self.js_order = {}         # html page → [mod_id in load order]
         self.parse_errors = []
 
     def rel(self, path):
@@ -176,7 +176,7 @@ DECISION = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.IfExp, ast.ExceptHandl
 
 
 def cyclomatic(fn):
-    """McCabe: 1 + จุดแตกแขนง (เท่ากับ E − N + 2 ของ control-flow graph) ไม่นับฟังก์ชันซ้อน"""
+    """McCabe: 1 + branch points (equals E − N + 2 of the control-flow graph); nested functions not counted"""
     count = 1
     stack = list(ast.iter_child_nodes(fn))
     while stack:
@@ -196,7 +196,7 @@ def cyclomatic(fn):
 
 
 class _Alpha(ast.NodeTransformer):
-    """เปลี่ยนชื่อตัวแปร/อาร์กิวเมนต์เป็น v0, v1 … ตามลำดับที่พบ — โค้ดที่ก๊อปมาแล้วแค่เปลี่ยนชื่อจะได้ hash เดียวกัน"""
+    """Rename variables/arguments to v0, v1 … in order of appearance — copied code with only names changed gets the same hash"""
 
     def __init__(self):
         self.names = {}
@@ -215,10 +215,10 @@ class _Alpha(ast.NodeTransformer):
 
 
 def local_names(fn):
-    """ชื่อที่ผูกภายในฟังก์ชัน (พารามิเตอร์ ตัวแปรที่กำหนดค่า def/class ข้างใน) — ตามกติกา Python
-    ชื่อที่ถูกกำหนดค่าที่ใดในฟังก์ชันเป็นตัวแปรท้องถิ่นทั้งฟังก์ชัน เว้นแต่ประกาศ global
-    รวมของฟังก์ชันซ้อนด้วย (ประมาณเกินเล็กน้อย: ชื่อที่ผูกในฟังก์ชันซ้อนถือว่าบังของโมดูลทั้งก้อน)
-    ไม่นับ import ในฟังก์ชัน — ชื่อพวกนั้นชี้ของจริงผ่านตาราง alias ของโมดูลอยู่แล้ว"""
+    """Names bound inside a function (parameters, assigned variables, inner def/class) — per Python's rule,
+    a name assigned anywhere in a function is local to the whole function unless declared global.
+    Includes nested functions' names (slight over-approximation: a name bound in a nested function shadows the module's throughout).
+    Excludes in-function imports — those names already resolve through the module's alias table"""
     out, glob = set(), set()
     for n in ast.walk(fn):
         if isinstance(n, ast.arg):
@@ -238,7 +238,7 @@ def fingerprint(fn):
     body = fn.body
     if body and isinstance(body[0], ast.Expr) and isinstance(getattr(body[0], "value", None), ast.Constant) \
             and isinstance(body[0].value.value, str):
-        body = body[1:]  # ไม่นับ docstring
+        body = body[1:]  # skip the docstring
     mod = ast.Module(body=[copy.deepcopy(s) for s in body], type_ignores=[])
     args = copy.deepcopy(fn.args)
     alpha = _Alpha()
@@ -257,14 +257,14 @@ class PyModule:
         with open(path, encoding="utf-8") as fh:
             self.src = fh.read()
         self.tree = ast.parse(self.src, filename=path)
-        self.defs = {}      # ชื่อระดับบนสุด → sym id
-        self.classes = {}   # ชื่อคลาส → {"sid", "methods": {ชื่อ: sid}, "bases": [ast]}
-        self.aliases = {}   # ชื่อในโมดูล → ("mod", โมดูล) | ("from", โมดูล, ชื่อ) | ("ext", ชื่อ)
-        self.dotted = {}    # "a.b.c" ที่ import แบบไม่มี as → โมดูล
-        self.star = []      # from x import * → โมดูล
-        self.inner = {}     # id(โหนด import) → {ชื่อ: แบบเดียวกับ aliases} ใช้กับ import ในฟังก์ชัน
-        self.env = {"__file__": path}  # ค่าคงที่ระดับโมดูลที่พับได้ (path)
-        self.sys_path = []             # โฟลเดอร์ที่ sys.path.insert/append เพิ่มไว้
+        self.defs = {}      # top-level name → sym id
+        self.classes = {}   # class name → {"sid", "methods": {name: sid}, "bases": [ast]}
+        self.aliases = {}   # name in module → ("mod", module) | ("from", module, name) | ("ext", name)
+        self.dotted = {}    # "a.b.c" imported without as → module
+        self.star = []      # from x import * → module
+        self.inner = {}     # id(import node) → {name: same shape as aliases}, for in-function imports
+        self.env = {"__file__": path}  # foldable module-level constants (paths)
+        self.sys_path = []             # folders added by sys.path.insert/append
         self.is_test = bool(TEST_FILE.search(graph.rel(path)))
         self.is_init = os.path.basename(path) == "__init__.py"
 
@@ -282,7 +282,7 @@ class PythonExtractor:
         self.scope = {}
 
     def _import_roots(self):
-        """โฟลเดอร์ที่ package ชั้นนอกสุดวางอยู่ (เช่น src/ ของ layout แบบ src) — ติดตั้งแล้ว import จากตรงนี้ได้"""
+        """Folder holding the outermost package (e.g. src/ in a src layout) — importable from here once installed"""
         out = {os.path.join(r, "src") for r in self.g.cfg["_roots"] + [self.g.repo]}
         for p in self.mods:
             d = os.path.dirname(p)
@@ -291,7 +291,7 @@ class PythonExtractor:
         return sorted(out)
 
     def _near(self, path):
-        """src_dirs เรียงจากใกล้ path ที่สุด — repo ที่มีหลาย package ชื่อซ้ำจะได้ตัวในโปรเจกต์เดียวกัน"""
+        """src_dirs sorted nearest to path first — in a repo with several same-named packages, the one in the same project wins"""
         return sorted(self.src_dirs, key=lambda d: (-len(os.path.commonpath([d, path])), d))
 
     def run(self):
@@ -307,7 +307,7 @@ class PythonExtractor:
         for m in self.mods.values():
             self.members(m)
 
-    # ── ประกาศ ──
+    # ── declarations ──
     def declare(self, m):
         g = self.g
         g.node(m.mid, kind="module", lang="py", file=g.rel(m.path), line=1, is_test=m.is_test)
@@ -341,7 +341,7 @@ class PythonExtractor:
                is_test=m.is_test and (fn.name.startswith("test") or fn.name in ("setUp", "tearDown",
                                                                                    "setUpClass", "tearDownClass")))
         stack = [(fn, sid)]
-        while stack:  # ความซับซ้อนของฟังก์ชันซ้อนคิดแยก แต่รายงานใต้ชื่อฟังก์ชันนอก
+        while stack:  # nested functions' complexity is computed separately but reported under the outer function's name
             f, label = stack.pop()
             g.complexity.append((label, cyclomatic(f), f.lineno))
             for n in ast.walk(f):
@@ -387,7 +387,7 @@ class PythonExtractor:
                         g.edge(m.mid, tgt.mid, "imports", line=n.lineno, lazy=lazy)
                         if a.asname or "." not in a.name:
                             m.inner.setdefault(id(n), {})[local] = m.aliases[local] = ("mod", tgt)
-                        else:  # import a.b.c ผูกชื่อ a — ตามด้วยข้อความเต็ม a.b.c.f
+                        else:  # import a.b.c binds the name a — followed via the full text a.b.c.f
                             m.dotted[a.name] = tgt
                             top = self._find_module(m, local)
                             m.aliases.setdefault(local, ("mod", top) if top else ("ext", a.name))
@@ -412,9 +412,9 @@ class PythonExtractor:
                         g.edge(m.mid, tgt.mid, "imports", line=n.lineno, lazy=lazy)
                         m.inner.setdefault(id(n), {})[local] = m.aliases[local] = ("from", tgt, a.name)
 
-    # ── หาตัวจริงของชื่อ ──
+    # ── resolving names ──
     def lookup(self, m, name, seen=()):
-        """ชื่อระดับโมดูล → ("sym", sid, โมดูลที่ประกาศ) | ("mod", โมดูล) | None — ไล่ตามการส่งต่อผ่าน __init__.py/import *"""
+        """Module-level name → ("sym", sid, declaring module) | ("mod", module) | None — follows re-exports through __init__.py/import *"""
         if (m.path, name) in seen:
             return None
         seen = (*seen, (m.path, name))
@@ -433,9 +433,9 @@ class PythonExtractor:
         return ("mod", sub) if sub else None
 
     def _resolve(self, m, n):
-        """Name หรือ a.b.c → ผลแบบเดียวกับ lookup"""
+        """Name or a.b.c → same result shape as lookup"""
         if isinstance(n, ast.Name):
-            a = self.scope.get(n.id)  # import ในฟังก์ชันนี้ บังชื่อระดับไฟล์ (รวมชื่อของฟังก์ชันเอง)
+            a = self.scope.get(n.id)  # an import in this function shadows file-level names (including the function's own name)
             if a:
                 return a if a[0] == "mod" else self.lookup(a[1], a[2])
             return self.lookup(m, n.id)
@@ -454,7 +454,7 @@ class PythonExtractor:
         return None
 
     def public_names(self, m):
-        """ของที่ตั้งใจให้คนนอกใช้: ส่งต่อผ่าน __init__.py หรืออยู่ใน __all__ — ไม่มีใครเรียกใน repo ก็ไม่ใช่โค้ดตาย"""
+        """Meant for outside users: re-exported through __init__.py or listed in __all__ — not dead code even if nothing in the repo calls it"""
         names = {k for k, a in m.aliases.items() if a[0] == "from"} if m.is_init else set()
         if m.is_init:
             names |= {k for s in m.star for k in s.defs if not k.startswith("_")}
@@ -468,9 +468,9 @@ class PythonExtractor:
             if hit and hit[0] == "sym":
                 self.g.nodes[hit[1]]["public"] = True
 
-    # ── การอ้างชื่อ ──
+    # ── name references ──
     def _owner_spans(self, m):
-        """ช่วงบรรทัด → เจ้าของ (ฟังก์ชัน/เมธอด/คลาส) เพื่อรู้ว่าการอ้างแต่ละครั้งอยู่ในตัวใคร"""
+        """Line range → owner (function/method/class), to know whose body each reference is in"""
         spans = []
         for st in m.tree.body:
             if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -493,7 +493,7 @@ class PythonExtractor:
         for root, owner, cls in self._owner_spans(m):
             seen, self.scope = set(), {}
             if isinstance(root, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                for d in root.decorator_list:  # decorator ทำงานตอน import → นับเป็นการใช้ของโมดูล
+                for d in root.decorator_list:  # decorators run at import time → counted as a use by the module
                     for tid in self._targets(m, d, None):
                         g.edge(m.mid, tid, "uses", line=d.lineno)
             local = local_names(root) if isinstance(root, (ast.FunctionDef, ast.AsyncFunctionDef)) else set()
@@ -501,7 +501,7 @@ class PythonExtractor:
                 self.scope = {k: v for n in ast.walk(root) for k, v in m.inner.get(id(n), {}).items()}
             for n in ast.walk(root):
                 if isinstance(n, ast.Name) and n.id in local:
-                    continue  # ชื่อที่ผูกในฟังก์ชัน = ตัวแปรท้องถิ่น ไม่ใช่ของระดับโมดูลที่ชื่อชนกัน
+                    continue  # a name bound in the function = a local variable, not the same-named module-level thing
                 for tid in self._targets(m, n, cls):
                     if tid and tid != owner and (tid, n.lineno) not in seen:
                         seen.add((tid, n.lineno))
@@ -532,8 +532,8 @@ class PythonExtractor:
         return None
 
     def members(self, m):
-        """คลาส → เมธอดที่ถูกเรียกได้โดยไม่เห็นชื่อตรง ๆ: dunder, ชื่อที่มีการอ้างเป็น .attr,
-        ชื่อที่โผล่เป็น string และทุกเมธอดของคลาสที่สืบทอดจากของภายนอก (framework เรียก override เอง)"""
+        """Class → methods callable without a direct name reference: dunder, names referenced as .attr,
+        names that appear as strings, and every method of a class inheriting from something external (the framework calls overrides itself)"""
         for name, info in m.classes.items():
             external_base = any(not (isinstance(b, ast.Name) and b.id in m.classes) for b in info["bases"])
             for mname, msid in info["methods"].items():
@@ -547,12 +547,12 @@ class PythonExtractor:
                 if reason:
                     self.g.edge(info["sid"], msid, "member", reason=reason)
 
-    # ── ไฟล์ที่อ่าน/เขียน ──
+    # ── files read/written ──
     PATH_FUNCS = {"os.path.dirname", "os.path.abspath", "os.path.realpath", "os.path.normpath"}
 
     def _fold(self, node, env):
-        """พับนิพจน์ path ให้เป็นสตริง: os.path.join/dirname/abspath, ค่าคงที่, ชื่อที่พับแล้ว
-        os.environ.get(...) → ('env', ชื่อ) · พับไม่ได้ → None"""
+        """Fold a path expression into a string: os.path.join/dirname/abspath, constants, already-folded names
+        os.environ.get(...) → ('env', name) · cannot fold → None"""
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             return node.value
         if isinstance(node, ast.Name):
@@ -587,7 +587,7 @@ class PythonExtractor:
         args = [self._fold(a, env) for a in node.args]
         external = next((a for a in args if isinstance(a, tuple)), None)
         if external or None in args:
-            return external  # path ที่ขึ้นกับตัวแปรแวดล้อม = ของนอก repo · พับไม่ได้ = None
+            return external  # a path that depends on an environment variable = outside the repo · cannot fold = None
         if fname == "os.path.join" and args:
             return os.path.join(*args)
         if fname in self.PATH_FUNCS and len(args) == 1:
@@ -607,7 +607,7 @@ class PythonExtractor:
                     m.sys_path.append(os.path.normpath(v))
 
     def _scopes(self, m):
-        """(ขอบเขต, ค่าคงที่ที่พับได้) — ระดับไฟล์ก่อน แล้วแต่ละฟังก์ชันที่มีตัวแปร path ของตัวเอง"""
+        """(scope, foldable constants) — file level first, then each function that has its own path variables"""
         yield m.tree, dict(m.env)
         for fn in ast.walk(m.tree):
             if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -620,7 +620,7 @@ class PythonExtractor:
                 yield fn, env
 
     def io(self, m):
-        """open(path, mode) และ glob.glob(pattern) ที่พับ path ได้ → เส้น writes/reads"""
+        """open(path, mode) and glob.glob(pattern) with a foldable path → writes/reads edges"""
         seen = set()
         for scope, env in self._scopes(m):
             for n in ast.walk(scope):
@@ -663,13 +663,13 @@ class PythonExtractor:
         return nid
 
 
-# ───────────────────────── JavaScript (แบบเบา) ─────────────────────────
+# ───────────────────────── JavaScript (light) ─────────────────────────
 #
-# ไม่ใช่ parser เต็ม: ลบ comment/สตริงออกก่อน แล้วอ่านโครงสร้างด้วยการนับปีกกา
-# รู้จักสองแบบที่ใช้จริงในเว็บแบบ <script> หลายไฟล์:
-#   ประกาศระดับบนสุด  function f(){} · const X = … · class C {}      → global ของหน้า
-#   โมดูลแบบ IIFE    const App = (() => { function a(){} …; return { a, b: c }; })()
-#                    ฟังก์ชันข้างในมองไม่เห็นจากนอก ยกเว้นที่ return ออกไป (App.a)
+# Not a full parser: strips comments/strings first, then reads structure by counting braces
+# Knows the two patterns that multi-file <script> sites really use:
+#   top-level decls  function f(){} · const X = … · class C {}      → page globals
+#   IIFE module      const App = (() => { function a(){} …; return { a, b: c }; })()
+#                    inner functions are invisible from outside, except those returned (App.a)
 
 class JSFile:
     def __init__(self, path, graph):
@@ -681,9 +681,9 @@ class JSFile:
         self.code, self.strings = js_blank(self.src)
         self.depth = js_depths(self.code)
         self.spans = []      # (start, end, sid)
-        self.load_time = {}  # sid → True ถ้าโค้ดของมันรันตอนโหลดไฟล์ (โมดูล IIFE, ค่าคงที่)
+        self.load_time = {}  # sid → True if its code runs when the file loads (IIFE module, constant)
         self.decl_pos = set()
-        self.export_spans = []  # ช่วงของ return {…} ของโมดูล (ไม่นับเป็นการใช้)
+        self.export_spans = []  # spans of a module's return {…} (not counted as uses)
 
     def line(self, pos):
         return self.src.count("\n", 0, pos) + 1
@@ -695,8 +695,8 @@ class JSExtractor:
         self.files = []
         for p in files:
             self.files.append(JSFile(p, graph))
-        self.globals = {}  # ชื่อ → [sid] (ซ้ำหลายไฟล์ = ชนกัน)
-        self.modules = {}  # ชื่อโมดูล IIFE → {"sid", "inner": {ชื่อ: sid}, "exports": {ชื่อ: sid|None}, "file"}
+        self.globals = {}  # name → [sid] (in several files = collision)
+        self.modules = {}  # IIFE module name → {"sid", "inner": {name: sid}, "exports": {name: sid|None}, "file"}
 
     def run(self):
         for f in self.files:
@@ -742,7 +742,7 @@ class JSExtractor:
                 f.load_time[sid] = True
 
     def inner(self, f, gname, gsid, body_start, body_end):
-        """ของข้างในโมดูล IIFE: ฟังก์ชัน/ค่าที่ประกาศชั้นแรก และชื่อที่ return ออกไป"""
+        """Inside an IIFE module: functions/values declared at its first level, and the names it returns"""
         code = f.code
         lvl = f.depth[body_start] + 1
         info = {"sid": gsid, "inner": {}, "exports": {}, "file": f}
@@ -798,9 +798,9 @@ class JSExtractor:
             if not m:
                 continue
             if m.group(2) == ":" and not JS_FN_VALUE.match(text[m.end():]):
-                info["exports"][m.group(1)] = None  # ค่าธรรมดา เช่น VERSION: '1.0'
+                info["exports"][m.group(1)] = None  # plain value, e.g. VERSION: '1.0'
                 continue
-            # เมธอดเขียนในที่ export เลย: name() {…} หรือ name: function…/=>
+            # method written right in the export: name() {…} or name: function…/=>
             sid = f"{info['sid']}.{m.group(1)}"
             self._sym(f, sid, m.group(1), "function", s + m.start(1), e, cls=info["sid"], exported=True)
             info["exports"][m.group(1)] = sid
@@ -833,7 +833,7 @@ class JSExtractor:
         self._ident_refs(f, add, member_pos)
 
     def _member_refs(self, f, add):
-        """Mod.name — ชี้ไปที่ของที่โมดูล export · ไม่ได้ export = เส้น missing (C6) · คืนตำแหน่งที่ใช้ไปแล้ว"""
+        """Mod.name — points at what the module exports · not exported = missing edge (C6) · returns the positions already consumed"""
         used = set()
         for m in JS_MEMBER.finditer(f.code):
             obj, attr = m.group(1), m.group(2)
@@ -850,7 +850,7 @@ class JSExtractor:
         return used
 
     def _ident_refs(self, f, add, member_pos):
-        """ชื่อเปล่า: ของข้างในโมดูล IIFE เดียวกันก่อน แล้วจึง global — ข้ามตัวแปรท้องถิ่นที่ชื่อชนกัน"""
+        """Bare names: the same IIFE module's inner names first, then globals — skips same-named local variables"""
         locals_of = {}
         for m in JS_IDENT.finditer(f.code):
             name, pos = m.group(1), m.start()
@@ -869,9 +869,9 @@ class JSExtractor:
     @staticmethod
     def _not_a_use(f, m):
         if any(s <= m.start() < e for s, e in f.export_spans):
-            return True  # ชื่อใน return {…} ของโมดูล = ประกาศ export ไม่ใช่การเรียกใช้
+            return True  # a name in the module's return {…} = an export declaration, not a use
         return bool(re.match(r"\s*:(?!:)", f.code[m.end():m.end() + 3]) and f.depth[m.start()] > 0
-                    and re.search(r"[{,]\s*$", f.code[max(0, m.start() - 200):m.start()]))  # key ใน { name: … }
+                    and re.search(r"[{,]\s*$", f.code[max(0, m.start() - 200):m.start()]))  # key in { name: … }
 
     def _shadowed(self, f, owner, name, cache):
         node = self.g.nodes.get(owner, {})
@@ -883,7 +883,7 @@ class JSExtractor:
         return name in cache[owner]
 
     def _script_path(self, html, src):
-        """src="/x.js" นับจากรากของเว็บ: ไล่จากโฟลเดอร์ของหน้าขึ้นไปถึงราก repo (vite, public/)"""
+        """src="/x.js" is relative to the web root: walk from the page's folder up to the repo root (vite, public/)"""
         here = os.path.dirname(html)
         if not src.startswith("/"):
             return os.path.normpath(os.path.join(here, src))
@@ -898,7 +898,7 @@ class JSExtractor:
             d = os.path.dirname(d)
 
     def html(self, html):
-        """ลำดับ <script src> และชื่อที่ inline handler / <script> ในหน้าเรียก"""
+        """<script src> order, and the names that inline handlers / in-page <script> call"""
         g = self.g
         if not os.path.exists(html):
             return
@@ -928,7 +928,7 @@ class JSExtractor:
                 g.edge(hid, tid, "uses", line=1)
 
 
-# ───────────────────────── รวม ─────────────────────────
+# ───────────────────────── assemble ─────────────────────────
 
 def build(cfg):
     g = CodeGraph(cfg)
@@ -936,16 +936,16 @@ def build(cfg):
     PythonExtractor(g, [f for f in files if f.endswith(".py")]).run()
     js = [f for f in files if f.endswith(CODE_EXT) and not f.endswith(".py")]
     esm = [f for f in js if extract_esm.is_esm(f)]
-    extract_esm.ESMExtractor(g, esm).run()   # ก่อน JSExtractor: หน้า HTML ที่โหลด <script type=module> ต้องเห็นโหนดนี้
+    extract_esm.ESMExtractor(g, esm).run()   # before JSExtractor: HTML pages that load <script type=module> must see these nodes
     JSExtractor(g, [f for f in js if f not in esm]).run()
     return g
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="สร้างกราฟโค้ดเป็น graph.json")
+    ap = argparse.ArgumentParser(description="Build the code graph as graph.json")
     ap.add_argument("--config")
-    ap.add_argument("--root", nargs="+", help="โฟลเดอร์/ไฟล์ที่จะอ่าน (ไม่ต้องมี config)")
-    ap.add_argument("--html", nargs="+", help="หน้า HTML ที่โหลดไฟล์ JS (ใช้คู่กับ --root)")
+    ap.add_argument("--root", nargs="+", help="folders/files to read (no config needed)")
+    ap.add_argument("--html", nargs="+", help="HTML pages that load the JS files (use with --root)")
     ap.add_argument("--out", default="-")
     args = ap.parse_args(argv)
     g = build(load_code_config(args.config, args.root, args.html))
@@ -955,7 +955,7 @@ def main(argv=None):
     else:
         with open(args.out, "w", encoding="utf-8") as fh:
             fh.write(data)
-        print(f"เขียน {args.out}: {len(g.nodes)} โหนด · {len(g.edges)} เส้น", file=sys.stderr)
+        print(f"wrote {args.out}: {len(g.nodes)} nodes · {len(g.edges)} edges", file=sys.stderr)
     return 0
 
 

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""ดูของชิ้นหนึ่งให้ครบก่อนแก้ ในคำสั่งเดียว: ตัวโค้ด · ใครเรียก (พร้อมบรรทัดที่เรียก) · มันใช้อะไร · เทสต์ไหนเดินถึง
+"""See everything about one item before editing, in one command: its source · who calls it (with the calling lines) · what it uses · which tests reach it
 
-    python3 <skill>/scripts/look.py matchLevels                  # ชื่อ (ชื่อซ้ำหลายที่จะแสดงทุกที่)
-    python3 .../look.py lib/levels.ts::matchLevels               # เจาะจงไฟล์
-    python3 .../look.py lib/levels.ts:104                        # ตัวที่ครอบบรรทัดนี้
-    python3 .../look.py lib/levels.ts                            # ทั้งไฟล์: มีอะไรบ้าง ใครใช้
-    python3 .../look.py GridPanel matchLevels --path             # A ไปถึง B ทางไหน
+    python3 <skill>/scripts/look.py matchLevels                  # a name (one defined in several places shows them all)
+    python3 .../look.py lib/levels.ts::matchLevels               # pin the file
+    python3 .../look.py lib/levels.ts:104                        # whatever spans this line
+    python3 .../look.py lib/levels.ts                            # whole file: what is in it, who uses it
+    python3 .../look.py GridPanel matchLevels --path             # how A reaches B
 
-แนวคิด "คำสั่งเดียวได้ครบ" จาก codegraph_explore (github.com/colbymchenry/codegraph, MIT) — เขียนใหม่บนกราฟของ skill นี้
+The "one command gives you everything" idea is from codegraph_explore (github.com/colbymchenry/codegraph, MIT) — rewritten on this skill's graph
 """
 
 import argparse
@@ -49,9 +49,9 @@ class Looker:
         got = self.lines(rel)[line - 1:line]
         return got[0].strip()[:width] if got else ""
 
-    # ── หา ──
+    # ── find ──
     def find(self, query):
-        """คำค้น → [node id] เรียงของโค้ดจริงก่อนเทสต์"""
+        """query → [node id], real code sorted before tests"""
         rel_of = lambda p: os.path.relpath(os.path.abspath(p), self.g.repo)  # noqa: E731
         if "::" in query:
             path, name = query.split("::", 1)
@@ -73,7 +73,7 @@ class Looker:
                 {n["file"] for nid, n in self.nodes.items() if nid.startswith("mod:")}
         return difflib.get_close_matches(query.split("::")[-1], sorted(names), 5, 0.6)
 
-    # ── เก็บข้อมูลของหนึ่งตัว ──
+    # ── collect info on one item ──
     def about(self, nid):
         if nid.startswith("mod:"):
             return self._about_file(nid)
@@ -98,11 +98,11 @@ class Looker:
 
     def _ref(self, nid, owner, line):
         rel = ac.file_of(nid)
-        return {"file": rel, "line": line, "name": ac.qual_of(nid) or "โค้ดระดับไฟล์",
+        return {"file": rel, "line": line, "name": ac.qual_of(nid) or "file-level code",
                 "code": self.text(rel, line) if owner else ""}
 
     def tests(self, seeds):
-        """ไฟล์เทสต์ที่เดินถึง ใกล้สุดก่อน"""
+        """Test files that reach it, nearest first"""
         out = []
         for t in self.an._code_impact(seeds)["tests"]:
             if ac.file_of(t) not in out:
@@ -110,7 +110,7 @@ class Looker:
         return out
 
     def _same_method_name(self, n, known):
-        """ตัวตรวจไม่รู้ชนิดของตัวแปร: obj.name ที่อื่นอาจเรียกเมธอดนี้ — บอกไว้ให้ดูเอง"""
+        """The checker does not know variable types: obj.name elsewhere may call this method — listed for manual review"""
         seen = {(c["file"], c["line"]) for c in known}
         rx = re.compile(rf"(?<!self)(?<!cls)\.{re.escape(n['name'])}\b")
         out = []
@@ -135,9 +135,9 @@ class Looker:
         return {"id": nid, "file": rel, "kind": "module", "symbols": syms, "imported_by": sorted(users),
                 "tests": self.tests(self.an.symbols_at(rel, []))}
 
-    # ── ทางจาก A ไป B ──
+    # ── path from A to B ──
     def path(self, a, b):
-        """ทางเรียกที่สั้นที่สุด [(node, บรรทัดที่เรียกตัวถัดไป)] — None = ไปไม่ถึง"""
+        """Shortest call path [(node, line calling the next one)] — None = unreachable"""
         prev, queue = {x: None for x in a}, list(a)
         while queue:
             x = queue.pop(0)
@@ -160,13 +160,13 @@ def show_refs(title, refs, limit):
         for r in refs[:limit]:
             print(f"  {r['file']}:{r['line']}  {r['name']}" + (f"  ▸ {r['code']}" if r["code"] else ""))
         if len(refs) > limit:
-            print(f"  … อีก {len(refs) - limit} ที่ (--limit {len(refs)} ดูทั้งหมด)")
+            print(f"  … {len(refs) - limit} more (--limit {len(refs)} shows all)")
 
 
 def show_tests(tests, limit):
-    print(f"เทสต์ที่เดินถึง ({len(tests)}) ใกล้สุดก่อน: {', '.join(tests[:limit])}"
+    print(f"Tests that reach it ({len(tests)}) nearest first: {', '.join(tests[:limit])}"
           + (f" … (+{len(tests) - limit})" if len(tests) > limit else "") if tests
-          else "⚠️ ไม่มีเทสต์ไหนเดินถึง")
+          else "⚠️ No test reaches it")
 
 
 def show(lk, d, max_lines, limit):
@@ -175,32 +175,32 @@ def show(lk, d, max_lines, limit):
         for s in d["symbols"]:
             print(f"  {s['line']}-{s['end']}  {s['name']} ({s['kind']})"
                   + (f"  ← {', '.join(s['used_in'][:4])}" + (f" (+{len(s['used_in']) - 4})" if len(s["used_in"]) > 4 else "")
-                     if s["used_in"] else "  · ใช้เฉพาะในไฟล์"))
-        print(f"import โดย ({len(d['imported_by'])}): {', '.join(d['imported_by'][:limit]) or '—'}")
+                     if s["used_in"] else "  · used only in this file"))
+        print(f"imported by ({len(d['imported_by'])}): {', '.join(d['imported_by'][:limit]) or '—'}")
         return show_tests(d["tests"], limit)
     print(f"\n── {d['file']}:{d['line']}-{d['end']}  {ac.qual_of(d['id'])} ({d['kind']}{' · export' if d['exported'] else ''})")
     body = lk.lines(d["file"])[d["line"] - 1:d["end"]]
     for i, line in enumerate(body[:max_lines], d["line"]):
         print(f"{i}\t{line}")
     if len(body) > max_lines:
-        print(f"… อีก {len(body) - max_lines} บรรทัด (--lines {len(body)} ดูทั้งหมด)")
-    show_refs("ผู้เรียก — เปลี่ยนพารามิเตอร์หรือค่าที่คืน ต้องแก้ที่นี่ด้วย", d["callers"], limit)
-    show_refs("เทสต์ที่เรียกตรง", d["test_calls"], max(3, limit // 2))
-    show_refs("ชื่อเมธอดเดียวกันที่อื่น — ตัวตรวจไม่รู้ชนิดตัวแปร ดูเองว่าใช่ตัวนี้ไหม", d["maybe"], limit // 2)
+        print(f"… {len(body) - max_lines} more lines (--lines {len(body)} shows all)")
+    show_refs("Callers — if parameters or the return value change, update these too", d["callers"], limit)
+    show_refs("Tests that call it directly", d["test_calls"], max(3, limit // 2))
+    show_refs("Same method name elsewhere — the checker does not know variable types; check whether it is this one", d["maybe"], limit // 2)
     if not d["callers"] and not d["maybe"]:
-        print("ผู้เรียก: ไม่พบในโค้ดจริง" + (" — แต่ชื่อนี้โผล่เป็นสตริง อาจถูกเรียกแบบ dynamic" if d["in_strings"] else ""))
-    show_refs("ใช้ของพวกนี้", d["uses"], limit)
+        print("Callers: none found in real code" + (" — but this name appears as a string; it may be called dynamically" if d["in_strings"] else ""))
+    show_refs("Uses these", d["uses"], limit)
     show_tests(d["tests"], limit)
     if d["twins"]:
-        print("⚠️ มีสำเนาเหมือนกันที่ — แก้แล้วต้องแก้ด้วย: " + ", ".join(ac.short(t) for t in d["twins"]))
+        print("⚠️ Identical copy at — when you edit this, edit it too: " + ", ".join(ac.short(t) for t in d["twins"]))
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="ตัวโค้ด + ผู้เรียก + สิ่งที่ใช้ + เทสต์ ของชื่อหรือไฟล์ที่กำลังจะแก้")
-    ap.add_argument("query", nargs="+", help="ชื่อ · ไฟล์::ชื่อ · ไฟล์:บรรทัด · ไฟล์")
-    ap.add_argument("--path", action="store_true", help="ทางเรียกจากตัวแรกไปตัวที่สอง")
-    ap.add_argument("--lines", type=int, default=80, help="บรรทัดโค้ดสูงสุดต่อตัว (80)")
-    ap.add_argument("--limit", type=int, default=12, help="รายการสูงสุดต่อหัวข้อ (12)")
+    ap = argparse.ArgumentParser(description="Source + callers + what it uses + tests, for the name or file about to be edited")
+    ap.add_argument("query", nargs="+", help="name · file::name · file:line · file")
+    ap.add_argument("--path", action="store_true", help="call path from the first to the second")
+    ap.add_argument("--lines", type=int, default=80, help="max source lines per item (80)")
+    ap.add_argument("--limit", type=int, default=12, help="max entries per section (12)")
     ap.add_argument("--config")
     ap.add_argument("--json")
     a = ap.parse_args(argv)
@@ -212,17 +212,17 @@ def main(argv=None):
         if not found[q]:
             bad = 1
             near = lk.suggest(q)
-            print(f"ไม่พบ “{q}” ในกราฟ" + (f" — ใกล้เคียง: {', '.join(near)}" if near else "")
-                  + " · อาจอยู่ในภาษาที่ไม่รองรับหรือถูก .gitignore ให้ใช้ grep แทน")
+            print(f"“{q}” not found in the graph" + (f" — similar: {', '.join(near)}" if near else "")
+                  + " · it may be in an unsupported language or .gitignored; use grep instead")
     if a.path:
         if len(a.query) != 2:
-            ap.error("--path ต้องมีสองชื่อ")
+            ap.error("--path needs two names")
         if bad:
             return 1
         x, y = (found[q] for q in a.query)
         for p, q, names in ((x, y, a.query), (y, x, a.query[::-1])):
             way = lk.path(p, set(q))
-            print(f"{names[0]} → {names[1]}: " + (" → ".join(ac.short(s) for s in way) if way else "ไม่มีทางในกราฟ"))
+            print(f"{names[0]} → {names[1]}: " + (" → ".join(ac.short(s) for s in way) if way else "no path in the graph"))
         return 0
     data = {q: [lk.about(n) for n in hits] for q, hits in found.items()}
     if a.json:
@@ -232,12 +232,12 @@ def main(argv=None):
         for d in items[:MAX_MATCHES]:
             show(lk, d, a.lines, a.limit)
         if len(items) > MAX_MATCHES:
-            print(f"\nชื่อ “{q}” มี {len(items)} ที่ แสดง {MAX_MATCHES} · ที่เหลือ: "
-                  + ", ".join(ac.short(d["id"]) for d in items[MAX_MATCHES:MAX_MATCHES + 15]) + " — ระบุ ไฟล์::ชื่อ")
+            print(f"\nName “{q}” is in {len(items)} places, showing {MAX_MATCHES} · the rest: "
+                  + ", ".join(ac.short(d["id"]) for d in items[MAX_MATCHES:MAX_MATCHES + 15]) + " — specify file::name")
     return bad
 
 
 if __name__ == "__main__":
     if hasattr(signal, "SIGPIPE"):
-        signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # … | head ปิดท่อก่อน ไม่ใช่ข้อผิดพลาด
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # … | head closing the pipe early is not an error
     sys.exit(main())

@@ -1,7 +1,7 @@
-"""ใส่บั๊กเล็ก ๆ ทีละจุดในบรรทัดที่เพิ่งแก้ แล้วดูว่าเทสต์รู้ตัวไหม (mutation testing เฉพาะส่วนที่แก้)
+"""Plants small bugs one at a time in the lines just changed and checks whether the tests notice (mutation testing of the changed part only)
 
-ทำบนสำเนาในโฟลเดอร์ชั่วคราวเท่านั้น ไม่แตะ working tree · กราฟบอกว่าเทสต์ไหนเดินถึงจุดนั้น จึงรันเฉพาะเทสต์เหล่านั้น
-บั๊กที่ "รอด" (เทสต์ทุกไฟล์ที่เดินถึงยังผ่าน) = พฤติกรรมตรงนั้นไม่มีเทสต์คุม · ใช้โดย check_change.py
+Works only on a copy in a temp folder, never the working tree · the graph says which tests reach each point, so only those run
+A bug that "survives" (every test file that reaches it still passes) = no test covers that behaviour · used by check_change.py
 """
 
 import ast
@@ -23,8 +23,8 @@ from jslex import TEST_FILE, js_blank
 JS = (".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".mts", ".cts")
 
 
-# ───────────────────────── สร้างบั๊ก ─────────────────────────
-# คืน [{"line", "what", "strong", "src"}] · strong=False คือขอบเขต < ↔ <= ซึ่งมักไม่สำคัญกับเลขทศนิยม
+# ───────────────────────── make bugs ─────────────────────────
+# Returns [{"line", "what", "strong", "src"}] · strong=False is the < ↔ <= boundary, which rarely matters for floats
 
 def _mutant(line, what, src, strong=True):
     return {"line": line, "what": what, "src": src, "strong": strong}
@@ -41,7 +41,7 @@ PY_BIN = {ast.Add: ("+", "-"), ast.Sub: ("-", "+"), ast.Mult: ("*", "/"), ast.Di
 
 
 def python_mutants(src, lines):
-    """lines: set ของบรรทัดที่แก้ หรือ None = ทั้งไฟล์"""
+    """lines: set of changed lines, or None = whole file"""
     raw = src.encode("utf-8")
     starts = [0]
     for ln in raw.splitlines(keepends=True):
@@ -54,7 +54,7 @@ def python_mutants(src, lines):
         return (raw[:a] + new.encode("utf-8") + raw[b:]).decode("utf-8")
 
     def between(left, right, old, new):
-        """เปลี่ยนตัวดำเนินการที่อยู่ระหว่างสองนิพจน์ (อาจมีวงเล็บหรือขึ้นบรรทัดคั่น)"""
+        """Swap the operator between two expressions (parentheses or a line break may sit between)"""
         a, b = span(left)[1], span(right)[0]
         gap = raw[a:b].decode("utf-8")
         m = re.search(r"(?<![\w<>=!*/])" + re.escape(old).replace(r"\ ", r"\s+") + r"(?![\w=*/])", re.sub(r"#[^\n]*", lambda c: " " * len(c.group()), gap))
@@ -77,7 +77,7 @@ def python_mutants(src, lines):
             continue
         if isinstance(n, (ast.If, ast.While, ast.IfExp)) and not isinstance(n.test, ast.Constant):
             a, b = span(n.test)
-            add(n.test, "กลับเงื่อนไข", swap(a, b, f"(not ({raw[a:b].decode('utf-8')}))"))
+            add(n.test, "negate condition", swap(a, b, f"(not ({raw[a:b].decode('utf-8')}))"))
         elif isinstance(n, ast.Compare) and len(n.ops) == 1 and type(n.ops[0]) in PY_CMP:
             old, new, strong = PY_CMP[type(n.ops[0])]
             add(n, f"{old} → {new}", between(n.left, n.comparators[0], old, new), strong)
@@ -95,7 +95,7 @@ def python_mutants(src, lines):
             if isinstance(n.value, ast.Constant) and isinstance(n.value.value, bool):
                 add(n, f"return {n.value.value} → {not n.value.value}", swap(a, b, str(not n.value.value)))
             else:
-                add(n, "return ค่า → None", swap(a, b, "None"))
+                add(n, "return value → None", swap(a, b, "None"))
     return [m for m in out if _parses(m["src"])]
 
 
@@ -128,7 +128,7 @@ def js_mutants(src, lines, jsx=False):
                     a, b = pos + m.start(), pos + m.end()
                     if new in ("-", "+") and re.search(r"[\"'`]\s*$", strings_kept[max(0, a - 3):a]) \
                             or new == "-" and re.match(r"\s*[\"'`]", strings_kept[b:b + 3]):
-                        continue  # ต่อสตริง ไม่ใช่บวกเลข
+                        continue  # string concatenation, not addition
                     if jsx and _jsx_text(code, a):
                         continue
                     out.append(_mutant(i, f"{m.group()} → {new}", src[:a] + new + src[b:], strong))
@@ -136,13 +136,13 @@ def js_mutants(src, lines, jsx=False):
                 a = pos + m.end() - 1
                 b = _close(code, a)
                 if b:
-                    out.append(_mutant(i, "กลับเงื่อนไข", src[:a] + "(!" + src[a:b] + ")" + src[b:]))
+                    out.append(_mutant(i, "negate condition", src[:a] + "(!" + src[a:b] + ")" + src[b:]))
         pos += len(text) + 1
     return out
 
 
 def _jsx_text(code, i):
-    """ตำแหน่งนี้เป็นข้อความบนหน้าจอไหม (<b>Margin Call / Stop Out</b>) — ย้อนไปเจอท้ายแท็กหรือ } ก่อนเครื่องหมายของโค้ด"""
+    """Is this position on-screen text (<b>Margin Call / Stop Out</b>) — scanning back meets a tag end or } before any code punctuation"""
     for j in range(i - 1, -1, -1):
         c = code[j]
         if c == ">":
@@ -169,10 +169,10 @@ def mutants_of(rel, src, lines):
     return js_mutants(src, lines, jsx=rel.endswith("x"))
 
 
-# ───────────────────────── รันเทสต์ ─────────────────────────
+# ───────────────────────── run tests ─────────────────────────
 
 class Runner:
-    """รู้ว่าไฟล์เทสต์แต่ละไฟล์รันด้วยอะไร · คืนคำสั่งที่รันจากรากของสำเนา"""
+    """Knows what runs each test file · returns commands to run from the copy's root"""
 
     def __init__(self, repo, files=()):
         self.repo = repo
@@ -189,7 +189,7 @@ class Runner:
         self.has_pytest = None
 
     def kind(self, rel):
-        """pytest · unittest · node · vitest · jest · None (ไม่รู้จัก)"""
+        """pytest · unittest · node · vitest · jest · None (unknown)"""
         try:
             with open(os.path.join(self.repo, rel), encoding="utf-8", errors="replace") as fh:
                 src = fh.read()
@@ -207,15 +207,15 @@ class Runner:
         for k, mark in (("vitest", r"""["']vitest["']"""), ("jest", r"""["']@jest/globals["']""")):
             if re.search(mark, src) or k in self.deps:
                 return k if self._bin(rel, k) else None
-        for k in ("vitest", "jest"):  # monorepo: ตัวรันอยู่ใน package ย่อย
+        for k in ("vitest", "jest"):  # monorepo: the runner lives in a sub-package
             if self._bin(rel, k):
                 return k
         if not rel.endswith((".mjs", ".cjs", ".js")) or self._started_by_a_test(rel):
             return None
-        return "node"  # สคริปต์ที่ assert เอง
+        return "node"  # self-asserting script
 
     def _started_by_a_test(self, rel):
-        """ตัวช่วยที่เทสต์อื่นเปิดด้วย subprocess (รอรับข้อมูลทาง stdin) ไม่ใช่เทสต์ — รันเดี่ยวแล้วค้าง"""
+        """A helper another test starts via subprocess (it waits on stdin) is not a test — run alone it hangs"""
         if self.started is None:
             self.started = {}
             for f in self.files:
@@ -230,7 +230,7 @@ class Runner:
         return bool(self.started.get(os.path.basename(rel), set()) - {rel})
 
     def _bin(self, rel, name):
-        """โฟลเดอร์ใกล้สุดเหนือไฟล์เทสต์ที่ติดตั้ง vitest/jest ไว้ → (โฟลเดอร์,) หรือ None"""
+        """Nearest folder above the test file with vitest/jest installed → (folder,) or None"""
         d = os.path.dirname(rel)
         while True:
             if os.path.exists(os.path.join(self.repo, d, "node_modules", ".bin", name)):
@@ -240,7 +240,7 @@ class Runner:
             d = os.path.dirname(d)
 
     def commands(self, rels, every=False):
-        """จัดกลุ่มไฟล์เทสต์ตามตัวรัน → [(argv, env, โฟลเดอร์ที่รัน)] · every=True ไม่หยุดที่ข้อแรกที่ล้ม"""
+        """Groups test files by runner → [(argv, env, folder to run in)] · every=True does not stop at the first failure"""
         groups = {}
         for rel in rels:
             k = self.kind(rel)
@@ -256,7 +256,7 @@ class Runner:
                 env["PYTHONPATH"] = os.pathsep.join([".", folder or ".", *self.py_roots])
             elif k == "pytest":
                 argv = [self.python, "-m", "pytest", "-q", *([] if every else ["-x"]), "-p", "no:cacheprovider", *files]
-                # โค้ดต้องมาจากสำเนา ไม่ใช่ตัวที่ pip install (-e) ไว้ในเครื่อง
+                # code must come from the copy, not a locally pip-installed (-e) one
                 env["PYTHONPATH"] = os.pathsep.join([".", *self.py_roots])
             elif k == "node":
                 argv = ["node", "--test", *files]
@@ -274,7 +274,7 @@ class Runner:
 
 
 def _python_roots(files):
-    """โฟลเดอร์ที่ package ชั้นนอกสุดวางอยู่ (src/ ฯลฯ) ตื้นสุดก่อน"""
+    """Folders holding the outermost packages (src/ etc.), shallowest first"""
     inits = {os.path.dirname(f) for f in files if f.endswith("/__init__.py")}
     roots = {os.path.dirname(d) for d in inits if os.path.dirname(d) not in inits}
     return sorted((r for r in roots if r and not re.search(r"(^|/)(tests?|fixtures|examples?|docs)(/|$)", r)),
@@ -286,8 +286,8 @@ FAILED = re.compile(r"^(?:(?:FAIL|ERROR): (.+)|(?:FAILED|ERROR) (\S+::\S+).*|\s*
 
 
 def run_cmd(argv, env, cwd, timeout, log=None, sub=""):
-    """True = ผ่าน · False = ไม่ผ่านหรือเกินเวลา (ฆ่าทั้งกลุ่มโปรเซส) · log = ไฟล์เก็บผล ไว้อ่านชื่อข้อที่ล้ม"""
-    tmp = cwd + "-tmp"  # ไฟล์ชั่วคราวของเทสต์อยู่ในห้องทดลอง ลบพร้อมกันตอนจบ
+    """True = passed · False = failed or timed out (kills the whole process group) · log = file capturing output, to read failing test names"""
+    tmp = cwd + "-tmp"  # the tests' temp files stay inside the lab, removed with it at the end
     os.makedirs(tmp, exist_ok=True)
     full = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", CI="1", TMPDIR=tmp, NO_COLOR="1", **env)
     full.pop("FORCE_COLOR", None)
@@ -318,7 +318,7 @@ def copy_repo(repo, files, dst):
             shutil.copy2(a, b, follow_symlinks=False)
     for dirpath in {""} | {os.path.dirname(f) for f in files if f.endswith("package.json")}:
         nm = os.path.join(repo, dirpath, "node_modules")
-        if os.path.isdir(nm):  # ของจริงใช้ร่วมกันทีละ package · ตัวโฟลเดอร์เป็นของสำเนา แคชของ vitest/babel จึงไม่ลงของจริง
+        if os.path.isdir(nm):  # real packages are shared one by one · the folder itself belongs to the copy, so vitest/babel caches stay out of the real one
             mine = os.path.join(dst, dirpath, "node_modules")
             os.makedirs(mine, exist_ok=True)
             for name in os.listdir(nm):
@@ -327,7 +327,7 @@ def copy_repo(repo, files, dst):
 
 
 class Lab:
-    """สำเนาของ repo หลายชุด รันเทสต์ขนานกันได้"""
+    """Several copies of the repo, so tests can run in parallel"""
 
     def __init__(self, repo, files, workers, budget):
         self.repo, self.files = repo, files
@@ -339,7 +339,7 @@ class Lab:
         self.lock = threading.Lock()
         self.count = 0
         self.took = {}
-        self.red = {}   # ไฟล์เทสต์ที่ล้มอยู่ก่อน → ชื่อข้อที่ล้ม (ข้ออื่นในไฟล์ยังใช้ตัดสินได้)
+        self.red = {}   # test files already failing → names of the failing tests (the file's other tests still count)
 
     def __enter__(self):
         return self
@@ -360,7 +360,7 @@ class Lab:
         return self.local.dir
 
     def passes(self, tests, edit=None, limit=None):
-        """เทสต์ทุกไฟล์ยังผ่าน (ไฟล์ที่ล้มอยู่ก่อน = ไม่มีข้อที่ล้มเพิ่ม)"""
+        """Every test file still passes (already-failing file = no additional failures)"""
         limit = limit or max(MIN_TIMEOUT, 5 * sum(self.took.get(t, 2) for t in tests))
 
         def check(d):
@@ -370,7 +370,7 @@ class Lab:
         return self._with(edit, check)
 
     def _failures(self, d, test, limit=60):
-        """ชื่อข้อที่ล้มในไฟล์เทสต์ · None = ล้มแบบอ่านชื่อไม่ได้หรือค้าง"""
+        """Names of the failing tests in a test file · None = failed with unreadable names, or hung"""
         names = set()
         for argv, env, sub in self.runner.commands([test], every=True):
             with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace", dir=self.tmp) as log:
@@ -383,7 +383,7 @@ class Lab:
         return names
 
     def _with(self, edit, check):
-        """ใส่ edit=(ไฟล์, เนื้อหา) ในสำเนา รัน check แล้วคืนของเดิม"""
+        """Applies edit=(file, content) in the copy, runs check, then restores the original"""
         d = self.copy()
         if edit:
             path = os.path.join(d, edit[0])
@@ -399,7 +399,7 @@ class Lab:
                     fh.write(old)
 
     def baseline(self, tests):
-        """เทสต์ที่ผ่านอยู่แล้วบนสำเนา: True ใช้ได้ · False ล้มอยู่ก่อน · None ไม่รู้วิธีรันหรือช้าเกินใช้ในเวลาที่มี"""
+        """Tests already passing on the copy: True usable · False already failing · None unknown how to run, or too slow for the time available"""
         slow = max(1, min(20, self.left() / 3))
 
         def one(t):
@@ -419,12 +419,12 @@ class Lab:
             return dict(ex.map(one, tests))
 
 
-MIN_TIMEOUT = 10  # วินาที — บั๊กที่ทำให้วนไม่จบนับว่าเทสต์จับได้
-NEAR = 3  # รอบแรกรันเทสต์ที่ใกล้สุดก่อน ส่วนใหญ่จับได้ตั้งแต่รอบนี้
+MIN_TIMEOUT = 10  # seconds — a bug causing an endless loop counts as caught by tests
+NEAR = 3  # the first round runs the nearest tests; most bugs are caught here
 
 
 def spread(items):
-    """วนทีละฟังก์ชัน ไม่ให้ฟังก์ชันยาวกินเวลาหมด · บรรทัดละจุดก่อน แล้วค่อยจุดที่สองของบรรทัดเดิม · < กับ <= ท้ายสุด"""
+    """Round-robin over functions so a long one cannot use up the time · one point per line first, then second points on the same line · < vs <= last"""
     seen, tiers = set(), {}
     for it in sorted(items, key=lambda x: (x["file"], x["line"])):
         key = (it["file"], it["line"])
@@ -434,21 +434,21 @@ def spread(items):
         tiers.setdefault(tier, {}).setdefault((it["file"], it["symbol"]), []).append(it)
     out = []
     for _, groups in sorted(tiers.items(), key=lambda kv: kv[0]):
-        order = [g[::2] + g[1::2] for g in groups.values()]  # สลับหัว-ท้าย จะได้กระจายทั้งฟังก์ชัน
+        order = [g[::2] + g[1::2] for g in groups.values()]  # interleave so picks spread over the whole function
         while any(order):
             out += [g.pop(0) for g in order if g]
     return out
 
 
 class Picker:
-    """เลือกจุดถัดไปที่จะลอง เพราะงานใหญ่ลองไม่ครบในเวลาที่มี
+    """Picks the next point to try, since a big change cannot be fully tried in the time available
 
-    โค้ดคำนวณ : หน้าจอ (.tsx/.jsx) = 3 : 1
-    โค้ดคำนวณ — ฟังก์ชันที่มีบั๊กรอดแล้วได้ลองต่อก่อน เพราะช่องโหว่มักอยู่รวมกัน
-    หน้าจอ — วนให้ครบทุกฟังก์ชัน เพราะมักไม่มีเทสต์ทั้งฟังก์ชัน เจาะต่อก็ได้คำตอบเดิม
-    วัดกับ 2 งานที่รู้คำตอบครบ (339 และ 305 จุด): ลอง 80 จุด เจอบรรทัดคำนวณที่ไม่มีเทสต์คุม 18 เทียบกับ 13 ของการวนเฉย ๆ
+    calculation code : screens (.tsx/.jsx) = 3 : 1
+    calculation code — a function where a bug already survived is tried further first, because gaps cluster
+    screens — cycle through every function, since usually the whole function is untested and digging deeper gives the same answer
+    Measured on 2 changes with fully known answers (339 and 305 points): trying 80 points found 18 calculation lines no test covers, vs 13 for plain round-robin
     """
-    ENOUGH = 3  # ลองเท่านี้แล้วรอดหมด = ทั้งฟังก์ชันไม่มีเทสต์คุม ไปดูที่อื่นก่อน
+    ENOUGH = 3  # this many tried and all survived = no test covers the whole function; look elsewhere first
 
     def __init__(self, items):
         screen = [it["file"].endswith((".tsx", ".jsx")) for it in items]
@@ -478,8 +478,8 @@ class Picker:
 
 
 def run(repo, files, items, workers=None, budget=60, cap=400):
-    """items: [{"file","line","what","src","strong","symbol","tests":[ไฟล์เทสต์ ใกล้สุดก่อน]}]
-    ลองตามลำดับของ Picker จนครบ cap หรือหมดเวลา · คืนสรุป survived/killed/not_run + เทสต์และไฟล์ที่ใช้ตัดสินไม่ได้"""
+    """items: [{"file","line","what","src","strong","symbol","tests":[test files, nearest first]}]
+    Tries in Picker order until cap is reached or time runs out · returns a summary of survived/killed/not_run + the tests and files that could not be used to judge"""
     workers = workers or max(1, min(4, (os.cpu_count() or 2)))
     out = {"total": len(items), "killed": 0, "survived": [], "not_run": 0, "no_green_test": 0,
            "red_tests": [], "unknown_tests": [], "seconds": 0, "tried": {}, "partly_red": {}, "not_loaded": {}}
@@ -492,7 +492,7 @@ def run(repo, files, items, workers=None, budget=60, cap=400):
         out["red_tests"] = [t for t in need if base[t] is False]
         out["partly_red"] = {t: sorted(n) for t, n in sorted(lab.red.items())}
         out["unknown_tests"] = [t for t in need if base[t] is None]
-        green = {}  # ไฟล์ → เทสต์ที่ใช้ได้ทั้งหมดของไฟล์นั้น
+        green = {}  # file → all usable tests of that file
         for it in items:
             green.setdefault(it["file"], {}).update((t, 1) for t in it["tests"] if base[t])
         locks, loads = {f: threading.Lock() for f in green}, {}
@@ -501,7 +501,7 @@ def run(repo, files, items, workers=None, budget=60, cap=400):
             return all(lab.passes(part, edit) for part in (tests[:NEAR], tests[NEAR:]) if part)
 
         def loaded(rel):
-            """ทำให้พังทั้งไฟล์แล้วเทสต์ยังผ่าน = เทสต์ไม่ได้โหลดไฟล์นี้ บั๊กทุกจุดจะ "รอด" แบบไม่มีความหมาย"""
+            """Breaking the whole file while tests still pass = the tests never load this file; every bug would "survive" meaninglessly"""
             with locks[rel]:
                 if rel not in loads:
                     loads[rel] = not survives(list(green[rel]), (rel, ")]} graph-review\n"))

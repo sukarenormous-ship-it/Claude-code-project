@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""ตรวจรอยต่อ: งานใหม่ต่อกับของเดิมตรงไหน และตรงนั้นขาดอะไร
+"""Seam check: where new work joins existing code, and what is missing there
 
     python3 <skill>/scripts/seam.py BASE [--json out.json] [--keys] [--all]
 
-BASE = commit/branch ก่อนเริ่มงานใหม่ เทียบกับไฟล์ที่อยู่ตอนนี้ · อ่านอย่างเดียว
-  S1  ผลของ analyze_code (C/P) ที่เพิ่งเกิดหลัง BASE (ความซับซ้อน C3 เป็น info เสมอ)
-  S2  เส้นที่ข้ามระหว่างของใหม่กับของเดิม — นับฟังก์ชันใหม่ในไฟล์เดิมด้วย
-  S3  ของที่ใช้ร่วมกันผ่านชื่อ ไม่ผ่าน import: ที่เก็บในเบราว์เซอร์ · /api/… · ไฟล์ข้อมูล · env
-  S4  ฟังก์ชันที่ export ในไฟล์ใหม่ และของเดิมที่ถูกแก้ ซึ่งไม่มีเทสต์ไหนเดินถึง
-  S5  กฎ CSS ใหม่ที่ขึ้นต้นด้วย class ของเดิม จึงอาจทับหน้าตาเดิม
-รายละเอียดและจุดบอด: references/checks-seam.md
+BASE = commit/branch before the new work started, compared with the files as they are now · read-only
+  S1  analyze_code findings (C/P) newly introduced after BASE (complexity C3 is always info)
+  S2  edges crossing between new code and existing code — new functions in existing files count too
+  S3  things shared by name, not by import: browser storage · /api/… · data files · env
+  S4  exported functions in new files, and changed existing code, that no test reaches
+  S5  new CSS rules starting with an existing class, which may override the existing look
+Details and blind spots: references/checks-seam.md
 """
 
 import argparse
@@ -29,8 +29,8 @@ import extract_code as ec  # noqa: E402
 from analyze import ICON, RANK, apply_ignores  # noqa: E402
 from jslex import TEST_FILE, js_blank  # noqa: E402
 
-CHECKS = {"S1": "ผลตรวจโค้ดที่เพิ่งเกิด", "S2": "เส้นข้ามระหว่างของใหม่กับของเดิม",
-          "S3": "ของที่ใช้ร่วมกันผ่านชื่อ", "S4": "รอยต่อที่ไม่มีเทสต์เดินถึง", "S5": "CSS ใหม่ที่อาจทับของเดิม"}
+CHECKS = {"S1": "Newly introduced code findings", "S2": "Edges crossing between new and existing code",
+          "S3": "Things shared by name", "S4": "Seams no test reaches", "S5": "New CSS that may override existing"}
 JS = (".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".mts", ".cts")
 TEXT = JS + (".py", ".cmd", ".ps1", ".sh")
 ROUTE = re.compile(r"(?:^|/)(?:app/(api/.+)/route|pages/(api/.+?)(?:/index)?)\.[jt]sx?$")
@@ -51,12 +51,12 @@ def is_test(rel):
 def git(repo, *args, text=True):
     r = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=text)
     if r.returncode:
-        raise SystemExit((r.stderr if text else r.stderr.decode()).strip() or "git " + args[0] + " ล้มเหลว")
+        raise SystemExit((r.stderr if text else r.stderr.decode()).strip() or "git " + args[0] + " failed")
     return r.stdout
 
 
 def status(repo, base):
-    """ไฟล์ → 'new' หรือ 'changed' เทียบ BASE รวมที่ยังไม่ commit"""
+    """file → 'new' or 'changed' vs BASE, including uncommitted work"""
     out = {}
     for line in git(repo, "diff", "--no-renames", "--name-status", base, "--").splitlines():
         s, f = line.split("\t", 1)
@@ -74,11 +74,11 @@ def findings_of(cfg):
 
 
 def at_base(repo, base):
-    """(key ของผลตรวจ, โหนดทั้งหมด) ของโค้ดที่ BASE — แตกลงโฟลเดอร์ชั่วคราว ไม่แตะ working tree"""
+    """(finding keys, all nodes) of the code at BASE — extracted to a temp folder, working tree untouched"""
     with tempfile.TemporaryDirectory() as tmp:
         with tarfile.open(fileobj=io.BytesIO(git(repo, "archive", base, text=False))) as t:
             t.extractall(tmp, filter="data")
-        # ให้เป็น git repo ด้วย จะได้เลือกไฟล์ด้วยกติกาเดียวกับฝั่งปัจจุบัน ไม่อย่างนั้นปัญหาเก่าดูเหมือนเพิ่งเกิด
+        # make it a git repo too, so files are picked by the same rules as the current side; otherwise old problems look newly introduced
         git(tmp, "init", "-q")
         git(tmp, "add", "-A", "-f")
         cwd = os.getcwd()
@@ -92,7 +92,7 @@ def at_base(repo, base):
 
 
 def resources(repo, files):
-    """(ชนิด, ชื่อ) → ไฟล์ที่ใช้ · ชื่อที่เป็นตัวแปรหาค่าจาก const ที่เป็นสตริงใน repo"""
+    """(kind, name) → files using it · names given as variables are resolved from string consts in the repo"""
     src, const = {}, {}
     for rel in files:
         if not rel.endswith(TEXT):
@@ -174,7 +174,7 @@ def run(repo, base):
         if a != b and fa != fb and not is_test(a):
             pairs.setdefault((a, b, fa), {}).setdefault(ac.qual_of(e["dst"]), e.get("line", 1))
     for (a, b, fa), names in sorted(pairs.items()):
-        way = "ของใหม่ใช้ของเดิม" if fa else "ของเดิมใช้ของใหม่"
+        way = "new code uses existing code" if fa else "existing code uses new code"
         add("S2", "info", f"{a}|{b}" if (a in new) != (b in new) else f"{a}|{b}|{'new' if fa else 'old'}", a, min(names.values()), f"{way}: {a} → {b} ({', '.join(sorted(n for n in names if n)) or 'import'})")
 
     routes = {}  # S3
@@ -186,17 +186,17 @@ def run(repo, base):
     for (kind, name), users in sorted(res.items()):
         live = {u for u in users if not is_test(u)}
         if kind == "api" and live and name in routes:
-            live.add(routes[name])  # ฝั่งที่ตอบ route นี้ก็เป็นผู้ร่วมใช้
+            live.add(routes[name])  # the side serving this route is a user too
         fresh, old = sorted(live & new), sorted(live - new)
         if kind == "api" and live and name not in routes and not any("[" in r for r in routes):
-            add("S3", "error", f"api|{name}", sorted(live)[0], 1, f"เรียก {name} แต่ไม่มีไฟล์ route")
+            add("S3", "error", f"api|{name}", sorted(live)[0], 1, f"calls {name} but no route file exists")
         elif fresh and old:
-            add("S3", "info", f"{kind}|{name}", fresh[0], 1, f"{kind} “{name}” ใช้ทั้งของใหม่ ({', '.join(fresh)}) และของเดิม ({', '.join(old)})")
+            add("S3", "info", f"{kind}|{name}", fresh[0], 1, f"{kind} “{name}” used by both new code ({', '.join(fresh)}) and existing code ({', '.join(old)})")
         elif fresh and (kind != "file" or len({f.rsplit(".", 1)[-1] == "py" for f in fresh}) > 1):
-            add("S3", "info", f"{kind}|{name}", fresh[0], 1, f"{kind} “{name}” เป็นของใหม่ล้วน ({', '.join(fresh)})")
+            add("S3", "info", f"{kind}|{name}", fresh[0], 1, f"{kind} “{name}” is new code only ({', '.join(fresh)})")
     for name, f in sorted(routes.items()):
         if f in new and not {u for u in res.get(("api", name), ()) if not is_test(u)}:
-            add("S3", "warn", f"api|{name}", f, 1, f"route ใหม่ {name} ไม่มีใครเรียก")
+            add("S3", "warn", f"api|{name}", f, 1, f"new route {name}: nothing calls it")
 
     changes = ac.diff_ranges(repo, base, [os.path.relpath(r, repo) for r in cfg["_roots"]])  # S4
     known = an.known_files()
@@ -208,7 +208,7 @@ def run(repo, base):
                 continue
             hit = next(iter(an.impact({f: [(n["line"], n["end"])]})), {})
             if not hit.get("tests"):
-                add("S4", "warn", ac.short(s), f, n["line"], f"{ac.short(s)} {'ใหม่' if f in new else 'ถูกแก้'} แต่ไม่มีเทสต์ไหนเดินถึง")
+                add("S4", "warn", ac.short(s), f, n["line"], f"{ac.short(s)} {'is new' if f in new else 'was changed'} but no test reaches it")
 
     css = {}  # S5
     for f in tracked:
@@ -223,24 +223,24 @@ def run(repo, base):
                 names = set(re.findall(r"\.([A-Za-z_][\w-]*)", sel))
                 own = names - old_names
                 if not own:
-                    add("S5", "warn", f"{f}|{sel.strip()}", f, css[f][:pos].count("\n") + 1, f"กฎ “{sel.strip()}” ไม่มี class ของใหม่กำกับ จึงมีผลกับหน้าเดิมด้วย", first=first)
+                    add("S5", "warn", f"{f}|{sel.strip()}", f, css[f][:pos].count("\n") + 1, f"rule “{sel.strip()}” has no new class scoping it, so it also affects existing pages", first=first)
     return out, cfg, st, an
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="ตรวจรอยต่อระหว่างงานใหม่กับของเดิม")
+    ap = argparse.ArgumentParser(description="Check the seam between new work and existing code")
     ap.add_argument("base")
     ap.add_argument("--json")
     ap.add_argument("--keys", action="store_true")
-    ap.add_argument("--all", action="store_true", help="แสดงระดับ info ด้วย")
+    ap.add_argument("--all", action="store_true", help="also show info level")
     a = ap.parse_args(argv)
     repo = ec.git_toplevel(os.getcwd())
     found, cfg, st, _ = run(repo, a.base)
     found, skipped, _ = apply_ignores(found, cfg)
     ac.write_json(a.json, {"findings": found, "skipped": skipped})
     n = {s: sum(f["severity"] == s for f in found) for s in RANK}
-    print(f"graph-review seam — ใหม่ {sum(s == 'new' for s in st.values())} ไฟล์ · แก้ของเดิม {sum(s == 'changed' for s in st.values())} ไฟล์ เทียบ {a.base}\n"
-          f"สรุป: ❌ {n['error']} · ⚠️ {n['warn']} · ℹ️ {n['info']}")
+    print(f"graph-review seam — new files {sum(s == 'new' for s in st.values())} · changed existing files {sum(s == 'changed' for s in st.values())} vs {a.base}\n"
+          f"Summary: ❌ {n['error']} · ⚠️ {n['warn']} · ℹ️ {n['info']}")
     for c in CHECKS:
         items = sorted((f for f in found if f["check"] == c), key=lambda f: (RANK[f["severity"]], f["key"]))
         print(f"\n{c} {CHECKS[c]} ({len(items)})")
@@ -248,7 +248,7 @@ def main(argv=None):
             if f["severity"] != "info" or a.all:
                 print(f"  {ICON[f['severity']]} {f['file']}:{f['line']}  {f['message']}" + (f"\n      key: {f['key']}" if a.keys else ""))
         if not a.all and any(f["severity"] == "info" for f in items):
-            print("  ใส่ --all เพื่อดูระดับ info")
+            print("  add --all to see info level")
     return 1 if n["error"] else 0
 
 

@@ -1,4 +1,4 @@
-"""เทสต์การหาปลายทางของชื่อ — กรณีที่เคยเตือนผิดกับ repo จริง (click, requests, zustand)"""
+"""Tests for name resolution — cases that once gave false warnings on real repos (click, requests, zustand)"""
 
 import os
 import subprocess
@@ -34,13 +34,13 @@ TEST = "def test_a():\n    assert "
 class PythonNames(unittest.TestCase):
     def used(self, files, sid):
         an, found = scan(files)
-        self.assertTrue(an.radj.get(sid), f"ต้องเห็นว่า {sid} ถูกใช้")
+        self.assertTrue(an.radj.get(sid), f"must see that {sid} is used")
         return found
 
     def test_src_layout(self):
         found = self.used({"src/pk/__init__.py": "", "src/pk/util.py": UTIL,
                            "tests/test_a.py": "from pk.util import foo\n" + TEST + "foo(1)\n"}, "sym:src/pk/util.py::foo")
-        self.assertEqual(found["C2|src/pk/util.py::dead"], "warn", "โค้ดตายจริงต้องยังรายงาน")
+        self.assertEqual(found["C2|src/pk/util.py::dead"], "warn", "genuinely dead code must still be reported")
 
     def test_reexport(self):
         for init, use in (("from .util import foo", "import pk\n" + TEST + "pk.foo(1)\n"),
@@ -53,7 +53,7 @@ class PythonNames(unittest.TestCase):
                           "sym:src/pk/util.py::foo")
 
     def test_import_inside_a_function_wins(self):
-        """ตัวห่อที่ import ชื่อเดียวกับตัวเองไว้ข้างใน · สองฟังก์ชัน import ชื่อเดียวกันจากคนละไฟล์"""
+        """A wrapper that imports its own name inside itself · two functions importing the same name from different files"""
         an, _ = scan({"pk/__init__.py": "", "pk/a.py": UTIL, "pk/b.py": UTIL,
                       "pk/api.py": "def foo(x):\n    from .a import foo\n    return foo(x)\n\n\n"
                                    "def other(x):\n    from .b import foo\n    return foo(x)\n"})
@@ -81,7 +81,7 @@ class PythonNames(unittest.TestCase):
 
 class TypeScriptNames(unittest.TestCase):
     def test_alias_with_suffix(self):
-        """"lib/*": ["./src/*.ts"] — * อยู่กลางปลายทาง และ alias ที่ยาวกว่าต้องชนะ"""
+        """"lib/*": ["./src/*.ts"] — * in the middle of the target, and the longer alias must win"""
         an, found = scan({
             "tsconfig.json": '{"compilerOptions":{"paths":{"lib":["./src/index.ts"],"lib/*":["./src/*.ts"],'
                              '"lib/deep/*":["./other/*.ts"]}}}',
