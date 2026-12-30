@@ -24,6 +24,7 @@ COMMANDS = {
     "render": ("codecraft.render:render_main", "render scenes and join them (--mode smoke|full)"),
     "mix": ("codecraft.sound:mix_main", "add narration, effects and music, and set loudness"),
     "subs": ("codecraft.subs:subs_main", "burn subtitles into the mixed video"),
+    "facts": ("codecraft.facts:facts_main", "check every claim and number in the script against its source"),
     "qc": ("codecraft.qc:qc_main", "check the finished video against the delivery spec"),
     "review": ("codecraft.review:review_main", "build the offline review page for the user"),
     "pack": ("codecraft.pack:pack_main", "write the next delivery version into deliver/"),
