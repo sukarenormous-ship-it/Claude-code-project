@@ -293,3 +293,30 @@ def test_a_new_template_brings_its_own_rules(tmp_path, monkeypatch, props, wrong
     monkeypatch.setitem(scenes.TEMPLATES, "Meter", Meter)
     ep = demo(tmp_path, lambda tl: _s(tl, "s02").update(template="Meter", props=props))
     assert {p.field: p.message for p in validate(ep, require_audio=False) if p.scene_id == "s02"} == wrong
+
+
+def test_a_cue_in_a_spoken_scene_hangs_on_a_word_not_on_a_typed_second(tmp_path):
+    """Typed seconds do not move with the voice: this is how pictures once ran ahead of it."""
+    ep = demo(tmp_path)
+    tl = json.loads((ep / "timeline.json").read_text(encoding="utf-8"))
+    spoken = next(s for s in tl["scenes"] if s["template"] == "FlowDiagram")
+    spoken["props"]["steps"][1]["at"] = 1.4
+    (ep / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False), encoding="utf-8")
+    found = [p for p in validate(ep, require_audio=False)]
+    assert [(p.scene_id, p.field) for p in found] == [(spoken["id"], "props.steps[1].at")] and "[#" in found[0].message
+
+
+def test_every_kind_of_cue_is_looked_at(tmp_path):
+    s = {"props": {"title_at": "#a", "bars": [{"at": "#b"}], "items_at": ["#c", 2], "fill": {"from": 0.3, "to": "#d"}}, "sfx": [{"at": "#e"}]}
+    assert [v for _, v in T.iter_times(s)] == ["#a", "#b", "#c", 2, 0.3, "#d", "#e"]
+
+
+def test_an_episode_longer_than_its_format_aims_at_says_so(tmp_path, capsys):
+    ep = demo(tmp_path)
+    tl = json.loads((ep / "timeline.json").read_text(encoding="utf-8"))
+    assert validate_main([str(ep), "--no-audio"]) == 0 and "over the" not in capsys.readouterr().out
+    for s in tl["scenes"]:
+        s["duration"] = 20.0
+    (ep / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False), encoding="utf-8")
+    assert validate_main([str(ep), "--no-audio"]) == 0                      # the user may allow it, so it is said, not refused
+    assert "over the 90 s" in capsys.readouterr().out

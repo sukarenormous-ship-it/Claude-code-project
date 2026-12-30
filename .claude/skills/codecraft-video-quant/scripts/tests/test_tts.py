@@ -353,13 +353,13 @@ def test_tts_repairs_a_hand_edited_duration(tmp_path, capsys):                  
     assert scene(T.load(ep), "s02")["duration"] == right and validate(ep) == []
 
 
-def test_longer_narration_with_a_later_cue_is_accepted(tmp_path):
+def test_longer_narration_with_a_cue_that_did_not_fit_the_old_length_is_accepted(tmp_path):
     ep = demo(tmp_path)
     narration.synthesize(ep)
     def longer(tl):
         s = scene(tl, "s01")
         s["display_text"] = " | ".join(["กำไรสวยมากในอดีต"] * 8)
-        s["sfx"] = [{"at": scene(tl, "s01")["duration"] + 1.0, "name": "tick"}]
+        s["sfx"] = [{"at": f"end-{s['duration'] + 1.0:g}", "name": "tick"}]
     edit(ep, longer)
     assert narration.tts_main([str(ep)]) == 0 and validate(ep) == []
 

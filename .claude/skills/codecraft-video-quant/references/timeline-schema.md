@@ -64,12 +64,12 @@ Every `at` in `props` or `sfx` is scene-relative and takes one of:
 
 | Form | Meaning |
 |---|---|
-| `1.5` | 1.5 seconds after the scene starts |
+| `0.3` | 0.3 seconds after the scene starts. In a spoken scene only up to 1 s (the opening); later cues need a marker, because typed seconds do not move with the voice |
 | `"#risk"` | The moment the word after `[#risk]` in `display_text` is spoken |
 | `"end-0.5"` | 0.5 seconds before the scene ends |
 
-Prefer markers for anything that must land on a spoken word: they survive a re-generated
-voice take. Their times are heard in the voice (`heard_at`); before there is a voice they are estimates.
+Marker times are heard in the voice (`heard_at`), so they survive a new take; before there is a voice they are estimates. A part
+with no `at` comes at a default moment that knows nothing about the words: give every part that belongs to a word its marker.
 
 `|` in `display_text` marks a place where a subtitle cue may break. `|` and `[#marker]` tags
 are never shown or spoken. A marker name uses only `A-Z a-z 0-9 _` (not Thai, not `-`), and markers
@@ -154,7 +154,7 @@ annotation; to compare two results, use two scenes.
 | Prop | Meaning |
 |---|---|
 | `left`, `right` | `{"title": "DO", "tone": "do", "items": ["...", "..."]}` |
-| `reveal` | `[{"at": 0.4, "side": "left"}, {"at": "#dont", "side": "right"}]`. Items follow their card 0.3 s apart. When the narration takes longer over them, add `"items_at": ["#a", "#b", 6.5]`, one time per item, so each appears as it is spoken |
+| `reveal` | `[{"at": 0.4, "side": "left"}, {"at": "#dont", "side": "right"}]`. Items follow their card 0.3 s apart. When the narration takes longer over them, add `"items_at": ["#a", "#b", "#c"]`, one time per item, so each appears as it is spoken |
 
 ### `MetricCallout`
 

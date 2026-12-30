@@ -173,10 +173,10 @@ def iter_times(scene: dict):
         if isinstance(node, dict):
             for k, v in node.items():
                 p = f"{path}.{k}"
-                if k in ("at", "from", "to", "until"):
-                    yield p, v
-                elif k == "items_at":
+                if k == "items_at":
                     yield from ((f"{p}[{i}]", x) for i, x in enumerate(v or []))
+                elif k in ("at", "from", "to", "until") or k.endswith("_at"):
+                    yield p, v
                 else:
                     yield from walk(v, p)
         elif isinstance(node, list):

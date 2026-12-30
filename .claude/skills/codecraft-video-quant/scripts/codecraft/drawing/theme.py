@@ -6,9 +6,9 @@ references/render-encode.md. Change them there first.
 from __future__ import annotations
 
 FORMATS = {
-    # band: bottom pixels reserved for subtitles; sub_max_w: widest allowed cue
-    "T-Q1": {"W": 1080, "H": 1920, "fps": 30, "band": 400, "sub_max_w": 790},
-    "T-Q2": {"W": 1920, "H": 1080, "fps": 30, "band": 200, "sub_max_w": 1200},
+    # band: bottom pixels reserved for subtitles; sub_max_w: widest allowed cue; aim_s: a longer episode needs the user's yes
+    "T-Q1": {"W": 1080, "H": 1920, "fps": 30, "band": 400, "sub_max_w": 790, "aim_s": 90},
+    "T-Q2": {"W": 1920, "H": 1080, "fps": 30, "band": 200, "sub_max_w": 1200, "aim_s": 360},
 }
 
 THEMES = {

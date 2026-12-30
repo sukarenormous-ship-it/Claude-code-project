@@ -21,6 +21,7 @@ from .scenes.base import picture_problems
 
 SFX_NAMES = ("click", "tick", "pop", "blip")
 BACKENDS = ("local", "file", "gemini", "stub")
+AS_THE_SCENE_OPENS = 1.0            # seconds: a cue this early belongs to the scene's opening, not to a word
 TONE_KEYS = ("tone", "series_tone", "emphasis_tone")
 
 
@@ -144,6 +145,9 @@ def _check_times(s: dict, in_range: bool = True) -> list[Problem]:
             continue
         if in_range and not 0 <= t <= dur:
             out.append(Problem(sid, path, f"time {t:g}s is outside the scene, which is {dur:g}s long"))
+        elif s.get("display_text") and not isinstance(at, str) and at > AS_THE_SCENE_OPENS:
+            out.append(Problem(sid, path, f"{at:g} is a typed second, which does not move with the voice: put a [#name] before the word it "
+                                          f'belongs to in display_text and write "#name" here (up to {AS_THE_SCENE_OPENS:g} s is fine)'))
     for i, fx in enumerate(s.get("sfx") or []):
         if fx.get("name") not in SFX_NAMES:
             out.append(Problem(sid, f"sfx[{i}].name", f"{fx.get('name')!r} is not a sound; "
@@ -264,6 +268,10 @@ def validate_main(argv: list[str]) -> int:
         print(p)
     print(f"validate: {'PASS' if not problems else f'{len(problems)} problem(s)'} "
           f"({count} scenes, {f'{total:.1f}s' if total else 'no durations yet'})")
+    aim = FORMATS.get((tl.get("episode") or {}).get("format"), {}).get("aim_s") if total else None
+    if aim and total > aim:
+        print(f"NOTE  {total:.0f} s is over the {aim} s this format aims at: cut repetition, or tell the user what the extra time "
+              "buys and let them decide (references/narrative.md, Length)")
     if a.json:
         print(json.dumps({"ok": not problems, "problems": [p.__dict__ for p in problems]}, ensure_ascii=False))
     return 1 if problems else 0

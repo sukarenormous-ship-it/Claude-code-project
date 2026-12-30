@@ -97,7 +97,11 @@ def test_words_too_long_name_the_prop():
 def in_episode(tmp_path, name, change=lambda p: None):
     p = copy.deepcopy(PROPS[name])
     change(p)
-    return mini(tmp_path, wav_seconds=7.5, mutate=lambda tl: scene(tl, "s01").update(template=name, props=p))
+    def silent(tl):                                     # the props above use typed seconds, which only a scene without speech may
+        s = scene(tl, "s01")
+        s.update(template=name, props=p)
+        s.pop("display_text")
+    return mini(tmp_path, wav_seconds=7.5, mutate=silent)
 
 
 @pytest.mark.parametrize("name", PROPS)
