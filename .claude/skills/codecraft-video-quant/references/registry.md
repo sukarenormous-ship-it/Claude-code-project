@@ -72,6 +72,8 @@ writer. Too few runs to call a rate; treat as a first reading.
 
 No correct claim was stopped in any run. On the real script every number was right, and the reviewer
 raised 10 `partly` / left-out notes, including the three found by hand earlier.
+After rewording 5 scenes for those notes, a second reviewer of the changed scenes raised 12 new,
+smaller notes and no `wrong`: the list of notes does not converge, only the stops do.
 Not measured: a reviewer from another vendor, a 5-minute script, a claim that is wrong in a way the
 whole model family believes.
 

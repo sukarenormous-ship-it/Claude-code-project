@@ -175,6 +175,7 @@ See [render-encode.md](render-encode.md).
 |---|---|
 | `sim` | `"Illustrative / ข้อมูลจำลอง"` |
 | `file` holding your own simulation | The same label, or `{"source": "Illustrative / ข้อมูลจำลอง", "range": "1,000 ตลาดสุ่ม"}`. Keep the script that made it beside it in `data/` |
+| `file` computed from a formula, no market data | `{"source": "คำนวณจากสูตร ไม่ใช่ผลเทรดจริง", "range": "<the formula or its inputs>"}` |
 | `file` from a real backtest | `{"range": "2018-01 – 2024-12", "assumptions": "fee 0.1%, slippage 1 tick"}` |
 | `file` with other real data | `{"source": "SET index, daily close", "range": "2018-01 – 2024-12"}` |
 

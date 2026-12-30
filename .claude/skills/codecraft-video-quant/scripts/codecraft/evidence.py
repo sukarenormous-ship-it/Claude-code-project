@@ -128,14 +128,18 @@ def find_passage(url: str, passage: str, timeout: float = PAGE_SECONDS) -> str:
     return "found" if want in have else "absent"
 
 
-def remembered(ep_dir: Path | str, key: str, make, fresh: bool = False):
-    """make() once per key; the answer is kept in build/facts/evidence.json. With no make, only what is already known."""
+def remembered(ep_dir: Path | str, key: str, make, fresh: bool = False, forget=()):
+    """make() once per key; the answer is kept in build/facts/evidence.json. With no make, only what is
+    already known. An answer listed in `forget` is returned but asked for again next time."""
     path = Path(ep_dir) / "build" / "facts" / "evidence.json"
     known = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     if make is None:
         return known.get(key)
     if fresh or key not in known:
-        known[key] = make()
+        answer = make()
+        if answer in forget:
+            return answer
+        known[key] = answer
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(known, ensure_ascii=False, indent=1), encoding="utf-8")
     return known[key]

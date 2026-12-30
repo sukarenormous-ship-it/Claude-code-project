@@ -173,3 +173,9 @@ def test_pages_are_opened_once(tmp_path, web):
     assert web.hits == ["/ok"]
     facts.check_evidence(ep, refetch=True)
     assert web.hits == ["/ok", "/ok"]
+
+
+def test_a_page_that_could_not_be_opened_is_tried_again_next_run(tmp_path, web):
+    ep = sourced(tmp_path, web.url + "/forbidden")
+    facts.check_evidence(ep), facts.check_evidence(ep)
+    assert web.hits == ["/forbidden", "/forbidden"]      # a refusal may be a busy moment; only real answers are kept

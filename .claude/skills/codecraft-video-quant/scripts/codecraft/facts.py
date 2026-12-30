@@ -349,7 +349,7 @@ def check_evidence(ep_dir: Path | str, offline: bool = False, refetch: bool = Fa
         cid, scene = c["id"], c["scenes"][0]
         key = f"page:{ev['url']}:{hashlib.sha256(ev['passage'].encode()).hexdigest()[:16]}"
         state = evidence.remembered(ep_dir, key, None if offline else lambda: evidence.find_passage(ev["url"], ev["passage"]),
-                                    refetch and not offline)
+                                    refetch and not offline, forget=("unreachable",))
         if state == "absent":
             out.append(Finding("block", scene, f"{cid}:passage", f"{ev['url']} does not contain the passage quoted for {cid}; "
                                "quote the page exactly, or find a source that says it",
