@@ -27,6 +27,9 @@ Voice, scene s05 (DNSMOS, out of 5, higher is cleaner). The first three rows are
 - Speeding up and lowering the pitch damages the speech itself. That is the echo.
 - Cleaning the old reference hard lowers the noise but costs clarity. It is not needed: more steps give the same low noise and keep the
   clarity, and the softening costs none. (One line, one take each: Task 1 repeats it on more lines.) Today's reference was asked to be "slightly fast": the hurry comes from there too.
+- The user chose today's voice with 25 steps and the softening ("เสียง 3 ดีสุด ชัดขึ้น"), and heard a hiss when it is turned up. It sits in
+  the gaps, at 1 to 3 kHz (-65 dB, the other bands -77 to -101); the reference recording has it too. RNNoise (`pyrnnoise`, free, 15 MB)
+  before the softening brings it to -87 dB, speech score 3.55 to 3.51, every word still heard. No new reference voice is needed.
 - Pace while speaking: sample 1 about 13 characters a second, ours 15 to 19. Pauses: samples 1 to 4 in 10 s, ours 7 to 9.
 - Low part of the voice against the middle: samples 0 to -5 dB, ours -13 dB. That is why it sounds thin.
 
@@ -61,12 +64,11 @@ Picture (share of the time that anything moves): samples 84 %, 99 %, 95 %; ours 
 
 **Files:** scratchpad only.
 
-- [ ] **Step 1:** Generate four new reference voices from a description: a Thai man in his thirties, low, soft, close to the microphone, dry room, **relaxed pace** (2 descriptions, 2 seeds each).
-- [ ] **Step 2:** Keep those that score at least 4.0 on noise and 3.5 on speech, with a pitch of 95 to 150 Hz.
-- [ ] **Step 3:** Speak the line of scene s05 with today's voice and with the two best, no speed-up. For each, measure noise, speech, pace and pauses.
-- [ ] **Step 4:** For each voice, today's included: 25 steps and the softening. Speech must not score lower than the same take without it.
+- [x] **Step 1:** New reference voices from a description: two made, both too high for a man (178 and 211 Hz). Stopped: the user prefers today's voice.
+- [x] **Step 2:** The line of scene s05 without the speed-up, with 25 steps, softened: chosen by the user as the best of three.
+- [x] **Step 3:** The same without the hiss in the gaps, in two versions (3a, 3b), sent to the user.
+- [ ] **Step 4:** The chosen version on two more lines, one of them full of numbers. Speech must not score lower than the same take without it.
       Time how long 25 steps take against 10, with nothing else running.
-- [ ] **Step 5:** Send the samples, today's voice included, numbered, with no recommendation hidden in the file names.
 
 **STOP 1: the user chooses a voice.**
 
@@ -78,7 +80,7 @@ Picture (share of the time that anything moves): samples 84 %, 99 %, 95 %; ours 
 - Guide: `references/audio.md`
 
 **Interfaces:**
-- Produces: `finish(raw: Path, out: Path) -> None`: 48 kHz mono and the softening (`SOFT`, one ffmpeg filter line). It has no speed and no pitch.
+- Produces: `finish(raw: Path, out: Path) -> None`: 48 kHz mono, the hiss taken out of the gaps (RNNoise, installed by `cc voice setup`), then the softening (`SOFT`, one ffmpeg filter line). It has no speed and no pitch.
 
 - [ ] **Step 1: Write the failing tests** (`hum` is a new helper in the test file: a steady tone written as a WAV)
 
@@ -111,14 +113,14 @@ def test_the_local_voice_refuses_a_speed(tmp_path):
 - [ ] **Step 3:** Put the winning rule into `spoken` with a failing test first, one line for each: an English term in the middle of a phrase, at the start, next to a number, `S&P 500`.
 - [ ] **Step 4:** All tests, then commit "Speak a phrase in one breath".
 
-### Task 4: The channel's new voice
+### Task 4: The recorded words in the new sound
 
 **Files:**
-- Modify: `assets/voices/male.wav`, `male.json` (the old pair is renamed `male-1.*`), `assets/voices/male-words/overbought.wav`, `oversold.wav`, `references/audio.md` (a reference must score 4.0 on noise; how it was measured)
-- Test: `scripts/tests/test_voice.py`, `scripts/tests/test_words.py`
+- Modify: `assets/voices/male-words/overbought.wav`, `oversold.wav`, `references/audio.md`
+- Test: `scripts/tests/test_words.py`
 
-- [ ] **Step 1:** Put the chosen voice in place, record the two English words again in it with `cc voice word`, listen back that they are heard as `overbought` and `oversold`.
-- [ ] **Step 2:** All tests, then commit "A cleaner, softer voice for the channel".
+- [ ] **Step 1:** Record the two English words again with `cc voice word`, listen back that they are heard as `overbought` and `oversold`.
+- [ ] **Step 2:** All tests, then commit "Record overbought and oversold in the clean voice".
 
 ---
 
