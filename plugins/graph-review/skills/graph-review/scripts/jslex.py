@@ -132,10 +132,20 @@ def js_close(code, i):
     return len(code)
 
 
+def _closes_regex(code, j):
+    """Is the / at j the end of a regex literal? js_blank left its two / and turned what was between into spaces;
+    a division has an operand right before it instead"""
+    k = j - 1
+    while k >= 0 and code[k] == " ":
+        k -= 1
+    return k >= 0 and code[k] == "/"
+
+
 def js_stmt_end(code, start):
     """End of the statement starting at start: a ; at the same depth, or a newline where the statement can already end"""
     d = 0
     last = ""
+    last_at = start
     for j in range(start, len(code)):
         c = code[j]
         if c in "{[(":
@@ -146,16 +156,18 @@ def js_stmt_end(code, start):
                 return j
         elif d == 0 and c == ";":
             return j + 1
-        elif d == 0 and c == "\n" and last and last not in "=,(+-*/?:&|{[.":
+        elif d == 0 and c == "\n" and last and (last not in "=,(+-*/?:&|{[." or last == "/" and _closes_regex(code, last_at)):
             rest = code[j:].lstrip()
             if not rest[:1] or rest[0] not in ".?:+-*/&|,)]}":
                 return j
         if not c.isspace():
-            last = c
+            last, last_at = c, j
     return len(code)
 
 
-JS_DECL = re.compile(rf"(?<![\w$.])(?:(?:async\s+)?function\s*\*?\s*({IDENT})\s*\(|class\s+({IDENT})"
+# `class extends Base {…}` is a class expression with no name, not a class called "extends"
+CLASS_NAME = rf"(?!(?:extends|implements)\b){IDENT}"
+JS_DECL = re.compile(rf"(?<![\w$.])(?:(?:async\s+)?function\s*\*?\s*({IDENT})\s*\(|class\s+({CLASS_NAME})"
                      rf"|(?:const|let|var)\s+({IDENT})\s*=(?!=))")
 TS_RET = r"(?:\s*:\s*[^=;{}]+?)?"   # TS return type: (a: number): number =>
 PARENS = r"\([^()]*(?:\([^()]*\)[^()]*)*\)"   # parameters with up to one level of nested parens: (a = f(), cb: (x) => y)

@@ -18,7 +18,7 @@ import json
 import os
 import re
 
-from jslex import (IDENT, JS_FN_VALUE, JS_KEYWORDS, TEST_FILE, js_blank, js_close, js_depths,
+from jslex import (CLASS_NAME, IDENT, JS_FN_VALUE, JS_KEYWORDS, TEST_FILE, js_blank, js_close, js_depths,
                    js_scoped_locals, js_stmt_end)
 
 ESM_EXT = (".ts", ".tsx", ".mts", ".cts", ".jsx", ".cjs", ".mjs")
@@ -42,7 +42,7 @@ CJS_EXPORTS_PROP = re.compile(rf"(?<![\w$.])(?:module\.)?exports\.({IDENT})\s*=(
 DECL = re.compile(
     rf"(?<![\w$.])(?P<export>export\s+(?:default\s+)?)?(?:declare\s+)?(?:"
     rf"(?:async\s+)?function\s*\*?\s*(?P<fn>{IDENT})?\s*(?:<[^<>()]*>)?\s*\("
-    rf"|(?:abstract\s+)?class\s+(?P<cls>{IDENT})"
+    rf"|(?:abstract\s+)?class\s+(?P<cls>{CLASS_NAME})"
     rf"|(?:const|let|var)\s+(?P<var>{IDENT})\s*(?:!?\s*:\s*(?:[^=;]|=>)+?)?\s*=(?![=>])"
     rf"|(?P<tkind>interface|type|(?:const\s+)?enum)\s+(?P<type>{IDENT})"
     rf")")
@@ -90,7 +90,8 @@ def _strip_jsonc(text):
 
 
 class Resolver:
-    """specifier → real file in the repo (None = external package, "missing:…" = path to a file that does not exist)"""
+    """specifier → real file in the repo (None = external package, an asset, or a file on disk that was not read:
+    excluded folder, outside the roots; "missing:…" = path to a file that does not exist)"""
 
     def __init__(self, repo, known):
         self.repo = repo
@@ -114,17 +115,25 @@ class Resolver:
             self.aliases.sort(key=lambda a: (a[3], -len(a[0])))  # TS rule: exact match first, then longest prefix
             break
 
-    def _try(self, path):
+    @staticmethod
+    def _candidates(path):
         cands = [path]
         root, ext = os.path.splitext(path)
         if ext in (".js", ".jsx", ".mjs", ".cjs"):
             cands += [root + e for e in (".ts", ".tsx", ".mts", ".cts")]
         cands += [path + e for e in RESOLVE_EXT] + [os.path.join(path, "index" + e) for e in RESOLVE_EXT]
-        for c in cands:
-            c = os.path.normpath(c)
+        return [os.path.normpath(c) for c in cands]
+
+    def _try(self, path):
+        for c in self._candidates(path):
             if c in self.known or (os.path.isfile(c) and c.endswith(".json")):
                 return c
         return None
+
+    def _unread(self, path):
+        """The file is there but was not read (tests/fixtures, dist, a folder outside the roots):
+        the import loads, the graph just has no edge for it"""
+        return any(os.path.isfile(c) for c in self._candidates(path))
 
     def resolve(self, from_file, spec):
         spec = spec.split("?")[0]  # vite's ./x.svg?url
@@ -133,6 +142,8 @@ class Resolver:
             if os.path.isfile(raw) and not raw.endswith(RESOLVE_EXT):
                 return None  # .css/.svg/images — not code
             hit = self._try(os.path.join(os.path.dirname(from_file), spec))
+            if not hit and self._unread(os.path.join(os.path.dirname(from_file), spec)):
+                return None
             return hit or "missing:" + os.path.relpath(os.path.normpath(os.path.join(os.path.dirname(from_file), spec)),
                                                        self.repo)
         for prefix, suffix, targets, star in self.aliases:
@@ -146,6 +157,8 @@ class Resolver:
                     hit = self._try(path)
                     if hit:
                         return hit
+                    if self._unread(path):
+                        return None
                 return "missing:" + spec
         if self.base_url:
             hit = self._try(os.path.join(self.base_url, spec))

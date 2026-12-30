@@ -256,13 +256,16 @@ Usually means feeds was not set up (so P3 cannot check the page's freshness)
 | exported function/class no file imports and its own file does not use | C2 | warn · if it is a value (const object) or the name appears as a string → info |
 | import `{x}` but the target does not export `x` (after following barrels) | C6 `C6\|<file>\|<target>#x` | error |
 | import of a missing file, or a tsconfig alias that does not match | C6 `C6\|<file>\|<path>` | error |
+| import of a file that is on disk but not read (an `exclude` folder such as `tests/fixtures`, or outside the roots) | — (no edge, not a fault) | — |
 | files import each other in a cycle (`import type` not counted) | C1 | warn |
 
 **Local variables:** parameters (including destructuring) apply to the whole function · `const`/`let`/`var` and nested functions apply only to the `{ }` block that declares them
 So a `const fmt` in an `if` block does not shadow a file-level `fmt` used outside the block
 
 **JSX/TS the tokenizer must handle with care (each has a test):** `</div>` and `<X/>` are not regexes · `don't` in JSX text is not a string ·
-`x!/2` (non-null then divide) is not a regex · an object return type `(): {a: number} => …` is not a function body
+`x!/2` (non-null then divide) is not a regex · an object return type `(): {a: number} => …` is not a function body ·
+a regex that ends a line with no `;` (`const re = /…/`) ends its statement (a `/` at a line end continues it only when it divides) ·
+`class extends Base {…}` is a class with no name, not a class called `extends`
 
 **Blind spots:**
 - re-export through a variable (`export const api = {a, b}` then calling `api.a`) — `api` counts as used, `a` is not followed

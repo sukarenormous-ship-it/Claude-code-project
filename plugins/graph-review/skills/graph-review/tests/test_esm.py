@@ -16,7 +16,7 @@ import analyze_code as ac  # noqa: E402
 import extract_code as ec  # noqa: E402
 import extract_esm as em  # noqa: E402
 import graphcore as gc  # noqa: E402
-from jslex import js_blank, js_depths, js_scoped_locals  # noqa: E402
+from jslex import js_blank, js_depths, js_scoped_locals, js_stmt_end  # noqa: E402
 
 FIXTURE = os.path.join(HERE, "fixtures", "esm")
 
@@ -103,6 +103,28 @@ class Lexer(unittest.TestCase):
         code, _ = js_blank("const r = !/a{/.test(s); function B(){}")
         self.assertNotIn("{/", code)
 
+    def test_regex_at_the_end_of_a_line_ends_the_statement(self):
+        """const name=/…/ with no ; — the closing / is not a division carried on to the next line"""
+        src = "const name=/^[A-Z]+-(\\d{1,2})$/\nexport function f(){ return 1 }\n"
+        code, _ = js_blank(src)
+        self.assertEqual(js_stmt_end(code, 0), src.index("\n"))
+        src = "const ok=!/a/\nfunction g(){}\n"
+        code, _ = js_blank(src)
+        self.assertEqual(js_stmt_end(code, 0), src.index("\n"))
+        # a division at the end of a line still carries on
+        src = "const x=a/\n b\nconst y=1\n"
+        code, _ = js_blank(src)
+        self.assertEqual(js_stmt_end(code, 0), src.index("\nconst y"))
+        src = "const x=(a+b)/ /c/.source.length /\n 2\nconst y=1\n"
+        code, _ = js_blank(src)
+        self.assertEqual(js_stmt_end(code, 0), src.index("\nconst y"))
+
+    def test_class_without_a_name_is_not_called_extends(self):
+        from jslex import JS_DECL
+        self.assertIsNone(JS_DECL.search("x = class extends Base { m(){} }"))
+        self.assertEqual(JS_DECL.search("class Extends2 extends Base {}").group(2), "Extends2")
+        self.assertEqual(em.DECL.search("export class extendsWell {}").group("cls"), "extendsWell")
+
     def test_scoped_locals(self):
         src = "function H(){ if(a){ const fmt = 1 } return fmt(2) }"
         code, _ = js_blank(src)
@@ -122,6 +144,15 @@ class Resolve(unittest.TestCase):
         self.assertIsNone(r.resolve(page, "react"))
         self.assertIsNone(r.resolve(page, "./styles.css"))
         self.assertTrue(r.resolve(page, "./nothing").startswith("missing:"))
+
+    def test_a_file_on_disk_that_was_not_read_is_not_missing(self):
+        """An import into a folder left out of the graph (fixtures, dist, …) still loads: no edge, no fault"""
+        files = {os.path.join(FIXTURE, p) for p in ("lib/index.ts", "app/page.tsx")}   # lib/math.ts was not read
+        r = em.Resolver(FIXTURE, files)
+        page = os.path.join(FIXTURE, "app/page.tsx")
+        self.assertIsNone(r.resolve(page, "../lib/math"))
+        self.assertIsNone(r.resolve(page, "@/lib/math"))
+        self.assertTrue(r.resolve(page, "../lib/ghost").startswith("missing:"))
 
 
 class ZeroConfig(unittest.TestCase):
@@ -150,6 +181,52 @@ class ZeroConfig(unittest.TestCase):
                              ["src/a.ts", "src/main.ts"])
             self.assertIn("C2|src/a.ts::b", keys)
             self.assertNotIn("C2|src/a.ts::a", keys)
+
+    def test_three_wrong_results_seen_on_a_real_repo(self):
+        """A regex constant above a function, an anonymous class, an import into tests/fixtures"""
+        files = {
+            "q.ts": ("const field=(x:unknown)=>x==null?0:1\n"
+                     "const name=/^[A-Z]+-(\\d{1,2})([A-Z]{3})$/\n"
+                     "/** What a row is */\n"
+                     "export function readRow(r:Record<string,unknown>){\n"
+                     " const m=String(r.code).match(name)\n"
+                     " return {m,low:field(r.low)}\n"
+                     "}\n"),
+            "scripts/later.mjs": ('import {readRow} from "../q.ts"\n'
+                          "const Real=Date\n"
+                          "globalThis.Date=class extends Real{\n"
+                          " static now(){return Real.now()}\n"
+                          "}\n"
+                          "export const use=()=>readRow({})\n"),
+            "tests/fixtures/before.mjs": "export const old=1\n",
+            "tests/a.test.mjs": ('import {use} from "../scripts/later.mjs"\n'
+                                 "const before=(await import('./fixtures/before.mjs')).old\n"
+                                 "use(before)\n"),
+        }
+        with tempfile.TemporaryDirectory() as d:
+            for rel, text in files.items():
+                os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
+                with open(os.path.join(d, rel), "w") as fh:
+                    fh.write(text)
+            subprocess.run(["git", "init", "-q", d], check=True)
+            here = os.getcwd()
+            os.chdir(d)
+            try:
+                cfg = ec.load_code_config()
+                g = ec.build(cfg)
+                found = {f["key"]: f["severity"] for f in ac.CodeAnalyzer(g, cfg, history=lambda rel: None).run()}
+            finally:
+                os.chdir(here)
+            # the regex constant is one line; the call inside readRow belongs to readRow
+            self.assertEqual((g.nodes["sym:q.ts::name"]["line"], g.nodes["sym:q.ts::name"]["end"]), (2, 2))
+            users = {e["src"] for e in g.edges if e["dst"] == "sym:q.ts::field"}
+            self.assertEqual(users, {"sym:q.ts::readRow"})
+            self.assertFalse([k for k in found if k.startswith("C2")], found)
+            # `class extends Real` has no name: it is not a class called "extends"
+            self.assertFalse([k for k in g.nodes if k.endswith("::extends")])
+            self.assertFalse([k for k in found if "extends" in k])
+            # the file is there, in a folder the graph leaves out: the import is not broken
+            self.assertFalse([k for k in found if k.startswith("C6")], found)
 
 
 if __name__ == "__main__":
