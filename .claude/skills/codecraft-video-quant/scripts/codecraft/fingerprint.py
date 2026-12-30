@@ -32,7 +32,7 @@ def _add_tree(h, root: Path, label: str) -> None:
 def code_hash() -> str:
     """The toolkit itself: every codecraft module and every bundled font."""
     h = hashlib.sha256()
-    for p in sorted(CODE_DIR.glob("*.py")):
+    for p in sorted([*CODE_DIR.glob("*.py"), *CODE_DIR.glob("*.html")]):
         _add_file(h, p, f"code/{p.name}")
     _add_tree(h, FONTS_DIR, "fonts")
     return h.hexdigest()

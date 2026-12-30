@@ -25,6 +25,7 @@ COMMANDS = {
     "mix": ("codecraft.sound:mix_main", "add narration, effects and music, and set loudness"),
     "subs": ("codecraft.subs:subs_main", "burn subtitles into the mixed video"),
     "qc": ("codecraft.qc:qc_main", "check the finished video against the delivery spec"),
+    "review": ("codecraft.review:review_main", "build the offline review page for the user"),
     "scene-api": ("codecraft.scenes:scene_api_main", "print the contract for a custom scene (no episode folder)"),
 }
 

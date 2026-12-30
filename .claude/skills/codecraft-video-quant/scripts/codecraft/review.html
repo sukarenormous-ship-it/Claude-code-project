@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review: __TITLE__</title>
+<style>
+:root{--bg:#F8FAFC;--card:#FFF;--ink:#0F172A;--ink2:#475569;--line:#D8DEE9;--accent:#0369A1;--tint:#E0F2FE}
+@media (prefers-color-scheme:dark){:root{--bg:#0B1220;--card:#16213A;--ink:#F1F5F9;--ink2:#A3B1C6;--line:#2C3A55;--accent:#38BDF8;--tint:#17334C}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Kanit,"Noto Sans Thai","Leelawadee UI",Thonburi,system-ui,sans-serif}
+header{padding:16px 24px 0}
+h1{font-size:20px;margin:0;overflow-wrap:anywhere}
+header p{margin:2px 0 0;color:var(--ink2);font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,auto) minmax(300px,1fr);gap:24px;padding:16px 24px 24px;align-items:start}
+video{display:block;max-width:100%;max-height:calc(100vh - 200px);background:#000;border-radius:8px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+#now{font-variant-numeric:tabular-nums;color:var(--ink2);margin-left:auto}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;min-height:44px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#capture{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+h2{font-size:15px;margin:0 0 8px}
+#list{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 24px}
+#list button{font-variant-numeric:tabular-nums}
+#list button[aria-current=true]{background:var(--tint);border-color:var(--accent)}
+textarea{width:100%;min-height:240px;padding:12px;font:15px/1.7 ui-monospace,Menlo,Consolas,"Noto Sans Thai",monospace;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;resize:vertical}
+.hint{color:var(--ink2);font-size:14px;margin:8px 0 0}
+kbd{border:1px solid var(--line);border-radius:4px;padding:0 6px;background:var(--card)}
+@media (max-width:760px){main{grid-template-columns:minmax(0,1fr);padding:16px}header{padding:16px 16px 0}video{max-height:60vh;margin:auto}}
+</style>
+</head>
+<body>
+<header><h1>__TITLE__</h1><p>__META__</p></header>
+<main>
+<section aria-label="วิดีโอ">
+<video id="video" controls playsinline preload="auto" src="data:video/mp4;base64,__VIDEO__"></video>
+<div class="bar"><button id="capture">จดโน้ตตรงนี้ (T)</button><button id="back">ถอย 2 วินาที</button><span id="now"></span></div>
+</section>
+<section>
+<h2>ฉาก</h2><div id="list"></div>
+<h2><label for="notes">โน้ตที่อยากให้แก้</label></h2>
+<textarea id="notes" spellcheck="false" placeholder="หยุดวิดีโอตรงจุดที่อยากแก้ แล้วกด T"></textarea>
+<div class="bar"><button id="copy">คัดลอกโน้ตทั้งหมด</button><span id="status" role="status"></span></div>
+<p class="hint">กด <kbd>T</kbd> เพื่อหยุดและจดเวลา พิมพ์สิ่งที่อยากแก้ในวงเล็บ แล้วคัดลอกไปวางในแชต ถ้าไม่มีอะไรต้องแก้ บอกในแชตว่าไม่มีโน้ตแล้ว</p>
+<p class="hint">ใส่หูฟังฟังเสียงพากย์หนึ่งรอบ และเทียบตัวเลขบนจอกับแหล่งข้อมูล ภาพในหน้านี้ลดขนาดลงเพื่อให้เปิดง่าย ไฟล์จริงคมกว่านี้</p>
+</section>
+</main>
+<script id="scenes" type="application/json">__SCENES__</script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id), video = $("video"), notes = $("notes");
+  const scenes = JSON.parse($("scenes").textContent), key = "review:" + "__KEY__";
+  const time = () => video.currentTime;
+  const seek = (t) => { video.currentTime = t; tick(); };
+  const stamp = (t) => { const d = Math.round(t * 10); return String(Math.floor(d / 600)).padStart(2, "0") + ":" + ((d % 600) / 10).toFixed(1).padStart(4, "0"); };
+  const sceneAt = (t) => scenes.filter((s) => t + 1e-3 >= s.start).pop() || scenes[0];
+  const save = () => { try { localStorage.setItem(key, notes.value); } catch {} };
+  function tick() {
+    const s = sceneAt(time());
+    $("now").textContent = stamp(time()) + "  " + s.id;
+    for (const b of $("list").children) b.setAttribute("aria-current", b.dataset.scene === s.id);
+  }
+  function capture() {
+    video.pause();
+    const t = time(), text = notes.value.replace(/\s+$/, "");
+    notes.value = (text ? text + "\n" : "") + "[" + stamp(t) + " | " + sceneAt(t).id + " | ]";
+    notes.focus();
+    notes.setSelectionRange(notes.value.length - 1, notes.value.length - 1);
+    save();
+  }
+  for (const s of scenes) {
+    const b = document.createElement("button");
+    b.dataset.scene = s.id; b.textContent = s.id + "  " + stamp(s.start);
+    b.onclick = () => seek(s.start);
+    $("list").append(b);
+  }
+  // `code` is the physical key, so T works with a Thai keyboard layout too
+  document.addEventListener("keydown", (e) => {
+    if (e.code !== "KeyT" && e.key !== "t") return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target === notes) return;
+    e.preventDefault(); capture();
+  });
+  $("capture").onclick = capture;
+  $("back").onclick = () => seek(Math.max(0, time() - 2));
+  $("copy").onclick = async () => {
+    try { await navigator.clipboard.writeText(notes.value); }
+    catch { notes.select(); document.execCommand("copy"); }
+    $("status").textContent = "คัดลอกแล้ว";
+    setTimeout(() => ($("status").textContent = ""), 2000);
+  };
+  video.addEventListener("timeupdate", tick);
+  notes.addEventListener("input", save);
+  try { notes.value = localStorage.getItem(key) || ""; } catch {}
+  window.review = { seek, time };
+  tick();
+})();
+</script>
+</body>
+</html>
