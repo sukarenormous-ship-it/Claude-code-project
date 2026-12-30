@@ -64,7 +64,15 @@ def approve(ep_dir: Path | str, gate: int, note: str) -> None:
         raise ValueError(f"gate {gate} is not a STOP gate; only {STOP_GATES} are approved by the user")
     m = read(ep_dir)
     m["approved_gates"][str(gate)] = {"note": note, "at": _now()}
+    if gate == 11:          # approves one exact cut: any later change needs a new look
+        m["approved_gates"]["11"]["fingerprint"] = fingerprint.compute(ep_dir)
     write(ep_dir, m)
+
+
+def gate_ok(ep_dir: Path | str, gate: int) -> bool:
+    """Is this gate approved, and for Gate 11, approved for the current version?"""
+    g = read(ep_dir)["approved_gates"].get(str(gate))
+    return g is not None and (gate != 11 or g.get("fingerprint") == fingerprint.compute(ep_dir))
 
 
 def next_step(ep_dir: Path | str) -> str:
@@ -81,7 +89,7 @@ def next_step(ep_dir: Path | str) -> str:
         return "Gate 4: `cc tts` (some scenes have no audio, or their narration changed)"
     current = fingerprint.compute(ep_dir)
     for name in STEPS:
-        if name == "pack" and "11" not in gates:
+        if name == "pack" and not gate_ok(ep_dir, 11):
             return "Gate 11: give the user build/review.html; when they have no more notes, `cc gate approve 11 --note ...`"
         if name not in m["steps"]:
             return f"`{STEP_COMMAND[name]}`"

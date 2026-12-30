@@ -26,6 +26,7 @@ COMMANDS = {
     "subs": ("codecraft.subs:subs_main", "burn subtitles into the mixed video"),
     "qc": ("codecraft.qc:qc_main", "check the finished video against the delivery spec"),
     "review": ("codecraft.review:review_main", "build the offline review page for the user"),
+    "pack": ("codecraft.pack:pack_main", "write the next delivery version into deliver/"),
     "scene-api": ("codecraft.scenes:scene_api_main", "print the contract for a custom scene (no episode folder)"),
 }
 

@@ -224,7 +224,7 @@ def _master(x: np.ndarray, tmp: Path, voiced: bool) -> tuple[Path, dict]:
         x = x * 0.95 / peak
     write_stereo(raw, x)
     if not voiced:
-        return raw, {"normalized": False, "passes": 0, "linear": None}
+        return raw, {"normalized": False, "passes": 0, "linear": None, "gain_db": 0.0}
     first = _loudnorm(raw)
     for _ in range(4):
         gain = TARGET_LUFS - float(first["input_i"])
@@ -240,7 +240,8 @@ def _master(x: np.ndarray, tmp: Path, voiced: bool) -> tuple[Path, dict]:
     if not linear:
         raise SoundError("loudnorm fell back to dynamic mode, which pumps the voice; "
                          f"first pass measured {first['input_i']} LUFS, {first['input_tp']} dBTP, LRA {first['input_lra']}")
-    return out, {"normalized": True, "passes": 2, "linear": True}
+    return out, {"normalized": True, "passes": 2, "linear": True,
+                 "gain_db": round(TARGET_LUFS - float(first["input_i"]), 2)}
 
 
 def write_sources(ep_dir: Path | str) -> Path:
