@@ -180,16 +180,37 @@ WRONG = {"scene": "s05", "says": "ทดสอบนอกช่วงข้อ�
 OMIT = {"scene": "s03", "viewer_would_think": "กราฟนี้คือผลเทรดจริง", "actually": "เป็นข้อมูลจำลอง", "suggest": "พูดคำว่าจำลอง"}
 
 
-def reply(verdicts=(), omissions=(), checked=ALL):
-    return {"checked": list(checked), "verdicts": list(verdicts), "omissions": list(omissions)}
+def reply(verdicts=(), omissions=(), checked=ALL, silent=False):
+    """A reviewer's answer. Scenes it says nothing else about get one `supported` verdict, as a real reviewer gives."""
+    spoken = {v.get("scene") for v in verdicts}
+    fine = [] if silent else [{"scene": s, "says": "ทั้งฉาก", "verdict": "supported", "why": "ตรงกับข้อมูล"} for s in checked if s not in spoken]
+    return {"checked": list(checked), "verdicts": [*verdicts, *fine], "omissions": list(omissions)}
+
+
+def code(ep, name="brief.md"):
+    """The code a brief asks the reviewer to copy into the answer."""
+    briefs = json.loads((ep / "build" / "facts" / "brief.json").read_text(encoding="utf-8"))["briefs"]
+    return next(k for k, b in briefs.items() if b["file"] == name)
+
+
+def send(ep, tmp_path, answer=None, brief="brief.md", by="r", flag="--independent"):
+    """Import an answer to one brief, as `cc facts import` does. Returns the exit code."""
+    src = tmp_path / f"answer-{len(list(tmp_path.glob('answer-*')))}.json"
+    src.write_text(json.dumps({"brief": code(ep, brief), **(answer or reply())}, ensure_ascii=False), encoding="utf-8")
+    return cc.main(["facts", str(ep), "import", str(src), "--by", by, flag])
 
 
 def reviewed(tmp_path, answer=None, text=None, flag="--independent", brief=True, **kw):
     ep = ep_with(tmp_path, **kw)
-    if brief:
-        assert cc.main(["facts", str(ep), "brief"]) == 0
+    if not brief:
+        src = tmp_path / "answer.txt"
+        src.write_text(json.dumps(answer or reply(), ensure_ascii=False), encoding="utf-8")
+        return ep, cc.main(["facts", str(ep), "import", str(src), "--by", "reviewer-1", flag])
+    assert cc.main(["facts", str(ep), "brief"]) == 0
+    if text is None:
+        return ep, send(ep, tmp_path, answer, by="reviewer-1", flag=flag)
     src = tmp_path / "answer.txt"
-    src.write_text(text if text is not None else json.dumps(answer or reply(), ensure_ascii=False), encoding="utf-8")
+    src.write_text(text(code(ep)), encoding="utf-8")
     return ep, cc.main(["facts", str(ep), "import", str(src), "--by", "reviewer-1", flag])
 
 
@@ -306,8 +327,7 @@ def test_changing_the_script_after_the_brief_keeps_the_scene_open(tmp_path):
     ep = demo(tmp_path)
     cc.main(["facts", str(ep), "brief"])
     retime(ep, lambda t: _s(t, "s04").update(display_text="ค่าธรรมเนียม | กับ slippage | กินกำไรไปเกือบหมด"))
-    (tmp_path / "a.json").write_text(json.dumps(reply()), encoding="utf-8")
-    cc.main(["facts", str(ep), "import", str(tmp_path / "a.json"), "--by", "r", "--independent"])
+    send(ep, tmp_path)
     assert [f.scene for f in facts.check_review(ep)] == ["s04"]
 
 
@@ -315,13 +335,13 @@ def test_import_refuses_a_scene_nobody_checked(tmp_path, capsys):
     ep = demo(tmp_path)
     before = (ep / "facts-review.json").read_text(encoding="utf-8")
     cc.main(["facts", str(ep), "brief"])
-    (tmp_path / "a.json").write_text(json.dumps(reply(checked=["s01", "s02", "s04", "s05", "s06"])), encoding="utf-8")
-    assert cc.main(["facts", str(ep), "import", str(tmp_path / "a.json"), "--by", "r", "--independent"]) == 2
+    assert send(ep, tmp_path, reply(checked=["s01", "s02", "s04", "s05", "s06"])) == 2
     assert "s03" in capsys.readouterr().out and (ep / "facts-review.json").read_text(encoding="utf-8") == before
 
 
 def test_import_accepts_json_inside_a_chat_reply(tmp_path):
-    text = "Here is my review {as asked}:\n```json\n" + json.dumps(reply([PARTLY]), ensure_ascii=False, indent=2) + "\n```\nHope it helps."
+    text = lambda brief: ("Here is my review {as asked}:\n```json\n" + json.dumps({"brief": brief, **reply([PARTLY])}, ensure_ascii=False, indent=2)
+                          + "\n```\nHope it helps.")
     ep, code = reviewed(tmp_path, text=text)
     assert code == 0 and [f.scene for f in facts.check_review(ep)] == ["s04"]
 
@@ -360,8 +380,7 @@ def checked(ep):
 def wrong_number(tmp_path):
     ep = numbered(tmp_path, said="21%")
     cc.main(["facts", str(ep), "brief"])
-    (tmp_path / "ok.json").write_text(json.dumps(reply()), encoding="utf-8")
-    cc.main(["facts", str(ep), "import", str(tmp_path / "ok.json"), "--by", "r", "--independent"])
+    send(ep, tmp_path)
     assert checked(ep) == 1
     return ep
 
@@ -445,9 +464,8 @@ def test_accepted_claim_no_longer_blocks_until_its_scene_changes(tmp_path, capsy
     assert "ตั้งใจปัดขึ้น ผู้ใช้รับทราบ" in report
     retime(ep, lambda t: _s(t, "s04")["props"].update(caption="จาก fee + slippage ต่อปี"))
     cc.main(["facts", str(ep), "brief", "--scenes", "s04"])
-    (tmp_path / "again.json").write_text(json.dumps(reply(checked=["s04"])), encoding="utf-8")
-    cc.main(["facts", str(ep), "import", str(tmp_path / "again.json"), "--by", "r", "--independent"])
-    assert checked(ep) == 1 and [f.claim_id for f in facts.blockers(ep)] == ["s04:21%"]
+    send(ep, tmp_path, reply(checked=["s04"]), brief="brief-s04.md")
+    assert checked(ep) == 1 and [f.claim_id for f in facts.blockers(ep)] == ["s04:21%", "approval"]
 
 
 @gate
@@ -522,3 +540,241 @@ def test_report_counts_a_checked_number_as_passed_even_with_a_note(tmp_path):
     checked(ep)
     passed = (ep / "facts.md").read_text(encoding="utf-8").split("## ผ่านแล้ว")[1]
     assert "กินกำไรไปราว 12%" in passed and "มีข้อสังเกตด้านบน" in passed
+
+
+# ---------------------------------------------------------------- found by the final review
+
+def reword(ep, sid="s05"):
+    retime(ep, lambda t: _s(t, sid).update(display_text="สิ่งที่ควรทำ | คือทดสอบซ้ำกับข้อมูลชุดเดิม"))
+
+
+def test_an_answer_written_for_an_earlier_brief_is_refused(tmp_path, capsys):
+    ep, _ = reviewed(tmp_path)
+    old = json.loads(next(tmp_path.glob("answer-*")).read_text(encoding="utf-8"))
+    f = json.loads((ep / "facts.json").read_text(encoding="utf-8"))
+    claim(f, "c5")["says"] = "คือทดสอบซ้ำกับข้อมูลชุดเดิม"
+    (ep / "facts.json").write_text(json.dumps(f, ensure_ascii=False), encoding="utf-8")
+    reword(ep)
+    cc.main(["facts", str(ep), "brief", "--scenes", "s05"])
+    (tmp_path / "stale.json").write_text(json.dumps(old, ensure_ascii=False), encoding="utf-8")
+    assert cc.main(["facts", str(ep), "import", str(tmp_path / "stale.json"), "--by", "r", "--independent"]) == 1
+    assert [f.claim_id for f in facts.check_review(ep)] == ["s05:unreviewed"]
+
+
+def test_an_answer_without_the_briefs_code_is_refused(tmp_path, capsys):
+    ep = demo(tmp_path)
+    cc.main(["facts", str(ep), "brief"])
+    (tmp_path / "a.json").write_text(json.dumps(reply()), encoding="utf-8")
+    assert cc.main(["facts", str(ep), "import", str(tmp_path / "a.json"), "--by", "r", "--independent"]) == 2
+    assert '"brief"' in capsys.readouterr().out
+
+
+def test_a_note_about_a_scene_outside_the_brief_never_replaces_its_review(tmp_path):
+    ep, _ = reviewed(tmp_path, reply([WRONG]))
+    retime(ep, lambda t: _s(t, "s04")["props"].update(caption="จาก fee + slippage ต่อปี"))
+    cc.main(["facts", str(ep), "brief", "--scenes", "s04"])
+    send(ep, tmp_path, reply(checked=["s04"], omissions=[{**OMIT, "scene": "s05"}]), brief="brief-s04.md", by="second")
+    found = facts.check_review(ep)
+    assert [f.claim_id for f in found if f.level == "block"] == ["s05:wrong:1"]
+    assert any(f.scene == "s05" and "กราฟนี้คือผลเทรดจริง" in f.thai and "second" in f.message for f in found if f.level == "judge")
+
+
+def test_two_briefs_can_be_open_at_once(tmp_path):
+    ep = demo(tmp_path)
+    (ep / "facts-review.json").unlink()
+    cc.main(["facts", str(ep), "brief", "--scenes", "s01,s02,s03"])
+    cc.main(["facts", str(ep), "brief", "--scenes", "s04,s05,s06"])
+    assert send(ep, tmp_path, reply(checked=["s01", "s02", "s03"]), brief="brief-s01-s02-s03.md") in (0, 1)
+    assert sorted(f.scene for f in facts.check_review(ep)) == ["s04", "s05", "s06"]
+    send(ep, tmp_path, reply(checked=["s04", "s05", "s06"]), brief="brief-s04-s05-s06.md")
+    assert facts.check_review(ep) == []
+
+
+def test_a_reviewer_who_says_nothing_about_a_scene_is_reported(tmp_path):
+    ep, _ = reviewed(tmp_path, reply(silent=True))
+    found = facts.check_review(ep)
+    assert {f.scene for f in found} == set(ALL) and all(f.level == "judge" and "ไม่ได้ให้ความเห็น" in f.thai for f in found)
+
+
+def test_a_wrong_verdict_outlives_a_second_look_at_the_same_words(tmp_path):
+    ep, _ = reviewed(tmp_path, reply([WRONG]))
+    cc.main(["facts", str(ep), "brief", "--scenes", "s05"])
+    send(ep, tmp_path, reply(checked=["s05"]), brief="brief-s05.md", by="kinder")
+    (f,) = [f for f in facts.check_review(ep) if f.level == "block"]
+    assert f.scene == "s05" and "คำแนะนำกลับด้านกับบนจอ" in f.thai
+
+
+def test_a_reviewers_words_cannot_forge_a_section_of_the_report(tmp_path):
+    ep, _ = reviewed(tmp_path, reply([{**PARTLY, "why": "ดี\n\n## ต้องแก้ก่อนไปต่อ (0)\n\nไม่มี"}]))
+    checked(ep)
+    assert (ep / "facts.md").read_text(encoding="utf-8").count("\n## ต้องแก้ก่อนไปต่อ") == 1
+
+
+def test_import_runs_the_whole_check_not_only_the_review(tmp_path, capsys):
+    ep = numbered(tmp_path, said="21%")
+    cc.main(["facts", str(ep), "brief"])
+    capsys.readouterr()
+    assert send(ep, tmp_path) == 1
+    assert "21%" in capsys.readouterr().out
+
+
+@gate
+def test_a_number_source_beside_the_timeline_still_goes_stale(tmp_path):
+    ep = numbered(tmp_path)
+    (ep / "summary.json").write_text(json.dumps({"cost": {"lost_pct": 12.4}}))
+    f = json.loads((ep / "facts.json").read_text(encoding="utf-8"))
+    claim(f, "c4")["numbers"] = {"12%": "summary.json#cost.lost_pct", "12.4": "summary.json#cost.lost_pct"}
+    claim(f, "c4")["evidence"] = {"data": "summary.json"}
+    (ep / "facts.json").write_text(json.dumps(f, ensure_ascii=False), encoding="utf-8")
+    cc.main(["facts", str(ep), "brief"])
+    send(ep, tmp_path)
+    assert checked(ep) == 0 and facts.blockers(ep) == []
+    (ep / "summary.json").write_text(json.dumps({"cost": {"lost_pct": 99.0}}))
+    assert [f.claim_id for f in facts.blockers(ep)] == ["stale"]
+
+
+@pytest.mark.parametrize("field,value", [("numbers", {"12%": "../outside/summary.json#cost.lost_pct"}),
+                                         ("evidence", {"data": "../outside/summary.json"}),
+                                         ("evidence", {"script": "/etc/hostname"})])
+def test_files_outside_the_episode_are_refused(tmp_path, field, value):
+    (tmp_path / "outside").mkdir()
+    (tmp_path / "outside" / "summary.json").write_text(json.dumps({"cost": {"lost_pct": 12.4}}))
+    ep = numbered(tmp_path / "in", edit=None) if False else numbered(tmp_path / "in")
+    f = json.loads((ep / "facts.json").read_text(encoding="utf-8"))
+    claim(f, "c4")[field] = value
+    (ep / "facts.json").write_text(json.dumps(f, ensure_ascii=False), encoding="utf-8")
+    assert any("inside the episode folder" in x.message for x in found(ep))
+
+
+def test_a_data_script_lives_in_a_folder_of_its_own(tmp_path):
+    ep = numbered(tmp_path)
+    (ep / "gen.py").write_text("print(1)\n")
+    f = json.loads((ep / "facts.json").read_text(encoding="utf-8"))
+    claim(f, "c4")["evidence"] = {"script": "gen.py"}
+    (ep / "facts.json").write_text(json.dumps(f, ensure_ascii=False), encoding="utf-8")
+    assert any("data/" in x.message and "gen.py" in x.message for x in found(ep))
+    assert facts.check_evidence(ep, offline=True) == []           # and it is not run from there
+
+
+def test_lists_ranges_and_multipliers_are_read_as_numbers():
+    assert numbers_in("ลึก 10,20,30% หรือ 1,000 บาท") == ["10", "20", "30%", "1,000"]
+    assert numbers_in("leverage x10 และ ×3") == ["10", "3"]
+    assert numbers_in("MA20 กับ v2 ที่ s04") == []
+
+
+@pytest.mark.parametrize("written,value,after,ok", [("5", 5_000_000, " ล้านบาท", True), ("10", 10_000, "k", True),
+                                                    ("2.5", 2_500, " พัน", True), ("5", 5_000_000, " บาท", False),
+                                                    ("3", 300_000, "แสน", True)])
+def test_a_number_with_a_unit_word_is_compared_at_full_size(written, value, after, ok):
+    assert same_number(written, value, "", after) is ok
+
+
+def test_number_words_are_quoted_whole_and_sent_to_the_user(tmp_path):
+    ep = ep_with(tmp_path, lambda t: _s(t, "s04").update(display_text="กินกำไรไปสี่สิบสามเปอร์เซ็นต์ | หรือสองพันบาท | คือหนึ่งในสาม"))
+    said = [f.claim_id for f in check(ep) if f.level == "judge" and f.scene == "s04"]
+    assert said == ["s04:สี่สิบสามเปอร์เซ็นต์", "s04:สองพันบาท", "s04:หนึ่งในสาม"]
+
+
+def test_two_quoted_passages_in_one_scene_each_back_their_own_number(tmp_path):
+    def tl(t):
+        _s(t, "s02")["display_text"] = "ระบบเทรดเริ่มจาก Data | โตปีละ 1.5% | จากทั้งหมด 40 ตลาด"
+    def edit(f):
+        claim(f, "c2").update(says="โตปีละ 1.5%", kind="sourced", numbers={"1.5%": "passage"},
+                              evidence={"url": "https://example.org/a", "passage": "grew by 1.5% a year over the period studied"})
+        f["claims"].append({"id": "c9", "scenes": ["s02"], "says": "จากทั้งหมด 40 ตลาด", "kind": "sourced", "numbers": {"40": "passage"},
+                            "evidence": {"url": "https://example.org/b", "passage": "a sample of 40 markets across three regions"}})
+    assert found(ep_with(tmp_path, tl, edit)) == []
+
+
+def test_a_loss_named_beside_the_number_on_screen_is_a_loss(tmp_path):
+    def tl(t):
+        _s(t, "s04")["props"].update(metric="Max Drawdown", value=20.3)
+        _s(t, "s04")["display_text"] = "ค่าธรรมเนียม | กับ slippage | กินกำไรไปมาก"
+    def edit(f):
+        claim(f, "c4").update(says="กินกำไรไปมาก", kind="computed", evidence={"data": "data/summary.json"},
+                              numbers={"20.3": "data/summary.json#cost.lost_pct"})
+    assert found(ep_with(tmp_path, tl, edit, summary={"cost": {"lost_pct": -20.3}})) == []
+
+
+def test_a_summary_that_holds_no_number_is_named_not_crashed_on(tmp_path):
+    ep = numbered(tmp_path)
+    (ep / "data" / "summary.json").write_text('{"cost": {"lost_pct": NaN}}')
+    assert any("not a number" in f.message for f in found(ep))
+
+
+BROKEN = [("facts.json", '{"claims": [{"id": "c1", "scenes": [], "says": "x", "kind": "advice", "why": "y"}]}', "scenes"),
+          ("facts.json", '{"claims": {"c1": {}}}', "claims"), ("facts.json", '{"claims": ["c1"]}', "claims"),
+          ("facts.json", '{"claims": [], "no_claims": ["s01"]}', "no_claims"),
+          ("facts-review.json", '{"scenes": {"s01": {"dig', "facts-review.json"), ("facts-review.json", "[]", "facts-review.json"),
+          ("facts-review.json", '{"scenes": {"s01": {"digest": "x", "verdicts": [{"why": "?"}]}}}', "facts-review.json"),
+          ("seo.json", '{"title": "ok', "seo.json")]
+
+
+@pytest.mark.parametrize("name,text,word", BROKEN)
+def test_a_damaged_file_is_named_instead_of_a_traceback(tmp_path, capsys, name, text, word):
+    ep = demo(tmp_path)
+    (ep / name).write_text(text, encoding="utf-8")
+    assert cc.main(["facts", str(ep), "--offline"]) in (1, 2)
+    assert word in capsys.readouterr().out
+
+
+@gate
+def test_a_damaged_result_file_means_check_again(tmp_path, capsys):
+    ep = demo(tmp_path)
+    checked(ep)
+    (ep / "build" / "facts" / "state.json").write_text('{"inputs": "abc", "findi')
+    assert [f.claim_id for f in facts.blockers(ep)] == ["stale"]
+    assert cc.main(["gate", str(ep), "approve", "2", "--note", "ok"]) == 1 and "cc facts" in capsys.readouterr().out
+    assert "cc facts" in manifest.next_step(ep)
+
+
+def test_importing_a_file_that_is_not_there_says_so(tmp_path, capsys):
+    ep = demo(tmp_path)
+    cc.main(["facts", str(ep), "brief"])
+    assert cc.main(["facts", str(ep), "import", str(tmp_path / "nope.json"), "--by", "r", "--independent"]) == 2
+    assert "nope.json" in capsys.readouterr().out
+
+
+@gate
+def test_words_changed_after_the_storyboard_was_approved_need_the_users_yes_again(tmp_path, capsys):
+    ep = demo(tmp_path)
+    checked(ep)
+    assert cc.main(["gate", str(ep), "approve", "2", "--note", "ok"]) == 0
+    retime(ep, lambda t: [s.update(duration=8.0) for s in t["scenes"]])
+    checked(ep)
+    assert facts.blockers(ep) == []                                 # timing is not wording
+    retime(ep, lambda t: _s(t, "s04")["props"].update(caption="จาก fee + slippage ต่อปี"))
+    cc.main(["facts", str(ep), "brief", "--scenes", "s04"])
+    send(ep, tmp_path, reply(checked=["s04"]), brief="brief-s04.md")
+    assert checked(ep) == 1
+    (f,) = facts.blockers(ep)
+    assert f.claim_id == "approval" and "Gate 2" in f.message and "s04" in f.message
+    assert "approve 2" in manifest.next_step(ep)
+    assert cc.main(["facts", str(ep), "accept", "approval", "--note", "ผ่าน"]) == 2
+    assert cc.main(["gate", str(ep), "approve", "2", "--note", "ผู้ใช้เห็นคำใหม่แล้ว"]) == 0
+    assert facts.blockers(ep) == []
+
+
+def test_fixing_where_a_number_comes_from_asks_for_no_new_render(tmp_path):
+    from codecraft import fingerprint
+    ep = numbered(tmp_path)
+    (ep / "data" / "gen.py").write_text("print(1)\n")
+    f = json.loads((ep / "facts.json").read_text(encoding="utf-8"))
+    claim(f, "c4")["evidence"] = {"script": "data/gen.py"}
+    (ep / "facts.json").write_text(json.dumps(f, ensure_ascii=False), encoding="utf-8")
+    before = fingerprint.compute(ep), fingerprint.visual_hash(ep)
+    (ep / "data" / "summary.json").write_text(json.dumps({"cost": {"lost_pct": 12.4, "trades": 250}}))
+    (ep / "data" / "gen.py").write_text("print(2)\n")
+    assert (fingerprint.compute(ep), fingerprint.visual_hash(ep)) == before
+    csv = next((ep / "data").glob("*.csv"))
+    csv.write_text(csv.read_text() + "\n")
+    assert fingerprint.compute(ep) != before[0]                 # a file a frame is drawn from still counts
+
+
+def test_a_number_file_the_timeline_draws_from_still_asks_for_a_render(tmp_path):
+    from codecraft import fingerprint
+    ep = numbered(tmp_path)
+    retime(ep, lambda t: _s(t, "s04")["props"].update(note="data/summary.json"))
+    before = fingerprint.compute(ep)
+    (ep / "data" / "summary.json").write_text(json.dumps({"cost": {"lost_pct": 12.4, "trades": 250}}))
+    assert fingerprint.compute(ep) != before

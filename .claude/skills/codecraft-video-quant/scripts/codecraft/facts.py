@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -15,15 +16,22 @@ from . import timeline as T
 
 KINDS = ("computed", "sourced", "advice")
 GUIDE = "references/fact-check.md"
+UNCONFIRMED = "source not confirmed"
 MIN_PASSAGE = evidence.MIN_PASSAGE
 THAI_DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
-NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_.,])[-−+]?\d+(?:,\d{3})*(?:\.\d+)?%?")
+# A number starts where no name runs into it ("MA20", "v1.2" and "s04" are names; "x10" is a multiplier).
+NUMBER_RE = re.compile(r"(?:(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]\.)|(?<=(?<![A-Za-z0-9_])[xX]))[-−+]?\d+(?:,\d{3})*(?:\.\d+)?%?")
+UNITS = {"พัน": 3, "หมื่น": 4, "แสน": 5, "ล้าน": 6, "พันล้าน": 9, "หมื่นล้าน": 10, "แสนล้าน": 11, "ล้านล้าน": 12, "k": 3}
+UNIT_RE = re.compile(r"\s*(พันล้าน|หมื่นล้าน|แสนล้าน|ล้านล้าน|พัน|หมื่น|แสน|ล้าน|[kK](?![A-Za-z]))")
+NUMBER_WORD = "(?:หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|สิบ|ยี่|เอ็ด|ร้อย|พัน|หมื่น|แสน|ล้าน)"
 APPROX_RE = re.compile(r"ราว|ประมาณ|เกือบ|กว่า|ใกล้|เกิน|about|almost|around|[~≈]", re.I)
 LOSS_RE = re.compile(r"ขาดทุน|ติดลบ|ลดลง|ร่วง|หาย|เสีย|drawdown|loss|lose|down", re.I)
 # Words that claim an amount or a certainty the tool cannot compare with data: the user judges them.
 JUDGE_WORDS = ("ครึ่ง", "เท่าตัว", "สองเท่า", "สามเท่า", "หลายเท่า", "ส่วนใหญ่", "เกือบทั้งหมด",
                "การันตี", "แน่นอน", "ทุกครั้ง", "เสมอ", "ไม่มีทางขาดทุน", "ไม่มีวันขาดทุน", "ชัวร์", "รับประกัน")
-JUDGE_RE = re.compile("|".join(map(re.escape, JUDGE_WORDS)) + r"|\d\s*เท่า|(?:หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|สิบ|ร้อย|พัน|หมื่น|แสน|ล้าน)\s*(?:เปอร์เซ็นต์|%)")
+# An amount written in words cannot be compared with data either: the whole phrase goes to the user.
+JUDGE_RE = re.compile(rf"{NUMBER_WORD}+\s*(?:เปอร์เซ็นต์|%|บาท|ดอลลาร์|เท่า)|{NUMBER_WORD}+\s*(?:ใน|ส่วน)\s*{NUMBER_WORD}+|"
+                      + "|".join(map(re.escape, JUDGE_WORDS)) + r"|\d\s*เท่า")
 # Props that steer the drawing and are never read by the viewer.
 STATE = ("build", "facts", "state.json")
 NOT_SHOWN = {"at", "from", "to", "until", "id", "tone", "emphasis_tone", "layout", "opening", "chart", "side",
@@ -63,10 +71,13 @@ made for a general audience. You did not write it. Try to find what is wrong.
 BRIEF_TAIL = """\
 ## Answer
 
-Reply with one JSON object and nothing else. `checked` lists every scene you examined, also those with no finding.
+Reply with one JSON object and nothing else. Copy the `brief` line exactly: it tells the tool which version of the
+script you read. `checked` lists every scene you examined. Give every scene under "Script" at least one verdict,
+`supported` included: a scene with none is reported to the channel owner as not examined.
 
 ```json
-{"checked": [%s],
+{"brief": "%s",
+ "checked": [%s],
  "verdicts": [{"scene": "s01", "says": "the claim, quoted", "verdict": "supported | partly | wrong | unsure",
                "why": "one sentence", "evidence": "file#key, or URL and the exact passage", "suggest": "new wording, if any"}],
  "omissions": [{"scene": "s01", "viewer_would_think": "...", "actually": "...", "suggest": "words to add"}]}
@@ -102,27 +113,35 @@ def _key(written: str) -> str:
     return written.translate(THAI_DIGITS).replace(",", "").replace("−", "-").replace(" ", "").strip("+%")
 
 
-def _numbers(text: str) -> list[tuple[str, str]]:
-    """(number as written, the 20 characters before it)."""
+def _numbers(text: str) -> list[tuple[str, str, str]]:
+    """(number as written, the 20 characters before it, the 12 after it)."""
     text = text.translate(THAI_DIGITS)
-    return [(m.group(), text[max(0, m.start() - 20):m.start()]) for m in NUMBER_RE.finditer(text)]
+    return [(m.group(), text[max(0, m.start() - 20):m.start()], text[m.end():m.end() + 12]) for m in NUMBER_RE.finditer(text)]
 
 
 def numbers_in(text: str) -> list[str]:
-    return [n for n, _ in _numbers(text)]
+    return [n for n, _, _ in _numbers(text)]
 
 
-def same_number(written: str, value: float, before: str = "") -> bool:
-    """Is `written` an honest way to state `value`? Rounding is fine; an approximate word allows 5%."""
+def same_number(written: str, value: float, before: str = "", after: str = "") -> bool:
+    """Is `written` an honest way to state `value`? Rounding is fine; an approximate word allows 5%.
+    A unit word after the number ("5 ล้าน", "10k") may scale it."""
     w = written.translate(THAI_DIGITS).replace(",", "").replace("−", "-").rstrip("%").strip()
     said, real = Decimal(w), Decimal(repr(float(value)))
+    if not real.is_finite():
+        return False
     if w[:1] not in "+-":
         if real < 0 and not LOSS_RE.search(before):
             return False                # a loss stated as a bare number reads as a gain
         real = abs(real)
-    if real.quantize(Decimal(1).scaleb(min(0, said.as_tuple().exponent)), ROUND_HALF_UP) == said:
-        return True
-    return bool(APPROX_RE.search(before[-12:])) and real != 0 and abs(said - real) / abs(real) <= Decimal("0.05")
+    unit = UNIT_RE.match(after)
+    for power in {0, UNITS[unit.group(1).lower()] if unit else 0}:
+        scaled = real.scaleb(-power)
+        if scaled.quantize(Decimal(1).scaleb(min(0, said.as_tuple().exponent)), ROUND_HALF_UP) == said:
+            return True
+        if APPROX_RE.search(before[-12:]) and scaled != 0 and abs(said - scaled) / abs(scaled) <= Decimal("0.05"):
+            return True
+    return False
 
 
 def viewer_text(scene: dict) -> list[tuple[str, str]]:
@@ -159,6 +178,17 @@ def load(ep_dir: Path | str) -> dict:
         raise FactsError(f"{path} is not valid JSON: {e}") from e
     if not isinstance(facts, dict):
         raise FactsError(f"{path} must be an object with \"claims\"")
+    claims = facts.get("claims") or []
+    if not isinstance(claims, list) or not all(isinstance(c, dict) for c in claims):
+        raise FactsError(f'{path}: "claims" must be a list of objects, one for each claim')
+    for i, c in enumerate(claims):
+        if not isinstance(c.get("scenes") or [], list) or not all(isinstance(x, str) for x in c.get("scenes") or []):
+            raise FactsError(f'{path}: claims[{i}].scenes must be a list of scene ids, such as ["s03"]')
+        for key in ("evidence", "numbers", "viewer_is_told"):
+            if not isinstance(c.get(key) or {}, dict):
+                raise FactsError(f"{path}: claims[{i}].{key} must be an object")
+    if not isinstance(facts.get("no_claims") or {}, dict):
+        raise FactsError(f'{path}: "no_claims" must be an object: {{"s01": "why this scene states nothing"}}')
     return facts
 
 
@@ -168,21 +198,26 @@ def _lookup(ep_dir: Path, ref: str) -> float:
     path = ep_dir / name
     if not name.endswith(".json") or not key:
         raise ValueError(f'{ref!r} is not a source; write "data/<file>.json#key", "passage", or {{"why": "..."}}')
+    if not _inside(ep_dir, name):
+        raise ValueError(f"{name} must be inside the episode folder, so that a change to it is noticed")
     if not path.is_file():
         raise ValueError(f"{name} not found in the episode folder")
-    node = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        node = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise ValueError(f"{name} is not valid JSON: {e}") from None
     for part in key.split("."):
         try:
             node = node[int(part)] if isinstance(node, list) else node[part]
         except (KeyError, IndexError, ValueError, TypeError):
             keys = ", ".join(map(str, node)) if isinstance(node, dict) else "none"
             raise ValueError(f"{name} has no {key!r}; keys there: {keys}") from None
-    if isinstance(node, bool) or not isinstance(node, (int, float)):
+    if isinstance(node, bool) or not isinstance(node, (int, float)) or not math.isfinite(node):
         raise ValueError(f"{ref} is {node!r}, not a number")
     return node
 
 
-def _backs(ep_dir: Path, claim: dict, written: str, before: str) -> str | None:
+def _backs(ep_dir: Path, claim: dict, written: str, before: str, after: str = "") -> str | None:
     """Why this claim does not back `written`, or None when it does."""
     for key, src in (claim.get("numbers") or {}).items():
         if isinstance(src, dict) and src.get("why"):
@@ -196,7 +231,7 @@ def _backs(ep_dir: Path, claim: dict, written: str, before: str) -> str | None:
                 value = _lookup(ep_dir, src)
             except ValueError:
                 continue
-            if same_number(written, value, before):
+            if same_number(written, value, before, after):
                 return None
     return "no claim backs it"
 
@@ -220,6 +255,8 @@ def check(ep_dir: Path | str) -> list[Finding]:
     ep_dir = Path(ep_dir)
     tl, facts = T.load(ep_dir), load(ep_dir)
     out = [Finding("block", "facts.json", path or "facts.json", f"{path}: {msg}") for path, msg in shape._walk(facts, SPEC, "")]
+    out += [Finding("block", "facts.json", f"claims[{i}].scenes", f"claims[{i}].scenes: name at least one scene the claim is made in")
+            for i, c in enumerate(facts.get("claims") or []) if not c.get("scenes")]
     if out:
         return out
     claims, quiet = facts.get("claims") or [], facts.get("no_claims") or {}
@@ -246,8 +283,15 @@ def check(ep_dir: Path | str) -> list[Finding]:
         ev = c.get("evidence") or {}
         if c["kind"] == "computed":
             for key in ("script", "data"):
-                if ev.get(key) and ev[key] != "sim" and not (ep_dir / ev[key]).is_file():
+                if not ev.get(key) or ev[key] == "sim":
+                    continue
+                if not _inside(ep_dir, ev[key]):
+                    block(where[0], cid, f"evidence.{key}: {ev[key]} must be inside the episode folder")
+                elif not (ep_dir / ev[key]).is_file():
                     block(where[0], cid, f"evidence.{key}: {ev[key]} not found in the episode folder")
+                elif key == "script" and (ep_dir / ev[key]).resolve().parent == ep_dir.resolve():
+                    block(where[0], cid, f"evidence.script: {ev[key]} sits beside timeline.json; keep a data script in a folder "
+                                         "of its own, such as data/ (the check runs it again on a copy of its folder)")
             if not ev.get("script") and not ev.get("data"):
                 block(where[0], cid, 'a computed claim needs evidence: {"script": "data/<file>.py"} or {"data": "data/<file>"} '
                                      '(or "sim" for a chart the toolkit simulates)')
@@ -283,13 +327,14 @@ def check(ep_dir: Path | str) -> list[Finding]:
                   f"ฉาก {sid} ยังไม่มีข้ออ้างหรือเหตุผลว่าทำไมไม่มี")
         done: set[str] = set()
         for path, text in fields:
-            for written, before in _numbers(text):
+            # a label beside a number on screen ("Max Drawdown" above 20.3) says what the number is
+            beside = " ".join(t for q, t in fields if q != path and q.rpartition(".")[0] == path.rpartition(".")[0] != "")
+            for written, before, after in _numbers(text):
                 if _key(written) in done:
                     continue
                 done.add(_key(written))
-                if _backs(ep_dir, {"numbers": {k: v for c in mine for k, v in (c.get("numbers") or {}).items() if _key(k) == _key(written)},
-                                   "evidence": next((c.get("evidence") for c in mine if "passage" in (c.get("numbers") or {}).values()), {})},
-                          written, before) is None:
+                if any(_backs(ep_dir, {"numbers": {k: v for k, v in (c.get("numbers") or {}).items() if _key(k) == _key(written)},
+                                       "evidence": c.get("evidence")}, written, f"{beside} {before}", after) is None for c in mine):
                     continue
                 refs = [f"{src} is {_safe(ep_dir, src)}" for c in mine for k, src in (c.get("numbers") or {}).items()
                         if _key(k) == _key(written) and isinstance(src, str)]
@@ -309,12 +354,14 @@ def check(ep_dir: Path | str) -> list[Finding]:
     if seo.is_file():
         try:
             fields = json.loads(seo.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
             fields = {}
+            block("seo.json", "seo:unreadable", f"seo.json is not valid JSON, so its title and description were not checked: {e}",
+                  "ไฟล์ seo.json เสีย จึงยังไม่ได้ตรวจชื่อคลิปและคำอธิบาย")
         for name, value in fields.items() if isinstance(fields, dict) else ():
             text = " ".join(map(str, value)) if isinstance(value, list) else str(value)
-            for written, before in _numbers(text):
-                if all(_backs(ep_dir, c, written, before) for c in claims):
+            for written, before, after in _numbers(text):
+                if all(_backs(ep_dir, c, written, before, after) for c in claims):
                     block("seo.json", f"seo:{written}", f"{name} says {written}, which no claim in facts.json backs; "
                           "use a number the video shows, or add the claim", f"{name} ของคลิปมีตัวเลข {written} ที่ไม่มีข้ออ้างรองรับ")
             for m in JUDGE_RE.finditer(text):
@@ -323,42 +370,76 @@ def check(ep_dir: Path | str) -> list[Finding]:
     return out
 
 
+def _sources(claim: dict) -> list[str]:
+    """The JSON files a claim takes its numbers from."""
+    return sorted({src.partition("#")[0] for src in (claim.get("numbers") or {}).values() if isinstance(src, str) and "#" in src})
+
+
 def check_evidence(ep_dir: Path | str, offline: bool = False, refetch: bool = False) -> list[Finding]:
     """Rerun each data script and open each source page (both remembered in build/facts/)."""
     ep_dir, out = Path(ep_dir), []
     claims = [c for c in load(ep_dir).get("claims") or [] if isinstance(c.get("evidence"), dict) and c.get("scenes")]
     for script in sorted({c["evidence"]["script"] for c in claims if c.get("kind") == "computed" and c["evidence"].get("script")}):
-        if not (ep_dir / script).is_file():
+        if not _inside(ep_dir, script) or not (ep_dir / script).is_file() or (ep_dir / script).parent == ep_dir:
             continue                                    # check() already reported it
         users = [c for c in claims if c["evidence"].get("script") == script]
-        def again(script=script):
+        needs = tuple(sorted({name for c in users for name in _sources(c) if _inside(ep_dir, name)}))
+        def again(script=script, needs=needs):
             try:
-                return evidence.rerun(ep_dir, script)
+                return {"diffs": evidence.rerun(ep_dir, script, must_write=needs)}
+            except evidence.Unwritten as e:
+                return {"unwritten": str(e)}
             except evidence.EvidenceError as e:
-                return [str(e)]
-        key = f"rerun:{script}:{evidence.folder_digest((ep_dir / script).parent)}"
-        for diff in evidence.remembered(ep_dir, key, again):
-            out.append(Finding("block", users[0]["scenes"][0], f"rerun:{script}", f"{script} no longer gives the numbers in the "
+                return {"failed": str(e)}
+        key = f"rerun:{script}:{evidence.folder_digest((ep_dir / script).parent)}:{','.join(needs)}"
+        got = evidence.remembered(ep_dir, key, again, keep=lambda a: "failed" not in a)
+        got, scene = ({"diffs": got} if isinstance(got, list) else got), users[0]["scenes"][0]
+        if got.get("failed"):
+            out.append(Finding("block", scene, f"rerun:{script}", f"{got['failed']}. Numbers nobody can reproduce are not checked",
+                               f"สคริปต์ {script} รันไม่สำเร็จ จึงยืนยันตัวเลขไม่ได้: {got['failed']}"))
+        if got.get("unwritten"):
+            out.append(Finding("block", scene, f"rerun:{script}", got["unwritten"],
+                               f"สคริปต์ {script} ไม่ได้เขียนไฟล์ที่ข้ออ้างใช้เป็นที่มาของตัวเลข: {', '.join(needs)}"))
+        for diff in got.get("diffs") or []:
+            out.append(Finding("block", scene, f"rerun:{script}", f"{script} no longer gives the numbers in the "
                                f"episode: {diff}. Fix the seed or the saved results, then check every number again",
                                f"รัน {script} ซ้ำแล้วได้ตัวเลขไม่ตรงกับในตอน: {diff}"))
     for c in claims:
         ev = c["evidence"]
-        if c.get("kind") != "sourced" or not re.match(r"https?://\S+$", ev.get("url", "")) \
-                or len(_squash(ev.get("passage", ""))) < MIN_PASSAGE:
+        if c.get("kind") != "sourced" or not re.match(r"https?://\S+$", str(ev.get("url", ""))) \
+                or len(_squash(str(ev.get("passage", "")))) < MIN_PASSAGE:
             continue
-        cid, scene = c["id"], c["scenes"][0]
-        key = f"page:{ev['url']}:{hashlib.sha256(ev['passage'].encode()).hexdigest()[:16]}"
-        state = evidence.remembered(ep_dir, key, None if offline else lambda: evidence.find_passage(ev["url"], ev["passage"]),
-                                    refetch and not offline, forget=("unreachable",))
+        cid, scene, state = c["id"], c["scenes"][0], page_state(ep_dir, c, offline, refetch)
         if state == "absent":
             out.append(Finding("block", scene, f"{cid}:passage", f"{ev['url']} does not contain the passage quoted for {cid}; "
-                               "quote the page exactly, or find a source that says it",
+                               "quote the page exactly, or find a source that says it. A page that builds its text with "
+                               "JavaScript or shows a cookie wall hides it from the tool: then the user opens the page and "
+                               f"decides (`cc facts <episode_dir> accept {cid}:passage`)",
                                f"หน้า {ev['url']} ไม่มีข้อความที่อ้างสำหรับ «{c['says']}»"))
         elif state != "found":
-            why = "pages were not opened (--offline)" if state is None else "the tool could not read the page (blocked, a PDF, or needs a browser)"
-            out.append(Finding("judge", scene, cid, f"source not confirmed: {why}: {ev['url']}",
-                               f"ยังไม่ได้ยืนยันแหล่งอ้างอิงของ «{c['says']}» เพราะโปรแกรมเปิดหน้านี้ไม่ได้: {ev['url']}"))
+            why, thai = {None: ("pages were not opened (--offline)", "ยังไม่ได้เปิดหน้านี้ (รันแบบ --offline)"),
+                         "missing": ("the site answers that this page does not exist (HTTP 404 or 410); the source may be invented",
+                                     "ไม่พบหน้านี้ เว็บตอบว่าไม่มีหน้านี้อยู่ แหล่งอ้างอิงอาจไม่มีจริง")}.get(
+                state, ("the tool could not read the page (blocked, a PDF, or needs a browser)", "โปรแกรมเปิดหน้านี้ไม่ได้"))
+            out.append(Finding("judge", scene, cid, f"{UNCONFIRMED}: {why}: {ev['url']}",
+                               f"ยังไม่ได้ยืนยันแหล่งอ้างอิงของ «{c['says']}»: {thai}: {ev['url']}"))
     return out
+
+
+def page_state(ep_dir: Path, claim: dict, offline: bool = False, refetch: bool = False) -> str | None:
+    """What is known about a sourced claim's page: found, absent, missing, unreachable, or None when never opened."""
+    ev = claim["evidence"]
+    key = f"page:{ev['url']}:{hashlib.sha256(ev['passage'].encode()).hexdigest()[:16]}"
+    return evidence.remembered(ep_dir, key, None if offline else lambda: evidence.find_passage(ev["url"], ev["passage"]),
+                               refetch and not offline, keep=lambda a: a in ("found", "absent"))
+
+
+def _inside(ep_dir: Path, name: str) -> bool:
+    """Is this a path inside the episode folder?"""
+    try:
+        return bool(name) and (ep_dir / name).resolve().is_relative_to(ep_dir.resolve())
+    except (OSError, ValueError):
+        return False
 
 
 def scene_digest(scene: dict, claims: list) -> str:
@@ -420,17 +501,26 @@ def brief(ep_dir: Path | str, only: list[str] | None = None) -> Path:
             lines += [f"- `{name}`" + (":" if small else ""), *(["", "```json", path.read_text(encoding="utf-8").strip(), "```", ""] if small else [])]
         lines.append("")
     covered = [i for i in ids if (not only or i in only) and any(i == s["id"] and viewer_text(s) for s in tl["scenes"])]
-    lines.append(BRIEF_TAIL % ", ".join(f'"{i}"' for i in covered))
+    now = _digests(ep_dir)
+    code = hashlib.sha256(json.dumps([[i, now[i]] for i in covered]).encode()).hexdigest()[:10]
+    lines.append(BRIEF_TAIL % (code, ", ".join(f'"{i}"' for i in covered)))
     out = ep_dir / "build" / "facts" / ("brief.md" if not only else f"brief-{'-'.join(only)}.md")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines), encoding="utf-8")
     index = out.parent / "brief.json"
-    known = json.loads(index.read_text(encoding="utf-8")) if index.is_file() else {"digests": {}}
-    now = _digests(ep_dir)
-    known["digests"].update({i: now[i] for i in covered})
-    known["last"] = covered
-    index.write_text(json.dumps(known, indent=1), encoding="utf-8")
+    known = _briefs(index)
+    known[code] = {"file": out.name, "scenes": covered, "digests": now}
+    evidence.write_json(index, {"briefs": known})
     return out
+
+
+def _briefs(index: Path) -> dict:
+    """Every brief written for this episode, by its code: the scenes it asks about and the wording it showed."""
+    try:
+        known = json.loads(index.read_text(encoding="utf-8")).get("briefs") if index.is_file() else {}
+    except (json.JSONDecodeError, UnicodeDecodeError, AttributeError):
+        known = {}
+    return known if isinstance(known, dict) else {}
 
 
 def _answer(text: str) -> dict:
@@ -446,13 +536,44 @@ def _answer(text: str) -> dict:
     raise ReviewError('no JSON object with "verdicts" was found in the answer; ask the reviewer to reply in the brief\'s format')
 
 
-def import_review(ep_dir: Path | str, text: str, by: str, independent: bool) -> None:
-    """Store a reviewer's answer scene by scene, each tied to the script it was written about."""
+def _review(ep_dir: Path) -> dict | None:
+    """facts-review.json, or None when there is none. A damaged file is named, never guessed at."""
+    path = ep_dir / "facts-review.json"
+    if not path.is_file():
+        return None
+    bad = ReviewError(f"{path} is damaged; restore it from git, or delete it and have the script reviewed again "
+                      "(`cc facts <episode_dir> brief`)")
+    try:
+        review = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise bad from None
+    if not isinstance(review, dict) or not isinstance(review.get("scenes"), dict) or not isinstance(review.get("notes") or [], list):
+        raise bad
+    for entry in [*review["scenes"].values(), *(review.get("notes") or [])]:
+        if not isinstance(entry, dict):
+            raise bad
+        for v in entry.get("verdicts") or []:
+            if not isinstance(v, dict) or v.get("verdict") not in VERDICTS or not v.get("why"):
+                raise bad
+        for o in entry.get("omissions") or []:
+            if not isinstance(o, dict) or not o.get("viewer_would_think") or not o.get("actually"):
+                raise bad
+    return review
+
+
+def import_review(ep_dir: Path | str, text: str, by: str, independent: bool) -> list[str]:
+    """Store a reviewer's answer scene by scene, each tied to the wording its brief showed.
+    Returns the scenes of that brief whose wording has changed since: nothing is stored for them."""
     ep_dir = Path(ep_dir)
-    index = ep_dir / "build" / "facts" / "brief.json"
-    if not index.is_file():
+    briefs = _briefs(ep_dir / "build" / "facts" / "brief.json")
+    if not briefs:
         raise ReviewError("no brief has been made for this episode; run `cc facts <episode_dir> brief` and give it to the reviewer")
-    known, answer = json.loads(index.read_text(encoding="utf-8")), _answer(text)
+    answer = _answer(text)
+    code = str(answer.get("brief") or "").strip()
+    if code not in briefs:
+        raise ReviewError(f'the answer names no brief of this episode ("brief": "{code}"), so nothing shows which wording the '
+                          'reviewer read. Ask the reviewer to answer the current brief and copy its "brief" line. Nothing was stored')
+    asked, shown = briefs[code]["scenes"], briefs[code]["digests"]
     ids = [s["id"] for s in T.load(ep_dir)["scenes"]]
     verdicts, omissions = answer.get("verdicts") or [], answer.get("omissions") or []
     for kind, rows, need in (("verdicts", verdicts, ("scene", "verdict", "why")),
@@ -466,52 +587,84 @@ def import_review(ep_dir: Path | str, text: str, by: str, independent: bool) -> 
                 raise ReviewError(f"{kind}[{i}]: {row['scene']!r} is not a scene; scenes are: {', '.join(ids)}")
             if kind == "verdicts" and row["verdict"] not in VERDICTS:
                 raise ReviewError(f"verdicts[{i}]: {row['verdict']!r} is not a verdict; choose one of: {', '.join(VERDICTS)}")
-    covered = {s for s in answer.get("checked") or [] if s in ids} | {r["scene"] for r in [*verdicts, *omissions]}
-    if missing := [s for s in known.get("last", []) if s not in covered]:
+    checked = answer.get("checked") if isinstance(answer.get("checked"), list) else []
+    covered = {s for s in checked if s in ids} | {r["scene"] for r in [*verdicts, *omissions]}
+    if missing := [s for s in asked if s not in covered]:
         raise ReviewError(f"the answer does not cover {', '.join(missing)}; ask the reviewer to check those scenes and list them in "
                           '"checked". Nothing was stored')
-    if stray := sorted(covered - set(known["digests"])):
-        raise ReviewError(f"{', '.join(stray)} was never in a brief; run `cc facts <episode_dir> brief --scenes {','.join(stray)}` first")
-    path = ep_dir / "facts-review.json"
-    review = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"scenes": {}}
+    review = _review(ep_dir) or {"scenes": {}}
+    now, at = _digests(ep_dir), datetime.now(timezone.utc).isoformat(timespec="seconds")
     keep = lambda rows, keys, sid: [{k: r[k] if isinstance(r[k], str) else json.dumps(r[k], ensure_ascii=False)
                                      for k in keys if r.get(k)} for r in rows if r["scene"] == sid]
-    for sid in sorted(covered, key=ids.index):
-        review["scenes"][sid] = {"digest": known["digests"][sid], "by": by, "independent": independent,
-                                 "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                                 "verdicts": keep(verdicts, ("says", "verdict", "why", "evidence", "suggest"), sid),
-                                 "omissions": keep(omissions, ("viewer_would_think", "actually", "suggest"), sid)}
-    path.write_text(json.dumps(review, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    said = lambda sid: (keep(verdicts, ("says", "verdict", "why", "evidence", "suggest"), sid),
+                        keep(omissions, ("viewer_would_think", "actually", "suggest"), sid))
+    changed = [sid for sid in asked if shown.get(sid) != now.get(sid)]
+    for sid in (s for s in asked if s not in changed):
+        mine, left_out = said(sid)
+        old = review["scenes"].get(sid) or {}
+        if old.get("digest") == now[sid]:           # a second look at the same words never erases a `wrong`
+            earlier = [{"by": old.get("by"), **v} for v in old.get("verdicts") or [] if v["verdict"] == "wrong"
+                       and not any(n["verdict"] == "wrong" and n.get("says") == v.get("says") for n in mine)]
+            mine = earlier + mine
+        review["scenes"][sid] = {"digest": now[sid], "by": by, "independent": independent, "at": at,
+                                 "verdicts": mine, "omissions": left_out}
+    # What a reviewer says about a scene outside their brief is added beside that scene's review, never in its place.
+    for sid in sorted(covered - set(asked), key=ids.index):
+        mine, left_out = said(sid)
+        mine = [v for v in mine if v["verdict"] != "supported"]
+        note = {"scene": sid, "digest": shown.get(sid), "by": by, "verdicts": mine, "omissions": left_out}
+        if (mine or left_out) and shown.get(sid) == now.get(sid) and note not in [{k: v for k, v in n.items() if k != "at"}
+                                                                                   for n in review.get("notes") or []]:
+            review.setdefault("notes", []).append({**note, "at": at})
+    evidence.write_json(ep_dir / "facts-review.json", review)
+    return changed
+
+
+def _said(sid: str, by, entry: dict, tag: str = "") -> list[Finding]:
+    """The findings in one reviewer's verdicts and omissions about one scene."""
+    out = []
+    for i, v in enumerate(entry.get("verdicts") or [], 1):
+        if v["verdict"] == "supported":
+            continue
+        who = by if not v.get("by") else f"{v['by']} (an earlier look at the same words; {by} did not repeat it)"
+        fix = f" ข้อเสนอ: {v['suggest']}" if v.get("suggest") else ""
+        level, label = ("block", "ผิด") if v["verdict"] == "wrong" else ("judge", {"partly": "จริงบางส่วน", "unsure": "ยังไม่แน่ใจ"}[v["verdict"]])
+        out.append(Finding(level, sid, f"{sid}:{tag}{v['verdict']}:{i}", f"reviewer {who}: {v['verdict']}: "
+                           f"{v.get('says', '')!r}: {v['why']}", f"[{label}] «{v.get('says', '')}» {v['why']}{fix}"))
+    for i, o in enumerate(entry.get("omissions") or [], 1):
+        fix = f" ข้อเสนอ: {o['suggest']}" if o.get("suggest") else ""
+        out.append(Finding("judge", sid, f"{sid}:{tag}omits:{i}", f"reviewer {by}: the viewer would think "
+                           f"{o['viewer_would_think']!r}; actually {o['actually']!r}",
+                           f"[ไม่ได้บอก] คนดูจะเข้าใจว่า: {o['viewer_would_think']} แต่จริง ๆ: {o['actually']}{fix}"))
+    return out
 
 
 def check_review(ep_dir: Path | str) -> list[Finding]:
     """What the reviewer found, and which scenes no reviewer has seen in their current wording."""
     ep_dir = Path(ep_dir)
-    path = ep_dir / "facts-review.json"
-    if not path.is_file():
+    review = _review(ep_dir)
+    if review is None:
         return [Finding("block", "episode", "unreviewed", "no reviewer has checked this script; run `cc facts <episode_dir> brief`, "
                         f"give the brief to a reviewer who did not write the script, then `cc facts <episode_dir> import` ({GUIDE})",
                         "ยังไม่มีผู้ตรวจอิสระตรวจบทนี้")]
-    review, out = json.loads(path.read_text(encoding="utf-8")).get("scenes", {}), []
-    for sid, digest in _digests(ep_dir).items():
-        entry = review.get(sid)
+    out, now = [], _digests(ep_dir)
+    with_claims = {sid for c in load(ep_dir).get("claims") or [] for sid in c.get("scenes") or []}
+    for sid, digest in now.items():
+        entry = review["scenes"].get(sid)
         if not entry or entry.get("digest") != digest:
             out.append(Finding("block", sid, f"{sid}:unreviewed", f"{sid} has not been checked since it last changed; "
                                f"`cc facts <episode_dir> brief --scenes {sid}`, then import the reviewer's answer",
                                f"ฉาก {sid} ยังไม่ได้ตรวจหลังแก้ครั้งล่าสุด"))
             continue
-        for i, v in enumerate(entry.get("verdicts") or [], 1):
-            if v["verdict"] == "supported":
-                continue
-            fix = f" ข้อเสนอ: {v['suggest']}" if v.get("suggest") else ""
-            level, label = ("block", "ผิด") if v["verdict"] == "wrong" else ("judge", {"partly": "จริงบางส่วน", "unsure": "ยังไม่แน่ใจ"}[v["verdict"]])
-            out.append(Finding(level, sid, f"{sid}:{v['verdict']}:{i}", f"reviewer {entry.get('by')}: {v['verdict']}: "
-                               f"{v.get('says', '')!r}: {v['why']}", f"[{label}] «{v.get('says', '')}» {v['why']}{fix}"))
-        for i, o in enumerate(entry.get("omissions") or [], 1):
-            fix = f" ข้อเสนอ: {o['suggest']}" if o.get("suggest") else ""
-            out.append(Finding("judge", sid, f"{sid}:omits:{i}", f"reviewer {entry.get('by')}: the viewer would think "
-                               f"{o['viewer_would_think']!r}; actually {o['actually']!r}",
-                               f"[ไม่ได้บอก] คนดูจะเข้าใจว่า: {o['viewer_would_think']} แต่จริง ๆ: {o['actually']}{fix}"))
+        out += _said(sid, entry.get("by"), entry)
+        if sid in with_claims and not entry.get("verdicts") and not entry.get("omissions"):
+            out.append(Finding("judge", sid, f"{sid}:silent", f"reviewer {entry.get('by')} listed {sid} as checked and gave no "
+                               "verdict on it, so nothing shows that it was examined; have it reviewed again "
+                               f"(`cc facts <episode_dir> brief --scenes {sid}`), or leave it to the user",
+                               f"ผู้ตรวจ {entry.get('by')} ไม่ได้ให้ความเห็นกับฉากนี้เลย จึงไม่มีหลักฐานว่าได้ตรวจจริง"))
+    for n, note in enumerate(review.get("notes") or [], 1):
+        if note.get("scene") in now and note.get("digest") == now[note["scene"]]:
+            out += _said(note["scene"], note.get("by"), note, f"note{n}:")
     return out
 
 
@@ -519,18 +672,22 @@ def inputs_digest(ep_dir: Path | str) -> str:
     """Everything a content check reads. Timing, audio and layout are not part of it."""
     ep_dir, h = Path(ep_dir), hashlib.sha256()
     h.update(json.dumps([[s["id"], viewer_text(s)] for s in T.load(ep_dir)["scenes"]], ensure_ascii=False).encode())
-    folders = {"data"}
+    files, folders = set(), {"data"}
     for name in ("facts.json", "facts-review.json", "seo.json"):
         path = ep_dir / name
         h.update(name.encode() + b"\0" + (path.read_bytes() if path.is_file() else b"-") + b"\0")
     try:
         for c in load(ep_dir).get("claims") or []:
-            refs = [*(c.get("evidence") or {}).values(), *(c.get("numbers") or {}).values()]
-            folders |= {Path(str(x).partition("#")[0]).parent.as_posix() for x in refs if isinstance(x, str) and "/" in x and "://" not in x}
-    except (FactsError, AttributeError, TypeError):
+            ev = c.get("evidence") or {}
+            files |= {str(ev[k]) for k in ("script", "data") if ev.get(k)} | set(_sources(c))
+            folders |= {Path(str(ev["script"])).parent.as_posix()} if ev.get("script") else set()
+    except FactsError:
         pass
+    for name in sorted(files):                              # wherever a claim points, a change there is noticed
+        if _inside(ep_dir, name) and (ep_dir / name).is_file():
+            h.update(name.encode() + b"\0" + (ep_dir / name).read_bytes() + b"\0")
     for name in sorted(folders):
-        if (ep_dir / name).is_dir() and (ep_dir / name).resolve().is_relative_to(ep_dir.resolve()):
+        if _inside(ep_dir, name) and (ep_dir / name).is_dir() and (ep_dir / name).resolve() != ep_dir.resolve():
             h.update(name.encode() + evidence.folder_digest(ep_dir / name).encode())
     return h.hexdigest()
 
@@ -541,12 +698,41 @@ def run(ep_dir: Path | str, offline: bool = False, refetch: bool = False) -> lis
     found = check(ep_dir)
     if not any(f.scene == "facts.json" for f in found):         # if the file itself is wrong, nothing else can be trusted
         found = found + check_evidence(ep_dir, offline, refetch) + check_review(ep_dir)
-    path = ep_dir.joinpath(*STATE)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"inputs": inputs_digest(ep_dir), "findings": [f.__dict__ for f in found]},
-                               ensure_ascii=False, indent=1), encoding="utf-8")
+    evidence.write_json(ep_dir.joinpath(*STATE), {"inputs": inputs_digest(ep_dir), "findings": [f.__dict__ for f in found]})
+    found = found + reapproval(ep_dir)          # not stored: it is cleared by the user's yes, not by a new check
     report(ep_dir, found)
     return found
+
+
+def _state(ep_dir: Path) -> dict | None:
+    """The last stored result, or None when there is none that can be read."""
+    try:
+        state = json.loads(ep_dir.joinpath(*STATE).read_text(encoding="utf-8"))
+        return state if isinstance(state.get("findings"), list) and all(Finding(**f) for f in state["findings"]) else None
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+
+
+def wording(ep_dir: Path | str) -> dict[str, str]:
+    """A mark for each scene's words, heard and shown. Timing, voice and layout are not in it."""
+    return {s["id"]: hashlib.sha256(json.dumps(viewer_text(s), ensure_ascii=False).encode()).hexdigest()[:16]
+            for s in T.load(Path(ep_dir))["scenes"]}
+
+
+def reapproval(ep_dir: Path | str) -> list[Finding]:
+    """The user approved a storyboard at Gate 2. Words changed after that have to go back to them."""
+    from .manifest import read
+    m = read(ep_dir)
+    was = m.get("facts_approved")
+    if "2" not in m.get("approved_gates", {}) or not isinstance(was, dict):
+        return []
+    now = wording(ep_dir)
+    if not (changed := sorted(s for s in {*was, *now} if was.get(s) != now.get(s))):
+        return []
+    return [Finding("block", "episode", "approval", f"the words of {', '.join(changed)} changed after the user approved Gate 2. "
+                    "Show them the new storyboard.md and facts.md, and after their yes: "
+                    '`cc gate <episode_dir> approve 2 --note "<their words>"`',
+                    f"คำในฉาก {', '.join(changed)} เปลี่ยนไปหลังจากคุณอนุมัติ storyboard แล้ว ต้องให้คุณดูและอนุมัติอีกครั้ง")]
 
 
 def _tie(ep_dir: Path, f: Finding) -> str:
@@ -577,18 +763,18 @@ def blockers(ep_dir: Path | str) -> list[Finding]:
     if not (ep_dir / "facts.json").is_file():
         return [Finding("block", "episode", "no-facts", f"the script has had no content check: write facts.json ({GUIDE}), "
                         "then run `cc facts <episode_dir>`")]
-    path = ep_dir.joinpath(*STATE)
-    state = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+    state = _state(ep_dir)
     if not state or state.get("inputs") != inputs_digest(ep_dir):
         why = "no content check has been run on this script" if not state else \
             "the script, its claims, its data, its title text or its review changed since the last content check"
         return [Finding("block", "episode", "stale", f"{why}; run `cc facts <episode_dir>`")]
-    return unaccepted(ep_dir, [Finding(**f) for f in state["findings"]])
+    return unaccepted(ep_dir, [Finding(**f) for f in state["findings"]]) + reapproval(ep_dir)
 
 
-def refusal(ep_dir: Path | str, what: str) -> str | None:
-    """The message for a step that must not run while the content check is open, or None."""
-    if not (found := blockers(ep_dir)):
+def refusal(ep_dir: Path | str, what: str, approving: bool = False) -> str | None:
+    """The message for a step that must not run while the content check is open, or None.
+    `approving`: this step is the user's yes to the storyboard, which is what a changed wording waits for."""
+    if not (found := [f for f in blockers(ep_dir) if not (approving and f.claim_id == "approval")]):
         return None
     lines = [f"{what} refused: the content check has {len(found)} open finding(s):", *[f"  {f}" for f in found[:5]]]
     return "\n".join(lines + ["Fix them and run `cc facts <episode_dir>`. Only the user can accept one as it is "
@@ -602,6 +788,9 @@ def accept(ep_dir: Path | str, finding_id: str, note: str) -> None:
     found = blockers(ep_dir)
     if any(f.claim_id in ("stale", "no-facts") for f in found):
         raise ReviewError(found[0].message)
+    if finding_id == "approval":
+        raise ReviewError("this cannot be accepted: the words changed after Gate 2, so the user approves the storyboard again "
+                          '(`cc gate <episode_dir> approve 2 --note "<their words>"`)')
     if finding_id.endswith("unreviewed") or any(f.claim_id == finding_id and f.scene == "facts.json" for f in found):
         raise ReviewError("this cannot be accepted: it is missing work, not a judgement. An unreviewed scene needs a reviewer "
                           "(`cc facts <episode_dir> brief`); the user may be that reviewer and answer the brief themselves")
@@ -612,8 +801,7 @@ def accept(ep_dir: Path | str, finding_id: str, note: str) -> None:
     ok[finding_id] = {"note": note, "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                       "tie": _tie(ep_dir, match[0]), "finding": match[0].message}
     manifest.update(ep_dir, facts_accepted=ok)
-    state = json.loads(ep_dir.joinpath(*STATE).read_text(encoding="utf-8"))
-    report(ep_dir, [Finding(**f) for f in state["findings"]])
+    report(ep_dir, [Finding(**f) for f in _state(ep_dir)["findings"]] + reapproval(ep_dir))
 
 
 def record(ep_dir: Path | str) -> dict:
@@ -621,9 +809,8 @@ def record(ep_dir: Path | str) -> dict:
     ep_dir = Path(ep_dir)
     if not (ep_dir / "facts.json").is_file():
         return {}
-    review = ep_dir / "facts-review.json"
-    return {**load(ep_dir), "review": json.loads(review.read_text(encoding="utf-8")).get("scenes", {}) if review.is_file() else {},
-            "accepted": _accepted(ep_dir)}
+    review = _review(ep_dir) or {}
+    return {**load(ep_dir), "review": review.get("scenes", {}), "notes": review.get("notes") or [], "accepted": _accepted(ep_dir)}
 
 
 def report(ep_dir: Path | str, findings: list[Finding]) -> Path:
@@ -632,23 +819,26 @@ def report(ep_dir: Path | str, findings: list[Finding]) -> Path:
     ok, still = _accepted(ep_dir), unaccepted(ep_dir, findings)
     taken = [f for f in findings if f.level == "block" and f not in still]
     judge = [f for f in findings if f.level == "judge"]
-    line = lambda f: f"- **{f.scene}** {f.thai or f.message}"
+    one = lambda text: " ".join(str(text).split())           # a reviewer's words never start a line of their own
+    line = lambda f: f"- **{f.scene}** {one(f.thai or f.message)}"
     try:
         facts = load(ep_dir)
     except FactsError:
         facts = {}
+    unopened = {f.claim_id for f in judge if f.message.startswith(UNCONFIRMED)}
     out = [f"# ผลตรวจเนื้อหา: {T.load(ep_dir)['episode'].get('title', '')}", "",
-           f"ต้องแก้ {len(still)} ข้อ · ให้คุณตัดสิน {len(judge)} ข้อ", "",
+           f"ต้องแก้ {len(still)} ข้อ · ให้คุณตัดสิน {len(judge)} ข้อ"
+           + (f" · ยังไม่ได้ยืนยันแหล่งอ้างอิง {len(unopened)} ข้อ" if unopened else ""), "",
            "การตรวจนี้ลดข้อผิดพลาด แต่ไม่รับประกันว่าเนื้อหาถูกทั้งหมด ผู้ตรวจเป็น AI และพลาดได้", "",
            f"## ต้องแก้ก่อนไปต่อ ({len(still)})", "", *(map(line, still) if still else ["ไม่มี"]), ""]
     if taken:
-        out += ["### ข้อที่คุณยอมรับไว้แล้ว", "", *[f"{line(f)} (คุณบอกว่า: {ok[f.claim_id]['note']})" for f in taken], ""]
+        out += ["### ข้อที่คุณยอมรับไว้แล้ว", "", *[f"{line(f)} (คุณบอกว่า: {one(ok[f.claim_id]['note'])})" for f in taken], ""]
     out += [f"## ให้คุณตัดสิน ({len(judge)})", ""]
     for scene in dict.fromkeys(sorted((f.scene for f in judge), key=lambda s: (not re.fullmatch(r"s\d+", s), s))):
-        out += [f"### {scene}", "", *[f"- {f.thai or f.message}" for f in judge if f.scene == scene], ""]
+        out += [f"### {scene}", "", *[f"- {one(f.thai or f.message)}" for f in judge if f.scene == scene], ""]
     out += [*([] if judge else ["ไม่มี", ""]), "## ผู้เขียนระบุว่าไม่ต้องมีแหล่งอ้างอิง", ""]
     free = exemptions(ep_dir) if facts else []
-    out += [f"- **{where}** «{what}» เหตุผลของผู้เขียน: {why}" for where, what, why in free] or ["ไม่มี"]
+    out += [f"- **{where}** «{one(what)}» เหตุผลของผู้เขียน: {one(why)}" for where, what, why in free] or ["ไม่มี"]
     out += ["", "## ผ่านแล้ว", ""]
     flagged = {i for f in findings if f.level == "block" for i in (f.claim_id, f.claim_id.split(":")[0])}
     noted = {f.claim_id for f in judge}
@@ -659,19 +849,26 @@ def report(ep_dir: Path | str, findings: list[Finding]) -> Path:
         src = ev.get("url") or " และ ".join(ev[k] for k in ("script", "data") if ev.get(k))
         bad_script = ev.get("script") and f"rerun:{ev['script']}" in flagged
         if c.get("kind") in ("computed", "sourced") and c.get("id") not in flagged and not bad_script \
-                and not wrong_in & set(c.get("scenes") or []):
-            how = "พบข้อความที่อ้างในหน้านี้" if c["kind"] == "sourced" else "ตัวเลขตรงกับข้อมูล" + (" และรันซ้ำได้ผลเดิม" if ev.get("script") else "")
+                and not wrong_in & set(c.get("scenes") or []) and c.get("id") not in unopened:
+            if c["kind"] == "sourced":
+                how = "พบข้อความที่อ้างในหน้านี้"
+            else:
+                how = ("ตัวเลขตรงกับข้อมูล" if _sources(c) else "มาจากข้อมูลของตอน ไม่มีตัวเลขให้เทียบ") + \
+                      (" และรันซ้ำได้ผลเดิม" if ev.get("script") else "")
             how += " · มีข้อสังเกตด้านบน" if c.get("id") in noted else ""
-            passed.append(f"- **{', '.join(c.get('scenes') or [])}** «{c.get('says')}» ที่มา: {src} ({how})")
+            passed.append(f"- **{', '.join(c.get('scenes') or [])}** «{one(c.get('says'))}» ที่มา: {one(src)} ({how})")
     out += passed or ["ไม่มี"]
     out += ["", "## ใครตรวจ", ""]
-    review = ep_dir / "facts-review.json"
     who: dict[tuple, list[str]] = {}
-    for sid, e in (json.loads(review.read_text(encoding="utf-8")).get("scenes", {}) if review.is_file() else {}).items():
+    try:
+        seen = (_review(ep_dir) or {}).get("scenes", {})
+    except ReviewError:
+        seen = {}
+    for sid, e in seen.items():
         who.setdefault((e.get("by"), bool(e.get("independent"))), []).append(sid)
     for (by, independent), ids in who.items():
         kind = "ผู้ตรวจอิสระ ไม่ได้เขียนบทนี้" if independent else "ผู้เขียนบทตรวจงานตัวเอง น่าเชื่อถือน้อยกว่าผู้ตรวจอิสระ"
-        out.append(f"- {by} ({kind}): ฉาก {', '.join(ids)}")
+        out.append(f"- {one(by)} ({kind}): ฉาก {', '.join(ids)}")
     out += [] if who else ["ยังไม่มีผู้ตรวจ"]
     path = ep_dir / "facts.md"
     path.write_text("\n".join(out) + "\n", encoding="utf-8")
@@ -735,8 +932,11 @@ def facts_main(argv: list[str]) -> int:
             if not a.target or not a.by or not (a.independent or a.own):
                 print("usage: cc facts <episode_dir> import <answer file> --by <who reviewed> (--independent | --self)")
                 return 2
-            import_review(ep, Path(a.target).read_text(encoding="utf-8"), a.by, a.independent)
-            return _print(ep, check_review(ep), a.json)
+            if not Path(a.target).is_file():
+                print(f"{a.target} not found: save the reviewer's whole answer to a file and give its path")
+                return 2
+            for sid in import_review(ep, Path(a.target).read_text(encoding="utf-8", errors="replace"), a.by, a.independent):
+                print(f"not stored: {sid} changed after that brief was written; `cc facts {ep} brief --scenes {sid}`")
         if a.action == "accept":
             if not a.target or not (a.note or "").strip():
                 print('usage: cc facts <episode_dir> accept <finding id> --note "<what the user said>"\n'
@@ -745,9 +945,9 @@ def facts_main(argv: list[str]) -> int:
             accept(ep, a.target, a.note)
             print(f"accepted {a.target}. facts.md updated.")
             return 0
-        code = _print(ep, run(ep, a.offline, a.refetch), a.json)
-        print(f"report for the user: {ep / 'facts.md'}")
-        return code
+        if not a.json:
+            print(f"report for the user: {ep / 'facts.md'}")
+        return _print(ep, run(ep, a.offline, a.refetch), a.json)
     except ReviewError as e:
         print(e)
         return 2

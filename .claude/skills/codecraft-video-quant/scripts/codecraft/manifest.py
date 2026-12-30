@@ -78,9 +78,11 @@ def approve(ep_dir: Path | str, gate: int, note: str) -> None:
         raise ValueError(f"gate {gate} is not a STOP gate; only {STOP_GATES} are approved by the user")
     if gate == 2:               # the storyboard is approved together with its content check
         from . import facts
-        if why := facts.refusal(ep_dir, "Gate 2 approval"):
+        if why := facts.refusal(ep_dir, "Gate 2 approval", approving=True):
             raise Refused(why)
     m = read(ep_dir)
+    if gate == 2:
+        m["facts_approved"] = facts.wording(ep_dir)     # the words the user said yes to
     m["approved_gates"][str(gate)] = {"note": note, "at": _now()}
     if gate == 11:          # approves one exact cut: any later change needs a new look
         m["approved_gates"]["11"]["fingerprint"] = fingerprint.compute(ep_dir)

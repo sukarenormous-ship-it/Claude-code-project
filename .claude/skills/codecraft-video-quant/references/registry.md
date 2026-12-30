@@ -85,6 +85,12 @@ whole model family believes.
   or the check is older than the script. Previews and `stub` voice do not.
 - Banned: citing a page that was not opened; `cc facts accept` without the user's words; editing a
   reviewer's answer.
+- After an independent code review (2026-12-30), same version: a reviewer's answer is tied to its
+  brief by a code; a `wrong` survives a second look at the same words; a reviewer who gives a scene no
+  verdict is reported; words changed after Gate 2 need the user's yes again; a data script must write
+  the JSON its claims cite; `facts.md` no longer lists an unopened source as found; 404 pages are named;
+  pages in Thai encodings and Thai-letter addresses are read; `5 ล้าน`, `10k`, `x10`, `10,20,30%` are read
+  as numbers; damaged files are named instead of crashing; a source-only fix needs no new render.
 
 ## Changes in 2026-12-30.8
 

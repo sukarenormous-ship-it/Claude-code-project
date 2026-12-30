@@ -4,6 +4,7 @@ import http.server
 import json
 import threading
 import time
+import urllib.parse
 
 import pytest
 
@@ -17,7 +18,16 @@ PAGES = {
             "particular set of data.</p></body></html>"),
     "/tiny": ("text/html", "<html><body>Please enable JavaScript.</body></html>"),
     "/pdf": ("application/pdf", "%PDF-1.4 " + "x" * 900),
+    # served as bytes, with the charset named only inside the page
+    "/thai": ("text/html", ("<html><head><meta charset=\"tis-620\"></head><body>" + FILLER +
+                            "<p>การลงทุนมีความเสี่ยง ผู้ลงทุนควรศึกษาข้อมูลก่อนตัดสินใจลงทุน</p></body></html>").encode("tis-620")),
+    "/soft": ("text/html", "<html><body>" + FILLER + "<p>the pro\u00adduction of an ana\u200blysis that corresponds too "
+                           "closely to a particular set of data\ufeff</p></body></html>"),
+    "/long": ("text/html", "<html><body>" + "x" * 5_100_000 + "</body></html>"),
+    "/wiki/การลงทุน": ("text/html", "<html><body>" + FILLER + "<p>the production of an analysis that corresponds too "
+                                      "closely to a particular set of data</p></body></html>"),
 }
+THAI = "ผู้ลงทุนควรศึกษาข้อมูลก่อนตัดสินใจลงทุน"
 REAL = "the production of an analysis that corresponds too closely to a particular set of data"
 FAKE = "testing 200 rules guarantees a false discovery in 95 percent of markets"
 
@@ -28,17 +38,18 @@ def web():
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
-            hits.append(self.path)
-            if self.path == "/slow":
+            path = urllib.parse.unquote(self.path)
+            hits.append(path)
+            if path == "/slow":
                 time.sleep(1.5)
-            if self.path in PAGES:
-                kind, body = PAGES[self.path]
+            if path in PAGES:
+                kind, body = PAGES[path]
                 self.send_response(200)
-                self.send_header("Content-Type", kind + "; charset=utf-8")
+                self.send_header("Content-Type", kind if isinstance(body, bytes) else kind + "; charset=utf-8")
                 self.end_headers()
-                self.wfile.write(body.encode())
+                self.wfile.write(body if isinstance(body, bytes) else body.encode())
             else:
-                self.send_error(403)
+                self.send_error(404 if path == "/gone" else 403)
 
         def log_message(self, *a):
             pass
@@ -179,3 +190,92 @@ def test_a_page_that_could_not_be_opened_is_tried_again_next_run(tmp_path, web):
     ep = sourced(tmp_path, web.url + "/forbidden")
     facts.check_evidence(ep), facts.check_evidence(ep)
     assert web.hits == ["/forbidden", "/forbidden"]      # a refusal may be a busy moment; only real answers are kept
+
+
+# ---------------------------------------------------------------- found by the final review
+
+def page_of(ep):
+    return (ep / "facts.md").read_text(encoding="utf-8")
+
+
+def test_report_does_not_vouch_for_a_source_nobody_opened(tmp_path, web):
+    ep = sourced(tmp_path, web.url + "/forbidden", FAKE)
+    assert facts.run(ep) is not None
+    report = page_of(ep)
+    assert "ระบบเทรดเริ่มจาก Data" not in report.split("## ผ่านแล้ว")[1]
+    assert "ยังไม่ได้ยืนยันแหล่งอ้างอิง 1" in report.split("## ต้องแก้")[0]
+
+
+def test_report_says_found_only_for_a_page_that_was_read(tmp_path, web):
+    ep = sourced(tmp_path, web.url + "/ok")
+    facts.run(ep)
+    assert "พบข้อความที่อ้างในหน้านี้" in page_of(ep).split("## ผ่านแล้ว")[1]
+
+
+def test_offline_is_not_reported_as_a_page_that_refused(tmp_path, web):
+    (f,) = [f for f in facts.check_evidence(sourced(tmp_path, web.url + "/ok"), offline=True)]
+    assert "ยังไม่ได้เปิด" in f.thai and "เปิดหน้านี้ไม่ได้" not in f.thai
+
+
+def test_a_page_that_does_not_exist_is_named_as_such(tmp_path, web):
+    assert evidence.find_passage(web.url + "/gone", REAL) == "missing"
+    (f,) = facts.check_evidence(sourced(tmp_path, web.url + "/gone"))
+    assert f.level == "judge" and "404" in f.message and "ไม่พบหน้านี้" in f.thai
+
+
+@pytest.mark.parametrize("path,passage", [("/thai", THAI), ("/soft", REAL), ("/wiki/การลงทุน", REAL)])
+def test_real_quotes_are_found_whatever_the_encoding(web, path, passage):
+    assert evidence.find_passage(web.url + path, passage) == "found"
+
+
+def test_a_page_cut_off_by_the_size_limit_is_not_called_absent(web):
+    assert evidence.find_passage(web.url + "/long", REAL) == "unreachable"
+
+
+def test_absent_explains_what_the_tool_cannot_see(tmp_path, web):
+    (f,) = facts.check_evidence(sourced(tmp_path, web.url + "/ok", FAKE))
+    assert "JavaScript" in f.message and "accept" in f.message
+
+
+def test_a_script_that_writes_nothing_proves_nothing(tmp_path):
+    ep = scripted(tmp_path)
+    (ep / "data" / "gen.py").write_text("print('all good')\n")
+    claims(ep, "c4", kind="computed", evidence={"script": "data/gen.py"}, numbers={"12": "data/summary.json#cost.lost_pct"})
+    (f,) = facts.check_evidence(ep, offline=True)
+    assert f.level == "block" and "does not write data/summary.json" in f.message and "ไม่ได้เขียน" in f.thai
+
+
+def test_a_script_run_from_the_episode_folder_is_compared_too(tmp_path):
+    ep = scripted(tmp_path)
+    (ep / "data" / "gen.py").write_text("import json, random\njson.dump({'cost': {'lost_pct': random.random()}}, "
+                                        "open('data/summary.json', 'w'))\n")
+    claims(ep, "c4", kind="computed", evidence={"script": "data/gen.py"}, numbers={"12": "data/summary.json#cost.lost_pct"})
+    (f,) = facts.check_evidence(ep, offline=True)
+    assert "cost.lost_pct" in f.message and "12.4" in f.message
+
+
+def test_not_a_number_equals_itself(tmp_path):
+    ep = scripted(tmp_path, writes="float('nan')")
+    (ep / "data" / "summary.json").write_text('{"cost": {"lost_pct": NaN}}')
+    assert evidence.rerun(ep, "data/gen.py") == []
+
+
+def test_a_script_failure_is_tried_again_and_worded_as_a_failure(tmp_path, monkeypatch):
+    ep = claims(scripted(tmp_path), "c4", evidence={"script": "data/gen.py"}, kind="computed")
+    answers = [evidence.EvidenceError("data/gen.py failed when run again: ModuleNotFoundError"), []]
+    def fake(*a, **k):
+        x = answers.pop(0)
+        if isinstance(x, Exception):
+            raise x
+        return x
+    monkeypatch.setattr(evidence, "rerun", fake)
+    (f,) = facts.check_evidence(ep, offline=True)
+    assert "ModuleNotFoundError" in f.message and "รันไม่สำเร็จ" in f.thai and "ไม่ตรง" not in f.thai
+    assert facts.check_evidence(ep, offline=True) == []
+
+
+def test_a_broken_memory_file_is_started_again(tmp_path, web):
+    ep = sourced(tmp_path, web.url + "/ok")
+    (ep / "build" / "facts").mkdir(parents=True)
+    (ep / "build" / "facts" / "evidence.json").write_text('{"page:')
+    assert facts.check_evidence(ep) == []

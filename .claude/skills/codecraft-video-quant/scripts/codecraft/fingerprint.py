@@ -21,12 +21,35 @@ def _add_file(h, path: Path, label: str) -> None:
     h.update(b"\0")
 
 
-def _add_tree(h, root: Path, label: str) -> None:
+def _add_tree(h, root: Path, label: str, skip: frozenset = frozenset()) -> None:
     if root.is_file():
         _add_file(h, root, label)
     elif root.is_dir():
         for p in sorted(q for q in root.rglob("*") if q.is_file() and not q.name.endswith(".part")):
-            _add_file(h, p, f"{label}/{p.relative_to(root).as_posix()}")
+            if f"{label}/{p.relative_to(root).as_posix()}" not in skip:
+                _add_file(h, p, f"{label}/{p.relative_to(root).as_posix()}")
+
+
+def _proof_only(ep_dir: Path) -> frozenset:
+    """Files that only say where a number comes from: the JSON a claim reads its numbers from and the script that
+    writes it. No frame is drawn from them, unless the timeline or custom_scenes.py names them."""
+    try:
+        claims = json.loads((ep_dir / "facts.json").read_text(encoding="utf-8")).get("claims") or []
+    except (OSError, ValueError, AttributeError):
+        return frozenset()
+    names = set()
+    for c in claims if isinstance(claims, list) else []:
+        if not isinstance(c, dict):
+            continue
+        ev, numbers = c.get("evidence"), c.get("numbers")
+        if isinstance(ev, dict) and isinstance(ev.get("script"), str) and ev["script"].endswith(".py"):
+            names.add(ev["script"])
+        for src in numbers.values() if isinstance(numbers, dict) else ():
+            if isinstance(src, str) and ".json#" in src:
+                names.add(src.partition("#")[0])
+    drawn = "".join(p.read_text(encoding="utf-8", errors="replace") for p in (ep_dir / "timeline.json", ep_dir / "custom_scenes.py")
+                    if p.is_file())
+    return frozenset(n for n in names if Path(n).name not in drawn)
 
 
 def code_hash() -> str:
@@ -43,8 +66,9 @@ def visual_hash(ep_dir: Path | str) -> str:
     ep_dir = Path(ep_dir)
     h = hashlib.sha256(code_hash().encode())
     _add_tree(h, ep_dir / "custom_scenes.py", "custom_scenes.py")
+    skip = _proof_only(ep_dir)
     for d in VISUAL_DIRS:
-        _add_tree(h, ep_dir / d, d)
+        _add_tree(h, ep_dir / d, d, skip)
     return h.hexdigest()
 
 
@@ -55,6 +79,7 @@ def compute(ep_dir: Path | str) -> str:
     tl = json.loads((ep_dir / "timeline.json").read_text(encoding="utf-8"))
     h.update(json.dumps(tl, sort_keys=True, ensure_ascii=False).encode())
     _add_tree(h, ep_dir / "custom_scenes.py", "custom_scenes.py")
+    skip = _proof_only(ep_dir)
     for d in EPISODE_DIRS:
-        _add_tree(h, ep_dir / d, d)
+        _add_tree(h, ep_dir / d, d, skip)
     return h.hexdigest()
