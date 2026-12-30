@@ -16,6 +16,10 @@ Why the skill is the way it is, newest first. The skill itself does not read thi
   A recorded word is now set against the speech before it, not against the badly said word it replaces: that was 4 to 5 dB too loud.
 - A new reference recording now makes `cc tts` speak every scene again. Before, scenes whose words had not changed kept the old speaker.
 - The listener writes "0 ถึง 100" as "0-100", which was reported as a lost `ถึง` and cost two more takes.
+- **The sample was nearly lost again.** The line the user chose was first used as its own reference. The first scenes then measured 6 dB more at
+  4 to 8 kHz and 3 to 4 dB sharper s sounds than the chosen line, on the same words too. With the recording that line was spoken FROM, the same
+  words measure like the sample. That recording is the reference now. (Seen before the user heard it: the earlier "not as soft as voice 9" had
+  the same shape, a clip that differed from its sample.)
 - The earlier voice and its words are in `assets/voices/earlier/`.
 
 ## Changes in 2026-12-30.23

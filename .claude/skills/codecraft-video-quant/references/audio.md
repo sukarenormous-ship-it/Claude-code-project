@@ -25,8 +25,12 @@ Audio is generated before any picture. Scene length follows the voice, never the
   Add no speed, pitch, tone or noise filter on top: every one tried brought out hiss or echo.
 - **When the user wants another voice, change the speaker, not the sound.** The voice copies everything in its reference, hiss and room
   included. VoxCPM2 makes a new speaker from a description in brackets before the text, without a reference: make three or more, send the
-  same line equally loud, and let the user choose. The chosen line becomes `assets/voices/male.wav`, its exact words go into `male.json`,
-  and the recorded English words are made again, because they are in the old voice. Earlier voices stay in `assets/voices/earlier/`.
+  same line equally loud, and let the user choose. **The reference is the recording the chosen line was spoken from, not the chosen line
+  itself**: with the chosen line as its own reference, every scene came out with 6 dB more at 4 to 8 kHz and sharper s sounds than what the
+  user had picked. That recording becomes `assets/voices/male.wav`, its exact words go into `male.json`, and the recorded English words
+  are made again from it, because they are in the old voice. Earlier voices stay in `assets/voices/earlier/`.
+- **A sample is one line; the clip is twelve.** Before the user hears a whole clip in a new voice, check that its scenes sound like the
+  sample they chose: same reference, same call, and the same share of high sound. Twice a clip was "not as soft as the sample".
 - **English words the `local` voice says badly in a Thai sentence come from recordings**: `assets/voices/male-words/`, one file per
   word, the file name is the word (`overbought`, `oversold`). `cc tts` puts them into every take by itself, as loud as the speech before
   them. To add one, let the voice say it in English, where it keeps the last sounds (t, -ld) that it drops in Thai:
