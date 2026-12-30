@@ -81,7 +81,7 @@ whole model family believes.
 
 - User decision (2026-12-30): the RSI script is the model for the channel. Its eight principles, the long and the
   Short shape are in [narrative.md](narrative.md); both scripts are in [example-rsi.md](example-rsi.md).
-  A Short may run to 90 s.
+  Length is a target, not a limit: propose a little more time when the story needs it, unless the user sets one.
 - Pictures of real people and things: a licensed photo or our own drawing ([visual-system.md](visual-system.md)).
 
 ## Changes in 2026-12-30.10

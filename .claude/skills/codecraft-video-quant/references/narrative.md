@@ -6,7 +6,7 @@ Read at Gate 1 (brief) and Gate 2 (storyboard).
 
 | ID | Format | Runtime and grid | Structure |
 |---|---|---|---|
-| `T-Q1` | Short explainer | aim for 45–70 s, never over 90 s · `1080×1920 @ 30 fps` | Contrarian Hook (3 s) → Flow + Case → Gain vs Trade-off → `DO / DON'T` → CTA |
+| `T-Q1` | Short explainer | aim for 45–70 s, up to 90 s ([Length](#length)) · `1080×1920 @ 30 fps` | Contrarian Hook (3 s) → Flow + Case → Gain vs Trade-off → `DO / DON'T` → CTA |
 | `T-Q2` | Long deep-dive | 2.5–6 min · `1920×1080 @ 30 fps` | Hook (15–20 s) → **3 Acts** (each: Hook → Mechanism / Chart → Trade-off → Rule) → Summary + End Card |
 
 ## Testing a belief: the channel's own story
@@ -47,6 +47,33 @@ as plainly as one that fails. When the data does not support the angle you start
 
 The guess is the heart of the Short: ask it just before the answer, and make both answers believable.
 What does not fit becomes another Short.
+
+### Fill-in template
+
+Short:
+
+| Beat | Fill in |
+|---|---|
+| 1. Belief | ใครๆ ก็บอกว่า [ความเชื่อ] มีใครเคยพิสูจน์ไหมครับ |
+| 2. Why believed | [ศัพท์] คือ [คำอธิบายสั้นๆ] คนเลยเชื่อว่า [เหตุผล] |
+| 3. Guess | เราลองกับ [ข้อมูล] ตั้งแต่ปี [ปี] คิดว่า [ก หรือ ข] ครับ |
+| 4. Answer, side one | หลัง [สัญญาณ] เฉลี่ย [ผล] ช่วงทั่วไป [ตัวเทียบ] |
+| 5. Answer, side two | ส่วน [อีกด้าน] เฉลี่ย [ผล] โอกาสบังเอิญ [กี่ %] |
+| 6. Others | พอลองครบ [กี่ตัว] รวม [กี่ครั้ง] ผ่าน [กี่ครั้ง] |
+| 7. Conclusion, question | ไม่ได้แปลว่า [ใช้ไม่ได้] แต่ [ข้อสรุป] ครั้งหน้าถามกลับไปว่า [คำถาม] |
+
+Long: opening (belief, question) → part 1 origin (where from, what it measures, the number is a setting) →
+part 2 use (how people really use it, then the turn) → part 3 test (pass mark, each result, the total, the
+objection) → close (what can be said, three questions).
+
+The template gives the order, not the sentences: write each line as a Thai would tell it to a friend.
+
+## Length
+
+A complete story comes before the target time. When a script needs a little more to make sense (a condition,
+the other side, the reason a viewer would ask for), do not cut it to hit the number: propose the extra time to
+the user, saying how many seconds and what they buy, and show the shorter version's gap. The user decides.
+Cut repetition first. When the user has set a hard limit, keep to it and tell them what was left out.
 
 ## Five-beat pattern
 
