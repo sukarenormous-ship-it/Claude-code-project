@@ -2,18 +2,19 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
-from . import shape
+from . import evidence, shape
 from . import timeline as T
 
 KINDS = ("computed", "sourced", "advice")
 GUIDE = "references/fact-check.md"
-MIN_PASSAGE = 20                       # characters; a shorter quote proves nothing
+MIN_PASSAGE = evidence.MIN_PASSAGE
 THAI_DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
 NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_.,])[-−+]?\d+(?:,\d{3})*(?:\.\d+)?%?")
 APPROX_RE = re.compile(r"ราว|ประมาณ|เกือบ|กว่า|ใกล้|เกิน|about|almost|around|[~≈]", re.I)
@@ -279,6 +280,54 @@ def check(ep_dir: Path | str) -> list[Finding]:
     return out
 
 
+def check_evidence(ep_dir: Path | str, offline: bool = False, refetch: bool = False) -> list[Finding]:
+    """Rerun each data script and open each source page (both remembered in build/facts/)."""
+    ep_dir, out = Path(ep_dir), []
+    claims = [c for c in load(ep_dir).get("claims") or [] if isinstance(c.get("evidence"), dict) and c.get("scenes")]
+    for script in sorted({c["evidence"]["script"] for c in claims if c.get("kind") == "computed" and c["evidence"].get("script")}):
+        if not (ep_dir / script).is_file():
+            continue                                    # check() already reported it
+        users = [c for c in claims if c["evidence"].get("script") == script]
+        def again(script=script):
+            try:
+                return evidence.rerun(ep_dir, script)
+            except evidence.EvidenceError as e:
+                return [str(e)]
+        key = f"rerun:{script}:{evidence.folder_digest((ep_dir / script).parent)}"
+        for diff in evidence.remembered(ep_dir, key, again):
+            out.append(Finding("block", users[0]["scenes"][0], f"rerun:{script}", f"{script} no longer gives the numbers in the "
+                               f"episode: {diff}. Fix the seed or the saved results, then check every number again",
+                               f"รัน {script} ซ้ำแล้วได้ตัวเลขไม่ตรงกับในตอน: {diff}"))
+    for c in claims:
+        ev = c["evidence"]
+        if c.get("kind") != "sourced" or not re.match(r"https?://\S+$", ev.get("url", "")) \
+                or len(_squash(ev.get("passage", ""))) < MIN_PASSAGE:
+            continue
+        cid, scene = c["id"], c["scenes"][0]
+        if offline:
+            state = "offline"
+        else:
+            key = f"page:{ev['url']}:{hashlib.sha256(ev['passage'].encode()).hexdigest()[:16]}"
+            state = evidence.remembered(ep_dir, key, lambda: evidence.find_passage(ev["url"], ev["passage"]), refetch)
+        if state == "absent":
+            out.append(Finding("block", scene, f"{cid}:passage", f"{ev['url']} does not contain the passage quoted for {cid}; "
+                               "quote the page exactly, or find a source that says it",
+                               f"หน้า {ev['url']} ไม่มีข้อความที่อ้างสำหรับ «{c['says']}»"))
+        elif state != "found":
+            why = "pages were not opened (--offline)" if offline else "the tool could not read the page (blocked, a PDF, or needs a browser)"
+            out.append(Finding("judge", scene, cid, f"source not confirmed: {why}: {ev['url']}",
+                               f"ยังไม่ได้ยืนยันแหล่งอ้างอิงของ «{c['says']}» เพราะโปรแกรมเปิดหน้านี้ไม่ได้: {ev['url']}"))
+    return out
+
+
+def run(ep_dir: Path | str, offline: bool = False, refetch: bool = False) -> list[Finding]:
+    """Every finding: the episode's own files, then its evidence."""
+    found = check(ep_dir)
+    if any(f.scene == "facts.json" for f in found):
+        return found                                    # the file itself is wrong; nothing else can be trusted
+    return found + check_evidence(ep_dir, offline, refetch)
+
+
 def _safe(ep_dir: Path, ref: str):
     try:
         return _lookup(ep_dir, ref)
@@ -301,11 +350,12 @@ def facts_main(argv: list[str]) -> int:
                                  "data, every claim against its source.")
     ap.add_argument("episode_dir")
     ap.add_argument("--offline", action="store_true", help="do not open source pages; they are reported as not confirmed")
+    ap.add_argument("--refetch", action="store_true", help="open every source page again instead of using the remembered answer")
     ap.add_argument("--json", action="store_true", help="print one JSON line with the result")
     a = ap.parse_args(argv)
     ep = Path(a.episode_dir)
     try:
-        findings = check(ep)
+        findings = run(ep, a.offline, a.refetch)
     except FactsError as e:
         print(_starter(ep) if "not found" in str(e) else e)
         return 2
