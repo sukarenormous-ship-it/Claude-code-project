@@ -13,6 +13,7 @@
 
 import argparse
 import os
+import signal
 import subprocess
 import sys
 
@@ -171,4 +172,6 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    if hasattr(signal, "SIGPIPE"):
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # … | head ปิดท่อก่อน ไม่ใช่ข้อผิดพลาด
     sys.exit(main())
