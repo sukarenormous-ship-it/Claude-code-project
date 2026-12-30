@@ -1,0 +1,114 @@
+---
+name: codecraft-video-quant
+description: >-
+  Produces Thai-language programmatic explainer videos (9:16 Shorts and 5-minute 16:9
+  deep-dives) on Tech, System Design, and Quant / algorithmic-trading topics, rendered
+  from code (Python PIL + numpy + ffmpeg) instead of AI-generated footage. Use when the
+  user asks to ทำคลิป, ทำวิดีโอ, ทำ Shorts / Reels / TikTok, explainer, storyboard,
+  สคริปต์วิดีโอ, พากย์เสียง / TTS, ซับไตเติล, or to revise, re-render, QC, or package an
+  episode; or mentions Codecraft, timeline.json, or an episode folder under videos/.
+metadata:
+  version: 2026-12-30.5
+  base: codecraft-video (2026-12-17)
+---
+
+# Codecraft Video — Tech / Quant Explainer
+
+Episodes are **data, not code**: the agent writes `timeline.json`; the bundled toolkit
+renders, measures, and checks it. Never re-implement what a `cc.py` command already does.
+
+## Non-negotiables
+
+- **Language:** Communicate, plan, and report with the user in **Thai**. Narration, on-screen
+  copy, diagrams, and subtitles are **Thai**, keeping standard English Quant/Tech terms in
+  `display_text`. Code, comments, JSON keys, and logs stay English.
+- **Visual-meaning first:** Every motion explains a mechanism or trade-off. No motion added
+  to keep the screen busy.
+- **No AI-drawn charts or numbers:** Charts, axes, equations, and numbers come from code and
+  real arrays. Simulated charts carry the label `Illustrative / ข้อมูลจำลอง`; real backtests
+  carry date range and key assumptions (fees, slippage). No unattributed return claims.
+- **Gate discipline:** Approval covers only the stage that was proposed. At every gate marked
+  **STOP**, show the output and wait for the user. Never publish without an explicit command.
+- **Cost-first:** Confirm with the user before any paid generation or external sub-tool.
+- **Never delete** raw / clean / silent / final assets without per-file approval and verified
+  checksums.
+- **Versioned outputs:** `<slug>-v1.mp4`, `-v2.mp4`. Never `final.mp4`. Never overwrite.
+- **Disclosure:** Flag AI-generated content wherever the platform offers a disclosure toggle.
+
+## Toolkit
+
+All commands run as `python3 "${CLAUDE_SKILL_DIR}/scripts/cc.py" <command> <episode_dir>`
+(written `cc <command>` below). Each has `--help`.
+
+**If `scripts/cc.py` does not exist, the toolkit is not built yet.** Stop and tell the user;
+the build plan is `docs/superpowers/plans/2026-12-30-codecraft-video-toolkit.md`. Do not
+hand-write a replacement pipeline inside an episode.
+
+**Start of every session, and after any context compaction:** run `cc status`. It prints the
+approved gates, completed scenes, and the next command from `manifest.json`. Trust it over
+memory.
+
+## Workflow
+
+| Gate | Do | Passes when | Read first |
+|---|---|---|---|
+| 0. Preflight | `cc preflight` | exit 0 (RAQM, fonts, ffmpeg libass/harfbuzz, disk) | [registry.md](references/registry.md) |
+| 1. Brief | Answer the 3 viewer questions: which misconception hooks them / which mechanism and trade-off they learn / which Decision Rule they take away | all 3 answered in Thai | [narrative.md](references/narrative.md) |
+| 2. Plan & storyboard — **STOP** | Pick format (`T-Q1` or `T-Q2`) and theme (`Light Editorial` default). Draft storyboard: scene · time · speech · diagram/chart · keywords · motion · SFX | user approves the storyboard | [narrative.md](references/narrative.md) |
+| 3. Pre-prod locks — **STOP** | Confirm opening, subtitle style and colour, TTS source, and any paid-generation cost | user confirms all four | [subtitles-thai.md](references/subtitles-thai.md), [audio.md](references/audio.md) |
+| 4. Asset prep | `cc init`, write `timeline.json`, then `cc shaping` and `cc tts` | glyph test clean; every scene has a WAV and a measured duration | [timeline-schema.md](references/timeline-schema.md), [audio.md](references/audio.md) |
+| 5. Build | `cc validate` | exit 0 | [timeline-schema.md](references/timeline-schema.md) |
+| 6. Probe & smoke | `cc probe`, then `cc render --mode smoke`. View `contact_sheet.jpg` and `peak.jpg` | lint clean, ROI motion thresholds met, 0 freezes | [qc-gates.md](references/qc-gates.md) |
+| 7. Full render & mix | `cc render --mode full`, then `cc mix` | fingerprint matches probe; loudness within target | [render-encode.md](references/render-encode.md), [audio.md](references/audio.md) |
+| 8. Subtitles | `cc subs`. Inspect Thai vowels and tone marks on real frames | no collisions, no tofu, cue widths within limit | [subtitles-thai.md](references/subtitles-thai.md) |
+| 9. End card | `EndCard` scene is in the timeline and rendered | Decision Rule, title, CTA, comment question present | [visual-system.md](references/visual-system.md) |
+| 10. Final QC | `cc qc` | exit 0 | [qc-gates.md](references/qc-gates.md) |
+| 11. Review loop — **STOP** | `cc review`, give the user `review.html`. Fix **only failed scenes**: edit their timeline entries, then `cc render --mode full --scenes <ids>` | user reports no remaining notes | [qc-gates.md](references/qc-gates.md) |
+| 12. Delivery pack — **STOP** | `cc pack` | user gives an explicit publish command | [qc-gates.md](references/qc-gates.md) |
+
+Gates without **STOP** are self-checks: advance when the pass condition holds, and report the
+result in Thai. A failing gate is fixed and re-run, never skipped. Record a user approval with
+`cc gate approve <n> --note "<what they approved>"`.
+
+## Episode folder
+
+One folder per episode, e.g. `videos/ep01-backtest-vs-live/`. It holds data and outputs only.
+
+| Path | Role |
+|---|---|
+| `timeline.json` | Single source of truth: scenes, `tts_text`, `display_text`, props, cues, SFX |
+| `manifest.json` | Cross-session state: approved gates, theme, hashes, completed scenes, subtitle tier |
+| `audio_cache/` | Per-scene WAVs keyed by `SHA-256(tts_text, voice, speed, model)` |
+| `data/` | Chart arrays (`.csv` / `.npy`) with their source noted in the timeline |
+| `custom_scenes.py` | Only when no template fits (see [render-encode.md](references/render-encode.md)) |
+| `build/` | Scene MP4s, probes, contact sheets, `review.html` (regenerable) |
+| `deliver/` | Versioned final pack |
+
+`videos/pronunciation_map.json` is shared by the whole channel.
+
+## Engine routing
+
+- **Default — toolkit templates:** `TitleHook`, `FlowDiagram`, `ChartReveal`, `SplitCompare`
+  (`DO / DON'T`), `MetricCallout`, `EndCard`. Covers cards, flows, splits, and
+  equity / drawdown / distribution charts with exact Thai typography.
+- **Manim:** only for math derivations, vectors / matrices, or 3D plots. Export the scene MP4
+  and reference it with template `External`.
+- **Remotion:** only for a multi-episode series that needs a shared React component library.
+
+## Always banned
+
+Thai text through `ffmpeg drawtext` or the `subtitles=` filter · `silenceremove` on VO ·
+`areverse` · `-shortest` · split lighting · looping or breathing glow · neon / disco ·
+AI-drawn numeric charts · unattributed return claims · stub TTS in a delivered file.
+Full list with dates: [registry.md](references/registry.md).
+
+## Common mistakes
+
+| Mistake | Fix |
+|---|---|
+| Editing scene durations by hand after changing a line | Re-run `cc tts`; durations come from the WAV |
+| Timing a cue in seconds against narration | Anchor it to a `[#marker]` in `display_text` |
+| Re-rendering the whole episode for one fix | `cc render --mode full --scenes s03,s07` |
+| Changing code or timeline after `cc probe`, then rendering | Re-run `cc probe`; the fingerprint must match |
+| Adding motion to raise a full-frame score on Light Editorial | Thresholds apply to the ROI, not the whole frame |
+| Opening many probe frames one by one | View `contact_sheet.jpg` once |

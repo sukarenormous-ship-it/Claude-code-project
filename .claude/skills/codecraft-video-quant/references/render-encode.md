@@ -1,0 +1,63 @@
+# Rendering, encoding, and custom scenes
+
+Read at Gate 7, and before writing `custom_scenes.py` or any manual ffmpeg command.
+
+## Grid
+
+| Format | Frame | Reserved bottom band |
+|---|---|---|
+| `T-Q1` Shorts | `1080×1920 @ 30 fps` | `≥ 400 px` |
+| `T-Q2` 5-minute landscape | `1920×1080 @ 30 fps` | `≥ 200 px` |
+
+When mixing in AI footage: lock the source at `720×1280 @ 24 fps`, hash-lock the takes, and
+enforce pixel-exact face protection with an `assert`.
+
+## Encoding standard
+
+`cc render` applies this. Any manual encode must match it, or `concat -c copy` breaks.
+
+```
+-c:v libx264 -preset fast -crf 17 -profile:v high -g 60
+-vf scale=out_color_matrix=bt709,format=yuv420p
+-movflags +faststart -n
+```
+
+- `-g 60` is a 2-second GOP at 30 fps.
+- `-n` means no silent overwrite. Scene files are named by content hash
+  (`build/scenes/s03-<hash8>.mp4`), so a changed scene gets a new name and an unchanged scene
+  is reused. This is what makes `--scenes` re-renders cheap.
+- Audio: **AAC 256k**. Verify with `ffprobe`. Never ship ALAC.
+- Scenes render in parallel with `≤ 4` workers, then join with `ffmpeg -f concat -c copy`.
+
+## How frames are produced
+
+- **A frame is a pure function of scene time `t`.** Same `t`, same pixels, in any order and
+  in any worker. No state carried between frames, no unseeded randomness.
+- **Static layer:** scene chrome that never moves (dot grid, cards, axes, static text) is
+  drawn once per scene. Each frame composites only the dynamic elements on top.
+
+## Custom scenes
+
+Use a custom scene only when none of the six templates can express the idea. In
+`timeline.json` set `"template": "custom:ClassName"`; the class lives in the episode's
+`custom_scenes.py` and subclasses `codecraft.scenes.Scene`. Run
+`cc scene-api` to print the base-class contract and one worked example.
+
+Rules for custom drawing code:
+
+- **Pillow RGBA rule:** draw translucent badges and fills on a separate `RGBA` layer and merge
+  with `alpha_composite()`. Never draw `alpha < 255` directly onto the background.
+- Take colours from the theme by role (`accent`, `do`, `warn`, `risk`). No literal hex values.
+- Draw text only through the toolkit text helper, so Thai shaping and mixed-font fallback apply.
+- Report every text and shape box from `boxes(t)`, so layout lint can see it.
+- Keep content out of the reserved bottom band.
+
+## Manim and other external scenes
+
+Render the scene to MP4 at the episode's frame size and fps, then reference it:
+
+```json
+{"id": "s05", "template": "External", "props": {"file": "external/s05.mp4"}}
+```
+
+`cc render` re-encodes it to the encoding standard so it joins cleanly.
