@@ -28,13 +28,18 @@ this story replaces the preset's structure: no `DO / DON'T` scene is needed.
 8. **A belief with two sides gets both sides tested and told** (buy and sell, up and down). If only one
    was tested, say so in the scene. The two sides often come out differently, and that is the story.
 
+**Show the thinking, never claim the title.** The channel does not present its maker as a quant: no `คำถามของ quant`,
+`quant อย่างเรา`, `ปิดแบบ quant`, in speech, on screen, or in the title, description and tags. Viewers may conclude it
+themselves from how the video tests things. Say `เรา`, or talk to the viewer (`อย่าดูทีละภาพครับ`). The word itself is
+fine when the topic is the field or other people (`กองทุน quant`).
+
 **The test period is always on screen.** Every scene that shows a result from real data shows the market, the
 first and last month of the data, and the holding period: `S&P 500 รายวัน · ม.ค. 1970 – ธ.ค. 2026 · 20 วันถัดไป`. It
 need not be spoken. When several markets have different starts, show each start. An example chart shows its own
 window and says it was picked. If other settings you tried gave a different result, say so on screen too.
 
 **Saying a p value.** It is how often luck alone does this well, not the chance that the result is luck. Say
-`ต่อให้สุ่มวันซื้อ ก็ยังได้ดีเท่านี้ราว 18%`. Never `โอกาสบังเอิญ 18%`: the viewer hears that the other 82% is real.
+`ถ้าสุ่ม 100 รอบ ก็มีราว 18 รอบที่ได้ดีเท่านี้`: counts, because a second % beside a return sounds like a profit. Never `โอกาสบังเอิญ 18%`: the viewer hears that the other 82% is real.
 For the same reason ask which side `ได้ผลกว่า`, not `แม่นกว่า`, when the measure is the average return.
 Do not ask `มีใครเคยพิสูจน์ไหม` when published tests exist; ask `จริงไหม`.
 
@@ -68,7 +73,7 @@ Short:
 | 2. Why believed | [ศัพท์] คือ [คำอธิบายสั้นๆ] คนเลยเชื่อว่า [เหตุผล] |
 | 3. Guess | เราลองกับ [ข้อมูล] ตั้งแต่ปี [ปี] ถ้า [เกณฑ์] ถึงจะนับว่าผ่าน คิดว่า [ก หรือ ข] ครับ |
 | 4. Answer, side one | หลัง [สัญญาณ] เฉลี่ย [ผล] ช่วงทั่วไป [ตัวเทียบ] |
-| 5. Answer, side two | ส่วน [อีกด้าน] เฉลี่ย [ผล] ต่อให้สุ่มวันเอา ก็ได้ดีเท่านี้ราว [กี่ %] |
+| 5. Answer, side two | ส่วน [อีกด้าน] เฉลี่ย [ผล] ถ้าสุ่ม 100 รอบ ก็มีราว [กี่รอบ] ที่ได้ดีเท่านี้ |
 | 6. Others | พอลองครบ [กี่ตัว] รวม [กี่ครั้ง] ผ่าน [กี่ครั้ง] |
 | 7. Conclusion, question | ไม่ได้แปลว่า [ใช้ไม่ได้] แต่ [ข้อสรุป] ครั้งหน้าถามกลับไปว่า [คำถาม] |
 
