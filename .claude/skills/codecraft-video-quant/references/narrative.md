@@ -2,6 +2,10 @@
 
 Read at step 1 (topic) and step 2 (script).
 
+## Contents
+
+[Format presets](#format-presets) · [Testing a belief: the channel's own story](#testing-a-belief-the-channels-own-story) · [Length](#length) · [Five-beat pattern](#five-beat-pattern) · [Openings](#openings) · [Script pacing](#script-pacing) · [Words the channel uses](#words-the-channel-uses) · [Thai that a Thai would say](#thai-that-a-thai-would-say) · [Claims the viewer can trust](#claims-the-viewer-can-trust)
+
 ## Format presets
 
 | ID | Format | Runtime and grid | Structure |

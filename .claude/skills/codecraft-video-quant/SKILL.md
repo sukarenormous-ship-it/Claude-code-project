@@ -8,7 +8,7 @@ description: >-
   สคริปต์วิดีโอ, พากย์เสียง / TTS, ซับไตเติล, or to revise, re-render, QC, or package an
   episode; or mentions Codecraft, timeline.json, or an episode folder under videos/.
 metadata:
-  version: 2026-12-30.12
+  version: 2026-12-30.13
   base: codecraft-video (2026-12-17)
 ---
 
@@ -47,8 +47,11 @@ All commands run as `python3 "${CLAUDE_SKILL_DIR}/scripts/cc.py" <command> <epis
 below for brevity). Each has `--help`. `cc preflight` and `cc scene-api` take no episode folder.
 Exit codes: `0` pass, `1` a check failed, `2` wrong usage or missing input.
 
-If a command fails or lacks something you need, fix or extend the toolkit and its tests
-(`bash scripts/run_tests.sh`). Do not hand-write a replacement pipeline inside an episode.
+Needs Python 3.10+, Pillow with RAQM, numpy, and ffmpeg with libass, libharfbuzz and libx264; `cc preflight` checks them.
+The channel's own voice is installed by `cc voice setup`.
+
+If a command fails or lacks something you need, fix or extend the toolkit and its tests: [scripts/MAP.md](scripts/MAP.md) says
+which file to open. Do not hand-write a replacement pipeline inside an episode.
 
 A 5-minute episode takes minutes per step (render ≈ 2.5, probe ≈ 1, subs ≈ 2 on 4 CPUs). Run those
 in the background, or with a long timeout. If one is cut off, run it again: finished scenes are kept.

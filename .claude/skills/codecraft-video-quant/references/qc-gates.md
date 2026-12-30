@@ -2,6 +2,10 @@
 
 Read at step 3 (`cc probe`), step 5 (`cc probe`, `cc qc`, `cc review`) and step 6 (`cc pack`).
 
+## Contents
+
+[Probe and smoke test](#probe-and-smoke-test) · [Final QC](#final-qc) · [Review loop (step 5)](#review-loop-step-5) · [Delivery pack (step 6)](#delivery-pack-step-6)
+
 ## Probe and smoke test
 
 `cc probe` writes everything below into `build/probe/` and exits non-zero on any failure.

@@ -1,0 +1,53 @@
+# Map of the toolkit
+
+Read this before you change the toolkit. To make an episode you do not need it.
+
+## Who may use whom
+
+A folder uses only the folders before it in this line, never one after it:
+
+`paths` → `drawing` → `episode` → `scenes` → `validate`, `facts` → `voice` → `video` → `workflow` → `cc.py`
+
+`signals` stands alone: episodes' data scripts use it, no other folder does. When something is needed in two folders,
+it belongs in the earlier one. Import a module, not another file's private name: a name with `_` in front is used in its own file only.
+
+## To change X, open Y
+
+| To change | Open |
+|---|---|
+| Colours, frame formats, easing | `drawing/theme.py` |
+| How Thai text is measured, broken and drawn | `drawing/text.py` |
+| Charts · boxes and arrows | `drawing/chart_kit.py` · `drawing/diagram_kit.py` |
+| One scene template: its props, its checks, its drawing | `scenes/<template>.py` |
+| What every scene shares · what the belief-testing scenes share | `scenes/base.py` · `scenes/board.py` |
+| `#marker` times, silence before and after the voice, scene lengths | `episode/timeline.py` |
+| How narration is cut into subtitles · how they look and are burned in | `episode/subtitle_cues.py` · `video/subs.py` |
+| When a step counts as out of date | `episode/fingerprint.py`, `episode/manifest.py` |
+| Types and keys allowed in `timeline.json`, outside `props` · every other rule of `cc validate` | `episode/shape.py` · `validate.py` |
+| What `cc facts` stops or hands to the user | `facts/rules.py` (`check` lists the questions in order) |
+| How a number in Thai text is read and compared | `facts/numbers.py` |
+| Opening sources, running a data script again | `facts/evidence.py` |
+| The brief for the independent reviewer, and its answer | `facts/reviewer.py` |
+| `facts.md` · what an approval covers | `facts/report.py` · `facts/decisions.py` |
+| The channel's own voice · a paid voice | `voice/local.py`, `voice/worker.py` · `voice/gemini.py` |
+| When each word was heard, which were misread | `voice/transcript.py` |
+| `cc tts` | `voice/narration.py`; takes on disk: `episode/takes.py` |
+| Rendering · motion and layout checks · sound · final check | `video/render.py` · `video/probe.py`, `video/lint.py` · `video/sound.py` · `video/qc.py` |
+| The six steps, `cc status`, `cc gate`, `cc init` | `workflow/steps.py` |
+| The review page · the delivery pack | `workflow/review.py`, `workflow/review.html` · `workflow/pack.py` |
+| Prices · indicators · is it luck? | `signals/prices.py` · `signals/indicators.py` · `signals/chance.py` |
+| Which function a command starts | `cc.py` |
+
+## To add something
+
+- **A scene template:** one new file in `scenes/` with a class that has `PROPS`, `REQUIRED`, `problems` and the drawing, and its name in
+  `TEMPLATES` (`scenes/__init__.py`). Nothing else lists templates. Then its props in `references/timeline-schema.md`.
+- **An indicator:** one function in `signals/indicators.py`, exported in `signals/__init__.py`. Test it against a value worked out another
+  way, and that tomorrow's price never changes today's value.
+- **A content check:** one function in `facts/rules.py`, called from `check`. First ask whether a sentence in `references/` would do.
+- **Anything one episode needs once** stays in that episode's folder.
+
+## Before you finish
+
+Write the failing test first, in `tests/`, then `bash scripts/run_tests.sh`. Code changes make earlier `cc probe` and
+`cc render` results out of date: that is meant. A function with more than about 20 branches is due for a split the next time it is edited.

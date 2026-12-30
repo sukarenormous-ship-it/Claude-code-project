@@ -1,0 +1,99 @@
+# History of the codecraft-video-quant skill
+
+Why the skill is the way it is, newest first. The skill itself does not read this file; what holds today is in its `references/`.
+
+## Changes in 2026-12-30.13
+
+- User decision (2026-12-30): split the toolkit by job before adding tools. One folder per job, one file per scene template, no
+  imports in a circle (it was one ring of 10 files); the longest function went from 110 branches to 31. Output is unchanged.
+- `scripts/MAP.md`: which file to open for what. This history moved out of `references/registry.md`, which keeps only what holds today.
+
+## Changes in 2026-12-30.12
+
+- User decision (2026-12-30): what every episode uses ships with the skill, and size is no reason to leave it out.
+- Six steps with three looks by the user (script, storyboard, clip) replace the 13 gates. Approvals are now steps 2, 3 and 5;
+  the content check belongs to step 3.
+- Root cause of pictures ahead of the voice: marker times were guessed from character counts. `cc tts` now listens to the take and
+  times every marker; on the RSI Short 21 of 22 were within 0.2 s of times found by hand, and the other hand time was the wrong one.
+  Both used the same listener, so a person still watches once with sound.
+- `codecraft.signals`: one signal test for every technical-analysis episode; gives the same 208 numbers as the two earlier scripts.
+- Scenes `AskHook`, `LevelGauge`, `GuessCards`, `SignalBars`, `ResultGrid`, `CanSay`; indicator lines in `ChartReveal`; `art:` pictures.
+
+## Changes in 2026-12-30.11
+
+- User decision (2026-12-30): the RSI script is the model for the channel. Its eight principles, the long and the
+  Short shape are in [narrative.md](../../.claude/skills/codecraft-video-quant/references/narrative.md); both scripts are in [example-rsi.md](../../.claude/skills/codecraft-video-quant/references/example-rsi.md).
+  Length is a target, not a limit: propose a little more time when the story needs it, unless the user sets one.
+- An independent reviewer found `โอกาสบังเอิญ 18%` in the model script: right number, wrong meaning. The wording
+  for a p value is now in [narrative.md](../../.claude/skills/codecraft-video-quant/references/narrative.md) (user approved the corrected script, 2026-12-30).
+- User decision (2026-12-30): the word `quant` may be used, but never to describe the maker; viewers draw that
+  conclusion themselves ([narrative.md](../../.claude/skills/codecraft-video-quant/references/narrative.md)).
+- `EndCard` takes an optional `picture` (the channel's owl); first used in the RSI Short.
+- Found on the RSI Short: cues and subtitles ran up to 2 s ahead of the voice, because `0.78%` was counted as three
+  letters. Numbers and initials are now counted as they sound, and `heard_at` pins markers to the real take.
+- The local male voice says about 12 characters a second, not 16: a 1,100-character Short is 95 s before any speed-up.
+- Pictures of real people and things: a licensed photo or our own drawing ([visual-system.md](../../.claude/skills/codecraft-video-quant/references/visual-system.md)).
+
+## Changes in 2026-12-30.10
+
+- Channel glossary ([glossary.json](../../.claude/skills/codecraft-video-quant/references/glossary.json), per project `videos/glossary.json`): technical
+  terms stay in English and are never translated; `cc facts` stops on a ruled-out rendering and on an
+  English term the glossary does not hold; the reviewer's brief asks for `language` notes.
+- User decision (2026-12-30): `กฎ` for *trading rule* reads as a translation; the channel says
+  `กลยุทธ์`. `in-sample`, `out-of-sample`, `fee`, `equity curve` stay in English. Entries whose
+  `approved` is empty are a starter list the user has not confirmed one by one.
+- User decision (2026-12-30): no limit on the number of English terms in a script; use the English term
+  whenever it is the clearer one.
+
+## Changes in 2026-12-30.9
+
+- Content check added: `facts.json`, `cc facts` (`brief`, `import`, `accept`), `facts.md`,
+  [fact-check.md](../../.claude/skills/codecraft-video-quant/references/fact-check.md). Gate 2 now needs a drafted `timeline.json` and `cc facts` exit 0.
+- Gate 2 approval, a real voice, the full render and the delivery pack refuse while a `FIX` is open
+  or the check is older than the script. Previews and `stub` voice do not.
+- Banned: citing a page that was not opened; `cc facts accept` without the user's words; editing a
+  reviewer's answer.
+- After an independent code review (2026-12-30), same version: a reviewer's answer is tied to its
+  brief by a code; a `wrong` survives a second look at the same words; a reviewer who gives a scene no
+  verdict is reported; words changed after Gate 2 need the user's yes again; a data script must write
+  the JSON its claims cite; `facts.md` no longer lists an unopened source as found; 404 pages are named;
+  pages in Thai encodings and Thai-letter addresses are read; `5 ล้าน`, `10k`, `x10`, `10,20,30%` are read
+  as numbers; damaged files are named instead of crashing; a source-only fix needs no new render.
+
+## Changes in 2026-12-30.8
+
+- Shorter silence between scenes (0.55 s, was 1.05 s), so narration runs on like one person talking.
+- `SplitCompare` lists can appear item by item as they are spoken (`items_at`).
+- Script pacing rules for spoken Thai and for English terms.
+
+## Changes in 2026-12-30.7
+
+- `cc validate` checks the shape of `timeline.json` first: wrong types, unknown or missing fields,
+  text no font can draw, malformed markers, and chart columns that do not exist.
+- Charts show the `x` column: first and last value, or every bar's name when they fit.
+- `cc tts --retake`; paid takes are kept even when rejected; `voice.style` is part of the cache key.
+- A replaced recording or a changed voice backend is reported before anything is rendered.
+- Hiss is measured inside each narrated scene, not only in the silence the toolkit adds.
+- A step whose episode was edited while it ran is not recorded.
+- `cc still --at` takes `MM:SS.s`.
+
+## Changes in 2026-12-30.6
+
+- Toolkit built: `scripts/cc.py` and `scripts/codecraft/`, with tests (`bash scripts/run_tests.sh`).
+- Episode folder comes first in every command, including `cc gate <episode_dir> approve <n>`.
+- `cc probe` makes the smoke render. A re-render after a fix is `cc render --mode full`.
+- Gate 11 approves one exact version. `cc pack` needs `seo.json`.
+- Banned: `.ass` `BorderStyle=3` for the Style B bar (uneven edge under stacked Thai marks).
+
+## Changes in 2026-12-30.5
+
+- Split the single file into `SKILL.md` + `references/`; gates now name the command to run and
+  mark which ones stop for the user.
+- Description rewritten around trigger phrases.
+- Fixed three dead section references (openings, subtitle style, end card).
+- Episodes hold data only; pipeline code moves to the bundled toolkit.
+- Burn command made explicit: `ass=…:shaping=complex`.
+- `-g 48` → `-g 60` (2-second GOP at 30 fps; 48 was a 24 fps value).
+- Scene files named by content hash, so `-n` and scene re-renders no longer conflict.
+- Added: contact sheet, layout lint, marker-anchored cues, `cc status` resume, optional
+  ASR check of narration, `stub` audio guard.
