@@ -1,5 +1,6 @@
 """Content checks: claims, numbers, and what the viewer is told."""
 import json
+import re
 
 import pytest
 
@@ -244,7 +245,9 @@ def test_brief_can_cover_only_the_scenes_that_changed(tmp_path):
     ep = demo(tmp_path)
     assert cc.main(["facts", str(ep), "brief", "--scenes", "s04"]) == 0
     brief = (ep / "build" / "facts" / "brief-s04.md").read_text(encoding="utf-8")
-    assert "กินกำไรไปได้เป็นสิบเปอร์เซ็นต์" in brief and "Risk Check" not in brief
+    assert "กินกำไรไปได้เป็นสิบเปอร์เซ็นต์" in brief and '"checked": ["s04"]' in brief
+    context = brief.split("## The rest of the script")[1].split("## ")[0]     # what was said around it, so nothing looks left out
+    assert "ผ่าน Risk Check ก่อนส่ง Execution" in context and "ขนาดไม้ + stop" not in brief and "### s02" not in brief
     assert cc.main(["facts", str(ep), "brief", "--scenes", "s99"]) == 2
 
 
@@ -498,3 +501,24 @@ def test_status_points_to_cc_facts_before_gate_2(tmp_path):
     manifest.approve(ep, 2, "ok")
     retime(ep, lambda t: _s(t, "s04").update(display_text="ค่าธรรมเนียม | กับ slippage | กินกำไรไปเกือบหมด"))
     assert "cc facts" in manifest.next_step(ep)
+
+
+def test_report_keeps_one_scenes_notes_together(tmp_path):
+    ep, _ = reviewed(tmp_path, reply([PARTLY], [OMIT, {**OMIT, "scene": "s04", "viewer_would_think": "สิบเปอร์เซ็นต์ทุกปี"}]),
+                     edit=lambda f: claim(f, "c3").update(true_only_if="เป็นข้อมูลจำลอง"))
+    checked(ep)
+    judge = (ep / "facts.md").read_text(encoding="utf-8").split("## ให้คุณตัดสิน")[1].split("## ผู้เขียนระบุ")[0]
+    scenes = re.findall(r"^### (s\d+)", judge, flags=re.M)
+    assert scenes == ["s03", "s04"]
+    s03 = judge.split("### s03")[1].split("### s04")[0]
+    assert "เป็นข้อมูลจำลอง" in s03 and "กราฟนี้คือผลเทรดจริง" in s03
+
+
+def test_report_counts_a_checked_number_as_passed_even_with_a_note(tmp_path):
+    ep = numbered(tmp_path)
+    f = json.loads((ep / "facts.json").read_text(encoding="utf-8"))
+    claim(f, "c4")["true_only_if"] = "เทรดถี่วันละหลายรอบ"
+    (ep / "facts.json").write_text(json.dumps(f, ensure_ascii=False), encoding="utf-8")
+    checked(ep)
+    passed = (ep / "facts.md").read_text(encoding="utf-8").split("## ผ่านแล้ว")[1]
+    assert "กินกำไรไปราว 12%" in passed and "มีข้อสังเกตด้านบน" in passed

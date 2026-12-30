@@ -404,6 +404,14 @@ def brief(ep_dir: Path | str, only: list[str] | None = None) -> Path:
                     used.add(ref.partition("#")[0])
             used.update(ev[k] for k in ("script", "data") if ev.get(k) and ev[k] != "sim")
         lines.append("")
+    if only:
+        lines += ["## The rest of the script", "", "Already checked and not yours to review. It is here so that you know what "
+                  "the viewer has heard before and after the scenes above.", ""]
+        for s in tl["scenes"]:
+            fields = dict(viewer_text(s))
+            if fields and s["id"] not in only:
+                lines.append(f"- {s['id']}: {fields.get('tts_text') or fields.get('display_text') or '(no narration)'}")
+        lines.append("")
     if used:
         lines += ["## Data", "", f"The episode folder is `{ep_dir.resolve()}`. Files the claims rest on:", ""]
         for name in sorted(used):
@@ -635,19 +643,25 @@ def report(ep_dir: Path | str, findings: list[Finding]) -> Path:
            f"## ต้องแก้ก่อนไปต่อ ({len(still)})", "", *(map(line, still) if still else ["ไม่มี"]), ""]
     if taken:
         out += ["### ข้อที่คุณยอมรับไว้แล้ว", "", *[f"{line(f)} (คุณบอกว่า: {ok[f.claim_id]['note']})" for f in taken], ""]
-    out += [f"## ให้คุณตัดสิน ({len(judge)})", "", *(map(line, judge) if judge else ["ไม่มี"]), "",
-            "## ผู้เขียนระบุว่าไม่ต้องมีแหล่งอ้างอิง", ""]
+    out += [f"## ให้คุณตัดสิน ({len(judge)})", ""]
+    for scene in dict.fromkeys(sorted((f.scene for f in judge), key=lambda s: (not re.fullmatch(r"s\d+", s), s))):
+        out += [f"### {scene}", "", *[f"- {f.thai or f.message}" for f in judge if f.scene == scene], ""]
+    out += [*([] if judge else ["ไม่มี", ""]), "## ผู้เขียนระบุว่าไม่ต้องมีแหล่งอ้างอิง", ""]
     free = exemptions(ep_dir) if facts else []
     out += [f"- **{where}** «{what}» เหตุผลของผู้เขียน: {why}" for where, what, why in free] or ["ไม่มี"]
     out += ["", "## ผ่านแล้ว", ""]
-    flagged = {f.claim_id.split(":")[0] for f in findings} | {f.claim_id for f in findings}
+    flagged = {i for f in findings if f.level == "block" for i in (f.claim_id, f.claim_id.split(":")[0])}
+    noted = {f.claim_id for f in judge}
+    wrong_in = {f.scene for f in findings if f.level == "block" and not f.claim_id.endswith("unreviewed")}
     passed = []
     for c in facts.get("claims") or []:
         ev = c.get("evidence") or {}
         src = ev.get("url") or " และ ".join(ev[k] for k in ("script", "data") if ev.get(k))
         bad_script = ev.get("script") and f"rerun:{ev['script']}" in flagged
-        if c.get("kind") in ("computed", "sourced") and c.get("id") not in flagged and not bad_script:
+        if c.get("kind") in ("computed", "sourced") and c.get("id") not in flagged and not bad_script \
+                and not wrong_in & set(c.get("scenes") or []):
             how = "พบข้อความที่อ้างในหน้านี้" if c["kind"] == "sourced" else "ตัวเลขตรงกับข้อมูล" + (" และรันซ้ำได้ผลเดิม" if ev.get("script") else "")
+            how += " · มีข้อสังเกตด้านบน" if c.get("id") in noted else ""
             passed.append(f"- **{', '.join(c.get('scenes') or [])}** «{c.get('says')}» ที่มา: {src} ({how})")
     out += passed or ["ไม่มี"]
     out += ["", "## ใครตรวจ", ""]
