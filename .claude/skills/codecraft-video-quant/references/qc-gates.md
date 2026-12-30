@@ -68,7 +68,9 @@ data yourself before Gate 11; the user listens on headphones for pitch and hiss 
 For each note:
 1. `cc still --at <timestamp>` and look at the frame before changing anything. If the note
    could mean either the scene text or the subtitle, ask the user which.
-2. Edit only that scene's entry in `timeline.json` (re-run `cc tts` if spoken words changed).
+2. Edit only that scene's entry in `timeline.json`. If words or numbers the viewer meets changed:
+   update `facts.json`, `cc facts brief --scenes <id>`, a reviewer, `cc facts import`
+   ([fact-check.md](fact-check.md)); then `cc tts` if spoken words changed.
    Templates size text to fit its box: to make text larger, shorten the copy, add `\n`, or
    use fewer items.
 3. `cc probe`, then `cc render --mode full`. Unchanged scenes are reused. (`--scenes <ids>` renders
@@ -84,6 +86,7 @@ change needs a new look.
 
 Write `seo.json` in the episode folder, in Thai:
 `{"title": "...", "description": "...", "tags": ["..."]}`. Credit for `cc-by` music is added for you.
+Then run `cc facts`: a number in the title or description must be one a claim in `facts.json` backs.
 
 Run `cc pack` once Gate 11 is approved. Each run writes the next version number into
 `deliver/`:
@@ -92,7 +95,8 @@ Run `cc pack` once Gate 11 is approved. Each run writes the next version number 
 - `<slug>-vN-clean.mp4` — no subtitles, no VO; effects and music stay
 - `<slug>-vN-thumb.jpg` — the last frame of the first scene
 - `<slug>-vN-seo.txt`
-- `<slug>-vN-log.json` — approvals, sources, and checksums
+- `<slug>-vN-log.json` — approvals, sources, checksums, and the content check (claims, reviewer
+  verdicts, anything the user accepted)
 
-It refuses when QC has not passed, when audio is `stub`, or when Gate 2, 3, or 11 is
-unapproved. After packing, stop. Publishing is the user's action; this skill never uploads.
+It refuses when QC has not passed, when audio is `stub`, when Gate 2, 3, or 11 is
+unapproved, or when the content check has an open `FIX` or is older than the script. After packing, stop. Publishing is the user's action; this skill never uploads.

@@ -185,6 +185,10 @@ values itself. `bars` draws one bar per row.
 
 A `source_label` object is shown as `source · range · assumptions`.
 
+Every number a scene states (`value`, captions, annotations, speech) needs a source in `facts.json`.
+A data script therefore also writes a small summary `.json` holding those numbers
+([fact-check.md](fact-check.md)).
+
 `cc validate` rejects a chart or metric with no source label, and a `sim` chart with any other label.
 
 ## Worked example

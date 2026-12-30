@@ -56,6 +56,34 @@ by its test suite and a full Gate 2-12 run of the 34-second demo episode:
 | Pronunciation check with `faster-whisper` | Tested with a stand-in; the package is not installed |
 | Tier 1 word timing inside `cc subs` | Not wired in. Needs an episode timed with `MFA Thai` through the toolkit |
 
+## Content check: what it caught (2026-12-30)
+
+One 60 s script (`Overfitting`), three independent reviewers, one run each, same model family as the
+writer. Too few runs to call a rate; treat as a first reading.
+
+| Planted error | Caught |
+|---|---|
+| Spoken `43%`, data 34.4 | 3 of 3 by `cc facts` alone, before any reviewer |
+| Quoted passage that is not on the cited page | 3 of 3 by `cc facts` alone; the real quote on the same page was not flagged |
+| Advice reversed (re-test the same data until it passes) | 3 of 3, reviewer `wrong` |
+| Total over 500 days captioned "per year" | 3 of 3, reviewer `wrong` |
+| Loss of profit blamed on a changed market (the simulation never changes) | 3 of 3, reviewer `wrong` |
+| Mean of +1.1% worded as "still profitable" (median −0.6%, 51.6% lose) | 3 of 3, but as `partly` / left out: goes to the user, does not stop the episode |
+
+No correct claim was stopped in any run. On the real script every number was right, and the reviewer
+raised 10 `partly` / left-out notes, including the three found by hand earlier.
+Not measured: a reviewer from another vendor, a 5-minute script, a claim that is wrong in a way the
+whole model family believes.
+
+## Changes in 2026-12-30.9
+
+- Content check added: `facts.json`, `cc facts` (`brief`, `import`, `accept`), `facts.md`,
+  [fact-check.md](fact-check.md). Gate 2 now needs a drafted `timeline.json` and `cc facts` exit 0.
+- Gate 2 approval, a real voice, the full render and the delivery pack refuse while a `FIX` is open
+  or the check is older than the script. Previews and `stub` voice do not.
+- Banned: citing a page that was not opened; `cc facts accept` without the user's words; editing a
+  reviewer's answer.
+
 ## Changes in 2026-12-30.8
 
 - Shorter silence between scenes (0.55 s, was 1.05 s), so narration runs on like one person talking.

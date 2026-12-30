@@ -47,3 +47,14 @@ Confirm the choice with the user at Gate 3. Set it in `TitleHook.props.opening`.
 - Do not end a scene on a short key word. Put one or two light words after it, or the voice may
   swallow it: `กฎที่แค่โชคดีด้วยเหมือนกัน`, not `กฎที่แค่โชคดี`.
 - Give a short Thai gloss the first time an English Quant term appears.
+
+## Claims the viewer can trust
+
+Checked at Gate 2 by `cc facts` and a reviewer ([fact-check.md](fact-check.md)). Write to these from the first draft:
+
+- The condition that makes a number true sits in the same scene as the number, spoken or on screen.
+- Every return states its period (`ใน 500 วัน`, `ต่อปี`). A bare percentage is heard as "per year".
+- When the mean and the median have different signs, or most cases lose, say both.
+- A chart of one example is labelled as one example.
+- "Passed the test" is never worded as "proven"; say what passing does not show.
+- Give the cause the data or code shows, not the one that sounds familiar.
