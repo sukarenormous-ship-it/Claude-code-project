@@ -198,3 +198,22 @@ def shaping_main(argv: list[str]) -> int:
     print(f"wrote {out}\nLook at it: every vowel and tone mark must sit clear of the others, "
           "and no character may show as an empty box.")
     return 0
+
+
+def fit(s: str, max_w: int, max_h: int, sizes, weight: str = "bold") -> tuple[int, list[str]]:
+    """Largest size from `sizes` (descending) at which the wrapped text fits the box.
+
+    Shorter copy therefore renders larger. Raises TextOverflow when even the
+    smallest size does not fit.
+    """
+    last: TextOverflow | None = None
+    for px in sizes:
+        try:
+            lines = wrap(s, px, max_w, weight)
+        except TextOverflow as e:
+            last = e
+            continue
+        if text_block_height(len(lines), px) <= max_h:
+            return px, lines
+        last = TextOverflow(s, max(measure(l, px, weight)[0] for l in lines), max_w)
+    raise last or TextOverflow(s, 0, max_w)

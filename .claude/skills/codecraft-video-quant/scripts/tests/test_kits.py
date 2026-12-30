@@ -1,0 +1,152 @@
+import numpy as np
+import pytest
+from PIL import Image
+
+from codecraft import chart_kit, diagram_kit, draw, text
+from codecraft.chart_kit import ChartDataError, drawdown, load_series
+from codecraft.core import Ctx
+from codecraft.theme import THEMES, rgb
+from helpers import FIXTURE
+
+CTX = Ctx(W=1080, H=1920, fps=30, theme=THEMES["light_editorial"], band=400, ep_dir=FIXTURE)
+GBM = {"sim": "gbm", "seed": 7, "params": {"mu": 0.08, "sigma": 0.2, "n": 250}}
+
+
+# ---- chart data ----
+def test_drawdown_values():
+    np.testing.assert_allclose(drawdown(np.array([100, 120, 90, 130.0])), [0, 0, -0.25, 0])
+
+
+def test_sim_is_deterministic_by_seed():
+    a, b = load_series(GBM, FIXTURE), load_series(GBM, FIXTURE)
+    assert a[1].tobytes() == b[1].tobytes() and len(a[1]) == 250
+    c = load_series({**GBM, "seed": 8}, FIXTURE)
+    assert a[1].tobytes() != c[1].tobytes()
+
+
+def test_loads_csv_column(tmp_path):
+    x, y = load_series({"file": "data/equity.csv", "x": "date", "y": "equity"}, FIXTURE)
+    assert len(x) == len(y) == 90 and y[0] == pytest.approx(100.0, abs=3)
+
+
+def _csv(tmp_path, body):
+    (tmp_path / "d.csv").write_text(body)
+    return {"file": "d.csv", "x": "date", "y": "equity"}
+
+
+def test_rejects_nan(tmp_path):
+    with pytest.raises(ChartDataError) as e:
+        load_series(_csv(tmp_path, "date,equity\n1,100\n2,nan\n3,101\n"), tmp_path)
+    assert "d.csv" in str(e.value) and "equity" in str(e.value) and "row 2" in str(e.value)
+
+
+def test_rejects_single_row(tmp_path):
+    with pytest.raises(ChartDataError) as e:
+        load_series(_csv(tmp_path, "date,equity\n1,100\n"), tmp_path)
+    assert "at least 2" in str(e.value)
+
+
+def test_rejects_missing_column(tmp_path):
+    with pytest.raises(ChartDataError) as e:
+        load_series(_csv(tmp_path, "date,close\n1,100\n2,101\n"), tmp_path)
+    assert "equity" in str(e.value) and "close" in str(e.value)
+
+
+def test_rejects_non_numeric_value(tmp_path):
+    with pytest.raises(ChartDataError) as e:
+        load_series(_csv(tmp_path, "date,equity\n1,100\n2,abc\n"), tmp_path)
+    assert "abc" in str(e.value)
+
+
+# ---- drawing ----
+def test_translucent_fill_goes_through_alpha_composite():
+    bg = Image.new("RGB", (CTX.W, CTX.H), CTX.theme["bg"])
+    lay = draw.layer(CTX)
+    box = draw.badge(lay, (200, 300), "slippage", CTX, "warn")
+    out = draw.composite(bg, lay)
+    px = out.getpixel((box.x0 + 6, (box.y0 + box.y1) // 2))      # inside the pill, left of the text
+    assert px != rgb(CTX.theme["bg"]) and px != rgb(CTX.theme["warn"])
+    assert out.getpixel((5, 5)) == rgb(CTX.theme["bg"])           # untouched elsewhere
+
+
+def test_grid_draws_dots_for_light_and_lines_for_dark():
+    for name in ("light_editorial", "dark_blueprint"):
+        ctx = Ctx(W=400, H=400, fps=30, theme=THEMES[name], band=0)
+        img = Image.new("RGB", (400, 400), ctx.theme["bg"])
+        draw.grid(img, ctx)
+        colours = {c for _, c in img.getcolors(maxcolors=100000)}
+        assert rgb(ctx.theme["grid"]) in colours
+
+
+def test_inactive_node_alpha_between_40_and_55_percent():
+    assert 0.40 <= diagram_kit.INACTIVE_ALPHA <= 0.55
+    lay = draw.layer(CTX)
+    diagram_kit.draw_node(lay, (100, 100, 500, 300), "Signal", "กฎเข้า-ออก", CTX,
+                          alpha=diagram_kit.INACTIVE_ALPHA, active=False)
+    peak = lay.getchannel("A").getextrema()[1] / 255
+    assert 0.40 <= peak <= 0.55
+
+
+def test_active_node_is_fully_opaque_with_accent_border():
+    lay = draw.layer(CTX)
+    boxes = diagram_kit.draw_node(lay, (100, 100, 500, 300), "Signal", "กฎเข้า-ออก", CTX, alpha=1.0, active=True)
+    assert lay.getchannel("A").getextrema()[1] == 255
+    assert lay.getpixel((100 + 40, 100 + 1))[:3] == rgb(CTX.theme["accent"])      # top border
+    assert {b.kind for b in boxes} == {"shape", "text"}
+
+
+def test_layout_nodes_stay_inside_area_and_do_not_overlap():
+    nodes = [{"id": c} for c in "abcd"]
+    for layout in ("row", "column", "grid"):
+        boxes = diagram_kit.layout_nodes(nodes, layout, (60, 200, 1020, 1400))
+        assert list(boxes) == list("abcd")
+        rects = list(boxes.values())
+        for x0, y0, x1, y1 in rects:
+            assert 60 <= x0 < x1 <= 1020 and 200 <= y0 < y1 <= 1400
+        for i, a in enumerate(rects):
+            for b in rects[i + 1:]:
+                assert a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1]
+
+
+def test_packet_pos_endpoints():
+    assert diagram_kit.packet_pos((0, 0), (100, 50), 0) == (0, 0)
+    assert diagram_kit.packet_pos((0, 0), (100, 50), 1) == (100, 50)
+    assert diagram_kit.packet_pos((0, 0), (100, 50), 0.5) == (50, 25)
+
+
+def test_series_upto_half_draws_nothing_right_of_midpoint():
+    x, y = load_series(GBM, FIXTURE)
+    area = (100, 400, 980, 1200)
+    lay = draw.layer(CTX)
+    tip = chart_kit.draw_series(lay, area, x, y, 0.5, rgb(CTX.theme["accent"]), CTX)
+    bbox = lay.getchannel("A").getbbox()
+    mid = (area[0] + area[2]) // 2
+    assert bbox is not None and bbox[2] <= mid + 8 and abs(tip[0] - mid) <= 2
+    assert chart_kit.draw_series(draw.layer(CTX), area, x, y, 0.0, (0, 0, 0), CTX)[0] == area[0]
+
+
+def test_series_fully_drawn_reaches_right_edge():
+    x, y = load_series(GBM, FIXTURE)
+    area = (100, 400, 980, 1200)
+    lay = draw.layer(CTX)
+    chart_kit.draw_series(lay, area, x, y, 1.0, (0, 0, 0), CTX)
+    assert lay.getchannel("A").getbbox()[2] >= area[2] - 2
+
+
+def test_axes_report_text_boxes_inside_frame():
+    x, y = load_series(GBM, FIXTURE)
+    img = Image.new("RGB", (CTX.W, CTX.H), CTX.theme["bg"])
+    boxes = chart_kit.draw_axes(img, (160, 400, 980, 1200), x, y, CTX)
+    assert boxes and all(b.kind == "text" and 0 <= b.x0 and b.x1 <= CTX.W for b in boxes)
+
+
+def test_fit_picks_largest_size_that_fits():
+    px, lines = text.fit("Risk Check", 400, 200, (96, 72, 56, 40))
+    assert px == 72 and lines == ["Risk Check"]
+    px2, lines2 = text.fit("ทดสอบ out-of-sample", 300, 300, (96, 72, 56, 40))
+    assert len(lines2) == 2 and text.measure(lines2[0], px2)[0] <= 300
+
+
+def test_fit_raises_when_nothing_fits():
+    with pytest.raises(text.TextOverflow):
+        text.fit("ก" * 60, 200, 100, (56, 40))

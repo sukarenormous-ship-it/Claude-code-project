@@ -1,0 +1,161 @@
+"""Charts drawn from real arrays: loading, drawdown, axes, and progressive reveal."""
+from __future__ import annotations
+
+import csv
+import math
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+from . import text
+from .core import Box, Ctx
+from .theme import rgb
+
+TRADING_DAYS = 252
+
+
+class ChartDataError(ValueError):
+    """Chart data that cannot be drawn truthfully."""
+
+
+def _check(y: np.ndarray, where: str) -> None:
+    if len(y) < 2:
+        raise ChartDataError(f"{where}: a chart needs at least 2 rows, found {len(y)}")
+    bad = np.flatnonzero(~np.isfinite(y))
+    if len(bad):
+        raise ChartDataError(f"{where}: row {int(bad[0]) + 1} is NaN or infinite; fix the data")
+
+
+def load_series(spec: dict, ep_dir: Path | str) -> tuple[np.ndarray, np.ndarray]:
+    """(x, y) for a chart `data` spec: {"file", "x", "y"} or {"sim", "seed", "params"}."""
+    if "sim" in spec:
+        p = spec.get("params", {})
+        rng = np.random.default_rng(int(spec.get("seed", 0)))
+        n = int(p.get("n", 250))
+        mu, sigma = float(p.get("mu", 0.08)), float(p.get("sigma", 0.2))
+        if spec["sim"] == "gbm":
+            dt = 1 / TRADING_DAYS
+            steps = rng.normal((mu - 0.5 * sigma ** 2) * dt, sigma * math.sqrt(dt), n - 1)
+            y = float(p.get("s0", 100.0)) * np.exp(np.concatenate([[0.0], np.cumsum(steps)]))
+        elif spec["sim"] == "returns_normal":
+            y = rng.normal(mu, sigma, n)
+        else:
+            raise ChartDataError(f"unknown sim {spec['sim']!r}; use gbm or returns_normal")
+        _check(y, f"sim {spec['sim']}")
+        return np.arange(len(y), dtype=float), y
+
+    path = Path(ep_dir) / spec["file"]
+    ycol = spec.get("y")
+    if path.suffix == ".npy":
+        arr = np.load(path)
+        y = np.asarray(arr[:, -1] if arr.ndim == 2 else arr, dtype=float)
+    else:
+        with path.open(newline="", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            cols = reader.fieldnames or []
+            if ycol not in cols:
+                raise ChartDataError(f"{spec['file']}: no column {ycol!r}; columns are: {', '.join(cols)}")
+            vals = []
+            for i, row in enumerate(reader, start=1):
+                try:
+                    vals.append(float(row[ycol]))
+                except (TypeError, ValueError):
+                    raise ChartDataError(f"{spec['file']}: column {ycol!r} row {i} is not a number: {row[ycol]!r}")
+            y = np.asarray(vals, dtype=float)
+    _check(y, f"{spec['file']} column {ycol!r}")
+    return np.arange(len(y), dtype=float), y
+
+
+def drawdown(equity: np.ndarray) -> np.ndarray:
+    """Fraction below the running peak (0 at a new high, negative otherwise)."""
+    equity = np.asarray(equity, dtype=float)
+    return equity / np.maximum.accumulate(equity) - 1.0
+
+
+def histogram(values: np.ndarray, bins: int = 24) -> tuple[np.ndarray, np.ndarray]:
+    counts, edges = np.histogram(values, bins=bins)
+    return (edges[:-1] + edges[1:]) / 2, counts.astype(float)
+
+
+def y_range(y: np.ndarray, zero_based: bool = False) -> tuple[float, float]:
+    lo, hi = float(np.min(y)), float(np.max(y))
+    if zero_based:
+        lo, hi = min(lo, 0.0), max(hi, 0.0)
+    pad = (hi - lo) * 0.08 or 1.0
+    return (lo if zero_based and lo == 0 else lo - pad), (hi if zero_based and hi == 0 else hi + pad)
+
+
+def _to_px(area, x, y, xr, yr):
+    x0, y0, x1, y1 = area
+    px = x0 + (np.asarray(x, dtype=float) - xr[0]) / ((xr[1] - xr[0]) or 1.0) * (x1 - x0)
+    py = y1 - (np.asarray(y, dtype=float) - yr[0]) / ((yr[1] - yr[0]) or 1.0) * (y1 - y0)
+    return px, py
+
+
+def fmt_num(v: float, pct: bool = False) -> str:
+    if pct:
+        return f"{v * 100:.0f}%"
+    if abs(v) >= 1000:
+        return f"{v:,.0f}"
+    return f"{v:.0f}" if abs(v) >= 10 else f"{v:.2f}"
+
+
+def draw_axes(img: Image.Image, area, x, y, ctx: Ctx, pct: bool = False,
+              zero_based: bool = False, ticks: int = 4) -> list[Box]:
+    """Static chart chrome: horizontal gridlines with y labels, and the baseline."""
+    d = ImageDraw.Draw(img)
+    x0, y0, x1, y1 = area
+    yr = y_range(np.asarray(y), zero_based)
+    boxes: list[Box] = []
+    size = ctx.px(30)
+    for i in range(ticks + 1):
+        v = yr[0] + (yr[1] - yr[0]) * i / ticks
+        py = int(y1 - (y1 - y0) * i / ticks)
+        d.line((x0, py, x1, py), fill=rgb(ctx.theme["grid"]), width=max(1, ctx.px(2)))
+        boxes.append(text.draw_text(img, (x0 - ctx.px(14), py - round(size * 0.85)), fmt_num(v, pct), size,
+                                    rgb(ctx.theme["text2"]), "medium", anchor="ra", box_id=f"ytick{i}"))
+    d.line((x0, y1, x1, y1), fill=rgb(ctx.theme["text2"]), width=max(1, ctx.px(3)))
+    return boxes
+
+
+def draw_series(lay: Image.Image, area, x, y, upto: float, colour, ctx: Ctx,
+                width: int = 7, zero_based: bool = False) -> tuple[int, int]:
+    """Draw the first `upto` fraction (0..1) of a line, left to right. Returns the tip."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    xr = (float(x[0]), float(x[-1]))
+    px, py = _to_px(area, x, y, xr, y_range(y, zero_based))
+    upto = min(1.0, max(0.0, upto))
+    cut = xr[0] + (xr[1] - xr[0]) * upto
+    k = int(np.searchsorted(x, cut, side="right"))
+    pts = list(zip(px[:k].tolist(), py[:k].tolist()))
+    if 0 < k < len(x):                       # interpolate the exact end point
+        f = (cut - x[k - 1]) / ((x[k] - x[k - 1]) or 1.0)
+        pts.append((px[k - 1] + (px[k] - px[k - 1]) * f, py[k - 1] + (py[k] - py[k - 1]) * f))
+    if len(pts) >= 2:
+        ImageDraw.Draw(lay).line(pts, fill=tuple(colour) + (255,), width=ctx.px(width), joint="curve")
+    tip = pts[-1] if pts else (px[0], py[0])
+    return round(tip[0]), round(tip[1])
+
+
+def draw_bars(lay: Image.Image, area, centres, counts, upto: float, colour, ctx: Ctx) -> None:
+    """Bars that grow to full height as `upto` goes 0..1 (distribution and bar charts)."""
+    x0, y0, x1, y1 = area
+    n = len(counts)
+    top = float(np.max(counts)) or 1.0
+    slot = (x1 - x0) / n
+    d = ImageDraw.Draw(lay)
+    for i, c in enumerate(counts):
+        h = (y1 - y0) * (c / top) * min(1.0, max(0.0, upto))
+        if h >= 1:
+            d.rectangle((x0 + i * slot + slot * 0.12, y1 - h, x0 + (i + 1) * slot - slot * 0.12, y1),
+                        fill=tuple(colour) + (255,))
+
+
+def point_at(area, x, y, frac: float, zero_based: bool = False) -> tuple[int, int]:
+    """Pixel position of the series at fraction `frac` (0..1) along x."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    xv = x[0] + (x[-1] - x[0]) * frac
+    yv = float(np.interp(xv, x, y))
+    px, py = _to_px(area, [xv], [yv], (float(x[0]), float(x[-1])), y_range(y, zero_based))
+    return round(float(px[0])), round(float(py[0]))
