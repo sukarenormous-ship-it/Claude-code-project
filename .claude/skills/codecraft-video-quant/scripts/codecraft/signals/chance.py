@@ -4,6 +4,7 @@ The signal is known at a day's close, so the trade starts at the NEXT close and 
 days. The average change after a signal is compared with the average over every day of the same market. Then the whole pattern of
 signals is slid to every other position in the history (which keeps signals that come in clusters together), and
 `p` is the share of positions that do at least as well. There are no random numbers, so a rerun gives the same answer.
+`up_p` asks the same about how often the price went up. The average decides `passed`; when the two disagree, tell the viewer both.
 Changes are price only: no dividends, fee or slippage. Decide the rule, the holding time and the markets before looking at any
 result, and report every one that was tried.
 """
@@ -32,11 +33,15 @@ def after(signal: np.ndarray, price: np.ndarray, days: int, expect: str, among: 
     real, sign = later[hit].mean(), 1 if expect == "up" else -1
     moved = np.fft.irfft(np.fft.rfft(later) * np.conj(np.fft.rfft(hit.astype(float))), len(later))[1:] / count
     p = float((sign * moved >= sign * real).mean())
+    up = (later > 0).astype(float)                      # the same question about how often it went up
+    ups = np.fft.irfft(np.fft.rfft(up) * np.conj(np.fft.rfft(hit.astype(float))), len(later))[1:].round()
+    up_p = float((sign * ups >= sign * up[hit].sum()).mean())
     return {"signals": count, "after_pct": round(float(real), 3), "normal_pct": round(float(later.mean()), 3),
             "after_median_pct": round(float(np.median(later[hit])), 3), "normal_median_pct": round(float(np.median(later)), 3),
             "up_share_pct": round(float((later[hit] > 0).mean() * 100), 1),
             "normal_up_share_pct": round(float((later > 0).mean() * 100), 1),
-            "days": days, "p": round(p, 4), "others": len(moved), "others_as_good_of_100": round(p * 100), "passed": round(p, 4) < PASS_BELOW}
+            "days": days, "p": round(p, 4), "others": len(moved), "others_as_good_of_100": round(p * 100),
+            "up_p": round(up_p, 4), "others_up_as_often_of_100": round(up_p * 100), "passed": round(p, 4) < PASS_BELOW}
 
 
 def totals(results) -> dict:

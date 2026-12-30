@@ -320,3 +320,30 @@ def test_an_episode_longer_than_its_format_aims_at_says_so(tmp_path, capsys):
     (ep / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False), encoding="utf-8")
     assert validate_main([str(ep), "--no-audio"]) == 0                      # the user may allow it, so it is said, not refused
     assert "over the 90 s" in capsys.readouterr().out
+
+
+def test_status_does_not_restart_an_episode_whose_record_is_missing(tmp_path, capsys):
+    """manifest.json holds the approvals. A copy of the project without it must not send the user back to the start."""
+    ep = demo(tmp_path)
+    (ep / "manifest.json").unlink(missing_ok=True)
+    assert "manifest.json is missing" in steps.next_step(ep) and "ask" in steps.next_step(ep).lower()
+    manifest.write(ep, {"approved_gates": {}, "steps": {}})
+    assert steps.next_step(ep).startswith("Step 2")
+
+
+@pytest.mark.facts_gate
+def test_status_says_when_the_content_check_is_open(tmp_path, capsys):
+    ep = demo(tmp_path)
+    (ep / "facts.json").unlink()
+    steps.status_main([str(ep)])
+    assert "content check: 1 to fix" in capsys.readouterr().out
+
+
+def test_old_heard_times_do_not_stop_reworded_narration(tmp_path):
+    ep = voiced_mini(tmp_path)
+    tl = T.load(ep)
+    s = next(s for s in tl["scenes"] if s.get("display_text"))
+    s["heard_at"], s["display_text"] = {"gone": 1.0}, "คำพูด [#new] ใหม่"
+    T.save(ep, tl)
+    assert validate(ep, require_audio=False) == []                       # `cc tts` hears the new take and writes new times
+    assert any("cc tts" in p.message for p in validate(ep))

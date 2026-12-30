@@ -12,6 +12,7 @@ def demo(tmp_path: Path, mutate=None) -> Path:
     """A private copy of the demo episode at tmp_path/videos/ep00-demo."""
     ep = tmp_path / "videos" / "ep00-demo"
     shutil.copytree(FIXTURE, ep)
+    manifest.write(ep, {"approved_gates": {}, "steps": {}})             # as `cc init` leaves it
     if mutate:
         edit(ep, mutate)
     return ep

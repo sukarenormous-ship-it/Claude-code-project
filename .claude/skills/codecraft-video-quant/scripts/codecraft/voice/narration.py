@@ -221,11 +221,15 @@ def tts_main(argv: list[str]) -> int:
         return 2
     if a.dry_run:
         _show_plan(backend, plan(ep, only, retake), a.json)
-        return 0
     if backend != "stub":                        # a real voice costs money or the user's time: the script must be checked first
-        if why := decisions.refusal(ep, "narration"):
+        why = decisions.refusal(ep, "narration", scenes=only)
+        if why and a.dry_run and not a.json:
+            print(f"NOTE  the real run would stop here: {why}")
+        elif why and not a.dry_run:
             print(why + "\nA silent `stub` voice still works for layout and timing.")
             return 1
+    if a.dry_run:
+        return 0
     unchanged = [j["id"] for j in plan(ep, only) if j["same_recording"]]
     try:
         done = synthesize(ep, only, a.confirm_paid, retake)

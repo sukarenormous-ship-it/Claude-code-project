@@ -8,7 +8,7 @@ from pathlib import Path
 from ..episode import timeline as T
 from ..episode.manifest import read
 from . import evidence, glossary
-from .claims import GUIDE, FactsError, Finding, load, sources, viewer_text
+from .claims import GUIDE, FactsError, Finding, load, sources, viewer_text, viewer_words
 from .numbers import inside
 from .reviewer import saved_review, scene_digests
 
@@ -51,7 +51,7 @@ def last_check(ep_dir: Path) -> dict | None:
 
 def wording(ep_dir: Path | str) -> dict[str, str]:
     """A mark for each scene's words, heard and shown. Timing, voice and layout are not in it."""
-    return {s["id"]: hashlib.sha256(json.dumps(viewer_text(s), ensure_ascii=False).encode()).hexdigest()[:16]
+    return {s["id"]: hashlib.sha256(json.dumps(viewer_words(s), ensure_ascii=False).encode()).hexdigest()[:16]
             for s in T.load(Path(ep_dir))["scenes"]}
 
 
@@ -105,10 +105,12 @@ def blockers(ep_dir: Path | str) -> list[Finding]:
     return unaccepted(ep_dir, [Finding(**f) for f in state["findings"]]) + reapproval(ep_dir)
 
 
-def refusal(ep_dir: Path | str, what: str, approving: bool = False) -> str | None:
+def refusal(ep_dir: Path | str, what: str, approving: bool = False, scenes: list[str] | None = None) -> str | None:
     """The message for a step that must not run while the content check is open, or None.
-    `approving`: this step is the user's yes to the storyboard, which is what a changed wording waits for."""
-    if not (found := [f for f in blockers(ep_dir) if not (approving and f.claim_id == "approval")]):
+    `approving`: this step is the user's yes to the storyboard, which is what a changed wording waits for.
+    `scenes`: the step touches only these, so what is open in another scene does not stop it."""
+    if not (found := [f for f in blockers(ep_dir) if not (approving and f.claim_id == "approval")
+                      and (not scenes or f.scene in (*scenes, "episode"))]):
         return None
     lines = [f"{what} refused: the content check has {len(found)} open finding(s):", *[f"  {f}" for f in found[:5]]]
     return "\n".join(lines + ["Fix them and run `cc facts <episode_dir>`. Only the user can accept one as it is "

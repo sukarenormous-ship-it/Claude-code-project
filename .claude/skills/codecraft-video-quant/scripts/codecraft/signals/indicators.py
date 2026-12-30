@@ -84,6 +84,15 @@ def unusual_volume(volume: np.ndarray, n: int = 20, times: float = 2) -> np.ndar
     return (usual > 0) & (volume > times * usual)
 
 
+def between(buy: np.ndarray, sell: np.ndarray) -> np.ndarray:
+    """The days a rule with an exit is in the market: from the buy signal until the day before the sell signal."""
+    out, inside = np.zeros(len(buy), bool), False
+    for i in range(len(buy)):
+        inside = (inside or bool(buy[i])) and not sell[i]
+        out[i] = inside
+    return out
+
+
 def crosses_above(x: np.ndarray, level) -> np.ndarray:
     """x moves from at or below `level` (a number or another line) to above it."""
     level, out = np.broadcast_to(np.asarray(level, float), len(x)), np.zeros(len(x), bool)

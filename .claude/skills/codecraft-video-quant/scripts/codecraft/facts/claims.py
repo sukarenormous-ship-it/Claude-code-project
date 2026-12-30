@@ -34,7 +34,7 @@ def viewer_text(scene: dict) -> list[tuple[str, str]]:
     """(field path, text) for everything the viewer hears or reads in a scene."""
     out = []
     if scene.get("display_text"):
-        out.append(("display_text", " ".join(T.strip_markers(scene["display_text"]).replace("|", " ").split())))
+        out.append(("display_text", T.spoken_text(scene["display_text"])))
     if scene.get("tts_text"):
         out.append(("tts_text", " ".join(scene["tts_text"].split())))
 
@@ -54,6 +54,14 @@ def viewer_text(scene: dict) -> list[tuple[str, str]]:
             out.append((path, re.sub(r"\.0$", "", str(node))))
     walk(scene.get("props") or {}, "props")
     return out
+
+
+def viewer_words(scene: dict) -> list[str]:
+    """The same words in the same order, without where they are written: another template or prop name changes nothing for the viewer."""
+    fields = dict(viewer_text(scene))
+    if "".join(fields.get("tts_text", "").split()) == "".join(fields.get("display_text", "").split()):
+        fields.pop("tts_text", None)
+    return list(fields.values())
 
 
 def load(ep_dir: Path | str) -> dict:

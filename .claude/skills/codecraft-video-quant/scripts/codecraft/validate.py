@@ -112,7 +112,7 @@ def _check_props(s: dict, ep_dir: Path) -> list[Problem]:
 
 def _check_heard(s: dict) -> list[Problem]:
     defined, heard = T.markers(s.get("display_text") or ""), s.get("heard_at") or {}
-    bad = [f"there is no [#{name}] in display_text" for name in heard if name not in defined and not name.startswith("|")]
+    bad = [f"there is no [#{name}] in display_text; the words changed, so run `cc tts`" for name in heard if name not in defined and not name.startswith("|")]
     last = 0.0
     for name in [n for n in T.anchors(s.get("display_text") or "") if n in heard]:
         t = heard[name]
@@ -125,11 +125,12 @@ def _check_heard(s: dict) -> list[Problem]:
     return [Problem(s["id"], "heard_at", m) for m in bad]
 
 
-def _check_times(s: dict, in_range: bool = True) -> list[Problem]:
+def _check_times(s: dict, in_range: bool = True, voiced: bool = True) -> list[Problem]:
     sid, dur = s["id"], s.get("duration")
     defined = T.markers(s.get("display_text") or "")
     out = _check_heard(s)
     mtimes = T.marker_times({**s, "heard_at": {}} if out else s)
+    out = out if voiced else []             # before the new take these times are the old one's; `cc tts` writes new ones
     for path, at in T.iter_times(s):
         if isinstance(at, str) and at.startswith("#"):
             if at[1:] not in defined:
@@ -240,7 +241,7 @@ def validate(ep_dir: Path | str, require_audio: bool = True, retiming: bool = Fa
         for dup in sorted({m for m in names if names.count(m) > 1}):
             out.append(Problem(sid, "display_text", f"marker #{dup} is defined more than once"))
         out += _check_props(s, ep_dir)
-        out += _check_times(s, in_range=not (retiming and s.get("display_text")))
+        out += _check_times(s, in_range=not (retiming and s.get("display_text")), voiced=require_audio)
         if not any(p.field == "display_text" for p in words):      # unreadable text cannot be cut into cues
             out += _check_subtitles(s, episode)
         if require_audio:

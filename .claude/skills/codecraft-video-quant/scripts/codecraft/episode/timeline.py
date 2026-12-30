@@ -52,8 +52,8 @@ def strip_markers(display_text: str) -> str:
 
 
 def spoken_text(display_text: str) -> str:
-    """What is said and shown: no marker tags, no '|' break hints."""
-    return re.sub(r"\s+", " ", strip_markers(display_text).replace("|", " ")).strip()
+    """What is said: no marker tags, no '|' break hints. A space is a breath, and '|' with no space beside it is not."""
+    return " ".join(strip_markers(display_text).replace("|", "").split())
 
 
 def cue_parts(display_text: str) -> list[str]:

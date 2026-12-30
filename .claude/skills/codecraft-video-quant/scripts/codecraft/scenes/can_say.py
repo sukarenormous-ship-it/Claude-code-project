@@ -7,8 +7,8 @@ from .board import BIG, MID, Board, cols, rows
 
 class CanSay(Board):
     """What the result does not mean (grey), then what it does (lit)."""
-    CLAIM = {"title!": TEXT, "text!": TEXT, "tone": TEXT, "at": TIME, "text_at": TIME}
-    PROPS = {"cannot": CLAIM, "can": CLAIM}
+    CLAIM = {"title!": TEXT, "text!": TEXT, "at": TIME, "text_at": TIME}
+    PROPS = {"cannot": CLAIM, "can": {**CLAIM, "tone": TEXT}}
     REQUIRED = ("cannot", "can")
     HERO = "can"
 

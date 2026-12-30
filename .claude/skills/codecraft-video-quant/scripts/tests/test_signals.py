@@ -122,3 +122,20 @@ def test_fetch_reads_the_feed_and_skips_missing_days(monkeypatch):
     monkeypatch.setattr(prices, "_get", lambda url: json.dumps(feed).encode())
     m = S.fetch("^GSPC")
     assert list(m.time) == [0, 172800] and list(m.close) == [1.0, 3.0] and m.high is None
+
+
+def test_how_often_it_went_up_is_judged_too(price):
+    signal = np.zeros(len(price), bool)
+    signal[[100, 130, 400, 777]] = True
+    got, later = S.after(signal, price, 10, "up"), price[11:] / price[1:-10] - 1
+    where = np.flatnonzero(signal[:len(later)])
+    real = (later[where] > 0).mean()
+    shifts = [(later[(where + k) % len(later)] > 0).mean() for k in range(1, len(later))]
+    assert got["up_p"] == pytest.approx(np.mean([s >= real - 1e-9 for s in shifts]), abs=1e-3)
+    assert got["others_up_as_often_of_100"] == round(got["up_p"] * 100)
+
+
+def test_a_rule_with_an_exit_marks_the_days_it_is_in_the_market():
+    buy, sell = np.zeros(8, bool), np.zeros(8, bool)
+    buy[[1, 2, 6]], sell[[0, 4]] = True, True
+    assert list(np.flatnonzero(S.between(buy, sell))) == [1, 2, 3, 6, 7]     # bought on 1, out on 4, bought again on 6

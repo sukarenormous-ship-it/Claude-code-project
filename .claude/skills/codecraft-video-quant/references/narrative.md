@@ -17,7 +17,8 @@ Read at step 1 (topic) and step 2 (script).
 
 Use this whenever the topic is something people already believe or trade on (an indicator, a famous
 number, a saying). Full scripts in both lengths: [example-rsi.md](example-rsi.md). For a topic with
-nothing to test (how a system works, what a term means), use the five-beat pattern below. For a belief,
+nothing to test (how a system works, what a term means), use the five-beat pattern below. A term people trust (`Sharpe ratio เกิน 2 คือดี`) is
+both: explain it in one scene, then test the belief about it. For a belief,
 this story replaces the preset's structure: no `DO / DON'T` scene is needed.
 
 1. **Open with the belief**, in the words people use. Not with a definition.
@@ -59,7 +60,10 @@ viewers raise next). Its first lines show how.
 
 Fix the rule, the period and the pass mark before looking at any result, and count every variant tried:
 the video states how many tests were run and how many would pass by luck. Choose the holding period from how
-long the signal is meant to last (20 trading days for a fast one such as RSI), and say it. A result that passes is told
+long the signal is meant to last (20 trading days for a fast one such as RSI; about 250 for a slow one such as a 50/200-day cross), and say it.
+Days are trading days: 250 is a year for a stock index, 8 months for Bitcoin. For a rule with an exit (buy here, sell there) mark every day it is in the
+market with `S.between(buy, sell)` and test one day at a time (`days=1`). `after` judges the average and, as `up_p`, how often the price rose: when the two
+disagree, the viewer hears both. A reason needs its ordinary day too: "the cross comes late" says nothing until you know how late any other day is. A result that passes is told
 as plainly as one that fails. When the data does not support the angle you started with, change the angle.
 
 **A Short is not the long video cut down.** It takes one belief and one test:
@@ -110,7 +114,8 @@ is your job:
 A complete story comes before the target time. When a script needs a little more to make sense (a condition,
 the other side, the reason a viewer would ask for), do not cut it to hit the number: propose the extra time to
 the user, saying how many seconds and what they buy, and show the shorter version's gap. The user decides.
-Cut repetition first. When the user has set a hard limit, keep to it and tell them what was left out.
+Cut repetition first. The RSI Short in the example runs about 95 s: the user allowed it, because both sides and the pass mark needed the room. It
+is a model of the shape, not of the length. When the user has set a hard limit, keep to it and tell them what was left out.
 
 ## Five-beat pattern
 
@@ -126,7 +131,7 @@ One pass per Short. One pass per act in a 5-minute video. Timings are for a 45 s
 
 ## Openings
 
-Say in `script.md` which one you chose. Set it in `TitleHook.props.opening`.
+For the five-beat pattern (a tested belief opens with `AskHook`). Say in `script.md` which one you chose. Set it in `TitleHook.props.opening`.
 
 | Value | Opening |
 |---|---|
@@ -138,15 +143,15 @@ Say in `script.md` which one you chose. Set it in `TitleHook.props.opening`.
 ## Script pacing
 
 - The channel's `local` voice says about 12 characters of Thai a second, or 13 at `speed` 1.1 (spaces and pauses
-  included): a 60 s Short holds about 780 characters. Another voice may differ; one paid voice said 16.
+  included), and nearer 11.5 in a scene full of numbers: a 60 s Short holds about 780 characters. Another voice may differ; one paid voice said 16.
 - Thai narration runs at about 3–4 syllables per second. A 5-minute video is about
   650–800 Thai words.
 - Treat this as a drafting budget only. Real scene durations come from the generated WAVs
   (`cc tts`), never from an estimate.
 - Write speech, not prose. Read each line aloud: join sentences with spoken connectors
   (เนี่ย, ก็, แหละ, เลย, นะครับ / นะคะ), as if telling a friend.
-- In `tts_text`, put a space only where a speaker would breathe. Every space becomes a pause;
-  spacing by subtitle phrase makes the voice sound read out.
+- Put a space only where a speaker would breathe: every space becomes a pause. A subtitle break inside a breath is a `|` with no
+  space beside it (`แล้วเทียบกับ|คนสมมติ 100 คน|ที่ไม่ดู RSI |แค่คนละวัน`: one pause).
 - Keep English terms in English letters (`noise`, not `นอยส์`) so they get an English accent.
 - Do not end a scene on a short key word. Put one or two light words after it, or the voice may
   swallow it: `กลยุทธ์ที่แค่โชคดีด้วยเหมือนกัน`, not `กลยุทธ์ที่แค่โชคดี`.
@@ -202,8 +207,8 @@ user sees a script (a translated article too):
 2. Compare (ก) with what the line is meant to say. A line understood wrongly comes first, however smooth it is.
 3. Rewrite with the source and the data open. Never paste a suggestion in unchecked: `ถึงจะเชื่อว่าไม่ฟลุก` was smooth, and wrong,
    because passing a test is not proof. For a line that says how something was counted, work out from the data the number its words
-   literally describe; when that is not the number in the line, the line is wrong. Run the content check on such lines before the user
-   settles them: once, a sentence was approved first and found wrong after.
+   literally describe; when that is not the number in the line, the line is wrong. Do this before the user
+   settles the words (`cc facts` comes later, at step 3): once, a sentence was approved first and found wrong after.
 4. Send only the lines you rewrote for being misunderstood to one more fresh reader. Then stop: show the user the script and what is
    still open. The user decides; an AI reader is not a Thai viewer.
 

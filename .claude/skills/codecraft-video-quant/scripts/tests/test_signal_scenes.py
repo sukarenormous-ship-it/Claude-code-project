@@ -30,7 +30,7 @@ PROPS = {
                    "source_label": LABEL},
     "SignalBars": {"title": "หลุด 30 แล้วซื้อ", "count": "เกิดสัญญาณ 150 ครั้ง",
                    "bars": [{"label": "หลังหลุด 30", "value": 1.17, "tone": "do", "at": 0.5}, {"label": "ช่วงทั่วไป", "value": 0.71, "at": 1.5}],
-                   "luck": {"text": "ไม่ดู RSI 100 คน ทำได้เท่านี้ราว 17 คน", "value": 17, "limit": 5, "at": 3.0},
+                   "luck": {"text": "ไม่ดู RSI 100 คน ทำได้เท่านี้ราว 17 คน", "value": 17, "limit": 5, "unit": "คน", "at": 3.0},
                    "verdict": {"text": "ยังไม่ผ่าน", "tone": "warn", "at": 5.0},
                    "extra": {"text": "ลองเพิ่มทีหลัง: 40 กับ 60 วัน ผ่าน", "at": 6.0}, "source_label": LABEL},
     "ResultGrid": {"title": "ทดสอบ 16 แบบ ผ่าน 1 แบบ", "columns": [{"title": "ข้าม 70 ขาย", "tone": "risk"}, {"title": "หลุด 30 ซื้อ", "tone": "do"}],
@@ -120,6 +120,7 @@ def test_validate_accepts_the_documented_props(tmp_path, name):
     ("SignalBars", lambda p: p.update(source_label="from Yahoo"), "props.source_label"),
     ("SignalBars", lambda p: p["bars"].pop(), "props.bars"),
     ("SignalBars", lambda p: p["luck"].update(value=180), "props.luck.value"),
+    ("SignalBars", lambda p: p["luck"].pop("unit"), "props.luck.unit"),
     ("ResultGrid", lambda p: p["rows"][2]["results"].pop(), "props.rows[2].results"),
     ("ResultGrid", lambda p: p.pop("source_label"), "props.source_label"),
 ])
@@ -248,8 +249,13 @@ def test_the_pass_mark_heading_can_wait_for_the_word_pass():
     assert "rule.title" not in shown(6.0) and "rule.title" in shown(7.5) and "rule.text" in shown(3.5)
 
 
-def test_the_track_counts_whole_sets_of_trades_never_rounds_or_periods(monkeypatch):
+def test_the_track_counts_in_the_unit_the_script_says(monkeypatch):
     said, words = [], scenes.TEMPLATES["SignalBars"].words
     monkeypatch.setattr(scenes.TEMPLATES["SignalBars"], "words", lambda self, name, text, *a, **k: (said.append(text), words(self, name, text, *a, **k))[1])
     build("SignalBars")
-    assert "17 แบบ" in said and "เกณฑ์: ไม่ถึง 5 แบบ" in said
+    assert "17 คน" in said and "เกณฑ์: ไม่ถึง 5 คน" in said
+
+
+def test_a_prop_that_would_do_nothing_is_refused(tmp_path):
+    ep = in_episode(tmp_path, "CanSay", lambda p: p["cannot"].update(tone="risk"))
+    assert [p.field for p in validate(ep)] == ["props.cannot.tone"]

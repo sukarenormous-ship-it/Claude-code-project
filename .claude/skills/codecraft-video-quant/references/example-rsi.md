@@ -31,7 +31,7 @@ do this well less than 5% of the time. The lines that count `คน` and Short b
 | 17 | แปลว่า RSI ไร้ประโยชน์ไหม ยังสรุปแบบนั้นไม่ได้ครับ พูดได้แค่ว่าทดสอบแบบนี้ กับข้อมูลชุดนี้ เรายังไม่เห็นหลักฐานว่ามันได้ผลจริง | No more than the evidence |
 | 18 | เพราะงั้นครั้งหน้าใครบอกให้ซื้อขายที่เลขไหน ถามกลับไปสามข้อครับ ทดสอบกับอะไร เทียบกับอะไร แล้วลองไปกี่แบบ ถ้าตอบไม่ได้ มันก็ยังเป็นแค่ความเชื่อ แล้วคุณล่ะครับ ใช้เลขอะไรอยู่ | A tool to keep, and the question |
 
-## Short (about 70 seconds)
+## Short (about 95 seconds, longer than the preset with the user's yes)
 
 | Beat | Speech | Job |
 |---|---|---|

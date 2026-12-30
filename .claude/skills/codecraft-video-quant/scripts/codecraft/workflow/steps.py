@@ -43,6 +43,9 @@ def next_step(ep_dir: Path | str) -> str:
     ep_dir = Path(ep_dir)
     m, tl = read(ep_dir), T.load(ep_dir)
     gates = m["approved_gates"]
+    if not (ep_dir / "manifest.json").is_file():
+        return ("manifest.json is missing, so there is no record of what the user approved (a copy of the project can lose it). Do not start "
+                f"over: ask the user which steps they already said yes to, and record each with `cc gate {ep_dir} approve <2, 3 or 5> --note ...`")
     if "2" not in gates:
         return ("Step 2: write script.md, show it to the user, and wait. "
                 f"After they say yes: `cc gate {ep_dir} approve 2 --note ...`")
@@ -127,6 +130,7 @@ def status_main(argv: list[str]) -> int:
     print(f"scenes: {len(tl['scenes'])}  duration {T.total_duration(tl):.1f}s")
     gates = ", ".join(f"{g} ({v['note']})" for g, v in sorted(m["approved_gates"].items(), key=lambda kv: int(kv[0])))
     print(f"approved steps: {gates or 'none'}")
+    print(f"content check: {f'{len(open_)} to fix (`cc facts {ep}`)' if (open_ := decisions.blockers(ep)) else 'clear'}")
     print(f"steps done: {', '.join(n for n in STEPS if n in m['steps']) or 'none'}")
     if a.times:
         starts = T.scene_starts(tl)

@@ -99,9 +99,9 @@ own time, `"then": {"text": "ไม่ถึง 5 คน", "at": "#rule"}`: a bo
 | `AskHook` | The belief, the question, a picture | `lines`: 1-3 of `{text, tone?, at?}` · `question` · `question_at?` · `picture?` |
 | `LevelGauge` | A 0-100 indicator; the pointer goes past the high level, then below the low one | `title` · `high`, `low`: `{level, name, sub?, at?}` · `belief?`: `{text, at?}` |
 | `GuessCards` | Two sides to choose between, then the pass mark | `title` · `cards`: exactly 2 of `{title, sub?, tone?, move: "up"/"down", at?}` · `rule`: `{title, text, picture?, at?, title_at?, then?}` · `source_label` |
-| `SignalBars` | After the signal against an ordinary day, and the verdict | `title` · `count?` · `bars`: 2 of `{label, value, tone?, at?}` · `level_at?` (draws the gap) · `luck?`: `{text, value, limit, at?}` · `verdict`, `extra?`: `{text, tone?, at?, then?}` · `source_label` |
+| `SignalBars` | After the signal against an ordinary day, and the verdict | `title` · `count?` · `bars`: 2 of `{label, value, tone?, at?}` · `level_at?` (draws the gap) · `luck?`: `{text, value, limit, unit, at?}` (`unit`: what the numbers count, `คนใน 100`) · `verdict`, `extra?`: `{text, tone?, at?, then?}` · `source_label` |
 | `ResultGrid` | Every market and side tried, passes standing out | `title` · `columns`: `{title, tone?}` · `rows`: `{name, sub?, results: [true, false]}` · `fill?`: `{from, to}` · `pass_at?` · `recount_at?` (counts the tries again) · `luck?`: `{text, at?, then?}` · `source_label` |
-| `CanSay` | What the result does not say, and what it does | `cannot`, `can`: `{title, text, at?}` |
+| `CanSay` | What the result does not say, and what it does | `cannot`, `can`: `{title, text, at?, text_at?}` (`text_at`: the text comes on its own word); `can` also takes `tone` |
 
 ```json
 {"template": "SignalBars", "display_text": "หลังหลุด 30 | [#a]เฉลี่ยบวก 1.17% | ช่วงทั่วไป [#b]0.71% | แต่ใน 100 คนที่ไม่ดู RSI | [#luck]ก็มีประมาณ 17 คน | ที่ทำได้เท่านี้ | [#no]เลยยังไม่ผ่านครับ",

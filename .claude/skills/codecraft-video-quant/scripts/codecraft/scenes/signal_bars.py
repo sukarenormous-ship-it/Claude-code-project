@@ -16,7 +16,7 @@ class SignalBars(Board):
     """After the signal against ordinary days, on one scale; then how often luck does as well, and the verdict."""
     PROPS = {"title": TEXT, "count": TEXT, "unit": TEXT, "level_at": TIME, "source_label": LABEL,
              "bars": [{"label!": TEXT, "value!": NUMBER, "tone": TEXT, "at": TIME}],
-             "luck": {"text!": TEXT, "value!": NUMBER, "limit!": NUMBER, "unit": TEXT, "at": TIME}, "verdict": CALLOUT, "extra": CALLOUT}
+             "luck": {"text!": TEXT, "value!": NUMBER, "limit!": NUMBER, "unit!": TEXT, "at": TIME}, "verdict": CALLOUT, "extra": CALLOUT}
     REQUIRED = ("title", "bars", "source_label")
 
     @classmethod
@@ -71,7 +71,7 @@ class SignalBars(Board):
                 words = (words[0], words[1] + spare, words[2], words[3])
             self.track, self.span = track, max(TRACK_MAX, min(100, luck["value"] * 1.25))
             self.luck = (float(luck["value"]), float(luck["limit"]), self.at(luck.get("at"), self.dur * 0.45))
-            unit = luck.get("unit", "แบบ")
+            unit = luck["unit"]
             tag = lambda v: (int(max(track[0], min(track[2] - c.px(300), self.tx(v) - c.px(150)))), marks[1])
             col = self.tone("do" if self.luck[0] < self.luck[1] else "warn")
             near = abs(self.tx(self.luck[0]) - self.tx(self.luck[1])) < c.px(300)

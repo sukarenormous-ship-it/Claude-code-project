@@ -202,7 +202,8 @@ def _wording(ep_dir: Path, sid: str, fields: list, settled: dict):
             seen.add((kind, word.lower()))
             if kind == "word":
                 yield _block(sid, f"{sid}:word:{word}", f"{path} says {word!r}; the channel says {entry['use']!r} (glossary). Reword it; "
-                             "only the user changes a settled word", f"ฉาก {sid} ใช้คำว่า «{word}» ช่องเราใช้คำว่า «{entry['use']}»")
+                             + ("only the user changes a settled word" if entry.get("approved") else
+                                "that wording is proposed, the user has not approved it yet, so show it to them"), f"ฉาก {sid} ใช้คำว่า «{word}» ช่องเราใช้คำว่า «{entry['use']}»")
             else:
                 yield _block(sid, f"{sid}:term:{word}", f"{path} uses the term {word!r}, which the channel has not settled. Find how "
                              "Thai sources write it, show the user the choices with those sources, and after their yes add it to "

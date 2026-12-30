@@ -110,3 +110,12 @@ def test_a_language_note_without_its_words_is_refused(tmp_path, capsys):
     cc.main(["facts", str(ep), "brief"])
     assert send(ep, tmp_path, {**reply(), "language": [{"scene": "s04", "problem": "?"}]}) == 2
     assert "language[0]" in capsys.readouterr().out
+
+
+def test_a_wording_the_user_has_not_approved_is_not_called_settled(tmp_path):
+    ep = demo(tmp_path)
+    settle(ep, use="ค่าธรรมเนียมซื้อขาย", avoid=["ค่าธรรมเนียม"])
+    message = words(ep)[0].message
+    assert "proposed" in message and "settled word" not in message
+    settle(ep, use="ค่าธรรมเนียมซื้อขาย", avoid=["ค่าธรรมเนียม"], approved="ผู้ใช้: ใช้คำนี้")
+    assert "settled word" in words(ep)[0].message

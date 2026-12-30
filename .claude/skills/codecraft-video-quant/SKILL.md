@@ -44,7 +44,7 @@ renders, measures, and checks it. Never re-implement what a `cc.py` command alre
 
 All commands run as `python3 "${CLAUDE_SKILL_DIR}/scripts/cc.py" <command> <episode_dir>`
 (written `cc <command>` below; the episode folder is always the first argument and is left out
-below for brevity). Each has `--help`. `cc preflight` and `cc scene-api` take no episode folder.
+below for brevity), from the project's top folder, where `videos/` is. If `CLAUDE_SKILL_DIR` is empty, it is the folder of this file. Each has `--help`. `cc preflight` and `cc scene-api` take no episode folder.
 Exit codes: `0` pass, `1` a check failed, `2` wrong usage or missing input.
 
 Needs Python 3.10+, Pillow with RAQM, numpy, and ffmpeg with libass, libharfbuzz and libx264; `cc preflight` checks them.
@@ -81,8 +81,8 @@ Six steps. The user looks three times, at the steps marked **✅**: show the out
 
 | Step | Do | Done when | Read first |
 |---|---|---|---|
-| 1. Topic | `cc preflight` once a session, `cc init <episode_dir>`. Choose the belief to test and test it on real data before writing a word: `cc prices`, then a data script that holds only the rule and calls `codecraft.signals` | the result is in `data/*.json`, and it, not your first idea, decides the angle | [narrative.md](references/narrative.md), [fact-check.md](references/fact-check.md); [example-rsi.md](references/example-rsi.md) for a belief to test |
-| 2. Script **✅** | `script.md`: what the viewer will hear, scene by scene, with where each number comes from. Say how long it should run at the real voice's pace, and what differs from the template and why. Before the user sees it, a fresh agent reads the Thai alone and you fix what it stumbled on ([The second pass](references/narrative.md#the-second-pass)) | the user approves the words | [narrative.md](references/narrative.md) |
+| 1. Topic | `cc preflight` once a session, `cc init <episode_dir>`. Choose the belief to test and test it on real data before writing a word: `cc prices`, then a data script: for a buy or sell signal it holds only the rule and calls `codecraft.signals`; for anything else (a ratio, a cost, a portfolio) it works the numbers out itself, under the same rules: decide what to measure first, compare with doing nothing special, and check the main numbers with a second piece of code | the result is in `data/*.json`, and it, not your first idea, decides the angle | [narrative.md](references/narrative.md), [fact-check.md](references/fact-check.md); [example-rsi.md](references/example-rsi.md) for a belief to test |
+| 2. Script **✅** | `script.md`: a table with one row a scene (what is heard, what is on screen, where each number comes from), as in [example-rsi.md](references/example-rsi.md). Say how long it should run at the real voice's pace, and what differs from the template and why. Before the user sees it, a fresh agent reads the Thai alone and you fix what it stumbled on ([The second pass](references/narrative.md#the-second-pass)) | the user approves the words | [narrative.md](references/narrative.md) |
 | 3. Storyboard **✅** | Write `timeline.json` with the real scenes, voice `stub` (silent). `cc validate --no-audio`, `cc shaping`, `cc tts`, `cc probe`. Write `facts.json`, `cc facts`; an independent reviewer checks every scene once (`brief`, `import`), then only the scenes you changed once more. Show the user `build/probe/storyboard.jpg` (each scene once, its words below), `facts.md` with your advice on each `ให้คุณตัดสิน` item, anything reworded since step 2, and ask which voice to use | `cc facts` and `cc probe` exit 0; the user approves pictures, content check and voice | [timeline-schema.md](references/timeline-schema.md), [visual-system.md](references/visual-system.md), [fact-check.md](references/fact-check.md) |
 | 4. Voice | Set `episode.voice`, then `cc tts`: it speaks, listens back, and times every `[#marker]` and subtitle break from the real voice | exit 0; every `CHECK` line listened to or read, and retaken when wrong | [audio.md](references/audio.md) |
 | 5. Clip **✅** | `cc probe`, `cc render --mode full`, `cc mix`, `cc subs`, `cc qc`, `cc review`. Look at real frames for Thai marks and at the last second of the end card. Give the user the video and `build/review.html`; ask them to watch once with sound | `cc qc` exits 0; the user has no more notes | [qc-gates.md](references/qc-gates.md), [subtitles-thai.md](references/subtitles-thai.md) |
@@ -107,7 +107,8 @@ the viewer meets changed, `cc tts` if spoken words changed, then `cc probe` (it 
 
 ## Episode folder
 
-One folder per episode, e.g. `videos/ep01-backtest-vs-live/`. It holds data and outputs only.
+One folder per episode, numbered on from the last one, e.g. `videos/ep01-backtest-vs-live/`. Commit `manifest.json` with the rest: it is the only
+record of what the user approved, and a fresh copy of the project has nothing else to go by. It holds data and outputs only.
 
 | Path | Role |
 |---|---|

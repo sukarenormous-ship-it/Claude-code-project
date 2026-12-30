@@ -13,10 +13,10 @@ How the test works, and what it leaves out: chance.py.
 """
 from .batch import other_days, Rule, test_all, tune
 from .chance import PASS_BELOW, after, totals
-from .indicators import (bollinger, crosses_above, crosses_below, divergence, ema, macd, new_high, new_low, rsi, sma, stochastic,
+from .indicators import (between, bollinger, crosses_above, crosses_below, divergence, ema, macd, new_high, new_low, rsi, sma, stochastic,
                          unusual_volume)
 from .prices import fetch, load_prices, Market, save_prices
 
-__all__ = ["PASS_BELOW", "Market", "Rule", "after", "bollinger", "crosses_above", "crosses_below", "divergence", "ema", "fetch",
+__all__ = ["PASS_BELOW", "Market", "Rule", "after", "between", "bollinger", "crosses_above", "crosses_below", "divergence", "ema", "fetch",
            "load_prices", "macd", "new_high", "new_low", "other_days", "rsi", "save_prices", "sma", "stochastic", "test_all", "totals",
            "tune", "unusual_volume"]

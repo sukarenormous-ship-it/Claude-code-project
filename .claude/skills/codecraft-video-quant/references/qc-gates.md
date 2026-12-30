@@ -69,6 +69,10 @@ data yourself before you show the clip; the user listens on headphones for pitch
 `cc review` writes `build/review.html`, an offline viewer. The user pauses, presses **Capture
 (`t`)**, and copies notes shaped `[timestamp | scene_id | note]`. The timestamp is episode time.
 
+The same loop serves a request to change one scene of an older clip. Show the user the new words first; the rest follows their yes. What is open in the
+other scenes does not stop `cc tts --scenes <id>` or a preview, only the full render: say what it is, do not fix it unasked. An older clip may
+also draw differently with today's toolkit, so compare the untouched scenes of `build/probe/storyboard.jpg` with the clip the user has seen.
+
 For each note:
 1. `cc still --at <timestamp>` and look at the frame before changing anything. If the note
    could mean either the scene text or the subtitle, ask the user which.

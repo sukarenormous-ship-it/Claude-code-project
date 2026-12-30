@@ -48,7 +48,7 @@ After `cc subs`, check the same marks on real frames from the video.
 - Thai has no spaces between words. Put a space or `|` in `display_text` where a cue may
   break. `cc subs` cuts at `|` first and at a plain space only when a piece is too long, so put `|`
   between phrases. A "word" for the 4-word limit is one such piece. `|` and `[#marker]` tags are never
-  shown or spoken.
+  shown or spoken; a space beside the `|` is still a breath in the voice.
 
 ## Timing
 

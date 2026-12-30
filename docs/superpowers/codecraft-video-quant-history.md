@@ -13,6 +13,22 @@ Why the skill is the way it is, newest first. The skill itself does not read thi
 - The guides carry the corrected RSI numbers and the newest proposed wording (`ใน 100 คนที่ไม่ดู RSI ก็มีประมาณ 17 คน`): with the number
   after the name, the ear hears `RSI 100`.
 
+Three AIs that had never seen the project then used the skill: a Golden Cross Short from nothing, one scene of a finished clip, and a script
+about the Sharpe ratio. All three stopped for the user where they should, with scripts worth showing. What stopped them, and what changed:
+
+- Approvals were lost in a fresh copy of the project: `manifest.json` was ignored by git, so a finished clip looked like a new one. It is now
+  committed, and `cc status` asks about a missing record instead of starting over. `cc status` also says how many content findings are open.
+- One scene could not be voiced while another scene had an open finding. `cc tts --scenes` now waits only for its own scenes; the full render
+  still waits for all.
+- A review went stale when the same words moved to another template. It now follows the words, their order and their sources.
+- Times heard in the old take stopped `cc validate` after a rewording. They are ignored until the new take.
+- Every `|` was sent to the voice as a space, which is a pause in the middle of a phrase. Now only a real space is a breath.
+- `SignalBars` filled in a unit nobody wrote, and changed an old clip on screen when the default changed. `luck.unit` is now required.
+- `after` also judges how often the price rose (`up_p`): in the Golden Cross data it disagreed with the average. `between` gives a rule its exit.
+- A finding about a wording the user has not approved says that it is only proposed. `CanSay` refuses a `tone` it would ignore.
+- Guides: holding period for a slow signal, trading days in each market, a topic that is not a buy or sell signal, the real length of the
+  model Short, and one scene of an older clip.
+
 ## Changes in 2026-12-30.16
 
 - User decision (2026-12-30, "ปรับเลย"): six lines of the RSI Short reworded, and a second pass on every script: a fresh reader of the Thai

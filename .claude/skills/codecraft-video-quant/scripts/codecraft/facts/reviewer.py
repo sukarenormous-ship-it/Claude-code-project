@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ..episode import timeline as T
 from . import evidence, glossary
-from .claims import GUIDE, Finding, load, sources, viewer_text
+from .claims import GUIDE, Finding, load, sources, viewer_text, viewer_words
 from .numbers import squash
 
 VERDICTS = ("supported", "partly", "wrong", "unsure")
@@ -72,7 +72,7 @@ def scene_digest(scene: dict, claims: list) -> str:
     mine = sorted((c for c in claims if scene["id"] in (c.get("scenes") or [])), key=lambda c: str(c.get("id")))
     shown = [{"says": c.get("says"), "kind": c.get("kind"), "evidence": c.get("evidence"),
               "numbers": {k: v if isinstance(v, str) else "no source" for k, v in (c.get("numbers") or {}).items()}} for c in mine]
-    blob = json.dumps({"text": viewer_text(scene), "claims": shown}, sort_keys=True, ensure_ascii=False)
+    blob = json.dumps({"text": viewer_words(scene), "claims": shown}, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(blob.encode()).hexdigest()[:16]
 
 

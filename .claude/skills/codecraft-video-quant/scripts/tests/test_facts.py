@@ -787,3 +787,28 @@ def test_a_number_file_the_timeline_draws_from_still_asks_for_a_render(tmp_path)
 def test_a_picture_file_name_is_not_words_the_viewer_reads():
     shown = claims.viewer_text({"display_text": "จบ", "props": {"cta": "ติดตาม", "picture": "external/owl-ok.png"}})
     assert [text for _, text in shown] == ["จบ", "ติดตาม"]
+
+
+@gate
+def test_the_voice_of_one_scene_waits_only_for_that_scene(tmp_path):
+    """The user asked for one scene to change: an open finding in another scene must not stop its voice."""
+    ep = wrong_number(tmp_path)                                         # the wrong number is in s04
+    assert decisions.refusal(ep, "narration", scenes=["s02"]) is None
+    assert "21%" in decisions.refusal(ep, "narration", scenes=["s02", "s04"]) and "21%" in decisions.refusal(ep, "full render")
+    (ep / "facts.json").unlink()
+    assert "facts.json" in decisions.refusal(ep, "narration", scenes=["s02"])
+
+
+@gate
+def test_dry_run_says_that_the_real_run_would_be_refused(tmp_path, capsys):
+    ep = wrong_number(tmp_path)
+    retime(ep, lambda t: t["episode"]["voice"].update(backend="file"))
+    assert cc.main(["tts", str(ep), "--dry-run"]) == 0 and "21%" in capsys.readouterr().out
+
+
+def test_the_same_words_drawn_by_another_template_keep_their_review():
+    a = {"id": "s01", "display_text": "หนึ่ง |[#a]สอง", "tts_text": "หนึ่ง สอง", "props": {"headline": "ก", "note": "ข"}}
+    b = {"id": "s01", "display_text": "หนึ่ง สอง", "props": {"question": "ก", "lines": ["ข"]}}
+    assert reviewer.scene_digest(a, []) == reviewer.scene_digest(b, [])
+    for other in ({**b, "props": {"question": "ข", "lines": ["ก"]}}, {**b, "tts_text": "หนึ่ง สาม"}, {**b, "display_text": "หนึ่ง"}):
+        assert reviewer.scene_digest(b, []) != reviewer.scene_digest(other, [])

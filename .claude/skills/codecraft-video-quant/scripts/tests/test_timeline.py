@@ -108,3 +108,8 @@ def test_a_heard_time_replaces_the_estimate_and_moves_what_follows():
 def test_subtitles_follow_heard_times_too():
     words = subtitle_cues.word_times({**HEARD, "heard_at": {"a": 3.2}})
     assert [round(a, 2) for a, _, _ in words] == [0.2, 3.2, 4.7]
+
+
+def test_a_tight_break_mark_is_not_a_breath():
+    """`|` alone only says where a subtitle may break; a space beside it is where the speaker breathes."""
+    assert T.spoken_text("แล้วเทียบกับ|คนสมมติ [#a]100 คน|[#b]ที่ไม่ดู RSI | แค่คนละวัน |จบ") == "แล้วเทียบกับคนสมมติ 100 คนที่ไม่ดู RSI แค่คนละวัน จบ"
