@@ -30,7 +30,8 @@ Voice, scene s05 (DNSMOS, out of 5, higher is cleaner). The first three rows are
 - The user chose today's voice with 25 steps and the softening ("เสียง 3 ดีสุด ชัดขึ้น"), and heard a hiss when it is turned up. It sits in
   the gaps, at 1 to 3 kHz (-65 dB, the other bands -77 to -101); the reference recording has it too. RNNoise (`pyrnnoise`, free, 15 MB)
   before the softening brings it to -87 dB, speech score 3.55 to 3.51, every word still heard. No new reference voice is needed.
-- Pace while speaking: sample 1 about 13 characters a second, ours 15 to 19. Pauses: samples 1 to 4 in 10 s, ours 7 to 9.
+- Pace while speaking: sample 1 about 13 characters a second, sample 3 about 18 (its first 14 s), ours 15 to 19, and about 15 without the
+  speed-up. So the speed itself is not the fault; the many breaks are. Do not slow the voice down further. Pauses: samples 1 to 4 in 10 s, ours 7 to 9.
 - Low part of the voice against the middle: samples 0 to -5 dB, ours -13 dB. That is why it sounds thin.
 
 Picture (share of the time that anything moves): samples 84 %, 99 %, 95 %; ours 23 %.
