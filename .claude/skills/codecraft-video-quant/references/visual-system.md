@@ -40,6 +40,19 @@ Allowed motions, each tied to a meaning:
 - Accent glow only on the active node or the curve tip: `blur 10–14 px`, `alpha 60–90`.
 - **Banned:** split lighting, looping or breathing screen glow, neon / disco.
 
+## Pictures of real people and things
+
+A person, a book, a product or a place the script names:
+
+1. Look for a real photo that may be used. Open the page that states its licence; a search result or a
+   site that hosts the picture is not a licence. Accept CC0, public domain or CC BY, with a believable
+   origin (who took it, when). CC BY-SA may bind the whole video to the same licence: ask the user first.
+   Book, album and film covers and logos are normally copyrighted.
+2. Record source, author and licence in the storyboard, and show the credit on screen.
+3. None that passes, or too small to be sharp: draw it. Draw the kind of thing, not a copy of the real
+   design, and say on screen that it is a drawing (`ภาพวาดประกอบ ไม่ใช่ปกหนังสือจริง`).
+4. Never generate or draw a realistic face of a real person. Show their name instead.
+
 ## End card
 
 Theme background. No lanterns, no red-gold frames.
