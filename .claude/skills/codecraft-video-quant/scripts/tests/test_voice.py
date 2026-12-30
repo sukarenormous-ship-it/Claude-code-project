@@ -1,5 +1,6 @@
 """The local voice: what is sent to be spoken, what was heard back, and where each marker really is."""
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -269,3 +270,13 @@ def test_finish_lowers_a_slightly_high_take_and_sets_the_pace(tmp_path, f0, now)
     local.finish(raw, out, 1.1, (85, 155))
     x, sr = wav.read_wav(out)
     assert len(x) / sr == pytest.approx(3.0, abs=0.08) and wav.f0_median(out) == pytest.approx(now, rel=0.03)
+
+
+def test_a_voice_stopped_for_lack_of_memory_says_so(tmp_path, monkeypatch):
+    """The system stops the biggest program without a word when memory runs out, e.g. when two voice runs go at once."""
+    killed = tmp_path / "killed.py"
+    killed.write_text("import os, signal\nos.kill(os.getpid(), signal.SIGKILL)\n")
+    monkeypatch.setattr(local, "WORKER", killed)
+    monkeypatch.setattr(local, "_python", lambda: sys.executable)
+    with pytest.raises(local.VoiceError, match="memory.*one voice run at a time"):
+        local._work("listen", [])

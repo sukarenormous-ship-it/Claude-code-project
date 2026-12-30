@@ -1,5 +1,7 @@
 """The scenes every chart-signal episode reuses: hook with a picture, guess, bars, results table, what it does and does not mean."""
 import copy
+import re
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -259,3 +261,13 @@ def test_the_track_counts_in_the_unit_the_script_says(monkeypatch):
 def test_a_prop_that_would_do_nothing_is_refused(tmp_path):
     ep = in_episode(tmp_path, "CanSay", lambda p: p["cannot"].update(tone="risk"))
     assert [p.field for p in validate(ep)] == ["props.cannot.tone"]
+
+
+def test_every_prop_is_in_the_guide():
+    """A prop that only the source mentions is found by nobody: a first-time user had to read can_say.py for `text_at`."""
+    def keys(shape):
+        for k, v in shape.items() if isinstance(shape, dict) else [(None, v) for v in shape] if isinstance(shape, (list, tuple)) else ():
+            yield from [k.rstrip("!")] if k else []
+            yield from keys(v)
+    guide = set(re.findall(r"\w+", (Path(__file__).parents[2] / "references" / "timeline-schema.md").read_text(encoding="utf-8")))
+    assert {name: gone for name, c in scenes.TEMPLATES.items() if (gone := sorted({*keys(c.PROPS)} - guide))} == {}

@@ -26,6 +26,7 @@ about the Sharpe ratio. All three stopped for the user where they should, with s
 - `SignalBars` filled in a unit nobody wrote, and changed an old clip on screen when the default changed. `luck.unit` is now required.
 - `after` also judges how often the price rose (`up_p`): in the Golden Cross data it disagreed with the average. `between` gives a rule its exit.
 - A finding about a wording the user has not approved says that it is only proposed. `CanSay` refuses a `tone` it would ignore.
+- A voice run stopped by the system for lack of memory (two at once) says so. A test keeps every prop of a scene in the guide.
 - Guides: holding period for a slow signal, trading days in each market, a topic that is not a buy or sell signal, the real length of the
   model Short, and one scene of an older clip.
 
