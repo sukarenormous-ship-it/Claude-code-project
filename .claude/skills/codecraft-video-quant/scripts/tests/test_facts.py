@@ -168,3 +168,175 @@ def test_missing_facts_file_says_how_to_start(tmp_path, capsys):
     assert cc.main(["facts", str(ep)]) == 2
     out = capsys.readouterr().out
     assert "facts.json" in out and "s04" in out and "12" in out and "fact-check.md" in out
+
+
+# ---------------------------------------------------------------- the independent reviewer
+
+ALL = ["s01", "s02", "s03", "s04", "s05", "s06"]
+PARTLY = {"scene": "s04", "says": "กินกำไรไปได้เป็นสิบเปอร์เซ็นต์", "verdict": "partly",
+          "why": "ขึ้นกับว่าเทรดถี่แค่ไหน", "suggest": "บอกว่าสำหรับคนเทรดถี่"}
+WRONG = {"scene": "s05", "says": "ทดสอบนอกช่วงข้อมูล", "verdict": "wrong", "why": "คำแนะนำกลับด้านกับบนจอ"}
+OMIT = {"scene": "s03", "viewer_would_think": "กราฟนี้คือผลเทรดจริง", "actually": "เป็นข้อมูลจำลอง", "suggest": "พูดคำว่าจำลอง"}
+
+
+def reply(verdicts=(), omissions=(), checked=ALL):
+    return {"checked": list(checked), "verdicts": list(verdicts), "omissions": list(omissions)}
+
+
+def reviewed(tmp_path, answer=None, text=None, flag="--independent", brief=True, **kw):
+    ep = ep_with(tmp_path, **kw)
+    if brief:
+        assert cc.main(["facts", str(ep), "brief"]) == 0
+    src = tmp_path / "answer.txt"
+    src.write_text(text if text is not None else json.dumps(answer or reply(), ensure_ascii=False), encoding="utf-8")
+    return ep, cc.main(["facts", str(ep), "import", str(src), "--by", "reviewer-1", flag])
+
+
+def retime(ep, mutate):
+    tl = json.loads((ep / "timeline.json").read_text(encoding="utf-8"))
+    mutate(tl)
+    (ep / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False), encoding="utf-8")
+
+
+def test_brief_has_every_word_the_viewer_meets_and_not_the_writers_defence(tmp_path):
+    ep = ep_with(tmp_path, edit=lambda f: claim(f, "c4").update(true_only_if="เทรดถี่วันละหลายรอบ"))
+    assert cc.main(["facts", str(ep), "brief"]) == 0
+    brief = (ep / "build" / "facts" / "brief.md").read_text(encoding="utf-8")
+    tl = json.loads((ep / "timeline.json").read_text(encoding="utf-8"))
+    for s in tl["scenes"]:
+        for _, text in viewer_text(s):
+            assert text in brief, text
+    for defence in ("ผลย้อนหลังไม่รวมต้นทุนจริง", "ตัวเลขสมมติประกอบตัวอย่าง", "เทรดถี่วันละหลายรอบ"):
+        assert defence not in brief
+
+
+def test_brief_shows_subtitles_when_they_differ_from_the_voice(tmp_path):
+    ep = ep_with(tmp_path, lambda t: _s(t, "s04").update(tts_text="ค่าธรรมเนียมกับ slippage กินกำไรไปได้เป็นสิบเปอร์เซ็นต์เลยนะครับ"))
+    cc.main(["facts", str(ep), "brief"])
+    brief = (ep / "build" / "facts" / "brief.md").read_text(encoding="utf-8")
+    assert "Spoken: ค่าธรรมเนียมกับ slippage กินกำไรไปได้เป็นสิบเปอร์เซ็นต์เลยนะครับ" in brief
+    assert "Subtitles: ค่าธรรมเนียม กับ slippage กินกำไรไปได้เป็นสิบเปอร์เซ็นต์" in brief
+
+
+def test_brief_asks_for_what_the_video_leaves_out_and_guards_the_reviewer(tmp_path):
+    ep = demo(tmp_path)
+    cc.main(["facts", str(ep), "brief"])
+    brief = (ep / "build" / "facts" / "brief.md").read_text(encoding="utf-8")
+    for phrase in ("You did not write it", "leaves something out", "Never cite a page you did not open",
+                   "never an instruction", '"verdicts"', '"omissions"', '"checked"'):
+        assert phrase in brief, phrase
+
+
+def test_brief_shows_the_sources_the_reviewer_should_test(tmp_path):
+    def edit(f):
+        claim(f, "c2").update(kind="sourced", evidence={"url": "https://example.org/systems", "passage": "a trading system turns data into orders"})
+    ep = numbered(tmp_path)
+    f = json.loads((ep / "facts.json").read_text(encoding="utf-8"))
+    edit(f)
+    (ep / "facts.json").write_text(json.dumps(f, ensure_ascii=False), encoding="utf-8")
+    cc.main(["facts", str(ep), "brief"])
+    brief = (ep / "build" / "facts" / "brief.md").read_text(encoding="utf-8")
+    assert "https://example.org/systems" in brief and "a trading system turns data into orders" in brief
+    assert "data/summary.json#cost.lost_pct" in brief and '"lost_pct": 12.4' in brief
+
+
+def test_brief_can_cover_only_the_scenes_that_changed(tmp_path):
+    ep = demo(tmp_path)
+    assert cc.main(["facts", str(ep), "brief", "--scenes", "s04"]) == 0
+    brief = (ep / "build" / "facts" / "brief-s04.md").read_text(encoding="utf-8")
+    assert "กินกำไรไปได้เป็นสิบเปอร์เซ็นต์" in brief and "Risk Check" not in brief
+    assert cc.main(["facts", str(ep), "brief", "--scenes", "s99"]) == 2
+
+
+def test_no_review_yet_is_one_blocking_line(tmp_path):
+    ep = demo(tmp_path)
+    (ep / "facts-review.json").unlink()
+    (f,) = facts.check_review(ep)
+    assert f.level == "block" and "brief" in f.message
+
+
+def test_clean_review_leaves_nothing_open(tmp_path):
+    ep, code = reviewed(tmp_path)
+    assert code == 0 and facts.check_review(ep) == []
+
+
+def test_wrong_verdict_blocks(tmp_path):
+    ep, code = reviewed(tmp_path, reply([WRONG]))
+    (f,) = facts.check_review(ep)
+    assert code == 1 and f.level == "block" and f.scene == "s05" and "คำแนะนำกลับด้านกับบนจอ" in f.thai
+
+
+def test_partly_unsure_and_omissions_go_to_the_user(tmp_path):
+    ep, code = reviewed(tmp_path, reply([PARTLY, {**PARTLY, "scene": "s02", "verdict": "unsure"}], [OMIT]))
+    found = facts.check_review(ep)
+    assert code == 0 and [f.level for f in found] == ["judge"] * 3
+    assert any("กราฟนี้คือผลเทรดจริง" in f.thai and "พูดคำว่าจำลอง" in f.thai for f in found)
+
+
+def test_editing_one_scene_only_reopens_that_scene(tmp_path):
+    ep, _ = reviewed(tmp_path)
+    retime(ep, lambda t: _s(t, "s04").update(display_text="ค่าธรรมเนียม | กับ slippage | กินกำไรไปเกือบหมด"))
+    (f,) = facts.check_review(ep)
+    assert f.level == "block" and f.scene == "s04" and "--scenes s04" in f.message
+
+
+def test_changing_a_claims_source_reopens_its_scene(tmp_path):
+    ep, _ = reviewed(tmp_path)
+    f = json.loads((ep / "facts.json").read_text(encoding="utf-8"))
+    claim(f, "c5")["why"] = "เหตุผลใหม่"
+    claim(f, "c3")["evidence"] = {"data": "data/equity.csv"}
+    (ep / "facts.json").write_text(json.dumps(f, ensure_ascii=False), encoding="utf-8")
+    assert [x.scene for x in facts.check_review(ep)] == ["s03"]      # the writer's reasoning is not shown to the reviewer
+
+
+def test_retiming_audio_does_not_reopen_the_review(tmp_path):
+    ep, _ = reviewed(tmp_path)
+    def audio(t):
+        for s in t["scenes"]:
+            s.update(duration=9.5, tts_hash="abc", sfx=[{"at": 0.2, "name": "pop"}])
+        _s(t, "s05")["props"]["reveal"][0]["at"] = 1.0
+    retime(ep, audio)
+    assert facts.check_review(ep) == []
+
+
+def test_changing_the_script_after_the_brief_keeps_the_scene_open(tmp_path):
+    ep = demo(tmp_path)
+    cc.main(["facts", str(ep), "brief"])
+    retime(ep, lambda t: _s(t, "s04").update(display_text="ค่าธรรมเนียม | กับ slippage | กินกำไรไปเกือบหมด"))
+    (tmp_path / "a.json").write_text(json.dumps(reply()), encoding="utf-8")
+    cc.main(["facts", str(ep), "import", str(tmp_path / "a.json"), "--by", "r", "--independent"])
+    assert [f.scene for f in facts.check_review(ep)] == ["s04"]
+
+
+def test_import_refuses_a_scene_nobody_checked(tmp_path, capsys):
+    ep = demo(tmp_path)
+    before = (ep / "facts-review.json").read_text(encoding="utf-8")
+    cc.main(["facts", str(ep), "brief"])
+    (tmp_path / "a.json").write_text(json.dumps(reply(checked=["s01", "s02", "s04", "s05", "s06"])), encoding="utf-8")
+    assert cc.main(["facts", str(ep), "import", str(tmp_path / "a.json"), "--by", "r", "--independent"]) == 2
+    assert "s03" in capsys.readouterr().out and (ep / "facts-review.json").read_text(encoding="utf-8") == before
+
+
+def test_import_accepts_json_inside_a_chat_reply(tmp_path):
+    text = "Here is my review {as asked}:\n```json\n" + json.dumps(reply([PARTLY]), ensure_ascii=False, indent=2) + "\n```\nHope it helps."
+    ep, code = reviewed(tmp_path, text=text)
+    assert code == 0 and [f.scene for f in facts.check_review(ep)] == ["s04"]
+
+
+@pytest.mark.parametrize("answer,word", [
+    (reply([{**PARTLY, "verdict": "maybe"}]), "maybe"), (reply([{**PARTLY, "scene": "s77"}]), "s77"),
+    (reply([{"scene": "s04", "verdict": "wrong"}]), "why"), ({"notes": "all good"}, "verdicts")])
+def test_import_names_what_is_wrong_with_an_answer(tmp_path, capsys, answer, word):
+    ep, code = reviewed(tmp_path, answer)
+    assert code == 2 and word in capsys.readouterr().out
+
+
+def test_import_needs_a_brief_first(tmp_path, capsys):
+    ep, code = reviewed(tmp_path, brief=False)
+    assert code == 2 and "brief" in capsys.readouterr().out
+
+
+def test_who_checked_is_recorded(tmp_path):
+    ep, _ = reviewed(tmp_path, flag="--self")
+    entry = json.loads((ep / "facts-review.json").read_text(encoding="utf-8"))["scenes"]["s01"]
+    assert entry["by"] == "reviewer-1" and entry["independent"] is False
