@@ -228,6 +228,49 @@ class ZeroConfig(unittest.TestCase):
             # the file is there, in a folder the graph leaves out: the import is not broken
             self.assertFalse([k for k in found if k.startswith("C6")], found)
 
+    def test_a_module_kept_in_a_variable_then_taken_apart(self):
+        """const m = await import(…), n = await import(…) · const {f} = m — the test still reaches f"""
+        files = {
+            "lib/store.ts": ("export function storable() { return 1 }\n"
+                             "export function other() { return 2 }\n"
+                             "export function third() { return 3 }\n"),
+            "lib/b.ts": "export function viaSecond() { return 1 }\nexport function unused() { return 2 }\n",
+            "tests/a.test.mjs": ('const first=await import("../lib/store.ts"),second=await import("../lib/b.ts")\n'
+                                 "const {other}=first\n"
+                                 'test("x",()=>{\n'
+                                 " const {storable:keep}=first\n"
+                                 " keep();other();second.viaSecond()\n"
+                                 "})\n"),
+        }
+        with tempfile.TemporaryDirectory() as d:
+            for rel, text in files.items():
+                os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
+                with open(os.path.join(d, rel), "w") as fh:
+                    fh.write(text)
+            subprocess.run(["git", "init", "-q", d], check=True)
+            here = os.getcwd()
+            os.chdir(d)
+            try:
+                cfg = ec.load_code_config()
+                g = ec.build(cfg)
+                an = ac.CodeAnalyzer(g, cfg, history=lambda rel: None)
+                found = {f["key"]: f["severity"] for f in an.run()}
+                reach = {line: an.impact({"lib/store.ts": [(line, line)]})[0]["tests"] for line in (1, 2, 3)}
+                second = an.impact({"lib/b.ts": [(1, 1)]})[0]["tests"]
+            finally:
+                os.chdir(here)
+            used = {e["dst"] for e in g.edges if e["src"] == "mod:tests/a.test.mjs" and e["kind"] == "uses"}
+            self.assertLessEqual({"sym:lib/store.ts::storable", "sym:lib/store.ts::other", "sym:lib/b.ts::viaSecond"}, used)
+            self.assertNotIn("sym:lib/store.ts::third", used)
+            # taken apart at the top of the file: used as soon as the file loads
+            self.assertTrue(next(e for e in g.edges if e["dst"] == "sym:lib/store.ts::other")["load"])
+            self.assertNotIn("sym:lib/b.ts::unused", used)
+            self.assertEqual(reach[1], ["mod:tests/a.test.mjs"])
+            self.assertEqual(reach[2], ["mod:tests/a.test.mjs"])
+            self.assertEqual(reach[3], [])
+            self.assertEqual(second, ["mod:tests/a.test.mjs"])
+            self.assertFalse([k for k in found if k.startswith("C6")], found)
+
 
 if __name__ == "__main__":
     unittest.main()

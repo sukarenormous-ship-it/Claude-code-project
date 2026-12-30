@@ -32,7 +32,10 @@ IMPORT_STMT = re.compile(rf"(?<![\w$.])import\s+(type\s+)?([^;'\"`]*?){FROM_TAIL
 IMPORT_BARE = re.compile(r"""(?<![\w$.])import\s*(?=['"])""")
 IMPORT_DYN = re.compile(r"""(?<![\w$.])import\s*\(\s*(?=['"`])""")
 REQUIRE = re.compile(r"""(?<![\w$.])require\s*\(\s*(?=['"`])""")
-REQUIRE_BIND = re.compile(rf"(?:const|let|var)\s+({IDENT}|\{{[^}}]*\}})\s*=\s*(?:require|await\s+import)\s*\(\s*$")
+# const m = await import(…) — and the later ones of one statement: const m = await import(…), n = await import(…)
+REQUIRE_BIND = re.compile(rf"(?:(?:const|let|var)\s+|,\s*)({IDENT}|\{{[^}}]*\}})\s*=\s*(?:require|await\s+import)\s*\(\s*$")
+# const {a, b: c} = m — taking names out of a module that is kept in a variable
+NS_DESTRUCTURE = re.compile(rf"\{{([^{{}}]*)\}}\s*=\s*({IDENT})(?![\w$]|\s*[.(\[?])")
 EXPORT_FROM = re.compile(rf"(?<![\w$.])export\s+(type\s+)?(\*\s*(?:as\s+({IDENT})\s*)?|\{{[^}}]*\}}){FROM_TAIL}")
 EXPORT_LIST = re.compile(rf"(?<![\w$.])export\s+(?:type\s+)?\{{([^}}]*)\}}(?!{FROM_TAIL})")
 EXPORT_DEFAULT = re.compile(r"(?<![\w$.])export\s+default\s+")
@@ -500,6 +503,25 @@ class ESMExtractor:
                 continue
             seen.add(key)
             self.g.edge(owner, target, "uses", line=key[2], load=owner == f.mid)
+        self._ns_destructured(f, seen, locals_of)
+
+    def _ns_destructured(self, f, seen, locals_of):
+        """const {a, b: c} = ns, where ns is a whole module (import * as ns · const ns = await import(…)):
+        the statement itself uses a and b of that module, wherever it stands"""
+        for m in NS_DESTRUCTURE.finditer(f.code):
+            b = f.bindings.get(m.group(2))
+            if not b or b[0] != "ns" or b[1] not in self.by_path:
+                continue
+            owner = self.owner(f, m.start())
+            if self._shadowed(f, owner, m.group(2), m.start(2), locals_of):
+                continue
+            for part in m.group(1).split(","):
+                pm = re.match(rf"\s*({IDENT})\s*(?::|=|$)", part)
+                target = pm and self.lookup(b[1], pm.group(1))
+                key = (owner, target, f.line(m.start()))
+                if target and key not in seen:
+                    seen.add(key)
+                    self.g.edge(owner, target, "uses", line=key[2], load=owner == f.mid)
 
     def _named_imports(self, f):
         """Imported name → real sid · importing a name the target does not export → missing edge (fails at runtime)"""

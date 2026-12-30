@@ -267,6 +267,10 @@ So a `const fmt` in an `if` block does not shadow a file-level `fmt` used outsid
 a regex that ends a line with no `;` (`const re = /…/`) ends its statement (a `/` at a line end continues it only when it divides) ·
 `class extends Base {…}` is a class with no name, not a class called `extends`
 
+**A module kept in a variable:** `const m = await import("./x")` (also the later ones of one statement,
+`const m = await import(…), n = await import(…)`) and `import * as m` — `m.f()` uses `f`, and so does
+`const {f, g: h} = m` wherever it stands. Without this a test file written that way did not count as reaching `f`.
+
 **Blind spots:**
 - re-export through a variable (`export const api = {a, b}` then calling `api.a`) — `api` counts as used, `a` is not followed
 - imports whose path is computed at runtime (`import(\`./${name}\`)`) · bundler aliases not in tsconfig (webpack/vite `resolve.alias`)
