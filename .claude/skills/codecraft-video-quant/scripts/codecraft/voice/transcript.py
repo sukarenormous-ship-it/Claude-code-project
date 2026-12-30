@@ -13,7 +13,9 @@ NEAR = 8                # a marker's time counts only when this many characters 
 NEAR_HIT = 3            # ...hold this many that were heard
 
 WORD_RE = re.compile(r"[A-Za-z]+(?:&[A-Za-z]+)*")
-_UNITS = "วัน|รอบ|ครั้ง|ปี|เดือน|แบบ|ตัว|บาท|นาที|วินาที|เท่า"
+# what a number counts: said in one breath with it
+_UNITS = ("คน|ตัว|ใบ|ข้อ|ขั้น|แบบ|อัน|ชุด|กลุ่ม|คู่|เส้น|จุด|ไม้|หุ้น|กองทุน|ตลาด|หน่วย|สัญญา|รอบ|ครั้ง|เท่า|"
+          "วินาที|นาที|ชั่วโมง|วัน|สัปดาห์|เดือน|ไตรมาส|ปี|ร้อย|พัน|หมื่น|แสน|ล้าน|บาท|ดอลลาร์|เหรียญ|เปอร์เซ็นต์")
 _YEAR = r"(?<![\d.,])(?:19|20|25)\d\d(?![\d.,%])"
 # `keep`: a number inside an English name ("S&P 500"), or a year: the voice reads these well as written
 _SAY_RE = re.compile(rf"(?P<keep>[A-Za-z][A-Za-z&]* \d[\d,]*(?![\d.%])|{_YEAR})"

@@ -58,6 +58,9 @@ def test_nothing_heard():
 @pytest.mark.parametrize("written,said", [
     ("เกิน 70 เฉลี่ย 0.78%", "เกินเจ็ดสิบ เฉลี่ยศูนย์จุดเจ็ดแปดเปอร์เซ็นต์"),
     ("สุ่ม 100 รอบ", "สุ่มหนึ่งร้อยรอบ"),
+    ("แต่ใน 100 คนที่ไม่ดู RSI ก็มีประมาณ 17 คน", "แต่ในหนึ่งร้อยคนที่ไม่ดู RSI ก็มีประมาณสิบเจ็ดคน"),       # a pause before คน sounded read out
+    ("มีเช็ค 10 ใบ ถามกลับ 3 ข้อ ได้ 5 ล้านบาท", "มีเช็คสิบใบ ถามกลับสามข้อ ได้ห้าล้านบาท"),
+    ("หลังหลุด 30 แล้วซื้อ", "หลังหลุดสามสิบ แล้วซื้อ"),                      # not something counted: the breath stays
     ("S&P 500 ตั้งแต่ปี 1970", "S&P 500 ตั้งแต่ปี 1970"),              # names and years are read well as written
 ])
 def test_numbers_are_spelled_out_for_the_voice(written, said):

@@ -2,6 +2,12 @@
 
 Why the skill is the way it is, newest first. The skill itself does not read this file; what holds today is in its `references/`.
 
+## Changes in 2026-12-30.19
+
+- A number and what it counts are said in one breath: "100 คน" was sent to the voice as "หนึ่งร้อย คน", with a pause in the middle. Only a few
+  words (วัน, ปี, แบบ, ...) were known as units; the list now covers people, papers, steps, money and time. Takes already spoken still count
+  as valid; they get the smoother reading the next time that scene is spoken.
+
 ## Changes in 2026-12-30.17
 
 - `signals.rsi` gave 50 for the days before it can be worked out, so a first real value under 30 counted as a fall below 30 that nobody
