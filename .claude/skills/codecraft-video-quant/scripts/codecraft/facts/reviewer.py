@@ -9,10 +9,14 @@ from pathlib import Path
 
 from ..episode import timeline as T
 from . import evidence, glossary
-from .claims import GUIDE, Finding, load, viewer_text
+from .claims import GUIDE, Finding, load, sources, viewer_text
 from .numbers import squash
 
 VERDICTS = ("supported", "partly", "wrong", "unsure")
+ROWS = {        # each list in an answer: the fields a row must have, and the fields that are kept
+    "verdicts": (("scene", "verdict", "why"), ("says", "verdict", "why", "evidence", "suggest")),
+    "omissions": (("scene", "viewer_would_think", "actually"), ("viewer_would_think", "actually", "suggest")),
+    "language": (("scene", "words", "problem"), ("words", "problem", "suggest"))}
 BRIEF_HEAD = """\
 # Independent fact check
 
@@ -80,61 +84,76 @@ def scene_digests(ep_dir: Path) -> dict[str, str]:
 def brief(ep_dir: Path | str, only: list[str] | None = None) -> Path:
     """Write the work order for an independent reviewer: every word the viewer meets and the writer's sources."""
     ep_dir = Path(ep_dir)
-    tl, claims = T.load(ep_dir), load(ep_dir).get("claims") or []
-    ids = [s["id"] for s in tl["scenes"]]
+    scenes, claims = T.load(ep_dir)["scenes"], load(ep_dir).get("claims") or []
+    ids = [s["id"] for s in scenes]
     if unknown := [s for s in only or [] if s not in ids]:
         raise ReviewError(f"unknown scene id(s): {', '.join(unknown)}; scenes are: {', '.join(ids)}")
-    lines, used = [BRIEF_HEAD, "## Script", ""], set()
-    for s in tl["scenes"]:
-        fields = dict(viewer_text(s))
-        if not fields or (only and s["id"] not in only):
-            continue
-        lines += [f"### {s['id']}", ""]
-        spoken, subtitle = fields.pop("tts_text", None), fields.pop("display_text", None)
-        lines.append(f"Spoken: {spoken or subtitle}")
-        if spoken and subtitle and squash(spoken) != squash(subtitle):
-            lines.append(f"Subtitles: {subtitle}")
-        lines += ["", "On screen:", *[f"- {t}" for t in fields.values()], "", "Sources the writer gave:"]
-        for c in (c for c in claims if s["id"] in c.get("scenes", ())):
-            ev = c.get("evidence") or {}
-            src = f"{ev.get('url')} — passage: \"{ev.get('passage')}\"" if c["kind"] == "sourced" else \
-                " and ".join(ev[k] for k in ("script", "data") if ev.get(k)) or "no outside source"
-            lines.append(f"- «{c['says']}» [{c['kind']}] {src}")
-            for key, ref in (c.get("numbers") or {}).items():
-                lines.append(f"  - {key}: {ref if isinstance(ref, str) else 'no source given'}")
-                if isinstance(ref, str) and "#" in ref:
-                    used.add(ref.partition("#")[0])
-            used.update(ev[k] for k in ("script", "data") if ev.get(k) and ev[k] != "sim")
-        lines.append("")
-    if only:
-        lines += ["## The rest of the script", "", "Already checked and not yours to review. It is here so that you know what "
-                  "the viewer has heard before and after the scenes above.", ""]
-        for s in tl["scenes"]:
-            fields = dict(viewer_text(s))
-            if fields and s["id"] not in only:
-                lines.append(f"- {s['id']}: {fields.get('tts_text') or fields.get('display_text') or '(no narration)'}")
-        lines.append("")
-    if used:
-        lines += ["## Data", "", f"The episode folder is `{ep_dir.resolve()}`. Files the claims rest on:", ""]
-        for name in sorted(used):
-            path = ep_dir / name
-            small = path.is_file() and path.suffix == ".json" and path.stat().st_size <= 4000
-            lines += [f"- `{name}`" + (":" if small else ""), *(["", "```json", path.read_text(encoding="utf-8").strip(), "```", ""] if small else [])]
-        lines.append("")
-    if words := glossary.settled(glossary.load(ep_dir)):
-        lines += ["## Words the channel has settled", "", *words, ""]
-    covered = [i for i in ids if (not only or i in only) and any(i == s["id"] and viewer_text(s) for s in tl["scenes"])]
+    texts = {s["id"]: dict(viewer_text(s)) for s in scenes}
+    asked = [sid for sid in ids if texts[sid] and (not only or sid in only)]
     now = scene_digests(ep_dir)
-    code = hashlib.sha256(json.dumps([[i, now[i]] for i in covered]).encode()).hexdigest()[:10]
-    lines.append(BRIEF_TAIL % (code, ", ".join(f'"{i}"' for i in covered)))
+    code = hashlib.sha256(json.dumps([[i, now[i]] for i in asked]).encode()).hexdigest()[:10]
+    lines = [*_script_and_sources(ep_dir, texts, asked, claims), BRIEF_TAIL % (code, ", ".join(f'"{i}"' for i in asked))]
     out = ep_dir / "build" / "facts" / ("brief.md" if not only else f"brief-{'-'.join(only)}.md")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines), encoding="utf-8")
     index = out.parent / "brief.json"
-    known = _briefs(index)
-    known[code] = {"file": out.name, "scenes": covered, "digests": now}
-    evidence.write_json(index, {"briefs": known})
+    evidence.write_json(index, {"briefs": {**_briefs(index), code: {"file": out.name, "scenes": asked, "digests": now}}})
     return out
+
+
+def _script_and_sources(ep_dir: Path, texts: dict, asked: list[str], claims: list[dict]) -> list[str]:
+    """The brief without its last part: the scenes to check, the rest of the script, the files and the settled words."""
+    about = {sid: [c for c in claims if sid in c.get("scenes", ())] for sid in asked}
+    lines = [BRIEF_HEAD, "## Script", ""]
+    for sid in asked:
+        lines += [*_scene_page(sid, texts[sid]), "Sources the writer gave:", *(line for c in about[sid] for line in _claim_lines(c)), ""]
+    if rest := {sid: t for sid, t in texts.items() if t and sid not in asked}:
+        lines += _rest_of_script(rest)
+    lines += _data_files(ep_dir, {name for cs in about.values() for c in cs for name in _files(c)})
+    if words := glossary.settled(glossary.load(ep_dir)):
+        lines += ["## Words the channel has settled", "", *words, ""]
+    return lines
+
+
+def _scene_page(sid: str, fields: dict) -> list[str]:
+    """What the viewer hears and reads in one scene."""
+    spoken, subtitle = fields.get("tts_text"), fields.get("display_text")
+    lines = [f"### {sid}", "", f"Spoken: {spoken or subtitle}"]
+    if spoken and subtitle and squash(spoken) != squash(subtitle):
+        lines.append(f"Subtitles: {subtitle}")
+    return [*lines, "", "On screen:", *[f"- {t}" for path, t in fields.items() if path not in ("tts_text", "display_text")], ""]
+
+
+def _files(claim: dict) -> set[str]:
+    """The files of the episode a claim rests on."""
+    ev = claim.get("evidence") or {}
+    return {*sources(claim), *(ev[k] for k in ("script", "data") if ev.get(k) and ev[k] != "sim")}
+
+
+def _claim_lines(c: dict) -> list[str]:
+    ev = c.get("evidence") or {}
+    src = f"{ev.get('url')} — passage: \"{ev.get('passage')}\"" if c["kind"] == "sourced" else \
+        " and ".join(ev[k] for k in ("script", "data") if ev.get(k)) or "no outside source"
+    return [f"- «{c['says']}» [{c['kind']}] {src}",
+            *[f"  - {key}: {ref if isinstance(ref, str) else 'no source given'}" for key, ref in (c.get("numbers") or {}).items()]]
+
+
+def _rest_of_script(others: dict) -> list[str]:
+    return ["## The rest of the script", "", "Already checked and not yours to review. It is here so that you know what "
+            "the viewer has heard before and after the scenes above.", "",
+            *[f"- {sid}: {t.get('tts_text') or t.get('display_text') or '(no narration)'}" for sid, t in others.items()], ""]
+
+
+def _data_files(ep_dir: Path, names: set[str]) -> list[str]:
+    """The files behind the claims; a small result file is shown whole."""
+    if not names:
+        return []
+    lines = ["## Data", "", f"The episode folder is `{ep_dir.resolve()}`. Files the claims rest on:", ""]
+    for name in sorted(names):
+        path = ep_dir / name
+        small = path.is_file() and path.suffix == ".json" and path.stat().st_size <= 4000
+        lines += [f"- `{name}`" + (":" if small else ""), *(["", "```json", path.read_text(encoding="utf-8").strip(), "```", ""] if small else [])]
+    return [*lines, ""]
 
 
 def _briefs(index: Path) -> dict:
@@ -191,6 +210,24 @@ def import_review(ep_dir: Path | str, text: str, by: str, independent: bool) -> 
     """Store a reviewer's answer scene by scene, each tied to the wording its brief showed.
     Returns the scenes of that brief whose wording has changed since: nothing is stored for them."""
     ep_dir = Path(ep_dir)
+    answer, asked, shown = _answer_to_a_brief(ep_dir, text)
+    ids = [s["id"] for s in T.load(ep_dir)["scenes"]]
+    covered = _covered(answer, asked, ids)
+    review = saved_review(ep_dir) or {"scenes": {}}
+    now, at = scene_digests(ep_dir), datetime.now(timezone.utc).isoformat(timespec="seconds")
+    changed = [sid for sid in asked if shown.get(sid) != now.get(sid)]
+    for sid in (s for s in asked if s not in changed):
+        review["scenes"][sid] = {"digest": now[sid], "by": by, "independent": independent, "at": at,
+                                 **_with_earlier_wrongs(_about(answer, sid), review["scenes"].get(sid) or {}, now[sid])}
+    for sid in sorted(covered - set(asked), key=ids.index):
+        if shown.get(sid) == now.get(sid):
+            _add_note(review, {"scene": sid, "digest": now.get(sid), "by": by}, _about(answer, sid), at)
+    evidence.write_json(ep_dir / "facts-review.json", review)
+    return changed
+
+
+def _answer_to_a_brief(ep_dir: Path, text: str) -> tuple[dict, list[str], dict]:
+    """(the answer, the scenes its brief asked about, the wording the brief showed)."""
     briefs = _briefs(ep_dir / "build" / "facts" / "brief.json")
     if not briefs:
         raise ReviewError("no brief has been made for this episode; run `cc facts <episode_dir> brief` and give it to the reviewer")
@@ -199,53 +236,54 @@ def import_review(ep_dir: Path | str, text: str, by: str, independent: bool) -> 
     if code not in briefs:
         raise ReviewError(f'the answer names no brief of this episode ("brief": "{code}"), so nothing shows which wording the '
                           'reviewer read. Ask the reviewer to answer the current brief and copy its "brief" line. Nothing was stored')
-    asked, shown = briefs[code]["scenes"], briefs[code]["digests"]
-    ids = [s["id"] for s in T.load(ep_dir)["scenes"]]
-    verdicts, omissions, language = answer.get("verdicts") or [], answer.get("omissions") or [], answer.get("language") or []
-    for kind, rows, need in (("verdicts", verdicts, ("scene", "verdict", "why")),
-                             ("omissions", omissions, ("scene", "viewer_would_think", "actually")),
-                             ("language", language, ("scene", "words", "problem"))):
-        if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
-            raise ReviewError(f"{kind} must be a list of objects")
-        for i, row in enumerate(rows):
-            if missing := [k for k in need if not str(row.get(k) or "").strip()]:
-                raise ReviewError(f"{kind}[{i}] has no {', '.join(missing)}")
-            if row["scene"] not in ids:
-                raise ReviewError(f"{kind}[{i}]: {row['scene']!r} is not a scene; scenes are: {', '.join(ids)}")
-            if kind == "verdicts" and row["verdict"] not in VERDICTS:
-                raise ReviewError(f"verdicts[{i}]: {row['verdict']!r} is not a verdict; choose one of: {', '.join(VERDICTS)}")
+    return {**answer, **{kind: answer.get(kind) or [] for kind in ROWS}}, briefs[code]["scenes"], briefs[code]["digests"]
+
+
+def _check_rows(kind: str, rows, ids: list[str]) -> None:
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        raise ReviewError(f"{kind} must be a list of objects")
+    for i, row in enumerate(rows):
+        if missing := [k for k in ROWS[kind][0] if not str(row.get(k) or "").strip()]:
+            raise ReviewError(f"{kind}[{i}] has no {', '.join(missing)}")
+        if row["scene"] not in ids:
+            raise ReviewError(f"{kind}[{i}]: {row['scene']!r} is not a scene; scenes are: {', '.join(ids)}")
+        if kind == "verdicts" and row["verdict"] not in VERDICTS:
+            raise ReviewError(f"verdicts[{i}]: {row['verdict']!r} is not a verdict; choose one of: {', '.join(VERDICTS)}")
+
+
+def _covered(answer: dict, asked: list[str], ids: list[str]) -> set[str]:
+    """The scenes the answer speaks of. A scene of the brief that it leaves out stops the import."""
+    for kind in ROWS:
+        _check_rows(kind, answer[kind], ids)
     checked = answer.get("checked") if isinstance(answer.get("checked"), list) else []
-    covered = {s for s in checked if s in ids} | {r["scene"] for r in [*verdicts, *omissions, *language]}
+    covered = {s for s in checked if s in ids} | {r["scene"] for kind in ROWS for r in answer[kind]}
     if missing := [s for s in asked if s not in covered]:
         raise ReviewError(f"the answer does not cover {', '.join(missing)}; ask the reviewer to check those scenes and list them in "
                           '"checked". Nothing was stored')
-    review = saved_review(ep_dir) or {"scenes": {}}
-    now, at = scene_digests(ep_dir), datetime.now(timezone.utc).isoformat(timespec="seconds")
-    keep = lambda rows, keys, sid: [{k: r[k] if isinstance(r[k], str) else json.dumps(r[k], ensure_ascii=False)
-                                     for k in keys if r.get(k)} for r in rows if r["scene"] == sid]
-    said = lambda sid: (keep(verdicts, ("says", "verdict", "why", "evidence", "suggest"), sid),
-                        keep(omissions, ("viewer_would_think", "actually", "suggest"), sid),
-                        keep(language, ("words", "problem", "suggest"), sid))
-    changed = [sid for sid in asked if shown.get(sid) != now.get(sid)]
-    for sid in (s for s in asked if s not in changed):
-        mine, left_out, wording_notes = said(sid)
-        old = review["scenes"].get(sid) or {}
-        if old.get("digest") == now[sid]:           # a second look at the same words never erases a `wrong`
-            earlier = [{"by": old.get("by"), **v} for v in old.get("verdicts") or [] if v["verdict"] == "wrong"
-                       and not any(n["verdict"] == "wrong" and n.get("says") == v.get("says") for n in mine)]
-            mine = earlier + mine
-        review["scenes"][sid] = {"digest": now[sid], "by": by, "independent": independent, "at": at,
-                                 "verdicts": mine, "omissions": left_out, "language": wording_notes}
-    # What a reviewer says about a scene outside their brief is added beside that scene's review, never in its place.
-    for sid in sorted(covered - set(asked), key=ids.index):
-        mine, left_out, wording_notes = said(sid)
-        mine = [v for v in mine if v["verdict"] != "supported"]
-        note = {"scene": sid, "digest": shown.get(sid), "by": by, "verdicts": mine, "omissions": left_out, "language": wording_notes}
-        if (mine or left_out or wording_notes) and shown.get(sid) == now.get(sid) and note not in [{k: v for k, v in n.items() if k != "at"}
-                                                                                   for n in review.get("notes") or []]:
-            review.setdefault("notes", []).append({**note, "at": at})
-    evidence.write_json(ep_dir / "facts-review.json", review)
-    return changed
+    return covered
+
+
+def _add_note(review: dict, about: dict, said: dict, at: str) -> None:
+    """What a reviewer says about a scene outside their brief is added beside that scene's review, never in its place."""
+    said = {**said, "verdicts": [v for v in said["verdicts"] if v["verdict"] != "supported"]}
+    known = [{k: v for k, v in n.items() if k != "at"} for n in review.get("notes") or []]
+    if any(said.values()) and {**about, **said} not in known:
+        review.setdefault("notes", []).append({**about, **said, "at": at})
+
+
+def _about(answer: dict, sid: str) -> dict:
+    """What the answer says about one scene, as plain text fields."""
+    text = lambda v: v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
+    return {kind: [{k: text(r[k]) for k in kept if r.get(k)} for r in answer[kind] if r["scene"] == sid] for kind, (_, kept) in ROWS.items()}
+
+
+def _with_earlier_wrongs(said: dict, old: dict, digest: str) -> dict:
+    """A second look at the same words never erases a `wrong`."""
+    if old.get("digest") != digest:
+        return said
+    again = {v.get("says") for v in said["verdicts"] if v["verdict"] == "wrong"}
+    earlier = [{"by": old.get("by"), **v} for v in old.get("verdicts") or [] if v["verdict"] == "wrong" and v.get("says") not in again]
+    return {**said, "verdicts": earlier + said["verdicts"]}
 
 
 def _said(sid: str, by, entry: dict, tag: str = "") -> list[Finding]:

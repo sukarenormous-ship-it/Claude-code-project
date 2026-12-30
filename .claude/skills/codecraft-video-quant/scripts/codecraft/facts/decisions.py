@@ -8,10 +8,9 @@ from pathlib import Path
 from ..episode import timeline as T
 from ..episode.manifest import read
 from . import evidence, glossary
-from .claims import GUIDE, FactsError, Finding, load, viewer_text
+from .claims import GUIDE, FactsError, Finding, load, sources, viewer_text
 from .numbers import inside
 from .reviewer import saved_review, scene_digests
-from .rules import sources
 
 # Props that steer the drawing and are never read by the viewer.
 STATE = ("build", "facts", "state.json")

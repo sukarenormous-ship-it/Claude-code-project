@@ -80,6 +80,11 @@ def load(ep_dir: Path | str) -> dict:
     return facts
 
 
+def sources(claim: dict) -> list[str]:
+    """The JSON files a claim takes its numbers from."""
+    return sorted({src.partition("#")[0] for src in (claim.get("numbers") or {}).values() if isinstance(src, str) and "#" in src})
+
+
 def exemptions(ep_dir: Path | str) -> list[tuple[str, str, str]]:
     """(scenes, what, the writer's reason) for everything the writer marked as needing no source."""
     facts, out = load(ep_dir), []

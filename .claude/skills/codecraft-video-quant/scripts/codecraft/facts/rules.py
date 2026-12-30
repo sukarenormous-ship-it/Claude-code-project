@@ -8,7 +8,7 @@ from pathlib import Path
 
 from ..episode import shape, timeline as T
 from . import evidence, glossary
-from .claims import GUIDE, Finding, load, viewer_text
+from .claims import GUIDE, Finding, load, sources, viewer_text
 from .numbers import inside, lookup, number_key, numbers_around, numbers_in, safe, same_number, squash
 
 KINDS = ("computed", "sourced", "advice")
@@ -52,146 +52,188 @@ def check(ep_dir: Path | str) -> list[Finding]:
     """Everything that can be judged from the episode's own files: no network, nothing run."""
     ep_dir = Path(ep_dir)
     tl, facts = T.load(ep_dir), load(ep_dir)
-    out = [Finding("block", "facts.json", path or "facts.json", f"{path}: {msg}") for path, msg in shape.walk(facts, SPEC, "")]
-    out += [Finding("block", "facts.json", f"claims[{i}].scenes", f"claims[{i}].scenes: name at least one scene the claim is made in")
-            for i, c in enumerate(facts.get("claims") or []) if not c.get("scenes")]
-    if out:
-        return out
-    claims, quiet = facts.get("claims") or [], facts.get("no_claims") or {}
+    if wrong := list(_wrong_form(facts)):
+        return wrong
+    claims, settled = facts.get("claims") or [], glossary.load(ep_dir)
     texts = {s["id"]: viewer_text(s) for s in tl["scenes"]}
-    squashed = {sid: [squash(t) for _, t in fields] for sid, fields in texts.items()}
-    said_in = lambda words, sid: any(squash(words) in t for t in squashed.get(sid, ()))
-    seen: set[str] = set()
-    block = lambda scene, cid, msg, thai="": out.append(Finding("block", scene, cid, msg, thai))
-
-    for c in claims:
-        cid, where = c["id"], c["scenes"]
-        if cid in seen:
-            block("facts.json", cid, f"claim id {cid} is used more than once")
-        seen.add(cid)
-        if unknown := [s for s in where if s not in texts]:
-            block("facts.json", cid, f"scene {', '.join(unknown)} is not in the timeline; scenes are: {', '.join(texts)}")
-            continue
-        if c["kind"] not in KINDS:
-            block(where[0], cid, f"kind {c['kind']!r} is not allowed; choose one of: {', '.join(KINDS)}")
-            continue
-        if not any(said_in(c["says"], s) for s in where):
-            block(where[0], cid, f"the words {c['says']!r} are not in {', '.join(where)}; quote the script exactly as the "
-                                 "viewer hears or reads it", f"ข้ออ้าง «{c['says']}» ไม่ตรงกับคำในฉาก {', '.join(where)}")
-        ev = c.get("evidence") or {}
-        if c["kind"] == "computed":
-            for key in ("script", "data"):
-                if not ev.get(key) or ev[key] == "sim":
-                    continue
-                if not inside(ep_dir, ev[key]):
-                    block(where[0], cid, f"evidence.{key}: {ev[key]} must be inside the episode folder")
-                elif not (ep_dir / ev[key]).is_file():
-                    block(where[0], cid, f"evidence.{key}: {ev[key]} not found in the episode folder")
-                elif key == "script" and (ep_dir / ev[key]).resolve().parent == ep_dir.resolve():
-                    block(where[0], cid, f"evidence.script: {ev[key]} sits beside timeline.json; keep a data script in a folder "
-                                         "of its own, such as data/ (the check runs it again on a copy of its folder)")
-            if not ev.get("script") and not ev.get("data"):
-                block(where[0], cid, 'a computed claim needs evidence: {"script": "data/<file>.py"} or {"data": "data/<file>"} '
-                                     '(or "sim" for a chart the toolkit simulates)')
-        elif c["kind"] == "sourced":
-            url, passage = ev.get("url", ""), ev.get("passage", "")
-            if not re.match(r"https?://\S+$", url) or len(squash(passage)) < MIN_PASSAGE:
-                block(where[0], cid, "a sourced claim needs evidence.url (http or https) and evidence.passage: an exact "
-                                     f"quote from that page, at least {MIN_PASSAGE} characters")
-        elif not c.get("why"):
-            block(where[0], cid, 'an advice claim needs "why": the reasoning the reviewer can test')
-        for key, src in (c.get("numbers") or {}).items():
-            if isinstance(src, str) and src != "passage":
-                try:
-                    lookup(ep_dir, src)
-                except ValueError as e:
-                    block(where[0], cid, f"numbers[{key!r}]: {e}")
-            elif not (src == "passage" or (isinstance(src, dict) and src.get("why"))):
-                block(where[0], cid, f'numbers[{key!r}]: write "data/<file>.json#key", "passage", or {{"why": "..."}}')
-        if c.get("true_only_if"):
-            told = c.get("viewer_is_told")
-            if not told:
-                out.append(Finding("judge", where[0], cid, f"true only if {c['true_only_if']!r}, and the viewer is never told; "
-                                   'say it in the scene and quote it in "viewer_is_told", or leave it to the user',
-                                   f"«{c['says']}» จริงเฉพาะเมื่อ: {c['true_only_if']} แต่คลิปไม่ได้บอกคนดู"))
-            elif not said_in(told["words"], told["scene"]):
-                block(where[0], cid, f"viewer_is_told: the words {told['words']!r} are not in {told['scene']}",
-                      f"เงื่อนไข «{c['true_only_if']}» ยังไม่ได้บอกคนดูในฉาก {told['scene']}")
-
+    out, ids = [], [c["id"] for c in claims]
+    for i, claim in enumerate(claims):
+        if claim["id"] in ids[:i]:
+            out.append(_block("facts.json", claim["id"], f"claim id {claim['id']} is used more than once"))
+        out += _claim(ep_dir, claim, texts)
     for sid, fields in texts.items():
         mine = [c for c in claims if sid in c["scenes"] and c["kind"] in KINDS]
-        if fields and not mine and not str(quiet.get(sid) or "").strip():
-            block(sid, f"{sid}:no-claim", f'no claim covers {sid}; add one, or give a reason in "no_claims": {{"{sid}": "..."}}',
-                  f"ฉาก {sid} ยังไม่มีข้ออ้างหรือเหตุผลว่าทำไมไม่มี")
-        done: set[str] = set()
-        for path, text in fields:
-            # a label beside a number on screen ("Max Drawdown" above 20.3) says what the number is
-            beside = " ".join(t for q, t in fields if q != path and q.rpartition(".")[0] == path.rpartition(".")[0] != "")
-            for written, before, after in numbers_around(text):
-                if number_key(written) in done:
-                    continue
-                done.add(number_key(written))
-                if any(_backs(ep_dir, {"numbers": {k: v for k, v in (c.get("numbers") or {}).items() if number_key(k) == number_key(written)},
-                                       "evidence": c.get("evidence")}, written, f"{beside} {before}", after) is None for c in mine):
-                    continue
-                refs = [f"{src} is {safe(ep_dir, src)}" for c in mine for k, src in (c.get("numbers") or {}).items()
-                        if number_key(k) == number_key(written) and isinstance(src, str)]
-                if refs:
-                    block(sid, f"{sid}:{written}", f"{path} says {written} but {'; '.join(refs)}",
-                          f"ฉาก {sid} บอกว่า {written} แต่ข้อมูลคือ {'; '.join(refs)}")
-                else:
-                    block(sid, f"{sid}:{written}", f"the number {written} in {path} has no source; add it to the `numbers` "
-                                                    f"of a claim for {sid}", f"ตัวเลข {written} ในฉาก {sid} ยังไม่มีที่มา")
-            for m in JUDGE_RE.finditer(text):
-                if m.group() not in done:
-                    done.add(m.group())
-                    out.append(Finding("judge", sid, f"{sid}:{m.group()}", f"{path} says {m.group()!r}: an amount or a "
-                                       "certainty the tool cannot compare with data", f"ฉาก {sid} ใช้คำว่า «{m.group()}»: {text}"))
-
-    settled = glossary.load(ep_dir)
+        out += _covered(sid, fields, mine, facts.get("no_claims") or {})
+        out += _amounts(ep_dir, sid, fields, mine)
     for sid, fields in texts.items():
-        seen: set[tuple] = set()
-        for path, text in fields:
-            for kind, word, entry in glossary.problems(settled, text):
-                if (kind, word.lower()) in seen:
-                    continue
-                seen.add((kind, word.lower()))
-                if kind == "word":
-                    block(sid, f"{sid}:word:{word}", f"{path} says {word!r}; the channel says {entry['use']!r} (glossary). Reword it; "
-                          "only the user changes a settled word", f"ฉาก {sid} ใช้คำว่า «{word}» ช่องเราใช้คำว่า «{entry['use']}»")
-                else:
-                    block(sid, f"{sid}:term:{word}", f"{path} uses the term {word!r}, which the channel has not settled. Find how "
-                          "Thai sources write it, show the user the choices with those sources, and after their yes add it to "
-                          f"{glossary.project_file(ep_dir).parent.name}/glossary.json ({GUIDE})",
-                          f"คำว่า «{word}» ในฉาก {sid} ยังไม่อยู่ในคลังคำศัพท์ของช่อง ต้องให้คุณเลือกก่อนว่าจะใช้คำไหน")
+        out += _wording(ep_dir, sid, fields, settled)
+    return out + list(_seo(ep_dir, claims, settled))
 
+
+def _block(scene: str, cid: str, message: str, thai: str = "") -> Finding:
+    return Finding("block", scene, cid, message, thai)
+
+
+def _wrong_form(facts: dict):
+    """Is facts.json itself written the way the other checks can read?"""
+    for path, msg in shape.walk(facts, SPEC, ""):
+        yield _block("facts.json", path or "facts.json", f"{path}: {msg}")
+    for i, c in enumerate(facts.get("claims") or []):
+        if not c.get("scenes"):
+            yield _block("facts.json", f"claims[{i}].scenes", f"claims[{i}].scenes: name at least one scene the claim is made in")
+
+
+def _said_in(texts: dict, words: str, sid: str) -> bool:
+    return any(squash(words) in squash(t) for _, t in texts.get(sid, ()))
+
+
+def _claim(ep_dir: Path, c: dict, texts: dict):
+    """Does the viewer meet this claim, and does it say where it comes from?"""
+    cid, where = c["id"], c["scenes"]
+    if unknown := [s for s in where if s not in texts]:
+        yield _block("facts.json", cid, f"scene {', '.join(unknown)} is not in the timeline; scenes are: {', '.join(texts)}")
+        return
+    if c["kind"] not in KINDS:
+        yield _block(where[0], cid, f"kind {c['kind']!r} is not allowed; choose one of: {', '.join(KINDS)}")
+        return
+    if not any(_said_in(texts, c["says"], s) for s in where):
+        yield _block(where[0], cid, f"the words {c['says']!r} are not in {', '.join(where)}; quote the script exactly as the "
+                                    "viewer hears or reads it", f"ข้ออ้าง «{c['says']}» ไม่ตรงกับคำในฉาก {', '.join(where)}")
+    for message in {"computed": _computed, "sourced": _sourced, "advice": _advice}[c["kind"]](ep_dir, c):
+        yield _block(where[0], cid, message)
+    for key, src in (c.get("numbers") or {}).items():
+        if isinstance(src, str) and src != "passage":
+            try:
+                lookup(ep_dir, src)
+            except ValueError as e:
+                yield _block(where[0], cid, f"numbers[{key!r}]: {e}")
+        elif not (src == "passage" or (isinstance(src, dict) and src.get("why"))):
+            yield _block(where[0], cid, f'numbers[{key!r}]: write "data/<file>.json#key", "passage", or {{"why": "..."}}')
+    if c.get("true_only_if"):
+        yield from _condition(c, texts)
+
+
+def _computed(ep_dir: Path, c: dict):
+    ev = c.get("evidence") or {}
+    for key in ("script", "data"):
+        if not ev.get(key) or ev[key] == "sim":
+            continue
+        if not inside(ep_dir, ev[key]):
+            yield f"evidence.{key}: {ev[key]} must be inside the episode folder"
+        elif not (ep_dir / ev[key]).is_file():
+            yield f"evidence.{key}: {ev[key]} not found in the episode folder"
+        elif key == "script" and (ep_dir / ev[key]).resolve().parent == ep_dir.resolve():
+            yield (f"evidence.script: {ev[key]} sits beside timeline.json; keep a data script in a folder "
+                   "of its own, such as data/ (the check runs it again on a copy of its folder)")
+    if not ev.get("script") and not ev.get("data"):
+        yield ('a computed claim needs evidence: {"script": "data/<file>.py"} or {"data": "data/<file>"} '
+               '(or "sim" for a chart the toolkit simulates)')
+
+
+def _sourced(ep_dir: Path, c: dict):
+    ev = c.get("evidence") or {}
+    if not re.match(r"https?://\S+$", ev.get("url", "")) or len(squash(ev.get("passage", ""))) < MIN_PASSAGE:
+        yield ("a sourced claim needs evidence.url (http or https) and evidence.passage: an exact "
+               f"quote from that page, at least {MIN_PASSAGE} characters")
+
+
+def _advice(ep_dir: Path, c: dict):
+    if not c.get("why"):
+        yield 'an advice claim needs "why": the reasoning the reviewer can test'
+
+
+def _condition(c: dict, texts: dict):
+    """A claim that is true only under a condition: is the viewer told?"""
+    cid, scene, told = c["id"], c["scenes"][0], c.get("viewer_is_told")
+    if not told:
+        yield Finding("judge", scene, cid, f"true only if {c['true_only_if']!r}, and the viewer is never told; "
+                      'say it in the scene and quote it in "viewer_is_told", or leave it to the user',
+                      f"«{c['says']}» จริงเฉพาะเมื่อ: {c['true_only_if']} แต่คลิปไม่ได้บอกคนดู")
+    elif not _said_in(texts, told["words"], told["scene"]):
+        yield _block(scene, cid, f"viewer_is_told: the words {told['words']!r} are not in {told['scene']}",
+                     f"เงื่อนไข «{c['true_only_if']}» ยังไม่ได้บอกคนดูในฉาก {told['scene']}")
+
+
+def _covered(sid: str, fields: list, mine: list[dict], quiet: dict):
+    """Every scene with words has a claim, or a reason why it has none."""
+    if fields and not mine and not str(quiet.get(sid) or "").strip():
+        yield _block(sid, f"{sid}:no-claim", f'no claim covers {sid}; add one, or give a reason in "no_claims": {{"{sid}": "..."}}',
+                     f"ฉาก {sid} ยังไม่มีข้ออ้างหรือเหตุผลว่าทำไมไม่มี")
+
+
+def _amounts(ep_dir: Path, sid: str, fields: list, mine: list[dict]):
+    """Every number the viewer meets matches its data; an amount or a certainty in words goes to the user. Each is reported once a scene."""
+    done: set[str] = set()
+    for path, text in fields:
+        # a label beside a number on screen ("Max Drawdown" above 20.3) says what the number is
+        beside = " ".join(t for q, t in fields if q != path and q.rpartition(".")[0] == path.rpartition(".")[0] != "")
+        for written, before, after in numbers_around(text):
+            if number_key(written) not in done:
+                done.add(number_key(written))
+                yield from _number(ep_dir, sid, path, mine, written, f"{beside} {before}", after)
+        for word in (m.group() for m in JUDGE_RE.finditer(text)):
+            if word not in done:
+                done.add(word)
+                yield Finding("judge", sid, f"{sid}:{word}", f"{path} says {word!r}: an amount or a "
+                              "certainty the tool cannot compare with data", f"ฉาก {sid} ใช้คำว่า «{word}»: {text}")
+
+
+def _number(ep_dir: Path, sid: str, path: str, mine: list[dict], written: str, before: str, after: str):
+    same = [{"evidence": c.get("evidence"), "numbers": {k: v for k, v in (c.get("numbers") or {}).items() if number_key(k) == number_key(written)}}
+            for c in mine]
+    if any(_backs(ep_dir, c, written, before, after) is None for c in same):
+        return
+    refs = [f"{src} is {safe(ep_dir, src)}" for c in same for src in c["numbers"].values() if isinstance(src, str)]
+    if refs:
+        yield _block(sid, f"{sid}:{written}", f"{path} says {written} but {'; '.join(refs)}",
+                     f"ฉาก {sid} บอกว่า {written} แต่ข้อมูลคือ {'; '.join(refs)}")
+    else:
+        yield _block(sid, f"{sid}:{written}", f"the number {written} in {path} has no source; add it to the `numbers` "
+                                              f"of a claim for {sid}", f"ตัวเลข {written} ในฉาก {sid} ยังไม่มีที่มา")
+
+
+def _wording(ep_dir: Path, sid: str, fields: list, settled: dict):
+    """Words the channel does not use, and English terms it has not settled."""
+    seen: set[tuple] = set()
+    for path, text in fields:
+        for kind, word, entry in glossary.problems(settled, text):
+            if (kind, word.lower()) in seen:
+                continue
+            seen.add((kind, word.lower()))
+            if kind == "word":
+                yield _block(sid, f"{sid}:word:{word}", f"{path} says {word!r}; the channel says {entry['use']!r} (glossary). Reword it; "
+                             "only the user changes a settled word", f"ฉาก {sid} ใช้คำว่า «{word}» ช่องเราใช้คำว่า «{entry['use']}»")
+            else:
+                yield _block(sid, f"{sid}:term:{word}", f"{path} uses the term {word!r}, which the channel has not settled. Find how "
+                             "Thai sources write it, show the user the choices with those sources, and after their yes add it to "
+                             f"{glossary.project_file(ep_dir).parent.name}/glossary.json ({GUIDE})",
+                             f"คำว่า «{word}» ในฉาก {sid} ยังไม่อยู่ในคลังคำศัพท์ของช่อง ต้องให้คุณเลือกก่อนว่าจะใช้คำไหน")
+
+
+def _seo(ep_dir: Path, claims: list[dict], settled: dict):
+    """The title and description promise nothing the video does not show."""
     seo = ep_dir / "seo.json"
-    if seo.is_file():
-        try:
-            fields = json.loads(seo.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, UnicodeDecodeError) as e:
-            fields = {}
-            block("seo.json", "seo:unreadable", f"seo.json is not valid JSON, so its title and description were not checked: {e}",
-                  "ไฟล์ seo.json เสีย จึงยังไม่ได้ตรวจชื่อคลิปและคำอธิบาย")
-        for name, value in fields.items() if isinstance(fields, dict) else ():
-            text = " ".join(map(str, value)) if isinstance(value, list) else str(value)
-            for written, before, after in numbers_around(text):
-                if all(_backs(ep_dir, c, written, before, after) for c in claims):
-                    block("seo.json", f"seo:{written}", f"{name} says {written}, which no claim in facts.json backs; "
-                          "use a number the video shows, or add the claim", f"{name} ของคลิปมีตัวเลข {written} ที่ไม่มีข้ออ้างรองรับ")
-            for m in JUDGE_RE.finditer(text):
-                out.append(Finding("judge", "seo.json", f"seo:{m.group()}", f"{name} says {m.group()!r}",
-                                   f"{name} ของคลิปใช้คำว่า «{m.group()}»: {text}"))
-            for kind, word, entry in glossary.problems(settled, text):
-                if kind == "word":
-                    block("seo.json", f"seo:word:{word}", f"{name} says {word!r}; the channel says {entry['use']!r} (glossary)",
-                          f"{name} ของคลิปใช้คำว่า «{word}» ช่องเราใช้คำว่า «{entry['use']}»")
-    return out
-
-
-def sources(claim: dict) -> list[str]:
-    """The JSON files a claim takes its numbers from."""
-    return sorted({src.partition("#")[0] for src in (claim.get("numbers") or {}).values() if isinstance(src, str) and "#" in src})
+    if not seo.is_file():
+        return
+    try:
+        fields = json.loads(seo.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        yield _block("seo.json", "seo:unreadable", f"seo.json is not valid JSON, so its title and description were not checked: {e}",
+                     "ไฟล์ seo.json เสีย จึงยังไม่ได้ตรวจชื่อคลิปและคำอธิบาย")
+        return
+    for name, value in fields.items() if isinstance(fields, dict) else ():
+        text = " ".join(map(str, value)) if isinstance(value, list) else str(value)
+        for written, before, after in numbers_around(text):
+            if all(_backs(ep_dir, c, written, before, after) for c in claims):
+                yield _block("seo.json", f"seo:{written}", f"{name} says {written}, which no claim in facts.json backs; "
+                             "use a number the video shows, or add the claim", f"{name} ของคลิปมีตัวเลข {written} ที่ไม่มีข้ออ้างรองรับ")
+        for m in JUDGE_RE.finditer(text):
+            yield Finding("judge", "seo.json", f"seo:{m.group()}", f"{name} says {m.group()!r}",
+                          f"{name} ของคลิปใช้คำว่า «{m.group()}»: {text}")
+        for kind, word, entry in glossary.problems(settled, text):
+            if kind == "word":
+                yield _block("seo.json", f"seo:word:{word}", f"{name} says {word!r}; the channel says {entry['use']!r} (glossary)",
+                             f"{name} ของคลิปใช้คำว่า «{word}» ช่องเราใช้คำว่า «{entry['use']}»")
 
 
 def check_evidence(ep_dir: Path | str, offline: bool = False, refetch: bool = False) -> list[Finding]:

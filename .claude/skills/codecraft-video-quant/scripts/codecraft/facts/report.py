@@ -9,11 +9,11 @@ from pathlib import Path
 
 from ..episode import manifest, timeline as T
 from . import decisions, evidence, glossary
-from .claims import GUIDE, exemptions, FactsError, Finding, load, viewer_text
+from .claims import GUIDE, exemptions, FactsError, Finding, load, sources, viewer_text
 from .decisions import STATE, accepted, inputs_digest, last_check, reapproval, tie, unaccepted
 from .numbers import numbers_in
 from .reviewer import brief, check_review, import_review, ReviewError, saved_review
-from .rules import UNCONFIRMED, check, check_evidence, sources
+from .rules import UNCONFIRMED, check, check_evidence
 
 
 def run(ep_dir: Path | str, offline: bool = False, refetch: bool = False) -> list[Finding]:
@@ -53,63 +53,81 @@ def accept(ep_dir: Path | str, finding_id: str, note: str) -> None:
 def report(ep_dir: Path | str, findings: list[Finding]) -> Path:
     """facts.md: one page in Thai for the user to read beside the storyboard."""
     ep_dir = Path(ep_dir)
-    ok, still = accepted(ep_dir), unaccepted(ep_dir, findings)
-    taken = [f for f in findings if f.level == "block" and f not in still]
-    judge = [f for f in findings if f.level == "judge"]
-    one = lambda text: " ".join(str(text).split())           # a reviewer's words never start a line of their own
-    line = lambda f: f"- **{f.scene}** {one(f.thai or f.message)}"
     try:
-        facts = load(ep_dir)
+        claims, free = load(ep_dir).get("claims") or [], exemptions(ep_dir)
     except FactsError:
-        facts = {}
+        claims, free = [], []
+    still, judge = unaccepted(ep_dir, findings), [f for f in findings if f.level == "judge"]
     unopened = {f.claim_id for f in judge if f.message.startswith(UNCONFIRMED)}
     out = [f"# ผลตรวจเนื้อหา: {T.load(ep_dir)['episode'].get('title', '')}", "",
            f"ต้องแก้ {len(still)} ข้อ · ให้คุณตัดสิน {len(judge)} ข้อ"
            + (f" · ยังไม่ได้ยืนยันแหล่งอ้างอิง {len(unopened)} ข้อ" if unopened else ""), "",
            "การตรวจนี้ลดข้อผิดพลาด แต่ไม่รับประกันว่าเนื้อหาถูกทั้งหมด ผู้ตรวจเป็น AI และพลาดได้", "",
-           f"## ต้องแก้ก่อนไปต่อ ({len(still)})", "", *(map(line, still) if still else ["ไม่มี"]), ""]
-    if taken:
-        out += ["### ข้อที่คุณยอมรับไว้แล้ว", "", *[f"{line(f)} (คุณบอกว่า: {one(ok[f.claim_id]['note'])})" for f in taken], ""]
-    out += [f"## ให้คุณตัดสิน ({len(judge)})", ""]
+           *_to_fix(ep_dir, findings, still), *_to_judge(judge),
+           "## ผู้เขียนระบุว่าไม่ต้องมีแหล่งอ้างอิง", "",
+           *([f"- **{where}** «{_one(what)}» เหตุผลของผู้เขียน: {_one(why)}" for where, what, why in free] or ["ไม่มี"]), "",
+           "## ผ่านแล้ว", "", *(_passed(claims, findings, unopened) or ["ไม่มี"]), "",
+           "## ใครตรวจ", "", *(_who(ep_dir) or ["ยังไม่มีผู้ตรวจ"])]
+    path = ep_dir / "facts.md"
+    path.write_text("\n".join(out) + "\n", encoding="utf-8")
+    return path
+
+
+def _one(text) -> str:
+    """On one line: a reviewer's words never start a line of their own."""
+    return " ".join(str(text).split())
+
+
+def _to_fix(ep_dir: Path, findings: list[Finding], still: list[Finding]) -> list[str]:
+    line = lambda f: f"- **{f.scene}** {_one(f.thai or f.message)}"
+    out = [f"## ต้องแก้ก่อนไปต่อ ({len(still)})", "", *(map(line, still) if still else ["ไม่มี"]), ""]
+    ok = accepted(ep_dir)
+    if taken := [f for f in findings if f.level == "block" and f not in still]:
+        out += ["### ข้อที่คุณยอมรับไว้แล้ว", "", *[f"{line(f)} (คุณบอกว่า: {_one(ok[f.claim_id]['note'])})" for f in taken], ""]
+    return out
+
+
+def _to_judge(judge: list[Finding]) -> list[str]:
+    out = [f"## ให้คุณตัดสิน ({len(judge)})", "", *([] if judge else ["ไม่มี", ""])]
     for scene in dict.fromkeys(sorted((f.scene for f in judge), key=lambda s: (not re.fullmatch(r"s\d+", s), s))):
-        out += [f"### {scene}", "", *[f"- {one(f.thai or f.message)}" for f in judge if f.scene == scene], ""]
-    out += [*([] if judge else ["ไม่มี", ""]), "## ผู้เขียนระบุว่าไม่ต้องมีแหล่งอ้างอิง", ""]
-    free = exemptions(ep_dir) if facts else []
-    out += [f"- **{where}** «{one(what)}» เหตุผลของผู้เขียน: {one(why)}" for where, what, why in free] or ["ไม่มี"]
-    out += ["", "## ผ่านแล้ว", ""]
+        out += [f"### {scene}", "", *[f"- {_one(f.thai or f.message)}" for f in judge if f.scene == scene], ""]
+    return out
+
+
+def _passed(claims: list[dict], findings: list[Finding], unopened: set[str]) -> list[str]:
+    """Claims tied to data or to a page, with nothing left to fix in them, their script or their scenes."""
     flagged = {i for f in findings if f.level == "block" for i in (f.claim_id, f.claim_id.split(":")[0])}
-    noted = {f.claim_id for f in judge}
+    noted = {f.claim_id for f in findings if f.level == "judge"}
     wrong_in = {f.scene for f in findings if f.level == "block" and not f.claim_id.endswith("unreviewed")}
-    passed = []
-    for c in facts.get("claims") or []:
-        ev = c.get("evidence") or {}
+    out = []
+    for c in claims:
+        ev, where = c.get("evidence") or {}, c.get("scenes") or []
+        if c.get("kind") not in ("computed", "sourced") or {c.get("id"), f"rerun:{ev.get('script')}"} & flagged \
+                or wrong_in & set(where) or c.get("id") in unopened:
+            continue
         src = ev.get("url") or " และ ".join(ev[k] for k in ("script", "data") if ev.get(k))
-        bad_script = ev.get("script") and f"rerun:{ev['script']}" in flagged
-        if c.get("kind") in ("computed", "sourced") and c.get("id") not in flagged and not bad_script \
-                and not wrong_in & set(c.get("scenes") or []) and c.get("id") not in unopened:
-            if c["kind"] == "sourced":
-                how = "พบข้อความที่อ้างในหน้านี้"
-            else:
-                how = ("ตัวเลขตรงกับข้อมูล" if sources(c) else "มาจากข้อมูลของตอน ไม่มีตัวเลขให้เทียบ") + \
-                      (" และรันซ้ำได้ผลเดิม" if ev.get("script") else "")
-            how += " · มีข้อสังเกตด้านบน" if c.get("id") in noted else ""
-            passed.append(f"- **{', '.join(c.get('scenes') or [])}** «{one(c.get('says'))}» ที่มา: {one(src)} ({how})")
-    out += passed or ["ไม่มี"]
-    out += ["", "## ใครตรวจ", ""]
-    who: dict[tuple, list[str]] = {}
+        out.append(f"- **{', '.join(where)}** «{_one(c.get('says'))}» ที่มา: {_one(src)} "
+                   f"({_how(c)}{' · มีข้อสังเกตด้านบน' if c.get('id') in noted else ''})")
+    return out
+
+
+def _how(c: dict) -> str:
+    if c["kind"] == "sourced":
+        return "พบข้อความที่อ้างในหน้านี้"
+    return ("ตัวเลขตรงกับข้อมูล" if sources(c) else "มาจากข้อมูลของตอน ไม่มีตัวเลขให้เทียบ") + \
+        (" และรันซ้ำได้ผลเดิม" if (c.get("evidence") or {}).get("script") else "")
+
+
+def _who(ep_dir: Path) -> list[str]:
     try:
         seen = (saved_review(ep_dir) or {}).get("scenes", {})
     except ReviewError:
         seen = {}
+    who: dict[tuple, list[str]] = {}
     for sid, e in seen.items():
         who.setdefault((e.get("by"), bool(e.get("independent"))), []).append(sid)
-    for (by, independent), ids in who.items():
-        kind = "ผู้ตรวจอิสระ ไม่ได้เขียนบทนี้" if independent else "ผู้เขียนบทตรวจงานตัวเอง น่าเชื่อถือน้อยกว่าผู้ตรวจอิสระ"
-        out.append(f"- {one(by)} ({kind}): ฉาก {', '.join(ids)}")
-    out += [] if who else ["ยังไม่มีผู้ตรวจ"]
-    path = ep_dir / "facts.md"
-    path.write_text("\n".join(out) + "\n", encoding="utf-8")
-    return path
+    kind = {True: "ผู้ตรวจอิสระ ไม่ได้เขียนบทนี้", False: "ผู้เขียนบทตรวจงานตัวเอง น่าเชื่อถือน้อยกว่าผู้ตรวจอิสระ"}
+    return [f"- {_one(by)} ({kind[independent]}): ฉาก {', '.join(ids)}" for (by, independent), ids in who.items()]
 
 
 def _starter(ep_dir: Path) -> str:

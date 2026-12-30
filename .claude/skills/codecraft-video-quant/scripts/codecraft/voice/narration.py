@@ -198,39 +198,23 @@ def tts_main(argv: list[str]) -> int:
     ap.add_argument("--json", action="store_true", help="print a short machine-readable result")
     a = ap.parse_args(argv)
     ep = Path(a.episode_dir)
-    problems = validate(ep, require_audio=False, retiming=True)
-    if problems:
-        print(f"timeline has {len(problems)} problem(s); no audio made:")
-        for p in problems:
-            print(f"  {p}")
+    if problems := validate(ep, require_audio=False, retiming=True):
+        print(f"timeline has {len(problems)} problem(s); no audio made:", *problems, sep="\n  ")
         return 1
     tl = T.load(ep)
     backend, ids = tl["episode"]["voice"]["backend"], [s["id"] for s in tl["scenes"]]
-    only = [s for s in a.scenes.split(",") if s] if a.scenes else None
-    retake = [s for s in a.retake.split(",") if s] if a.retake else None
-    if retake and backend == "file":
-        print("--retake is for generated voices. Put the new recording in vo_in/ and run `cc tts`.")
+    try:
+        only, retake = _chosen(a.scenes, a.retake, ids, backend)
+    except ValueError as e:
+        print(e)
         return 2
-    if retake and not only:
-        only = retake
-    if unknown := [s for s in [*(only or []), *(retake or [])] if s not in ids]:
-        print(f"unknown scene id(s): {', '.join(unknown)}; scenes are: {', '.join(ids)}")
-        return 2
-    if backend != "stub" and not a.dry_run:      # a real voice costs money or the user's time: the script must be checked first
+    if a.dry_run:
+        _show_plan(backend, plan(ep, only, retake), a.json)
+        return 0
+    if backend != "stub":                        # a real voice costs money or the user's time: the script must be checked first
         if why := decisions.refusal(ep, "narration"):
             print(why + "\nA silent `stub` voice still works for layout and timing.")
             return 1
-    if a.dry_run:
-        jobs = plan(ep, only, retake)
-        chars, paid = sum(len(j["text"]) for j in jobs), sum(len(j["text"]) for j in jobs if j["paid"])
-        if a.json:
-            print(json.dumps({"backend": backend, "scenes": [{"id": j["id"], "chars": len(j["text"]), "paid": j["paid"]}
-                                                             for j in jobs], "chars": chars, "paid_chars": paid}))
-        else:
-            for j in jobs:
-                print(f"  {j['id']}  {len(j['text']):>4} chars  {'PAID' if j['paid'] else 'free'}  {j['text']}")
-            print(f"{len(jobs)} scene(s), {chars} characters, backend {backend}; paid characters: {paid}")
-        return 0
     unchanged = [j["id"] for j in plan(ep, only) if j["same_recording"]]
     try:
         done = synthesize(ep, only, a.confirm_paid, retake)
@@ -240,25 +224,48 @@ def tts_main(argv: list[str]) -> int:
     except (TTSError, local.VoiceError) as e:
         print(f"tts failed: {e}")
         return 1
-    total = T.total_duration(T.load(ep))
     if a.json:
-        print(json.dumps({"backend": backend, "generated": done, "duration": total,
-                          "same_recording": unchanged}))
+        print(json.dumps({"backend": backend, "generated": done, "duration": T.total_duration(T.load(ep)), "same_recording": unchanged}))
     else:
-        print(f"{backend}: {len(done)} scene(s) regenerated ({', '.join(done) or 'none'}); episode is {total:.1f}s")
-        for sid in unchanged:
-            print(f"CHECK {sid}: its words changed but vo_in/{sid}.wav is the same recording as before. If scenes "
-                  "were renumbered, rename the recordings to match; if the words are new, record them again.")
-        if backend == "stub":
-            print("stub audio is silent: good for layout work, and `cc pack` will refuse it")
-    for s in T.load(ep)["scenes"] if not a.json else []:
-        if words := heard_words(ep, s["id"]) if s.get("display_text") else None:
-            if misread := transcript.match(s["display_text"], words)["misread"]:
-                print(f"CHECK {s['id']}: {', '.join(misread)} did not sound right; listen, then `cc tts --retake {s['id']}` if so")
+        _show_done(ep, backend, done, unchanged)
     # cue times are only checkable against the new lengths, and markers only once the voice was heard
     if left := validate(ep, require_audio=False) + [p for p in validate(ep) if backend != "stub" and "not heard" in p.message]:
-        print(f"audio is done, but {len(left)} problem(s) remain with the new durations:")
-        for p in left:
-            print(f"  {p}")
+        print(f"audio is done, but {len(left)} problem(s) remain with the new durations:", *left, sep="\n  ")
         return 1
     return 0
+
+
+def _chosen(scenes: str | None, retakes: str | None, ids: list[str], backend: str) -> tuple[list[str] | None, list[str] | None]:
+    """--scenes and --retake as lists; None means every scene that needs it."""
+    only, retake = ([s for s in (given or "").split(",") if s] or None for given in (scenes, retakes))
+    if retake and backend == "file":
+        raise ValueError("--retake is for generated voices. Put the new recording in vo_in/ and run `cc tts`.")
+    if unknown := [s for s in [*(only or []), *(retake or [])] if s not in ids]:
+        raise ValueError(f"unknown scene id(s): {', '.join(unknown)}; scenes are: {', '.join(ids)}")
+    return only or retake, retake
+
+
+def _show_plan(backend: str, jobs: list[dict], as_json: bool) -> None:
+    """What `cc tts` would send, and how much of it is charged."""
+    chars, paid = sum(len(j["text"]) for j in jobs), sum(len(j["text"]) for j in jobs if j["paid"])
+    if as_json:
+        print(json.dumps({"backend": backend, "scenes": [{"id": j["id"], "chars": len(j["text"]), "paid": j["paid"]} for j in jobs],
+                          "chars": chars, "paid_chars": paid}))
+        return
+    for j in jobs:
+        print(f"  {j['id']}  {len(j['text']):>4} chars  {'PAID' if j['paid'] else 'free'}  {j['text']}")
+    print(f"{len(jobs)} scene(s), {chars} characters, backend {backend}; paid characters: {paid}")
+
+
+def _show_done(ep: Path, backend: str, done: list[str], unchanged: list[str]) -> None:
+    """What was made, and what a person should listen to."""
+    tl = T.load(ep)
+    print(f"{backend}: {len(done)} scene(s) regenerated ({', '.join(done) or 'none'}); episode is {T.total_duration(tl):.1f}s")
+    for sid in unchanged:
+        print(f"CHECK {sid}: its words changed but vo_in/{sid}.wav is the same recording as before. If scenes "
+              "were renumbered, rename the recordings to match; if the words are new, record them again.")
+    if backend == "stub":
+        print("stub audio is silent: good for layout work, and `cc pack` will refuse it")
+    for s in (s for s in tl["scenes"] if s.get("display_text")):
+        if misread := transcript.match(s["display_text"], heard_words(ep, s["id"]) or [])["misread"]:
+            print(f"CHECK {s['id']}: {', '.join(misread)} did not sound right; listen, then `cc tts --retake {s['id']}` if so")
