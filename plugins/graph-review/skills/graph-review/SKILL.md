@@ -5,8 +5,10 @@ description: >-
   Use BEFORE editing, renaming, splitting, refactoring or deleting an existing function or file (shows its source,
   callers and tests in one command), AFTER editing (finds newly broken links and changed lines no test protects),
   before merging or reviewing a branch, and when asked to find unused code or files, circular imports, broken imports
-  or duplicate functions, what a change affects, or to review or clean up a codebase.
+  or duplicate functions, or to review or clean up a codebase.
   Also checks HTML books for broken links, unreachable pages and terms used before they are defined.
+  ใช้ก่อนแก้/ลบ/แยก/เปลี่ยนชื่อโค้ดเดิม, หลังแก้เสร็จ, ก่อน merge, ตรวจโค้ด, หาโค้ดตาย, import วน, แก้ตรงนี้กระทบอะไร,
+  เทสต์คุมไหม, ตรวจหนังสือ, หาลิงก์เสีย.
   Not for logic bugs, style, or checking whether content is correct.
 ---
 

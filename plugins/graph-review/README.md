@@ -10,7 +10,7 @@ and checks HTML books when a config is present · pure Python 3 stdlib, nothing 
 /plugin marketplace add sukarenormous-ship-it/claude-code-project
 /plugin install graph-review@claude-code-project
 ```
-Then call it with `/graph-review:graph-review` or say "review this repo's code with the graph".
+Then call it with `/graph-review:graph-review` or say "ตรวจโค้ด repo นี้ด้วยกราฟ".
 
 **One repo only:** copy the `skills/graph-review` folder to `.claude/skills/graph-review` in that repo
 (this repo uses a symlink `.claude/skills/graph-review → plugins/graph-review/skills/graph-review`).
