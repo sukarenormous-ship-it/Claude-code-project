@@ -7,10 +7,13 @@ if str(SCRIPTS) not in sys.path:
 
 import pytest
 
-from codecraft import facts, glossary
+from codecraft import facts, glossary, voice
 
 # The channel's glossary is the owner's content and changes with every episode: tests read a fixed one.
 glossary.CHANNEL = Path(__file__).parent / "fixtures" / "glossary.json"
+
+# No test may find, or start, the real voice models of the machine it runs on.
+voice.HOME = Path(__file__).parent / "no-voice-here"
 
 # Most tests build episodes with no fact check, so the content gate is off for the whole run
 # (module-scoped fixtures included) and a test turns it back on with @pytest.mark.facts_gate.

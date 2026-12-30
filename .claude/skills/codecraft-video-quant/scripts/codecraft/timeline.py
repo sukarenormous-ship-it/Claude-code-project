@@ -101,18 +101,37 @@ def _weight(text: str) -> int:
     return sum(max(1, _sounded(w)) for w in cue_parts(text))
 
 
+def anchors(text: str) -> dict[str, int]:
+    """The points of display_text that can be tied to the voice: {name: index of the first character after it}.
+
+    A [#marker] goes by its own name. A subtitle break goes by how much has been said before it ("|34"), so its name
+    stays right when other breaks are added or removed. A break beside a marker is the same moment, and left out.
+    """
+    out, seen, end = {}, {0, _weight(text)}, _weight(text)
+    for m in MARKER_RE.finditer(text):
+        out.setdefault(m.group(1), m.end())
+        seen.add(_weight(text[:m.start()]))
+    for m in re.finditer(r"\|", text):
+        at = _weight(text[:m.start()])
+        if at not in seen and at < end:
+            seen.add(at)
+            out[f"|{at}"] = m.end()
+    return dict(sorted(out.items(), key=lambda kv: kv[1]))
+
+
 def speech_clock(scene: dict):
     """A function from "characters said so far" to scene seconds.
 
     The voiced span runs from LEAD_IN to duration - HOLD and is shared out by sounded characters.
-    `heard_at` ({"marker": seconds}) pins a marker to where the voice really is; the rest is shared out between the pins.
+    `heard_at` ({anchor: seconds}, see `anchors`) pins the voice to where it really is; the rest is shared out between the pins.
     """
     text, end = scene.get("display_text") or "", max(LEAD_IN, float(scene["duration"]) - HOLD)
     heard, pins = scene.get("heard_at") or {}, [(0, LEAD_IN)]
-    for m in MARKER_RE.finditer(text):
-        at = _weight(text[:m.start()])
-        if m.group(1) in heard and at > pins[-1][0]:
-            pins.append((at, float(heard[m.group(1)])))
+    at = {m.group(1): _weight(text[:m.start()]) for m in MARKER_RE.finditer(text)}
+    at |= {name: int(name[1:]) for name in heard if name.startswith("|") and name[1:].isdigit()}
+    for name in sorted((n for n in heard if n in at), key=at.get):
+        if pins[-1][0] < at[name] and pins[-1][1] <= heard[name] <= end:
+            pins.append((at[name], float(heard[name])))
     pins.append((max(_weight(text), pins[-1][0] + 1), end))
 
     def clock(said: float) -> float:

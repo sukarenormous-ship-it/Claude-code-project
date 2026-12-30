@@ -109,7 +109,7 @@ def next_step(ep_dir: Path | str) -> str:
         return ("Gate 3: ask the user to confirm opening, subtitle style and colour, TTS source, paid backend. "
                 f"After they say yes: `cc gate {ep_dir} approve 3 --note ...`")
     from .validate import validate
-    if any(p.field in ("audio", "duration", "tts_hash") for p in validate(ep_dir)):
+    if any(p.field in ("audio", "duration", "tts_hash", "heard_at") for p in validate(ep_dir)):
         return "Gate 4: `cc tts` (some scenes have no audio, or their narration changed)"
     current = fingerprint.compute(ep_dir)
     for name in STEPS:

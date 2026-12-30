@@ -75,22 +75,18 @@ def test_dark_theme_is_not_mistaken_for_black(tmp_path):
     assert "black" not in {p.field for p in qc.run(ep, render.render_episode(ep, "smoke"))}
 
 
-def test_asr_check_skipped_with_notice_when_whisper_missing(ready, monkeypatch):
-    monkeypatch.setattr(qc, "_load_whisper", lambda: None)
+def test_says_when_nobody_listened_back(ready):
     report = qc.inspect(*ready)
-    assert any("faster-whisper" in n for n in report["notices"]) and report["problems"] == []
+    assert any("s01" in n and "listen" in n for n in report["notices"]) and report["problems"] == []
 
 
-def test_asr_lists_words_that_differ(ready, monkeypatch):
+def test_lists_english_words_heard_wrong(ready, monkeypatch):
     ep, video = ready
-    heard = {s["id"]: T.spoken_text(s["display_text"]) for s in T.load(ep)["scenes"]}
-    first = T.load(ep)["scenes"][0]
-    word = T.cue_parts(first["display_text"])[0]
-    heard["s01"] = heard["s01"].replace(word, "คำอื่น")
-    monkeypatch.setattr(qc, "_load_whisper", lambda: lambda wav: heard[wav.stem])
+    monkeypatch.setattr(qc.tts, "heard_words", lambda ep, sid: [["เรียก Overboard", 0.0, 1.0]] if sid == "s01" else [["ดี", 0, 1]])
+    monkeypatch.setattr(qc.voice, "match", lambda text, words: {"misread": ["overbought"] if "board" in words[0][0] else []})
     report = qc.inspect(ep, video)
     assert report["problems"] == []                                       # a hint for the ear, not a failure
-    assert any("s01" in n and word in n for n in report["notices"])
+    assert any("s01" in n and "overbought" in n for n in report["notices"])
     assert not any("s06" in n for n in report["notices"])
 
 

@@ -105,7 +105,7 @@ def test_file_backend_copies_and_resamples_to_48k(tmp_path):
     with wave.open(str(ep / "audio_cache" / "s01.wav")) as w:
         assert (w.getframerate(), w.getnchannels(), w.getsampwidth()) == (48000, 1, 2)
         assert abs(w.getnframes() / 48000 - 1.2) < 0.01
-    assert validate(ep) == [] and tts.synthesize(ep) == []
+    assert {p.field for p in validate(ep)} == {"heard_at"} and tts.synthesize(ep) == []     # nobody has listened yet
     write_wav(ep / "vo_in" / "s03.wav", 2.0, sr=44100, freq=210.0)       # the narrator re-records one scene
     assert tts.synthesize(ep) == ["s03"]
 

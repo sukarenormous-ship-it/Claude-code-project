@@ -8,7 +8,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import fingerprint, manifest, probe, render, scenes, sound, subs
+from . import fingerprint, manifest, probe, render, scenes, sound, subs, tts, voice
 from . import timeline as T
 from .core import Problem
 from .theme import FORMATS
@@ -31,29 +31,16 @@ def _black(video: Path) -> list[tuple[float, float]]:
     return [(float(a), float(b)) for a, b in re.findall(r"black_start:([\d.]+) black_end:([\d.]+)", r.stderr)]
 
 
-def _load_whisper():
-    """A function wav path -> transcript, or None when faster-whisper is not installed."""
-    try:
-        from faster_whisper import WhisperModel
-    except ImportError:
-        return None
-    model = WhisperModel("small", device="cpu", compute_type="int8")
-    return lambda wav: " ".join(s.text for s in model.transcribe(str(wav), language="th")[0])
-
-
-def _asr_notices(ep_dir: Path, tl: dict) -> list[str]:
-    listen = _load_whisper()
-    if listen is None:
-        return ["pronunciation check skipped: faster-whisper is not installed; listen to the narration yourself"]
-    out = []
-    for s in tl["scenes"]:
-        if not s.get("display_text"):
-            continue
-        heard = re.sub(r"\s+", "", listen(ep_dir / "audio_cache" / f"{s['id']}.wav")).lower()
-        missing = [w for w in T.cue_parts(s["display_text"]) if w.lower() not in heard]
-        if missing:
-            out.append(f"[{s['id']}] not heard as written, listen to: {', '.join(missing)}")
-    return out
+def _voice_notices(ep_dir: Path, tl: dict) -> list[str]:
+    """What `cc tts` heard in each take: a hint for the ear, never a failure."""
+    out, unheard = [], []
+    for s in [s for s in tl["scenes"] if s.get("display_text")]:
+        words = tts.heard_words(ep_dir, s["id"])
+        if words is None:
+            unheard.append(s["id"])
+        elif misread := voice.match(s["display_text"], words)["misread"]:
+            out.append(f"[{s['id']}] not heard as written, listen to: {', '.join(misread)}")
+    return out + ([f"nobody has listened back to {', '.join(unheard)}; listen to the narration yourself"] if unheard else [])
 
 
 def inspect(ep_dir: Path | str, video: Path) -> dict:
@@ -123,7 +110,7 @@ def inspect(ep_dir: Path | str, video: Path) -> dict:
                 continue
             if any(y.start < x.end - 1e-6 for x, y in zip(cues, cues[1:])):
                 bad("subtitles", "two cues are on screen at once", s["id"])
-    notices += _asr_notices(ep_dir, tl)
+    notices += [] if stub else _voice_notices(ep_dir, tl)
     return {"problems": problems, "notices": notices, "measured": measured}
 
 

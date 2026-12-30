@@ -19,6 +19,7 @@ COMMANDS = {
     "gate": ("codecraft.manifest:gate_main", "record a user approval of a STOP gate"),
     "validate": ("codecraft.validate:validate_main", "check timeline.json against every rule"),
     "tts": ("codecraft.tts:tts_main", "make or import narration and set scene durations"),
+    "voice": ("codecraft.voice:voice_main", "is the channel's local voice ready; `voice setup` installs it (no episode folder)"),
     "probe": ("codecraft.probe:probe_main", "check motion, layout and freezes before the full render"),
     "still": ("codecraft.render:still_main", "save one frame as a PNG to look at"),
     "render": ("codecraft.render:render_main", "render scenes and join them (--mode smoke|full)"),

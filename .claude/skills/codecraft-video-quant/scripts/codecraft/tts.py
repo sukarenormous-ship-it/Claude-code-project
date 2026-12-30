@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import manifest
+from . import manifest, voice as local_voice
 from . import timeline as T
 from .theme import FORMATS
 from .timeline import apply_pronunciation, cache_key  # noqa: F401  (part of this module's interface)
@@ -28,6 +28,7 @@ STUB_CHARS_PER_SECOND = 14          # rough Thai narration pace, used only to si
 # https://aistudio.google.com/docs/speech-generation (read 2026-12-30)
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 GEMINI_TIMEOUT = 180
+MAX_TAKES = 3                       # readings of one scene by the local voice before a person is asked
 
 
 class TTSError(Exception):
@@ -200,6 +201,7 @@ def _store(ep_dir: Path, sid: str, key: str, wav_seconds: float, backend: str, s
     spec["duration"] = T.snap_up(T.LEAD_IN + wav_seconds + T.HOLD, FORMATS[tl["episode"]["format"]]["fps"])
     spec["tts_hash"] = key
     spec.pop("heard_at", None)              # it was heard in the old take
+    (ep_dir / "audio_cache" / f"{sid}.heard.json").unlink(missing_ok=True)
     T.save(ep_dir, tl)
     m = manifest.read(ep_dir)
     sources, made_by = dict(m.get("vo_sources", {})), {**m.get("tts_backends", {}), sid: backend}
@@ -247,6 +249,98 @@ def _retime(ep_dir: Path, only: list[str] | None) -> None:
         T.save(ep_dir, tl)
 
 
+# ---- the local voice, and listening back ----
+
+def _judge(s: dict, wav: Path, words: list, gender: str) -> tuple[str, list[str]]:
+    """Why this take cannot be used ("" when it can), and the English words that were misread in it."""
+    f0, (lo, hi), got = f0_median(wav), F0_RANGE[gender], local_voice.match(s["display_text"], words)
+    if not lo <= f0 <= hi:
+        return f"pitch {f0:.0f} Hz is outside {lo}-{hi} Hz", got["misread"]
+    if lost := [a for a in T.markers(s["display_text"]) if a not in got["times"]]:
+        return "the words after " + ", ".join(f"[#{a}]" for a in lost) + " were not heard", got["misread"]
+    if got["coverage"] < local_voice.MIN_COVERAGE:
+        return f"only {got['coverage']:.0%} of the words were heard", got["misread"]
+    return "", got["misread"]
+
+
+def _speak_local(ep_dir: Path, jobs: list[dict], voice: dict, retake: list[str]) -> list[str]:
+    """Speak, listen, and speak again what came out wrong. A take with a misread English word is a last resort."""
+    scenes, takes = {s["id"]: s for s in T.load(ep_dir)["scenes"]}, ep_dir / "audio_cache" / "takes"
+    takes.mkdir(parents=True, exist_ok=True)
+    first = {j["id"]: len(list(takes.glob(f"{j['key']}-*.wav"))) if j["id"] in retake else 0 for j in jobs}
+    best: dict[str, tuple] = {}         # sid -> (misread, take, words)
+    why: dict[str, str] = {}
+    todo = list(jobs)
+
+    def keep(j):
+        misread, take, words = best[j["id"]]
+        final = ep_dir / "audio_cache" / f"{j['id']}.wav"
+        shutil.copyfile(take, final.with_suffix(".part"))
+        os.replace(final.with_suffix(".part"), final)
+        with wave.open(str(final)) as w:
+            _store(ep_dir, j["id"], j["key"], w.getnframes() / w.getframerate(), "local", None)
+        _remember(ep_dir, j["id"], words)
+    for n in range(1, MAX_TAKES + 1):
+        path = {j["id"]: takes / f"{j['key']}-{first[j['id']] + n}.wav" for j in todo}
+        if new := [{**j, "out": str(path[j["id"]]), "seed": first[j["id"]] + n, "gender": voice["gender"],
+                    "speed": voice.get("speed", 1.0)} for j in todo if not path[j["id"]].is_file()]:
+            local_voice.speak(new)
+        heard = local_voice.listen([path[j["id"]] for j in todo]) if todo else {}
+        for j in list(todo):
+            sid, take = j["id"], path[j["id"]]
+            why[sid], misread = _judge(scenes[sid], take, heard[str(take)], voice["gender"])
+            if not why[sid] and (sid not in best or len(misread) < len(best[sid][0])):
+                best[sid] = (misread, take, heard[str(take)])
+            if sid in best and not best[sid][0]:
+                keep(j)
+                todo.remove(j)
+    for j in [j for j in todo if j["id"] in best]:
+        keep(j)
+        todo.remove(j)
+    if todo:
+        raise TTSError("; ".join(f"[{j['id']}] none of {MAX_TAKES} takes could be used: {why[j['id']]}" for j in todo)
+                       + f". Reword the line, or try new takes with `cc tts --retake {','.join(j['id'] for j in todo)}`")
+    return [j["id"] for j in jobs]
+
+
+def _remember(ep_dir: Path, sid: str, words: list) -> None:
+    """Keep what was heard in the current WAV, so a marker added later can be timed without listening again."""
+    wav = ep_dir / "audio_cache" / f"{sid}.wav"
+    wav.with_suffix(".heard.json").write_text(json.dumps({"wav": _digest(wav), "words": words}, ensure_ascii=False) + "\n",
+                                              encoding="utf-8")
+
+
+def heard_words(ep_dir: Path | str, sid: str) -> list | None:
+    """The transcript of the scene's current WAV, or None when nobody has listened to it."""
+    wav = Path(ep_dir) / "audio_cache" / f"{sid}.wav"
+    try:
+        note = json.loads(wav.with_suffix(".heard.json").read_text(encoding="utf-8"))
+        return note["words"] if note["wav"] == _digest(wav) else None
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def _time_markers(ep_dir: Path, only: list[str] | None) -> None:
+    """Listen to every real take not heard yet, and fill `heard_at` from it. A time set by hand is left alone."""
+    tl = T.load(ep_dir)
+    scenes = [s for s in tl["scenes"] if s.get("display_text") and (not only or s["id"] in only)
+              and (ep_dir / "audio_cache" / f"{s['id']}.wav").is_file()]
+    new = [s["id"] for s in scenes if heard_words(ep_dir, s["id"]) is None]
+    if new and local_voice.ready():
+        heard = local_voice.listen([ep_dir / "audio_cache" / f"{sid}.wav" for sid in new])
+        for sid in new:
+            _remember(ep_dir, sid, heard[str(ep_dir / "audio_cache" / f"{sid}.wav")])
+    changed = False
+    for s in scenes:
+        words = heard_words(ep_dir, s["id"])
+        times = local_voice.match(s["display_text"], words)["times"] if words else {}
+        filled = {**{k: round(v + T.LEAD_IN, 2) for k, v in times.items()}, **s.get("heard_at", {})}
+        if filled and filled != s.get("heard_at"):
+            s["heard_at"], changed = filled, True
+    if changed:
+        T.save(ep_dir, tl)
+
+
 def synthesize(ep_dir: Path | str, only: list[str] | None = None, confirm_paid: bool = False,
                retake: list[str] | None = None) -> list[str]:
     """Bring audio_cache/ and the durations up to date. Returns the ids of the scenes that were regenerated."""
@@ -263,10 +357,13 @@ def synthesize(ep_dir: Path | str, only: list[str] | None = None, confirm_paid: 
                                 "--confirm-paid only after they agree to this run.")
     if backend == "gemini" and jobs and not (voice.get("model") and voice.get("name")):
         raise TTSError("episode.voice.model and episode.voice.name must be set for the gemini backend")
+    if backend == "local" and jobs and not local_voice.ready():
+        raise NeedsApproval("the local voice is not set up on this machine. Run `cc voice setup` once (free, about 9 GB to "
+                            "download), or set voice.backend to \"file\" and put recordings in vo_in/.")
     cache = ep_dir / "audio_cache"
     cache.mkdir(parents=True, exist_ok=True)
-    done = []
-    for j in jobs:
+    done = _speak_local(ep_dir, jobs, voice, retake or []) if backend == "local" and jobs else []
+    for j in jobs if backend != "local" else []:
         sid, final, source = j["id"], cache / f"{j['id']}.wav", None
         with tempfile.TemporaryDirectory(dir=cache) as tmp:
             part = Path(tmp) / "take.wav"
@@ -291,6 +388,8 @@ def synthesize(ep_dir: Path | str, only: list[str] | None = None, confirm_paid: 
         _store(ep_dir, sid, j["key"], seconds, backend, source)
         done.append(sid)
     _retime(ep_dir, only)
+    if backend != "stub":
+        _time_markers(ep_dir, only)
     return done
 
 
@@ -347,7 +446,7 @@ def tts_main(argv: list[str]) -> int:
     except NeedsApproval as e:
         print(e)
         return 2
-    except TTSError as e:
+    except (TTSError, local_voice.VoiceError) as e:
         print(f"tts failed: {e}")
         return 1
     total = T.total_duration(T.load(ep))
@@ -361,7 +460,12 @@ def tts_main(argv: list[str]) -> int:
                   "were renumbered, rename the recordings to match; if the words are new, record them again.")
         if backend == "stub":
             print("stub audio is silent: good for layout work, and `cc pack` will refuse it")
-    if left := validate(ep, require_audio=False):       # cue times are only checkable against the new lengths
+    for s in T.load(ep)["scenes"] if not a.json else []:
+        if words := heard_words(ep, s["id"]) if s.get("display_text") else None:
+            if misread := local_voice.match(s["display_text"], words)["misread"]:
+                print(f"CHECK {s['id']}: {', '.join(misread)} did not sound right; listen, then `cc tts --retake {s['id']}` if so")
+    # cue times are only checkable against the new lengths, and markers only once the voice was heard
+    if left := validate(ep, require_audio=False) + [p for p in validate(ep) if backend != "stub" and "not heard" in p.message]:
         print(f"audio is done, but {len(left)} problem(s) remain with the new durations:")
         for p in left:
             print(f"  {p}")

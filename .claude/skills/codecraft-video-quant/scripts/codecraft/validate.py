@@ -19,7 +19,7 @@ SFX_NAMES = ("click", "tick", "pop", "blip")
 CHARTS = ("equity", "drawdown", "distribution", "bars")
 SIMS = ("gbm", "returns_normal")
 OPENINGS = ("contrarian", "broken_chart", "split", "three_line")
-BACKENDS = ("gemini", "file", "stub")
+BACKENDS = ("local", "file", "gemini", "stub")
 TONE_KEYS = ("tone", "series_tone", "emphasis_tone")
 REQUIRED_PROPS = {
     "TitleHook": ("headline",),
@@ -212,9 +212,9 @@ def _check_props(s: dict, ep_dir: Path) -> list[Problem]:
 
 def _check_heard(s: dict) -> list[Problem]:
     defined, heard = T.markers(s.get("display_text") or ""), s.get("heard_at") or {}
-    bad = [f"there is no [#{name}] in display_text" for name in heard if name not in defined]
+    bad = [f"there is no [#{name}] in display_text" for name in heard if name not in defined and not name.startswith("|")]
     last = 0.0
-    for name in [n for n in defined if n in heard]:
+    for name in [n for n in T.anchors(s.get("display_text") or "") if n in heard]:
         t = heard[name]
         if isinstance(t, bool) or not isinstance(t, (int, float)) or not 0 <= t <= float(s.get("duration") or 0):
             bad.append(f"{name}: {t!r} is not a time inside the scene")
@@ -263,7 +263,12 @@ def _check_audio(s: dict, episode: dict, ep_dir: Path, mapping: dict, fps: int, 
     if s.get("duration") is None or abs(s["duration"] - expected) > 1 / fps + 1e-9:
         return [Problem(sid, "duration", f"is {s.get('duration')} but the audio needs {expected:.3f}s; "
                                          "run `cc tts` (durations come from the WAV, never by hand)")]
-    return []
+    if (episode.get("voice") or {}).get("backend") == "stub":
+        return []
+    lost = [n for n in dict.fromkeys(T.markers(s["display_text"])) if n not in (s.get("heard_at") or {})]
+    return [Problem(sid, "heard_at", f"not heard yet: {', '.join('#' + n for n in lost)}. Run `cc tts` where `cc voice` is ready; "
+                                     "without it, listen and write {\"marker\": seconds from the start of the scene} (WAV time + "
+                                     f"{T.LEAD_IN})")] if lost else []
 
 
 def _check_subtitles(s: dict, episode: dict) -> list[Problem]:
