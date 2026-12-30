@@ -1,0 +1,117 @@
+"""Does a chart signal beat an ordinary day? Checked against a slow, obvious version of every calculation."""
+import json
+import subprocess
+import sys
+
+import numpy as np
+import pytest
+
+from codecraft import evidence, signals as S
+
+
+@pytest.fixture(scope="module")
+def price():
+    return 100 * np.exp(np.cumsum(np.random.default_rng(3).normal(0.0002, 0.012, 1500)))
+
+
+def test_sma_is_the_plain_average_and_missing_before_it_exists(price):
+    m = S.sma(price, 50)
+    assert np.isnan(m[:49]).all() and m[49] == pytest.approx(price[:50].mean()) and m[-1] == pytest.approx(price[-50:].mean())
+
+
+def test_rsi_by_hand():
+    up, flat = np.arange(1.0, 40.0), np.full(40, 5.0)
+    assert S.rsi(up, 14)[-1] == 100 and S.rsi(up[::-1], 14)[-1] == 0 and S.rsi(flat, 14)[-1] == 50
+    p = np.array([10, 11, 10.5, 11.5, 11.0])                        # Wilder, period 2: seed on 2 changes, then smooth
+    gain, loss = (1 + 0) / 2, (0 + 0.5) / 2
+    gain, loss = (gain + 1) / 2, loss / 2
+    gain, loss = gain / 2, (loss + 0.5) / 2
+    assert S.rsi(p, 2)[-1] == pytest.approx(100 * gain / (gain + loss))
+
+
+def test_crosses_fire_once_on_the_day_it_happens():
+    x = np.array([np.nan, 1, 3, 4, 2, 1, 3])
+    assert list(np.flatnonzero(S.crosses_above(x, 2))) == [2, 6]
+    assert list(np.flatnonzero(S.crosses_below(x, 2))) == [5]
+    assert list(np.flatnonzero(S.crosses_above(x, np.full(7, 2.0)))) == [2, 6]
+
+
+def test_nothing_crosses_out_of_missing_values():
+    assert not S.crosses_above(np.array([np.nan, np.nan, 5.0, 6.0]), 2).any()
+
+
+def test_after_matches_a_slow_count_of_every_shift(price):
+    signal = S.crosses_below(S.rsi(price, 14), 35)
+    got = S.after(signal, price, days=20, expect="up")
+    n = len(price) - 21
+    later = np.array([(price[i + 21] / price[i + 1] - 1) * 100 for i in range(n)])      # bought the day after the signal
+    days = np.flatnonzero(signal[:n])
+    real = later[days].mean()
+    shifts = [later[(days + k) % n].mean() for k in range(1, n)]
+    assert got["signals"] == len(days) and got["after_pct"] == pytest.approx(real, abs=6e-4)
+    assert got["normal_pct"] == pytest.approx(later.mean(), abs=6e-4)
+    assert got["p"] == pytest.approx(np.mean([s >= real for s in shifts]), abs=1e-3)
+    assert got["random_as_good_of_100"] == round(got["p"] * 100) and got["passed"] == (got["p"] < 0.05)
+
+
+def test_expect_down_counts_the_other_side(price):
+    signal = S.crosses_above(S.rsi(price, 14), 65)
+    up, down = (S.after(signal, price, 20, e)["p"] for e in ("up", "down"))
+    assert up + down == pytest.approx(1, abs=0.01)
+    with pytest.raises(ValueError, match="up.*down"):
+        S.after(signal, price, 20, "sideways")
+
+
+def test_only_some_days_count(price):
+    where = price > np.nan_to_num(S.sma(price, 200), nan=np.inf)
+    signal = S.crosses_below(S.rsi(price, 14), 45)
+    n = len(price) - 21
+    got = S.after(signal, price, 20, "up", among=where)
+    assert got["signals"] == (signal & where)[:n].sum()
+    assert got["normal_pct"] == pytest.approx(((price[21:] / price[1:-20] - 1) * 100)[where[:n]].mean(), abs=6e-4)
+
+
+def test_too_few_signals_is_an_error_not_a_number(price):
+    with pytest.raises(ValueError, match="never"):
+        S.after(np.zeros(len(price), bool), price, 20, "up")
+
+
+def test_a_random_signal_passes_about_one_time_in_twenty(price):
+    rng, passed = np.random.default_rng(5), 0
+    for _ in range(400):
+        passed += S.after(rng.random(len(price)) < 0.03, price, 20, "up")["passed"]
+    assert 8 <= passed <= 34
+
+
+def test_totals_say_what_luck_alone_gives():
+    r = lambda p: {"p": p, "passed": p < 0.05}
+    assert S.totals([r(0.5)] * 15 + [r(0.01)]) == {"tests": 16, "passed": 1, "expected_by_chance": 0.8}
+
+
+def test_peaks_are_dated_when_they_are_known():
+    p = np.array([1, 2, 3, 9, 3, 2, 3, 4, 10, 4, 3, 2.0])
+    osc = np.array([50, 50, 60, 80, 60, 50, 50, 60, 65, 50, 50, 50.0])
+    assert list(np.flatnonzero(S.divergence(p, osc, "bearish", width=2, within=10))) == [10]       # peak on day 8, known on day 10
+    assert list(np.flatnonzero(S.divergence(-p + 20, 100 - osc, "bullish", width=2, within=10))) == [10]
+
+
+def test_prices_round_trip_and_name_their_dates(tmp_path):
+    t = np.arange(5) * 86400
+    S.save_prices(tmp_path / "prices.npz", {"S&P 500": (t, np.arange(1.0, 6.0))})
+    back = S.load_prices(tmp_path / "prices.npz")
+    assert list(back) == ["S&P 500"] and back["S&P 500"].close[-1] == 5 and back["S&P 500"].day(1) == "1970-01-02"
+
+
+def test_a_data_script_can_import_the_test_when_the_check_reruns_it(tmp_path):
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "gen.py").write_text("import json\nfrom codecraft import signals\n"
+                                              "json.dump({'n': signals.PASS_BELOW}, open('out.json', 'w'))\n")
+    (tmp_path / "data" / "out.json").write_text('{"n": 0.05}')
+    assert evidence.rerun(tmp_path, "data/gen.py", must_write=("data/out.json",)) == []
+
+
+def test_fetch_reads_the_feed_and_skips_missing_days(monkeypatch):
+    feed = {"chart": {"result": [{"timestamp": [0, 86400, 172800], "indicators": {"quote": [{"close": [1.0, None, 3.0]}]}}]}}
+    monkeypatch.setattr(S, "_get", lambda url: json.dumps(feed).encode())
+    t, c = S.fetch("^GSPC")
+    assert list(t) == [0, 172800] and list(c) == [1.0, 3.0]

@@ -6,6 +6,7 @@ import hashlib
 import html
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -90,6 +91,7 @@ def rerun(ep_dir: Path | str, script: str, timeout: float = RERUN_SECONDS, must_
                 (root / name).unlink(missing_ok=True)
             try:
                 run = subprocess.run([sys.executable, str((root / script).relative_to(root / cwd))], cwd=root / cwd,
+                                     env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])},
                                      capture_output=True, text=True, timeout=timeout)
             except subprocess.TimeoutExpired:
                 raise EvidenceError(f"{script} ran longer than {timeout:g} s; make it faster, or have it read saved results") from None
