@@ -140,6 +140,21 @@ the user sees the new `storyboard.md` and `facts.md` and says yes again
 `--offline` opens no pages (sources show as not opened) · `--refetch` opens them again · `--json`.
 `cc facts import` runs the whole check after storing the answer, so its last line is the real state.
 
+## Words
+
+`cc facts` also reads [glossary.json](glossary.json) and `videos/glossary.json` (rules in [narrative.md](narrative.md)):
+
+| `FIX` | Clear it by |
+|---|---|
+| `sNN:word:<x>`: a rendering the glossary rules out (`กฎเทรด`, `ค่าธรรมเนียม`, `นอยส์`) | Rewording to the settled word |
+| `sNN:term:<x>`: an English term the glossary does not hold | Asking the user, then adding the entry. Never add one on your own to pass |
+
+The reviewer's brief lists the settled words and asks for a `language` list: words a general Thai
+viewer would not follow, or that read as a translation. Those reach the user as `[ภาษา]` items.
+The tool cannot tell that an ordinary Thai word is a bad translation the first time it appears
+(`กฎ` for *trading rule* passed until the user caught it): the reviewer and the user catch it once,
+and its `avoid` entry stops it from then on.
+
 ## Writing so the check passes honestly
 
 Each of these came from a reviewer finding on a real episode.

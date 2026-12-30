@@ -8,7 +8,7 @@ description: >-
   สคริปต์วิดีโอ, พากย์เสียง / TTS, ซับไตเติล, or to revise, re-render, QC, or package an
   episode; or mentions Codecraft, timeline.json, or an episode folder under videos/.
 metadata:
-  version: 2026-12-30.9
+  version: 2026-12-30.10
   base: codecraft-video (2026-12-17)
 ---
 
@@ -20,8 +20,9 @@ renders, measures, and checks it. Never re-implement what a `cc.py` command alre
 ## Non-negotiables
 
 - **Language:** Communicate, plan, and report with the user in **Thai**. Narration, on-screen
-  copy, diagrams, and subtitles are **Thai**, keeping standard English Quant/Tech terms in
-  `display_text`. Code, comments, JSON keys, and logs stay English.
+  copy, diagrams, and subtitles are **Thai**; technical terms stay in English and are never
+  translated ([glossary.json](references/glossary.json), rules in [narrative.md](references/narrative.md)).
+  Code, comments, JSON keys, and logs stay English.
 - **Visual-meaning first:** Every motion explains a mechanism or trade-off. No motion added
   to keep the screen busy.
 - **No AI-drawn charts or numbers:** Charts, axes, equations, and numbers come from code and

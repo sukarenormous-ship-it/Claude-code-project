@@ -45,8 +45,24 @@ Confirm the choice with the user at Gate 3. Set it in `TitleHook.props.opening`.
   spacing by subtitle phrase makes the voice sound read out.
 - Keep English terms in English letters (`noise`, not `นอยส์`) so they get an English accent.
 - Do not end a scene on a short key word. Put one or two light words after it, or the voice may
-  swallow it: `กฎที่แค่โชคดีด้วยเหมือนกัน`, not `กฎที่แค่โชคดี`.
-- Give a short Thai gloss the first time an English Quant term appears.
+  swallow it: `กลยุทธ์ที่แค่โชคดีด้วยเหมือนกัน`, not `กลยุทธ์ที่แค่โชคดี`.
+
+## Words the channel uses
+
+The channel's words are settled in [glossary.json](glossary.json); a project adds its own in
+`videos/glossary.json`. `cc facts` stops on a word the glossary rules out and on an English term it
+does not hold.
+
+- A technical term stays in English, as people in the field say it (`out-of-sample`, `equity curve`,
+  `fee`). Never translate one into Thai and never coin a Thai word for one: the translation is longer,
+  and the viewer cannot search for it.
+- Say what the term means in plain Thai the first time it is spoken, in the same scene
+  (`out-of-sample คือข้อมูลใหม่ที่ไม่ได้ใช้ตอนเลือก`). After that, use the term alone.
+- An everyday Thai word that people in the field also use stays Thai (`กำไร`, `ขาดทุน`, `กลยุทธ์`).
+- A term the glossary does not hold: search how Thai sources write it, show the user the choices and
+  those sources at Gate 2, and add the entry (`use`, `means`, `avoid`, `approved` with the user's
+  words and the date) only after their yes. One decision per term; it then holds for every episode.
+- Keep it to three or four new terms in a 60 s script. More than that, and a general viewer is lost.
 
 ## Claims the viewer can trust
 

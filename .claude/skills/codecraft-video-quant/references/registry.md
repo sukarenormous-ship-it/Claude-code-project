@@ -77,6 +77,15 @@ smaller notes and no `wrong`: the list of notes does not converge, only the stop
 Not measured: a reviewer from another vendor, a 5-minute script, a claim that is wrong in a way the
 whole model family believes.
 
+## Changes in 2026-12-30.10
+
+- Channel glossary ([glossary.json](glossary.json), per project `videos/glossary.json`): technical
+  terms stay in English and are never translated; `cc facts` stops on a ruled-out rendering and on an
+  English term the glossary does not hold; the reviewer's brief asks for `language` notes.
+- User decision (2026-12-30): `กฎ` for *trading rule* reads as a translation; the channel says
+  `กลยุทธ์`. `in-sample`, `out-of-sample`, `fee`, `equity curve` stay in English. Entries whose
+  `approved` is empty are a starter list the user has not confirmed one by one.
+
 ## Changes in 2026-12-30.9
 
 - Content check added: `facts.json`, `cc facts` (`brief`, `import`, `accept`), `facts.md`,

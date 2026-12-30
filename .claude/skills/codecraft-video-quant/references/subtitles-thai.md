@@ -43,8 +43,8 @@ After `cc subs`, check the same marks on real frames from the video.
 - Shorts: `≤ 4` words per cue.
 - Width limit: `≤ 790 px` on 9:16, `≤ 1200 px` on 16:9. `cc subs` measures every cue with the
   real font and fails on overflow.
-- Write standard English Quant terms in `display_text`; add a brief Thai gloss on first
-  appearance.
+- Write technical terms in English in `display_text`, as [glossary.json](glossary.json) spells them,
+  and explain each in plain Thai the first time ([narrative.md](narrative.md)).
 - Thai has no spaces between words. Put a space or `|` in `display_text` where a cue may
   break. `cc subs` cuts at `|` first and at a plain space only when a piece is too long, so put `|`
   between phrases. A "word" for the 4-word limit is one such piece. `|` and `[#marker]` tags are never
