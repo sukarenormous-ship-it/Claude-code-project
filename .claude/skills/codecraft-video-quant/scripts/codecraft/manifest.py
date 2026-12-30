@@ -6,6 +6,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import fingerprint
 from . import timeline as T
 
 STOP_GATES = (2, 3, 11)   # gates the user approves; Gate 12 stops after packing, with nothing to approve
@@ -42,7 +43,7 @@ def update(ep_dir: Path | str, **fields) -> dict:
 
 def mark_step(ep_dir: Path | str, name: str, **info) -> None:
     m = read(ep_dir)
-    m["steps"][name] = {"at": _now(), **info}
+    m["steps"][name] = {"at": _now(), "fingerprint": fingerprint.compute(ep_dir), **info}
     # a step that is redone invalidates everything after it
     for later in STEPS[STEPS.index(name) + 1:]:
         m["steps"].pop(later, None)
@@ -69,11 +70,14 @@ def next_step(ep_dir: Path | str) -> str:
     from .validate import validate
     if any(p.field in ("audio", "duration", "tts_hash") for p in validate(ep_dir)):
         return "Gate 4: `cc tts` (some scenes have no audio, or their narration changed)"
+    current = fingerprint.compute(ep_dir)
     for name in STEPS:
         if name == "pack" and "11" not in gates:
             return "Gate 11: give the user build/review.html; when they have no more notes, `cc gate approve 11 --note ...`"
         if name not in m["steps"]:
             return f"`{STEP_COMMAND[name]}`"
+        if m["steps"][name].get("fingerprint") != current:
+            return f"`{STEP_COMMAND[name]}` (the timeline, data or code changed since this step last ran)"
     return "Gate 12 done: hand over deliver/ and stop. The user publishes."
 
 

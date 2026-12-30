@@ -1,0 +1,60 @@
+"""Content hashes: has anything that affects the output changed since a step ran?"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+from . import FONTS_DIR
+
+CODE_DIR = Path(__file__).resolve().parent
+VISUAL_DIRS = ("data", "external")              # episode folders that change what a frame looks like
+EPISODE_DIRS = VISUAL_DIRS + ("audio_cache", "bgm")
+AUDIO_ONLY_KEYS = ("sfx", "tts_hash", "tts_text")   # scene keys that never change a frame
+
+
+def _add_file(h, path: Path, label: str) -> None:
+    h.update(label.encode() + b"\0")
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    h.update(b"\0")
+
+
+def _add_tree(h, root: Path, label: str) -> None:
+    if root.is_file():
+        _add_file(h, root, label)
+    elif root.is_dir():
+        for p in sorted(q for q in root.rglob("*") if q.is_file() and not q.name.endswith(".part")):
+            _add_file(h, p, f"{label}/{p.relative_to(root).as_posix()}")
+
+
+def code_hash() -> str:
+    """The toolkit itself: every codecraft module and every bundled font."""
+    h = hashlib.sha256()
+    for p in sorted(CODE_DIR.glob("*.py")):
+        _add_file(h, p, f"code/{p.name}")
+    _add_tree(h, FONTS_DIR, "fonts")
+    return h.hexdigest()
+
+
+def visual_hash(ep_dir: Path | str) -> str:
+    """Toolkit + the episode files a frame can depend on (not the timeline)."""
+    ep_dir = Path(ep_dir)
+    h = hashlib.sha256(code_hash().encode())
+    _add_tree(h, ep_dir / "custom_scenes.py", "custom_scenes.py")
+    for d in VISUAL_DIRS:
+        _add_tree(h, ep_dir / d, d)
+    return h.hexdigest()
+
+
+def compute(ep_dir: Path | str) -> str:
+    """sha256 of everything an episode's output depends on. Whitespace in timeline.json is ignored."""
+    ep_dir = Path(ep_dir)
+    h = hashlib.sha256(code_hash().encode())
+    tl = json.loads((ep_dir / "timeline.json").read_text(encoding="utf-8"))
+    h.update(json.dumps(tl, sort_keys=True, ensure_ascii=False).encode())
+    _add_tree(h, ep_dir / "custom_scenes.py", "custom_scenes.py")
+    for d in EPISODE_DIRS:
+        _add_tree(h, ep_dir / d, d)
+    return h.hexdigest()
