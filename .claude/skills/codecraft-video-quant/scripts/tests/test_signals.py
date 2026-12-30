@@ -29,6 +29,13 @@ def test_rsi_by_hand():
     assert S.rsi(p, 2)[-1] == pytest.approx(100 * gain / (gain + loss))
 
 
+def test_the_first_rsi_is_not_counted_as_a_crossing():
+    price = np.r_[100 - np.arange(20.0), 80 + np.arange(20.0)]              # falling from the first day: RSI is 0 as soon as it exists
+    r = S.rsi(price, 14)
+    assert np.isnan(r[:14]).all() and r[14] == 0
+    assert not S.crosses_below(r, 30).any()                                # nobody saw it above 30, so nobody saw it fall below
+
+
 def test_crosses_fire_once_on_the_day_it_happens():
     x = np.array([np.nan, 1, 3, 4, 2, 1, 3])
     assert list(np.flatnonzero(S.crosses_above(x, 2))) == [2, 6]

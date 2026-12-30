@@ -2,6 +2,12 @@
 
 Why the skill is the way it is, newest first. The skill itself does not read this file; what holds today is in its `references/`.
 
+## Changes in 2026-12-30.17
+
+- `signals.rsi` gave 50 for the days before it can be worked out, so a first real value under 30 counted as a fall below 30 that nobody
+  saw. It is now empty (NaN), like every other indicator. An independent content reviewer found it by recounting. S&P 500, RSI below
+  30: 151 signals became 150, +1.15% became +1.17%, 18 in 100 became 17. No test in the RSI episode changed from pass to fail or back.
+
 ## Changes in 2026-12-30.16
 
 - User decision (2026-12-30, "ปรับเลย"): six lines of the RSI Short reworded, and a second pass on every script: a fresh reader of the Thai

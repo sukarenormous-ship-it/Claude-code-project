@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 
-# ---- indicators: one value per day, NaN (or 50 for RSI) until there is enough history ----
+# ---- indicators: one value per day, NaN until there is enough history ----
 
 def _windows(x: np.ndarray, n: int) -> np.ndarray:
     """One row per day: that day and the n - 1 before it. Early days hold NaN, so whatever is worked out from them is NaN."""
@@ -50,7 +50,7 @@ def rsi(price: np.ndarray, n: int = 14) -> np.ndarray:
     """RSI with Wilder's smoothing, as charting sites draw it."""
     change = np.diff(price)
     up, down = np.maximum(change, 0), np.maximum(-change, 0)
-    gain, loss, out = up[:n].mean(), down[:n].mean(), np.full(len(price), 50.0)
+    gain, loss, out = up[:n].mean(), down[:n].mean(), np.full(len(price), np.nan)
     for i in range(n, len(change) + 1):
         if i > n:
             gain, loss = (gain * (n - 1) + up[i - 1]) / n, (loss * (n - 1) + down[i - 1]) / n
