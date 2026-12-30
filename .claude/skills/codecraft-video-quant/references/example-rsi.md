@@ -31,18 +31,18 @@ do this well less than 5% of the time.
 | 17 | แปลว่า RSI ไร้ประโยชน์ไหม ยังสรุปแบบนั้นไม่ได้ครับ พูดได้แค่ว่าทดสอบแบบนี้ กับข้อมูลชุดนี้ เรายังไม่เห็นหลักฐานว่ามันได้ผลจริง | No more than the evidence |
 | 18 | เพราะงั้นครั้งหน้าใครบอกให้ซื้อขายที่เลขไหน ถามกลับไปสามข้อครับ ทดสอบกับอะไร เทียบกับอะไร แล้วลองไปกี่แบบ ถ้าตอบไม่ได้ มันก็ยังเป็นแค่ความเชื่อ แล้วคุณล่ะครับ ใช้เลขอะไรอยู่ | A tool to keep, and the question |
 
-## Short (about 55 seconds)
+## Short (about 70 seconds)
 
 | Beat | Speech | Job |
 |---|---|---|
 | 1 | ใครๆ ก็บอกว่า RSI เกิน 70 ให้ขาย ต่ำกว่า 30 ให้ซื้อ แล้วมันจริงไหมครับ | The belief |
-| 2 | RSI คือตัวเลขที่เทียบว่า 14 วันที่ผ่านมา ฝั่งขึ้นหรือฝั่งลงแรงกว่ากัน เกิน 70 เรียก overbought คือขึ้นมาแรง ต่ำกว่า 30 เรียก oversold คือลงมาแรง คนเลยเชื่อว่าเดี๋ยวราคาต้องกลับทิศ | Why people believe it |
-| 3 | เราลองกับ S&P 500 ดัชนีหุ้นสหรัฐ ตั้งแต่ปี 1970 ดูทุกครั้งที่เกิดสัญญาณ แล้วลองสุ่มช่วงเวลาเทียบ ถ้าสุ่ม 100 รอบ มีไม่ถึง 5 รอบที่ได้ดีเท่ากัน เราถึงนับว่าผ่าน คิดว่าขายที่ 70 กับซื้อที่ 30 อันไหนได้ผลกว่ากันครับ | The pass mark, then the viewer guesses |
-| 4 | ข้าม 70 แล้ว อีก 20 วันเฉลี่ยบวก 0.78% ช่วงทั่วไปบวก 0.71% แทบไม่ต่างกัน ขายไปก็ไม่ได้อะไร | Answer, side one |
-| 5 | ส่วนหลุด 30 เฉลี่ยบวก 1.15% ดูดีกว่า แต่ถ้าสุ่ม 100 รอบ ก็มีราว 18 รอบที่ได้ดีเท่านี้ เลยยังไม่ผ่าน | Answer, side two |
+| 2 | RSI คือตัวเลขที่เทียบว่า ช่วงที่ผ่านมา ปกติใช้ 14 วัน ฝั่งขึ้นหรือฝั่งลงแรงกว่ากัน เกิน 70 เรียก overbought คือขึ้นมาแรง ต่ำกว่า 30 เรียก oversold คือลงมาแรง คนเลยเชื่อว่าเดี๋ยวราคาต้องกลับทิศ | Why people believe it |
+| 3 | เราลองกับ S&P 500 ดัชนีหุ้นสหรัฐ ตั้งแต่ปี 1970 ดูทุกครั้งที่ RSI ข้าม 70 หรือหลุด 30 แล้วลองสุ่มช่วงเวลามาเทียบ 100 รอบ ถ้ามีไม่ถึง 5 รอบที่ได้ดีเท่าของจริง เราถึงนับว่าผ่าน คิดว่าขายที่ 70 กับซื้อที่ 30 อันไหนได้ผลกว่ากันครับ | The pass mark, then the viewer guesses |
+| 4 | ข้าม 70 แล้ว อีก 20 วันเฉลี่ยบวก 0.78% ช่วงทั่วไปบวก 0.71% แทบไม่ต่างกัน ขายไปก็ไม่ได้เปรียบ เพราะโดยเฉลี่ยราคายังขึ้นต่อ | Answer, side one |
+| 5 | ส่วนหลุด 30 เฉลี่ยบวก 1.15% ดูดีกว่า แต่ถ้าสุ่ม 100 รอบ ก็มีราว 18 รอบที่ได้ดีเท่านี้ เลยยังไม่ผ่าน พอลองถือ 40 กับ 60 วันกลับผ่าน แต่เราลองเพิ่มทีหลัง เลยยังสรุปไม่ได้ | Answer, side two |
 | 6 | พอลองกับหุ้น ดัชนี ทองคำ และ Bitcoin รวม 8 ตัว ตัวละสองฝั่ง ทดสอบทั้งหมด 16 แบบ ผ่านแค่แบบเดียว คือทองคำตอนหลุด 30 แต่ลองเยอะขนาดนี้ ต่อให้ไม่มีอะไรได้ผลจริง ก็บังเอิญผ่านได้ราวหนึ่งแบบอยู่แล้ว | "What about other markets?" |
 | 7 | ไม่ได้แปลว่า RSI ใช้ไม่ได้นะครับ แต่ 70 กับ 30 ยังไม่ใช่คำสั่งซื้อขาย ครั้งหน้าใครบอกให้ซื้อขายที่เลขไหน ถามกลับไปว่า ทดสอบแล้วหรือยัง | Conclusion and one question |
 
-Other holding periods gave another answer for the 30 side (5 and 10 days fail, 40 and 60 pass), so the scene
-says that on screen. The date range and `ไม่รวมปันผล fee และ slippage` stay on screen through every result. The pullback,
+Other holding periods gave another answer for the 30 side (5 and 10 days fail, 40 and 60 pass), so the
+voice says it, with the warning that it was tried afterwards: a listener never sees small print. The date range and `ไม่รวมปันผล fee และ slippage` stay on screen through every result. The pullback,
 divergence and own-level tests became their own Shorts instead of being squeezed into this one.
