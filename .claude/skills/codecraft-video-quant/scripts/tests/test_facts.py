@@ -778,3 +778,8 @@ def test_a_number_file_the_timeline_draws_from_still_asks_for_a_render(tmp_path)
     before = fingerprint.compute(ep)
     (ep / "data" / "summary.json").write_text(json.dumps({"cost": {"lost_pct": 12.4, "trades": 250}}))
     assert fingerprint.compute(ep) != before
+
+
+def test_a_picture_file_name_is_not_words_the_viewer_reads():
+    shown = facts.viewer_text({"display_text": "จบ", "props": {"cta": "ติดตาม", "picture": "external/owl-ok.png"}})
+    assert [text for _, text in shown] == ["จบ", "ติดตาม"]

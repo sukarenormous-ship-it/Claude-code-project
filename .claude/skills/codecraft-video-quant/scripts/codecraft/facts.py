@@ -35,7 +35,7 @@ JUDGE_RE = re.compile(rf"{NUMBER_WORD}+\s*(?:เปอร์เซ็นต์|%
 # Props that steer the drawing and are never read by the viewer.
 STATE = ("build", "facts", "state.json")
 NOT_SHOWN = {"at", "from", "to", "until", "id", "tone", "emphasis_tone", "layout", "opening", "chart", "side",
-             "items_at", "activate", "packet", "edges", "file", "x", "y", "data", "reveal", "series_tone",
+             "items_at", "activate", "packet", "edges", "file", "picture", "x", "y", "data", "reveal", "series_tone",
              "emphasis", "count_up"}
 SPEC = {"claims": [{"id!": shape.TEXT, "scenes!": [shape.TEXT], "says!": shape.TEXT, "kind!": shape.TEXT,
                     "why": shape.TEXT, "true_only_if": shape.TEXT,
