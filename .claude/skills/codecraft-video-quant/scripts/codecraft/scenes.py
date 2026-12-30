@@ -167,9 +167,10 @@ class Scene:
 # --------------------------------------------------------------------------- TitleHook
 
 class TitleHook(Scene):
-    """The hook: the headline is on screen from frame 0."""
+    """The hook: the headline is on screen from frame 0, then a highlight sweeps the key words."""
 
     SIZES = (168, 150, 132, 116, 100, 88, 76, 64)
+    HIGHLIGHT_ALPHA = 52        # 0-255: the highlighter band behind the emphasised words
 
     def layout(self):
         ctx, p = self.ctx, self.p
@@ -178,9 +179,7 @@ class TitleHook(Scene):
         self.pieces = [s for s in str(p.get("emphasis") or "").split("\n") if s]
         self.emph = tone(ctx.theme, p.get("emphasis_tone", "risk"))
         x0, y0, x1, y1 = self.area
-        w = x1 - x0
-        if self.opening == "split":
-            w -= ctx.px(90)
+        w = x1 - x0 - ctx.px(40)
         self.px = next((ctx.px(s) for s in self.SIZES
                         if all(text.measure(l, ctx.px(s), "extrabold")[0] <= w for l in self.lines)), None)
         if self.px is None:
@@ -199,16 +198,29 @@ class TitleHook(Scene):
             y = y.copy()
             y[130:] *= np.linspace(0.74, 0.70, len(y) - 130)
             self.series = (np.arange(len(y), dtype=float), y)
+        # lines after the first arrive one by one in these openings; otherwise all are there from frame 0
+        staged = self.opening in ("three_line", "split") and len(self.lines) > 1
+        self.late = list(range(1, len(self.lines))) if staged else []
+        scratch = draw.layer(ctx)
+        self.line_boxes, self.marks = [], []           # marks: (line index, box of its emphasised words)
+        for i in range(len(self.lines)):
+            whole, emph = self._draw_line(scratch, i)
+            self.line_boxes.append(whole)
+            if emph is not None:
+                self.marks.append((i, emph))
+
+    def _line_t(self, i: int) -> float:
+        return 0.5 + 0.6 * self.late.index(i) if i in self.late else 0.0
 
     def _segments(self, line: str):
         for piece in self.pieces:
-            i = line.find(piece)
-            if i >= 0:
-                return [(line[:i], False), (piece, True), (line[i + len(piece):], False)]
+            k = line.find(piece)
+            if k >= 0:
+                return [(line[:k], False), (piece, True), (line[k + len(piece):], False)]
         return [(line, False)]
 
-    def _draw_line(self, target, i: int, alpha_colour=None) -> tuple[Box, Box | None]:
-        """Draw headline line i centred; returns (line box, emphasised-part box)."""
+    def _draw_line(self, target, i: int, only_emphasis: bool = False) -> tuple[Box, Box | None]:
+        """Draw headline line i centred; returns (line box, box of its emphasised words)."""
         line = self.lines[i]
         total = text.measure(line, self.px, "extrabold")[0]
         x, y = self.cx - total // 2, self.top + i * self.line_h
@@ -217,33 +229,25 @@ class TitleHook(Scene):
         for seg, is_emph in self._segments(line):
             if not seg:
                 continue
-            colour = self.emph if is_emph else self.col("text")
-            b = text.draw_text(target, (x, y), seg, self.px, colour + ((255,) if rgba else ()), "extrabold",
-                               box_id=f"headline{i}")
+            if is_emph or not only_emphasis:
+                colour = self.emph if is_emph else self.col("text")
+                b = text.draw_text(target, (x, y), seg, self.px, colour + ((255,) if rgba else ()), "extrabold",
+                                   box_id=f"headline{i}")
+                emph_box = b if is_emph else emph_box
+                whole = b if whole is None else replace(whole, x0=min(whole.x0, b.x0), y0=min(whole.y0, b.y0),
+                                                        x1=max(whole.x1, b.x1), y1=max(whole.y1, b.y1))
             x += text.measure(seg, self.px, "extrabold")[0]
-            emph_box = b if is_emph else emph_box
-            whole = b if whole is None else replace(whole, x0=min(whole.x0, b.x0), y0=min(whole.y0, b.y0),
-                                                    x1=max(whole.x1, b.x1), y1=max(whole.y1, b.y1))
         return whole, emph_box
 
-    def _kicker(self, img) -> list[Box]:
-        if not self.p.get("kicker"):
-            return []
-        px = self.ctx.px(46)
-        return [text.draw_text(img, (self.cx, self.top - round(px * 2.1)), self.p["kicker"], px,
-                               self.col("text2"), "medium", anchor="ma", box_id="kicker")]
-
-    def _static_lines(self) -> range:
-        return range(1) if self.opening in ("three_line", "split") and len(self.lines) > 1 else range(len(self.lines))
-
     def draw_static(self, img):
-        boxes = self._kicker(img)
-        self.under = None
-        for i in self._static_lines():
-            whole, emph = self._draw_line(img, i)
-            boxes.append(whole)
-            if emph is not None or i == len(self.lines) - 1:
-                self.under = emph or whole
+        boxes = []
+        if self.p.get("kicker"):
+            px = self.ctx.px(46)
+            boxes.append(text.draw_text(img, (self.cx, self.top - round(px * 2.1)), self.p["kicker"], px,
+                                        self.col("text2"), "medium", anchor="ma", box_id="kicker"))
+        for i in range(len(self.lines)):
+            if i not in self.late:
+                boxes.append(self._draw_line(img, i)[0])
         if self.opening == "broken_chart":
             px = self.ctx.px(30)
             boxes.append(text.draw_text(img, (self.plot[0], self.plot[3] + self.ctx.px(24)), ILLUSTRATIVE, px,
@@ -253,35 +257,39 @@ class TitleHook(Scene):
         return boxes
 
     def render(self, t, hero=True):
-        self.static_layer()
         ctx = self.ctx
         lay, boxes = draw.layer(ctx), []
-        late = [i for i in range(len(self.lines)) if i not in self._static_lines()]
-        for n, i in enumerate(late):
-            if hero:
+        if hero:
+            pad = ctx.px(16)
+            for i, b in self.marks:                    # the highlighter sweeps in behind the key words
+                u = ease_out((t - self._line_t(i) - 0.25) / 0.5)
+                if u > 0:
+                    band = draw.layer(ctx)
+                    right = b.x0 - pad + round((b.x1 - b.x0 + 2 * pad) * u)
+                    ImageDraw.Draw(band).rounded_rectangle((b.x0 - pad, b.y0 - pad, right, b.y1 + pad),
+                                                           radius=ctx.px(14), fill=self.emph + (self.HIGHLIGHT_ALPHA,))
+                    lay.alpha_composite(band)
+                    if i not in self.late:             # keep the words crisp on top of the band
+                        self.place(lay, self.sprite(("emph", i), lambda l, i=i: [self._draw_line(l, i, True)[1]]))
+            for i in self.late:
                 sp = self.sprite(("line", i), lambda l, i=i: [self._draw_line(l, i)[0]])
-                boxes += self.place(lay, sp, ramp(t, 0.5 + 0.6 * n, None, ctx.fps), rise=True)
-        if self.opening == "broken_chart":
-            if hero:
+                boxes += self.place(lay, sp, ramp(t, self._line_t(i), None, ctx.fps), rise=True)
+            if self.opening == "broken_chart":
                 x, y = self.series
                 u = min(1.0, max(0.0, (t - 0.2) / max(0.1, self.dur * 0.6)))
-                tip = chart_kit.draw_series(lay, self.plot, x, y, u, self.col("risk" if u > 0.66 else "accent"), ctx)
+                colour = self.col("risk" if u > 0.66 else "accent")
+                tip = chart_kit.draw_series(lay, self.plot, x, y, u, colour, ctx, fill_y=self.plot[3])
                 if u > 0:
-                    draw.glow(lay, tip, ctx.px(12), self.col("risk" if u > 0.66 else "accent"), ctx)
-                    draw.dot(lay, tip, ctx.px(11), self.col("risk" if u > 0.66 else "accent"))
-        elif hero and not late and self.under is not None:
-            u = ease_out((t - 0.25) / 0.6)             # underline wipes in under the emphasised words
-            b = self.under
-            if u > 0:
-                y = b.y1 + ctx.px(14)
-                ImageDraw.Draw(lay).rounded_rectangle(
-                    (b.x0, y, b.x0 + max(ctx.px(12), round((b.x1 - b.x0) * u)), y + ctx.px(14)),
-                    radius=ctx.px(7), fill=self.emph + (255,))
+                    draw.glow(lay, tip, ctx.px(12), colour, ctx)
+                    draw.dot(lay, tip, ctx.px(11), colour)
         return lay, boxes
 
     def roi(self):
-        bottom = self.plot[3] if self.opening == "broken_chart" else self.top + self.line_h * len(self.lines)
-        return self._pad((self.area[0], self.top, self.area[2], bottom), self.ctx.px(70))
+        bs = self.line_boxes
+        box = (min(b.x0 for b in bs), min(b.y0 for b in bs), max(b.x1 for b in bs), max(b.y1 for b in bs))
+        if self.opening == "broken_chart":
+            box = (min(box[0], self.plot[0]), box[1], max(box[2], self.plot[2]), self.plot[3])
+        return self._pad(box, self.ctx.px(40))
 
 
 # --------------------------------------------------------------------------- FlowDiagram
@@ -350,10 +358,9 @@ class FlowDiagram(Scene):
     def render(self, t, hero=True):
         ctx = self.ctx
         lay, boxes = draw.layer(ctx), []
-        if hero:                                    # the path already travelled turns accent
-            for s in self.steps:
-                if s.get("packet") and t >= s["_t"] and tuple(s["packet"]) in self.edge_ix:
-                    draw.arrow(lay, *self.edges[self.edge_ix[tuple(s["packet"])]], self.col("accent"), ctx)
+        for s in self.steps:                        # the path already travelled turns accent
+            if s.get("packet") and t >= s["_t"] and tuple(s["packet"]) in self.edge_ix:
+                draw.arrow(lay, *self.edges[self.edge_ix[tuple(s["packet"])]], self.col("accent"), ctx)
         for nid in self.nodes:
             a = self._level(nid, t) if hero else 0.0
             off = self._node_sprite(nid, False)
@@ -457,11 +464,13 @@ class ChartReveal(Scene):
             if self.bars:
                 chart_kit.draw_bars(lay, self.plot, self.x, self.y, ease_out(u), self.colour, ctx)
             else:
-                tip = chart_kit.draw_series(lay, self.plot, self.x, self.y, u, self.colour, ctx, zero_based=self.zero)
+                tip = chart_kit.draw_series(lay, self.plot, self.x, self.y, u, self.colour, ctx, zero_based=self.zero,
+                                            fill_y=self.plot[1] if self.kind == "drawdown" else self.plot[3])
                 draw.glow(lay, tip, ctx.px(12), self.colour, ctx)
                 draw.dot(lay, tip, ctx.px(11), self.colour)
         for i, a in enumerate(self.p.get("annotations") or []):
-            vis = ramp(t, self.at(a.get("at"), 0.0), None, ctx.fps)
+            reached = self.t0 + (self.t1 - self.t0) * float(a.get("x", 0.5))     # when the curve gets there
+            vis = ramp(t, max(self.at(a.get("at"), 0.0), 0.0 if self.bars else reached), None, ctx.fps)
             pt = chart_kit.point_at(self.plot, self.x, self.y, float(a.get("x", 0.5)), self.zero)
             def paint(l, a=a, pt=pt, i=i):
                 colour = tone(ctx.theme, a.get("tone", "accent"))
@@ -486,6 +495,7 @@ class SplitCompare(Scene):
 
     ITEM_SIZES = (64, 58, 52, 46, 42, 38, 34, 30)
     HEAD = 150          # px reserved at the top of each card for its title
+    LIT_TINT = 0.12     # share of the column's tone mixed into its card once it is lit
 
     def layout(self):
         ctx, p = self.ctx, self.p
@@ -521,16 +531,17 @@ class SplitCompare(Scene):
                 raise SceneError(f"[{self.id}] props.{side}.items: the list does not fit its card; "
                                  f"use fewer or shorter items ({err})")
 
-    def _card(self, side):
+    def _card(self, side, lit: bool = False):
         ctx, col, r = self.ctx, self.p.get(side) or {}, self.rects[side]
         colour = tone(ctx.theme, col.get("tone", "accent"))
         def paint(lay):
-            b = draw.card(lay, r, ctx, border=colour, border_w=5)
+            b = draw.card(lay, r, ctx, border=colour, border_w=6 if lit else 4,
+                          fill=draw.tint(self.col("card"), colour, self.LIT_TINT) if lit else None)
             px = ctx.px(76)
             tb = text.draw_text(lay, (r[0] + ctx.px(40), r[1] + ctx.px(24)), str(col.get("title", "")), px,
                                 colour + (255,), "extrabold", box_id=f"{side}.title")
             return [replace(b, id=side), tb]
-        return self.sprite(("card", side), paint)
+        return self.sprite(("card", side, lit), paint)
 
     def _item(self, side, i):
         ctx, col, r = self.ctx, self.p.get(side) or {}, self.rects[side]
@@ -553,12 +564,15 @@ class SplitCompare(Scene):
         img.paste(draw.composite(img, lay))
         return boxes
 
+    def roi(self):
+        return self._pad(self.area, self.ctx.px(8))
+
     def render(self, t, hero=True):
         lay, boxes = draw.layer(self.ctx), []
         for side in ("left", "right"):
             st = self.side_t[side]
-            self.place(lay, self._card(side), ramp(t, st, None, self.ctx.fps))
-            if hero:
+            if hero:                                # the column lights up when the narration reaches it
+                self.place(lay, self._card(side, lit=True), ramp(t, st, None, self.ctx.fps))
                 for i in range(len(self.plan[side][1])):
                     boxes += self.place(lay, self._item(side, i),
                                         ramp(t, st + 0.35 + 0.3 * i, None, self.ctx.fps), rise=True)
@@ -680,7 +694,7 @@ class EndCard(Scene):
         accent = self.col("accent")
         def rule(l):
             r = self.rule_rect
-            b = draw.card(l, r, ctx, border=accent, border_w=6)
+            b = draw.card(l, r, ctx, border=accent, border_w=6, fill=draw.tint(self.col("card"), accent, 0.12))
             text.draw_text(l, (r[0] + ctx.px(44), r[1] + ctx.px(26)), "Decision Rule", ctx.px(40),
                            accent + (255,), "bold", box_id="rule.label")
             px, lines = self.rule

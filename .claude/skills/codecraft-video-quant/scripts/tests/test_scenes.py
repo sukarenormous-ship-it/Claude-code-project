@@ -199,3 +199,10 @@ def test_scene_api_prints_contract(capsys):
     assert scenes.scene_api_main([]) == 0
     out = capsys.readouterr().out
     assert "def render(self, t" in out and "custom_scenes.py" in out
+
+
+def test_chart_annotation_waits_for_the_curve_to_reach_it():
+    # the cue comes early (0.5 s) but the point it marks is 74% along a curve still being drawn
+    sc, _ = build("s03", mutate=lambda s: s["props"]["annotations"][0].update(at=0.5))
+    assert not any(b.id == "annotation0" for b in sc.boxes(1.5))
+    assert any(b.id == "annotation0" for b in sc.boxes(sc.dur - 0.1))

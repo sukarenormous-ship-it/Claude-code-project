@@ -8,6 +8,7 @@ from .core import Box, Ctx
 from .theme import rgb
 
 INACTIVE_ALPHA = 0.48          # spec: inactive nodes dim to 40-55%
+ACTIVE_TINT = 0.14             # share of the accent colour mixed into the active node's fill
 LABEL_SIZES = (84, 72, 64, 56, 48, 42, 36)
 SUB_SIZES = (44, 38, 34, 30, 26)
 
@@ -67,7 +68,8 @@ def draw_node(lay: Image.Image, box, label: str, sub: str | None, ctx: Ctx,
     x0, y0, x1, y1 = box
     tmp = Image.new("RGBA", lay.size, (0, 0, 0, 0))
     accent = rgb(ctx.theme["accent"])
-    draw.card(tmp, box, ctx, border=accent if active else None, border_w=6 if active else 3)
+    draw.card(tmp, box, ctx, border=accent if active else None, border_w=6 if active else 3,
+              fill=draw.tint(rgb(ctx.theme["card"]), accent, ACTIVE_TINT) if active else None)
     pad = ctx.px(24)
     inner_h = (y1 - y0) - 2 * pad
     lpx, llines, spx, slines = fit_node(box, label, sub, ctx, max_label_px, max_sub_px)

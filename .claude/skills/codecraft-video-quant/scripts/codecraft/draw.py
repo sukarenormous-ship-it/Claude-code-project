@@ -16,6 +16,11 @@ GLOW_ALPHA = 80     # 0-255; spec allows 60-90
 BADGE_FILL_ALPHA = 46   # translucent pill behind badge text
 
 
+def tint(base, colour, amount: float) -> tuple[int, int, int]:
+    """`base` mixed with `amount` (0..1) of `colour`: the fill of a highlighted card."""
+    return tuple(round(b + (c - b) * amount) for b, c in zip(base, colour))
+
+
 def layer(ctx: Ctx) -> Image.Image:
     return Image.new("RGBA", (ctx.W, ctx.H), (0, 0, 0, 0))
 

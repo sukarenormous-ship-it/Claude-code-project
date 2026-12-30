@@ -1,0 +1,175 @@
+import json
+
+import pytest
+from PIL import Image, ImageDraw
+
+from codecraft import fingerprint, manifest, probe, scenes, timeline as T
+from codecraft.core import Ctx
+from codecraft.theme import FORMATS, THEMES
+from helpers import FIXTURE, demo, mini, scene
+
+TL = T.load(FIXTURE)
+IDS = [s["id"] for s in TL["scenes"]]
+
+
+def built(sid, theme="light_editorial", scale=0.5):
+    tl = json.loads(json.dumps(TL))
+    tl["episode"]["theme"] = theme
+    ctx = T.make_ctx(tl, FIXTURE, scale)
+    return scenes.build_scene(scene(tl, sid), ctx), ctx
+
+
+def test_roi_mad_of_identical_frames_is_zero():
+    a = Image.new("RGB", (200, 100), "#808080")
+    assert probe.roi_mad(a, a.copy(), (0, 0, 200, 100)) == 0.0
+    assert probe.changed_pct(a, a.copy(), (0, 0, 200, 100)) == 0.0
+
+
+def test_roi_metrics_measure_only_the_roi():
+    a = Image.new("RGB", (200, 100), "black")
+    b = a.copy()
+    ImageDraw.Draw(b).rectangle((0, 0, 99, 99), fill="white")           # left half turns white
+    assert probe.roi_mad(a, b, (0, 0, 100, 100)) == 255.0
+    assert probe.roi_mad(a, b, (100, 0, 200, 100)) == 0.0
+    assert probe.changed_pct(a, b, (0, 0, 200, 100)) == 50.0
+    c = Image.new("RGB", (200, 100), (10, 10, 10))                      # below the threshold of 12
+    assert probe.changed_pct(a, c, (0, 0, 200, 100)) == 0.0
+
+
+def test_flow_diagram_fixture_meets_roi_threshold():
+    sc, ctx = built("s02")
+    m = probe.motion(sc, ctx)
+    assert m["roi_mad"] >= 8 or m["changed_pct"] >= 3
+    assert m["pass"]
+
+
+@pytest.mark.parametrize("theme", ["light_editorial", "dark_blueprint"])
+@pytest.mark.parametrize("sid", IDS)
+def test_every_fixture_scene_passes_motion(sid, theme):
+    sc, ctx = built(sid, theme)
+    assert probe.motion(sc, ctx)["pass"], probe.motion(sc, ctx)
+
+
+@pytest.mark.parametrize("theme", ["light_editorial", "dark_blueprint"])
+@pytest.mark.parametrize("sid", IDS)
+def test_hero_vs_control_thresholds(sid, theme):
+    sc, ctx = built(sid, theme)
+    h = probe.hero_control(sc, ctx)
+    assert h["mad"] >= 10 and h["changed_pct"] >= 25, h
+    assert h["pass"]
+
+
+def test_hero_check_fails_when_hero_is_a_speck(tmp_path):
+    ep = demo(tmp_path)
+    (ep / "custom_scenes.py").write_text(
+        "from PIL import ImageDraw\nfrom codecraft import draw\nfrom codecraft.scenes import Scene\n"
+        "class Speck(Scene):\n"
+        "    def render(self, t, hero=True):\n"
+        "        lay = draw.layer(self.ctx)\n"
+        "        d = ImageDraw.Draw(lay)\n"
+        "        d.rectangle((100, 100, 400, 400), outline=(120, 120, 120, 255))\n"
+        "        if hero:\n"
+        "            d.line((100, 100 + int(t * 20), 400, 100 + int(t * 20)), fill=(90, 90, 90, 255))\n"
+        "        return lay, []\n")
+    ctx = T.make_ctx(TL, ep, 0.5)
+    sc = scenes.build_scene({"id": "s09", "template": "custom:Speck", "duration": 3.0, "props": {}}, ctx)
+    assert not probe.hero_control(sc, ctx)["pass"]
+
+
+STATIC_SCENE = ("from codecraft.scenes import Scene\n"
+                "class Still(Scene):\n"
+                "    HAS_HERO = False\n"
+                "    def draw_static(self, img):\n"
+                "        from codecraft import text\n"
+                "        return [text.draw_text(img, (60, 200), 'นิ่ง', self.ctx.px(120), self.col('text'))]\n")
+
+
+def frozen_episode(tmp_path):
+    def mut(tl):
+        tl["scenes"].insert(1, {"id": "s05", "beat": "mechanism", "template": "custom:Still",
+                                "duration": 4.0, "props": {}})
+    ep = mini(tmp_path, mutate=mut)
+    (ep / "custom_scenes.py").write_text(STATIC_SCENE)
+    return ep
+
+
+def test_frozen_scene_is_detected(tmp_path, capsys):
+    ep = frozen_episode(tmp_path)
+    assert probe.probe_main([str(ep)]) == 1
+    out = capsys.readouterr().out
+    assert "freeze" in out and "s05" in out
+    result = json.loads((ep / "build" / "probe" / "probe.json").read_text())
+    assert len(result["freezes"]) >= 1 and result["freezes"][0]["scene"] == "s05"
+    assert not result["pass"] and "probe" not in manifest.read(ep)["steps"]
+
+
+def test_probe_passes_and_records_fingerprint(tmp_path):
+    ep = mini(tmp_path)
+    assert probe.probe_main([str(ep), "--json"]) == 0
+    result = json.loads((ep / "build" / "probe" / "probe.json").read_text())
+    assert result["fingerprint"] == fingerprint.compute(ep)             # test_probe_json_contains_fingerprint
+    assert manifest.read(ep)["steps"]["probe"]["fingerprint"] == result["fingerprint"]
+    assert result["pass"] and result["freezes"] == []
+    for name in ("contact_sheet.jpg", "peak.jpg", "lint.json", "probe.json"):
+        assert (ep / "build" / "probe" / name).stat().st_size > 0
+    assert json.loads((ep / "build" / "probe" / "lint.json").read_text()) == []
+    peak = Image.open(ep / "build" / "probe" / "peak.jpg")
+    assert peak.size == (1080, 1920)
+
+
+def test_probe_runs_validate_first(tmp_path, capsys):
+    ep = mini(tmp_path, mutate=lambda tl: scene(tl, "s06")["props"].pop("rule"))
+    assert probe.probe_main([str(ep)]) == 1
+    assert "s06" in capsys.readouterr().out and not (ep / "build" / "probe").exists()
+
+
+def test_probe_no_audio_is_a_preview(tmp_path):
+    ep = mini(tmp_path, audio=False)
+    assert probe.probe_main([str(ep)]) == 1
+    assert probe.probe_main([str(ep), "--no-audio"]) == 0
+    assert "probe" not in manifest.read(ep)["steps"]
+
+
+def test_probe_reports_lint_problem_with_scene(tmp_path, capsys):
+    ep = mini(tmp_path)
+    (ep / "custom_scenes.py").write_text(
+        "from codecraft import draw, text\nfrom codecraft.scenes import Scene\n"
+        "class Low(Scene):\n"
+        "    def render(self, t, hero=True):\n"
+        "        lay = draw.layer(self.ctx)\n"
+        "        y = self.ctx.H - self.ctx.px(300) - int(t * 40)\n"
+        "        if not hero:\n            return lay, []\n"
+        "        return lay, [text.draw_text(lay, (60, y), 'ทับแถบซับ', self.ctx.px(160), self.col('accent') + (255,))]\n")
+    tl = json.loads((ep / "timeline.json").read_text())
+    tl["scenes"].insert(1, {"id": "s05", "beat": "mechanism", "template": "custom:Low", "duration": 2.0, "props": {}})
+    (ep / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False))
+    assert probe.probe_main([str(ep)]) == 1
+    assert "in_subtitle_band" in capsys.readouterr().out
+    lint_rows = json.loads((ep / "build" / "probe" / "lint.json").read_text())
+    assert lint_rows and lint_rows[0]["scene"] == "s05" and lint_rows[0]["rule"] == "in_subtitle_band"
+
+
+def test_contact_sheet_has_3_columns_per_scene():
+    ctx = Ctx(W=1080, H=1920, fps=30, theme=THEMES["light_editorial"], band=400)
+    tile = Image.new("RGB", (1080, 1920), "#336699")
+    rows = [(f"s{i:02d}", "TitleHook 3.5s", [tile, tile, tile]) for i in range(1, 5)]
+    (sheet,) = probe.contact_sheets(rows, ctx)
+    lay = probe.sheet_layout(ctx)
+    assert lay["columns_per_scene"] == 3
+    assert sheet.width == lay["scenes_per_row"] * (3 * lay["tile"][0] + lay["gap"]) + lay["gap"]
+    many = [(f"s{i:02d}", "x", [tile, tile, tile]) for i in range(1, lay["scenes_per_sheet"] + 2)]
+    assert len(probe.contact_sheets(many, ctx)) == 2
+
+
+def test_fixture_layout_is_lint_clean_in_both_formats():
+    from codecraft import lint
+    for fmt in ("T-Q1", "T-Q2"):
+        tl = json.loads(json.dumps(TL))
+        tl["episode"]["format"] = fmt
+        if fmt == "T-Q2":
+            scene(tl, "s02")["props"]["layout"] = "row"
+        ctx = T.make_ctx(tl, FIXTURE, 1.0)
+        for spec in tl["scenes"]:
+            sc = scenes.build_scene(spec, ctx)
+            for t in (0.0, sc.dur / 2, sc.dur - 1 / 30):
+                assert lint.check(sc.boxes(t), ctx, spec["id"]) == [], (fmt, spec["id"], t)

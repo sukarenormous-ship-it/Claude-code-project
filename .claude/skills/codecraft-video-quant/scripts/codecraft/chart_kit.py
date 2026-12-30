@@ -73,7 +73,7 @@ def drawdown(equity: np.ndarray) -> np.ndarray:
     return equity / np.maximum.accumulate(equity) - 1.0
 
 
-def histogram(values: np.ndarray, bins: int = 24) -> tuple[np.ndarray, np.ndarray]:
+def histogram(values: np.ndarray, bins: int = 16) -> tuple[np.ndarray, np.ndarray]:
     counts, edges = np.histogram(values, bins=bins)
     return (edges[:-1] + edges[1:]) / 2, counts.astype(float)
 
@@ -119,9 +119,15 @@ def draw_axes(img: Image.Image, area, x, y, ctx: Ctx, pct: bool = False,
     return boxes
 
 
+FILL_ALPHA = 48     # 0-255: the soft area between the line and its baseline
+
+
 def draw_series(lay: Image.Image, area, x, y, upto: float, colour, ctx: Ctx,
-                width: int = 7, zero_based: bool = False) -> tuple[int, int]:
-    """Draw the first `upto` fraction (0..1) of a line, left to right. Returns the tip."""
+                width: int = 7, zero_based: bool = False, fill_y: int | None = None) -> tuple[int, int]:
+    """Draw the first `upto` fraction (0..1) of a line, left to right. Returns the tip.
+
+    fill_y: pixel row of the baseline; the area between it and the line is softly filled.
+    """
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     xr = (float(x[0]), float(x[-1]))
     px, py = _to_px(area, x, y, xr, y_range(y, zero_based))
@@ -133,6 +139,11 @@ def draw_series(lay: Image.Image, area, x, y, upto: float, colour, ctx: Ctx,
         f = (cut - x[k - 1]) / ((x[k] - x[k - 1]) or 1.0)
         pts.append((px[k - 1] + (px[k] - px[k - 1]) * f, py[k - 1] + (py[k] - py[k - 1]) * f))
     if len(pts) >= 2:
+        if fill_y is not None:
+            area_lay = Image.new("RGBA", lay.size, (0, 0, 0, 0))
+            ImageDraw.Draw(area_lay).polygon(pts + [(pts[-1][0], fill_y), (pts[0][0], fill_y)],
+                                             fill=tuple(colour) + (FILL_ALPHA,))
+            lay.alpha_composite(area_lay)
         ImageDraw.Draw(lay).line(pts, fill=tuple(colour) + (255,), width=ctx.px(width), joint="curve")
     tip = pts[-1] if pts else (px[0], py[0])
     return round(tip[0]), round(tip[1])
@@ -148,7 +159,7 @@ def draw_bars(lay: Image.Image, area, centres, counts, upto: float, colour, ctx:
     for i, c in enumerate(counts):
         h = (y1 - y0) * (c / top) * min(1.0, max(0.0, upto))
         if h >= 1:
-            d.rectangle((x0 + i * slot + slot * 0.12, y1 - h, x0 + (i + 1) * slot - slot * 0.12, y1),
+            d.rectangle((x0 + i * slot + slot * 0.06, y1 - h, x0 + (i + 1) * slot - slot * 0.06, y1),
                         fill=tuple(colour) + (255,))
 
 

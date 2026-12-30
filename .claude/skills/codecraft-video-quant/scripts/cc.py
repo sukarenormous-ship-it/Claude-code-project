@@ -18,6 +18,7 @@ COMMANDS = {
     "status": ("codecraft.manifest:status_main", "where an episode stands and what to run next"),
     "gate": ("codecraft.manifest:gate_main", "record a user approval of a STOP gate"),
     "validate": ("codecraft.validate:validate_main", "check timeline.json against every rule"),
+    "probe": ("codecraft.probe:probe_main", "check motion, layout and freezes before the full render"),
     "still": ("codecraft.render:still_main", "save one frame as a PNG to look at"),
     "render": ("codecraft.render:render_main", "render scenes and join them (--mode smoke|full)"),
     "scene-api": ("codecraft.scenes:scene_api_main", "print the contract for a custom scene (no episode folder)"),
