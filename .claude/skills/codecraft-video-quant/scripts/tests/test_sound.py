@@ -201,3 +201,11 @@ def test_noisy_recording_fails_the_mix(tmp_path):                # review I4: th
     ep = voiced_mini(tmp_path, noise=0.02)
     with pytest.raises(sound.SoundError, match="hiss"):
         sound.mix(ep, render.render_episode(ep, "smoke"))
+
+
+def test_every_kind_of_voice_has_a_line_in_the_sources(tmp_path):
+    from codecraft.validate import BACKENDS
+    for backend in BACKENDS:
+        ep = mini(tmp_path / backend, mutate=lambda tl: tl["episode"]["voice"].update(backend=backend, name=""))
+        row = json.loads(sound.write_sources(ep).read_text(encoding="utf-8"))[0]
+        assert row["kind"] == "voice" and row["source"] == backend and row["license"]

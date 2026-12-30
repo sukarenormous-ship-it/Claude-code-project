@@ -106,6 +106,7 @@ def test_validate_accepts_the_documented_props(tmp_path, name):
     ("AskHook", lambda p: p.update(picture="art:unicorn"), "props.picture"),
     ("AskHook", lambda p: p.pop("question"), "props.question"),
     ("LevelGauge", lambda p: p["low"].update(level=80), "props.low.level"),
+    ("SignalBars", lambda p: p["extra"].update(then={"text": "ไม่บอกเวลา"}), "props.extra.then.at"),
     ("GuessCards", lambda p: p["cards"].pop(), "props.cards"),
     ("GuessCards", lambda p: p["cards"][0].update(move="sideways"), "props.cards[0].move"),
     ("SignalBars", lambda p: p.pop("source_label"), "props.source_label"),
@@ -193,3 +194,38 @@ def test_the_price_path_stays_off_the_card_border(fmt):
 def test_the_pointer_is_past_each_level_when_it_is_named():
     sc = build("LevelGauge")
     assert 30 < sc.level(0.5) < 70 and sc.level(2.5 + 0.6) > 70 and sc.level(4.5 + 0.8) < 30 and sc.level(7.9) > 30
+
+
+SECOND = {"GuessCards": {"rule": {"title": "เกณฑ์ผ่าน", "text": "สุ่ม 100 รอบ ได้ดีเท่าของจริง", "picture": "art:dice", "at": 2.0,
+                                  "then": {"text": "ไม่ถึง 5 รอบ", "at": 5.0}}},
+          "SignalBars": {"extra": {"text": "ลองทีหลัง: 40 กับ 60 วัน ผ่าน", "at": 2.0, "then": {"text": "แต่ลองเพิ่มทีหลัง ยังสรุปไม่ได้", "at": 5.0}}},
+          "ResultGrid": {"luck": {"text": "ลอง 16 แบบ", "at": 2.0, "then": {"text": "บังเอิญผ่านได้ราว 1 แบบ", "at": 5.0}}}}
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+@pytest.mark.parametrize("name", SECOND)
+def test_a_box_can_say_its_second_line_when_the_voice_does(name, fmt):
+    sc = build(name, ctx(fmt), **SECOND[name])
+    box = next(iter(SECOND[name]))
+    shown = lambda t: {b.id for b in sc.boxes(t)}
+    assert f"{box}.text" in shown(4.8) and f"{box}.then.text" not in shown(4.8) and f"{box}.then.text" in shown(6.5)
+    assert lint.check(sc.boxes(7.9), sc.ctx, "s01") == []
+
+
+def test_recounting_the_tries_can_start_before_the_conclusion_is_shown():
+    luck = {"text": "บังเอิญผ่านได้ราว 1 แบบ", "at": 6.0}
+    early, plain = build("ResultGrid", recount_at=4.0, luck=luck), build("ResultGrid", luck=luck)
+    shown = lambda t: {b.id for b in early.boxes(t)}
+    assert "luck.text" not in shown(5.8) and "luck.text" in shown(7.5)
+    assert np.abs(np.asarray(early.frame(5.5), int) - np.asarray(plain.frame(5.5), int)).max() > 40
+
+
+def test_the_second_line_is_part_of_what_the_viewer_reads():
+    s = {"id": "s01", "beat": "tradeoff", "template": "SignalBars", "display_text": "ก", "props": {**PROPS["SignalBars"], **SECOND["SignalBars"]}}
+    assert any("ยังสรุปไม่ได้" in str(x) for x in facts.viewer_text(s))
+
+
+def test_the_pass_mark_heading_can_wait_for_the_word_pass():
+    sc = build("GuessCards", rule={**SECOND["GuessCards"]["rule"], "title_at": 6.2})
+    shown = lambda t: {b.id for b in sc.boxes(t)}
+    assert "rule.title" not in shown(6.0) and "rule.title" in shown(7.5) and "rule.text" in shown(3.5)

@@ -29,6 +29,9 @@ Audio is generated before any picture. Scene length follows the voice, never the
 | `file` | Human VO, or takes made elsewhere. Put `sNN.wav` files in `vo_in/`. Heard and timed the same way when `cc voice setup` has been run | none |
 | `stub` | Silent placeholders sized from the script, for layout work before the voice exists | none |
 
+Speaking is slow: an 88 s Short took 15 minutes on 4 CPUs, so run `cc tts` in the background. Moving a marker or a subtitle
+break later costs nothing: the words were already heard.
+
 A cloud machine is wiped between sessions, so a new session runs `cc voice setup` again. If the download is refused, use `file`.
 
 The Gemini API has no numeric speed: `voice.speed` and `voice.style` are sent as a description of

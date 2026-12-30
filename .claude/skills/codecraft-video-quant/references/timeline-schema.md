@@ -91,15 +91,16 @@ shorter copy renders larger. `tone` is one of `accent`, `do`, `warn`, `risk`
 ### Scenes for testing a belief
 
 One for each beat of the Short in [narrative.md](narrative.md), in both formats. Give an `at` marker to everything the
-narration names, so it appears when it is said.
+narration names, so it appears when it is said. When the voice says two things about one box, give it a second line with its
+own time, `"then": {"text": "ไม่ถึง 5 รอบ", "at": "#rule"}`: a box that says everything at once leaves the picture still for too long.
 
 | Template | Shows | Props (`?` = optional) |
 |---|---|---|
 | `AskHook` | The belief, the question, a picture | `lines`: 1-3 of `{text, tone?, at?}` · `question` · `question_at?` · `picture?` |
 | `LevelGauge` | A 0-100 indicator; the pointer goes past the high level, then below the low one | `title` · `high`, `low`: `{level, name, sub?, at?}` · `belief?`: `{text, at?}` |
-| `GuessCards` | Two sides to choose between, then the pass mark | `title` · `cards`: exactly 2 of `{title, sub?, tone?, move: "up"/"down", at?}` · `rule`: `{title, text, picture?, at?}` · `source_label` |
-| `SignalBars` | After the signal against an ordinary day, and the verdict | `title` · `count?` · `bars`: 2 of `{label, value, tone?, at?}` · `level_at?` (draws the gap) · `luck?`: `{text, value, limit, at?}` · `verdict`, `extra?`: `{text, tone?, at?}` · `source_label` |
-| `ResultGrid` | Every market and side tried, passes standing out | `title` · `columns`: `{title, tone?}` · `rows`: `{name, sub?, results: [true, false]}` · `fill?`: `{from, to}` · `pass_at?` · `luck?` · `source_label` |
+| `GuessCards` | Two sides to choose between, then the pass mark | `title` · `cards`: exactly 2 of `{title, sub?, tone?, move: "up"/"down", at?}` · `rule`: `{title, text, picture?, at?, title_at?, then?}` · `source_label` |
+| `SignalBars` | After the signal against an ordinary day, and the verdict | `title` · `count?` · `bars`: 2 of `{label, value, tone?, at?}` · `level_at?` (draws the gap) · `luck?`: `{text, value, limit, at?}` · `verdict`, `extra?`: `{text, tone?, at?, then?}` · `source_label` |
+| `ResultGrid` | Every market and side tried, passes standing out | `title` · `columns`: `{title, tone?}` · `rows`: `{name, sub?, results: [true, false]}` · `fill?`: `{from, to}` · `pass_at?` · `recount_at?` (counts the tries again) · `luck?`: `{text, at?, then?}` · `source_label` |
 | `CanSay` | What the result does not say, and what it does | `cannot`, `can`: `{title, text, at?}` |
 
 ```json

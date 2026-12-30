@@ -19,7 +19,8 @@ def _is(value, kind) -> bool:
 LABEL = (TEXT, {"source": TEXT, "range": TEXT, "assumptions": TEXT})
 CLAIM = {"title!": TEXT, "text!": TEXT, "tone": TEXT, "at": TIME, "text_at": TIME}
 LEVEL = {"level!": NUMBER, "name!": TEXT, "sub": TEXT, "tone": TEXT, "at": TIME}
-CALLOUT = {"text!": TEXT, "tone": TEXT, "at": TIME}
+THEN = {"text!": TEXT, "at!": TIME}
+CALLOUT = {"text!": TEXT, "tone": TEXT, "at": TIME, "then": THEN}
 COLUMN = {"title": TEXT, "tone": TEXT, "items": [TEXT]}
 PROPS = {
     "TitleHook": {"opening": TEXT, "kicker": TEXT, "headline": TEXT, "emphasis": TEXT, "emphasis_tone": TEXT},
@@ -40,12 +41,12 @@ PROPS = {
     "LevelGauge": {"title": TEXT, "high": LEVEL, "low": LEVEL, "belief": CALLOUT},
     "GuessCards": {"title": TEXT, "title_at": TIME, "source_label": LABEL,
                    "cards": [{"title!": TEXT, "sub": TEXT, "tone": TEXT, "move": TEXT, "at": TIME}],
-                   "rule": {"title!": TEXT, "text!": TEXT, "picture": TEXT, "at": TIME}},
+                   "rule": {"title!": TEXT, "text!": TEXT, "picture": TEXT, "at": TIME, "title_at": TIME, "then": THEN}},
     "SignalBars": {"title": TEXT, "count": TEXT, "unit": TEXT, "level_at": TIME, "source_label": LABEL,
                    "bars": [{"label!": TEXT, "value!": NUMBER, "tone": TEXT, "at": TIME}],
                    "luck": {"text!": TEXT, "value!": NUMBER, "limit!": NUMBER, "unit": TEXT, "at": TIME},
                    "verdict": CALLOUT, "extra": CALLOUT},
-    "ResultGrid": {"title": TEXT, "columns": [{"title!": TEXT, "tone": TEXT}], "pass_word": TEXT, "pass_at": TIME,
+    "ResultGrid": {"title": TEXT, "columns": [{"title!": TEXT, "tone": TEXT}], "pass_word": TEXT, "pass_at": TIME, "recount_at": TIME,
                    "rows": [{"name!": TEXT, "sub": TEXT, "results!": [FLAG]}], "fill": {"from": TIME, "to": TIME},
                    "luck": CALLOUT, "source_label": LABEL},
     "CanSay": {"cannot": CLAIM, "can": CLAIM},

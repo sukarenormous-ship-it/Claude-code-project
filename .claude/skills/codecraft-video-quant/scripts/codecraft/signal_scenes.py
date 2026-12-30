@@ -95,6 +95,14 @@ class Board(Scene):
     def note(self, rect):
         return self.words("source_label", source_label_text(self.p.get("source_label")), rect, NOTE, self.col("text2"), "medium")
 
+    def said(self, key: str, spec: dict, rect, sizes, at: float, *behind):
+        """A box's words at `at`, and its second line (`then`), when it has one, when the voice gets there."""
+        then = spec.get("then")
+        first, second = rows(rect, [round((rect[3] - rect[1]) / 2), None], 0) if then else (rect, None)
+        self.later(key, at, *behind, self.words(f"{key}.text", spec["text"], first, sizes))
+        if then:
+            self.later(f"{key}.then", self.at(then["at"]), self.words(f"{key}.then.text", then["text"], second, sizes, weight="extrabold"))
+
     def moving(self, lay, t: float, hero: bool) -> list[Box]:
         """Paint what keeps changing, under the blocks."""
         return []
@@ -231,8 +239,9 @@ class GuessCards(Board):
                 left, inner = cols(inner, 0.27 if P else 0.16, c.px(30))
                 paints.append(self.picture(q["picture"], left, "middle", "rule.picture"))
             head, body = rows(inner, [c.px(84 if P else 60), None], c.px(8))
-            self.later("rule", self.at(q.get("at"), self.dur * 0.4), *paints, self.pill("rule.title", q["title"], head, self.col("accent"), "rule.title"),
-                       self.words("rule.text", q["text"], body, MID))
+            begin = self.at(q.get("at"), self.dur * 0.4)
+            self.said("rule", q, body, MID, begin, *paints)
+            self.later("rule.title", self.at(q.get("title_at"), begin), self.pill("rule.title", q["title"], head, self.col("accent"), "rule.title"))
         if p.get("source_label"):
             self.fixed(self.note(note))
 
@@ -267,17 +276,18 @@ class SignalBars(Board):
     def plan(self):
         c, p, P = self.ctx, self.p, self.portrait
         luck, verdict, extra = p.get("luck"), p.get("verdict"), p.get("extra")
+        extra_h = c.px((170 if P else 126) if extra.get("then") else 110) if extra else 0
         head, main, note = rows(self.area, [c.px(200 if P else 150), None, c.px(80 if P else 50)], c.px(22))
         title, count = rows(head, [None, c.px(56 if P else 46)], c.px(6))
         self.fixed(self.words("title", p["title"], title, MID, weight="extrabold"),
                    self.words("count", p.get("count", ""), count, SMALL, self.col("text2"), "medium"), self.note(note))
         gap = c.px(28)
         if P:
-            sizes = [c.px(290) if luck else 0, c.px(120) if verdict else 0, c.px(110) if extra else 0]
+            sizes = [c.px(290) if luck else 0, c.px(120) if verdict else 0, extra_h]
             chart, a, b, e = rows(main, [None, *sizes], gap)
         else:
             chart, side = (cols(main, 0.52, c.px(70)) if luck or verdict or extra else (main, main))
-            a, b, e = rows(side, [None, c.px(130) if verdict else 0, c.px(110) if extra else 0], gap)
+            a, b, e = rows(side, [None, c.px(112) if verdict else 0, extra_h], gap)
         # the two bars: a value above each (below it when negative), its name under the chart
         vals = [float(b_["value"]) for b_ in p["bars"]]
         plot, names = rows(chart, [None, c.px(70)], c.px(10))
@@ -301,8 +311,8 @@ class SignalBars(Board):
         if luck:
             words, track, marks = rows(a, [None, c.px(46), c.px(62)], c.px(26))
             if not P:                                   # beside the bars there is height to spare: keep the three together
-                extra_h = max(0, (words[3] - words[1]) - c.px(170))
-                words = (words[0], words[1] + extra_h, words[2], words[3])
+                spare = max(0, (words[3] - words[1]) - c.px(170))
+                words = (words[0], words[1] + spare, words[2], words[3])
             self.track, self.span = track, max(TRACK_MAX, min(100, luck["value"] * 1.25))
             self.luck = (float(luck["value"]), float(luck["limit"]), self.at(luck.get("at"), self.dur * 0.45))
             unit = luck.get("unit", "รอบ")
@@ -322,8 +332,7 @@ class SignalBars(Board):
             self.later("verdict", self.at(verdict.get("at"), self.dur * 0.7), self.pill("verdict.text", verdict["text"], b, self.tone(verdict.get("tone"), "warn"), "verdict"))
         if extra:
             inner = (e[0] + c.px(24), e[1] + c.px(8), e[2] - c.px(24), e[3] - c.px(8))
-            self.later("extra", self.at(extra.get("at"), self.dur * 0.8), self.panel(e, self.tone(extra.get("tone"), "warn"), id="extra"),
-                       self.words("extra.text", extra["text"], inner, SMALL))
+            self.said("extra", extra, inner, SMALL, self.at(extra.get("at"), self.dur * 0.8), self.panel(e, self.tone(extra.get("tone"), "warn"), id="extra"))
 
     def tx(self, v: float) -> float:
         """Where v out of 100 sits on the luck track."""
@@ -375,15 +384,16 @@ class ResultGrid(Board):
         luck = p.get("luck")
         title, main, note = rows(self.area, [c.px(140 if P else 110), None, c.px(80 if P else 50)], c.px(20))
         self.fixed(self.words("title", p["title"], title, MID, weight="extrabold"), self.note(note))
-        self.HERO, self.recount = ("luck", self.at(luck.get("at"), self.dur * 0.7)) if luck else ("pass", None)
+        self.HERO, self.recount = "luck" if luck else "pass", None
         grid = main
         if luck:
             grid, box = rows(main, [None, c.px(150)], c.px(26)) if P else cols(main, 0.62, c.px(60))
             if not P:
                 box = (box[0], box[1] + c.px(110), box[2], box[3] - c.px(110))
-            pad = c.px(26)
-            self.later("luck", self.recount + 0.6, self.panel(box, self.tone(luck.get("tone"), "warn"), id="luck"),
-                       self.words("luck.text", luck["text"], (box[0] + pad, box[1] + pad // 2, box[2] - pad, box[3] - pad // 2), MID))
+            pad, told = c.px(26), self.at(luck.get("at"), self.dur * 0.7)
+            self.recount = self.at(p["recount_at"]) if "recount_at" in p else told
+            self.said("luck", luck, (box[0] + pad, box[1] + pad // 2, box[2] - pad, box[3] - pad // 2), MID, told if "recount_at" in p else told + 0.6,
+                      self.panel(box, self.tone(luck.get("tone"), "warn"), id="luck"))
         head, body = rows(grid, [c.px(66 if P else 54), None], c.px(8))
         n, wide = len(p["columns"]), 0.38 if P else 0.34
         x_of = lambda k: grid[0] + round((grid[2] - grid[0]) * (wide + (1 - wide) * k / n))
