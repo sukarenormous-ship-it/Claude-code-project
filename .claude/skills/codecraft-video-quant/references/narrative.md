@@ -152,8 +152,8 @@ For the five-beat pattern (a tested belief opens with `AskHook`). Say in `script
 
 ## Script pacing
 
-- The channel's `local` voice says about 12 characters of Thai a second, or 13 at `speed` 1.1 (spaces and pauses
-  included), and nearer 11.5 in a scene full of numbers: a 60 s Short holds about 780 characters. Another voice may differ; one paid voice said 16.
+- The channel's `local` voice says about 13.8 characters of Thai a second (letters, vowels, tone marks and single spaces counted), measured on the
+  12 scenes of the RSI Short: from 11.7 in a scene full of numbers to 16.3. Add 0.55 s a scene. Two minutes hold about 1,600 characters. Another voice may differ.
 - Thai narration runs at about 3–4 syllables per second. A 5-minute video is about
   650–800 Thai words.
 - Treat this as a drafting budget only. Real scene durations come from the generated WAVs

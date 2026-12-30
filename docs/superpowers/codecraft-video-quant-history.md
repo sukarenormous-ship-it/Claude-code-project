@@ -13,6 +13,8 @@ Why the skill is the way it is, newest first. The skill itself does not read thi
 - The guide holds this as "Talk like a kind teacher"; the template names ideas instead of half sentences; the example Short is the new script.
 - A listener who knew nothing stumbled on the 100 people in all three versions, and asked for "สุ่ม" or "มั่วๆ" each time. Both are untrue, so the coins
   explain luck first, and the 100 people come after.
+- **Pace, measured on the 12 spoken scenes** (2 min 18 s): 13.8 characters a second. The silent draft voice uses 13, a little slower, so that a picture that
+  stands still too long is seen at the storyboard.
 
 ## Changes in 2026-12-30.21
 

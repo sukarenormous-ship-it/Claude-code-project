@@ -382,4 +382,4 @@ def test_the_silent_voice_keeps_the_pace_of_the_real_one(tmp_path, speed):
     narration.synthesize(ep, only=["s02"])
     said = T.tts_text_for(scene(T.load(ep), "s02"), T.load_pronunciation(ep))
     with wave.open(str(ep / "audio_cache" / "s02.wav")) as w:
-        assert w.getnframes() / w.getframerate() == pytest.approx(len(said) / (12 * speed), abs=0.05)
+        assert w.getnframes() / w.getframerate() == pytest.approx(len(said) / (13 * speed), abs=0.05)

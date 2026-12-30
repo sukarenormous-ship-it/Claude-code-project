@@ -20,7 +20,7 @@ from . import local, transcript, words
 from .gemini import buy_take
 from .wav import F0_RANGE, SR, f0_median, to_48k_mono, TTSError, write_wav
 
-STUB_CHARS_PER_SECOND = 12          # the channel voice's pace at speed 1.0, so that the storyboard lasts as long as the clip will
+STUB_CHARS_PER_SECOND = 13           # the channel voice says 13.8 on average; a little slower, so that a picture that stands too long shows at the storyboard
 MAX_TAKES = 3                       # readings of one scene by the local voice before a person is asked
 
 

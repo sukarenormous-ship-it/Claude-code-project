@@ -33,7 +33,7 @@ Copy its shape only. Its words are from before the user chose how the channel ta
 | 17 | แปลว่า RSI ไร้ประโยชน์ไหม ยังสรุปแบบนั้นไม่ได้ครับ พูดได้แค่ว่าทดสอบแบบนี้ กับข้อมูลชุดนี้ เรายังไม่เห็นหลักฐานว่ามันได้ผลจริง | No more than the evidence |
 | 18 | เพราะงั้นครั้งหน้าใครบอกให้ซื้อขายที่เลขไหน ถามกลับไปสามข้อครับ ทดสอบกับอะไร เทียบกับอะไร แล้วลองไปกี่แบบ ถ้าตอบไม่ได้ มันก็ยังเป็นแค่ความเชื่อ แล้วคุณล่ะครับ ใช้เลขอะไรอยู่ | A tool to keep, and the question |
 
-## Short (well over two minutes, longer than the preset: the user puts a complete piece before the length)
+## Short (2 min 18 s, longer than the preset: the user puts a complete piece before the length)
 
 The words to learn from. The user chose this way of talking on 2026-12-30, asked for a kinder teacher, and said of the result: `ผมชอบบทคุณครูใจดีนะ เข้าใจง่ายขึ้นมาก`.
 
