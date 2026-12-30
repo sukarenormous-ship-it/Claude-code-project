@@ -49,6 +49,8 @@ After `cc subs`, check the same marks on real frames from the video.
   break. `cc subs` cuts at `|` first and at a plain space only when a piece is too long, so put `|`
   between phrases. A "word" for the 4-word limit is one such piece. `|` and `[#marker]` tags are never
   shown or spoken; a space beside the `|` is still a breath in the voice.
+- Two short phrases that fit one subtitle are joined, so an answer straight after its question is read before it is said.
+  End the scene on the question, and answer in the next one.
 
 ## Timing
 

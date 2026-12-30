@@ -124,7 +124,7 @@ def _speak_local(ep_dir: Path, jobs: list[dict], voice: dict, retake: list[str])
 
 
 def _time_markers(ep_dir: Path, only: list[str] | None) -> None:
-    """Listen to every real take not heard yet, and fill `heard_at` from it. A time set by hand is left alone."""
+    """Listen to every real take not heard yet, and fill `heard_at` from it. A time set by hand stays where the word was not heard."""
     tl = T.load(ep_dir)
     scenes = [s for s in tl["scenes"] if s.get("display_text") and (not only or s["id"] in only)
               and (ep_dir / "audio_cache" / f"{s['id']}.wav").is_file()]
@@ -137,7 +137,7 @@ def _time_markers(ep_dir: Path, only: list[str] | None) -> None:
     for s in scenes:
         words = heard_words(ep_dir, s["id"])
         times = transcript.match(s["display_text"], words)["times"] if words else {}
-        filled = {**{k: round(v + T.LEAD_IN, 2) for k, v in times.items()}, **s.get("heard_at", {})}
+        filled = {**s.get("heard_at", {}), **{k: round(v + T.LEAD_IN, 2) for k, v in times.items()}}      # a moved marker follows its new word
         if filled and filled != s.get("heard_at"):
             s["heard_at"], changed = filled, True
     if changed:
@@ -242,7 +242,7 @@ def tts_main(argv: list[str]) -> int:
     if a.json:
         print(json.dumps({"backend": backend, "generated": done, "duration": T.total_duration(T.load(ep)), "same_recording": unchanged}))
     else:
-        _show_done(ep, backend, done, unchanged)
+        _show_done(ep, backend, done, unchanged, only)
     # cue times are only checkable against the new lengths, and markers only once the voice was heard
     if left := validate(ep, require_audio=False) + [p for p in validate(ep) if backend != "stub" and "not heard" in p.message]:
         print(f"audio is done, but {len(left)} problem(s) remain with the new durations:", *left, sep="\n  ")
@@ -272,7 +272,7 @@ def _show_plan(backend: str, jobs: list[dict], as_json: bool) -> None:
     print(f"{len(jobs)} scene(s), {chars} characters, backend {backend}; paid characters: {paid}")
 
 
-def _show_done(ep: Path, backend: str, done: list[str], unchanged: list[str]) -> None:
+def _show_done(ep: Path, backend: str, done: list[str], unchanged: list[str], only: list[str] | None) -> None:
     """What was made, and what a person should listen to."""
     tl = T.load(ep)
     print(f"{backend}: {len(done)} scene(s) regenerated ({', '.join(done) or 'none'}); episode is {T.total_duration(tl):.1f}s")
@@ -281,6 +281,6 @@ def _show_done(ep: Path, backend: str, done: list[str], unchanged: list[str]) ->
               "were renumbered, rename the recordings to match; if the words are new, record them again.")
     if backend == "stub":
         print("stub audio is silent: good for layout work, and `cc pack` will refuse it")
-    for s in (s for s in tl["scenes"] if s.get("display_text")):
+    for s in (s for s in tl["scenes"] if s.get("display_text") and (not only or s["id"] in only)):
         if misread := transcript.match(s["display_text"], heard_words(ep, s["id"]) or [])["misread"]:
             print(f"CHECK {s['id']}: {', '.join(misread)} did not sound right; listen, then `cc tts --retake {s['id']}` if so")

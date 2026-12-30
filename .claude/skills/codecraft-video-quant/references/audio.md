@@ -25,7 +25,7 @@ Audio is generated before any picture. Scene length follows the voice, never the
   it into that folder only after they say it sounds right. Scenes spoken before that need `cc tts --retake`. Judge these by ear:
   the listening tool may still write such a word differently when it stands in a Thai sentence.
 - A deliverable render is refused while a marker has no heard time. Only drafts (`--no-audio`) and `stub` may estimate.
-  When one cannot be found (less than 90% of the script was heard), retake the scene, or set that `heard_at` by hand.
+  When one cannot be found (less than 90% of the script was heard), retake the scene, or set that `heard_at` by hand (a time that was heard replaces it).
 
 | Backend (`episode.voice.backend`) | Use | Cost |
 |---|---|---|
@@ -35,7 +35,7 @@ Audio is generated before any picture. Scene length follows the voice, never the
 | `stub` | Silent placeholders sized from the script, for layout work before the voice exists | none |
 
 Speaking is slow: an 88 s Short took 15 minutes on 4 CPUs, so run `cc tts` in the background. Moving a marker or a subtitle
-break later costs nothing: the words were already heard.
+break later costs nothing: run `cc tts` again, and it takes the time of its new word from what was already heard.
 
 A cloud machine is wiped between sessions, so a new session runs `cc voice setup` again. If the download is refused, use `file`.
 

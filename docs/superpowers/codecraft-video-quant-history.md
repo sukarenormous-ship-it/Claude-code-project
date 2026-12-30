@@ -33,6 +33,10 @@ about the Sharpe ratio. All three stopped for the user where they should, with s
 - A chart note can point at an average line (`on`), where two averages cross and the price is elsewhere. `SignalBars` can show a count
   (`signed: false`). Both were written by the AI that tried the skill.
 - `cc status` says "show script.md" once it is written.
+- A marker moved to another word kept the time of the old word, without a sign, and its picture came early. What was heard now wins; a time set
+  by hand stays only where nothing was heard. `cc tts --scenes` reports doubtful words of those scenes only.
+- The finished voice was not in git, so one changed scene in a fresh copy meant speaking the whole clip again. `audio_cache/sNN.*` is now kept.
+- Known: a take spoken before `|` stopped being a pause counts as out of date. To keep it, give the scene a `tts_text` with the old spacing.
 - Guides: holding period for a slow signal, trading days in each market, a topic that is not a buy or sell signal, the real length of the
   model Short, and one scene of an older clip.
 

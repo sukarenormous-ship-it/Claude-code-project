@@ -107,8 +107,8 @@ the viewer meets changed, `cc tts` if spoken words changed, then `cc probe` (it 
 
 ## Episode folder
 
-One folder per episode, numbered on from the last one, e.g. `videos/ep01-backtest-vs-live/`. Commit `manifest.json` with the rest: it is the only
-record of what the user approved, and a fresh copy of the project has nothing else to go by. It holds data and outputs only.
+One folder per episode, numbered on from the last one, e.g. `videos/ep01-backtest-vs-live/`. Commit `manifest.json` and `audio_cache/sNN.*` with the
+rest. The first is the only record of what the user approved; without the second, changing one scene in a fresh copy means speaking the whole clip again. It holds data and outputs only.
 
 | Path | Role |
 |---|---|

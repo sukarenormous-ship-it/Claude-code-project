@@ -190,6 +190,32 @@ def test_a_marker_added_later_is_timed_without_listening_again(studio, monkeypat
     assert "new" in scene(T.load(ep), "s01")["heard_at"] and len(calls["said"]) == 2
 
 
+def test_a_marker_that_moves_gets_the_time_of_its_new_word(studio):
+    """It kept the time of the old word without a sign, and the picture came 0.7 s before the voice."""
+    ep, _ = studio
+    def place(before):
+        tl = T.load(ep)
+        s = scene(tl, "s01")
+        s["display_text"] = s["display_text"].replace("[#here]", "").replace(before, "[#here]" + before, 1)
+        T.save(ep, tl)
+        narration.synthesize(ep)
+        return scene(T.load(ep), "s01")["heard_at"]["here"]
+    parts = T.cue_parts(scene(T.load(ep), "s01")["display_text"])
+    assert place(parts[1]) < place(parts[-1]) - 0.3
+
+
+def test_a_time_set_by_hand_stays_where_the_word_was_not_heard(tmp_path, monkeypatch):
+    ep = mini(tmp_path, mutate=lambda tl: tl["episode"]["voice"].update(backend="file"))
+    tl = T.load(ep)
+    s = scene(tl, "s01")
+    s["display_text"], s["heard_at"] = "[#now]" + s["display_text"], {"now": 0.31}
+    T.save(ep, tl)
+    monkeypatch.setattr(local, "ready", lambda: True)
+    monkeypatch.setattr(local, "listen", lambda wavs: {str(w): [] for w in wavs})
+    narration._time_markers(ep, None)
+    assert scene(T.load(ep), "s01")["heard_at"] == {"now": 0.31}
+
+
 def test_subtitles_start_when_the_words_are_heard():
     r = REAL["s04"]
     times = transcript.match(r["display_text"], r["words"])["times"]
@@ -209,6 +235,8 @@ def test_a_misread_english_word_is_a_last_resort_and_is_reported(studio, capsys)
     out = capsys.readouterr().out
     assert "CHECK s01: backtest" in out and "--retake s01" in out
     assert sum(calls[n][0] == "s01" for n, _ in calls["said"]) == 3
+    narration.tts_main([str(ep), "--scenes", "s06"])
+    assert "CHECK s01" not in capsys.readouterr().out                      # work on another scene does not bring it up again
 
 
 LINE = "เกิน 70 เรียก overbought |[#up]คือราคาขึ้นมาแรงมาก"
