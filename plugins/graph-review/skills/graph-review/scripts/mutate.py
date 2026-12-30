@@ -129,6 +129,8 @@ def js_mutants(src, lines, jsx=False):
                     if new in ("-", "+") and re.search(r"[\"'`]\s*$", strings_kept[max(0, a - 3):a]) \
                             or new == "-" and re.match(r"\s*[\"'`]", strings_kept[b:b + 3]):
                         continue  # ต่อสตริง ไม่ใช่บวกเลข
+                    if jsx and _jsx_text(code, a):
+                        continue
                     out.append(_mutant(i, f"{m.group()} → {new}", src[:a] + new + src[b:], strong))
             for m in JS_IF.finditer(text):
                 a = pos + m.end() - 1
@@ -137,6 +139,19 @@ def js_mutants(src, lines, jsx=False):
                     out.append(_mutant(i, "กลับเงื่อนไข", src[:a] + "(!" + src[a:b] + ")" + src[b:]))
         pos += len(text) + 1
     return out
+
+
+def _jsx_text(code, i):
+    """ตำแหน่งนี้เป็นข้อความบนหน้าจอไหม (<b>Margin Call / Stop Out</b>) — ย้อนไปเจอท้ายแท็กหรือ } ก่อนเครื่องหมายของโค้ด"""
+    for j in range(i - 1, -1, -1):
+        c = code[j]
+        if c == ">":
+            return code[j - 1:j] not in ("=", " ")
+        if c == "}":
+            return True
+        if c in "{([;=?:&|,<":
+            return False
+    return False
 
 
 def _close(code, i):

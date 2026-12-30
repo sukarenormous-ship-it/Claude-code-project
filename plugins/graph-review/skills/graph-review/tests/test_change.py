@@ -167,6 +167,11 @@ class Mutants(unittest.TestCase):
         self.assertEqual([x["symbol"] for x in got].count("edge"), 1)
         self.assertEqual(got[-1]["symbol"], "edge")
 
+    def test_jsx_text_is_not_code(self):
+        src = "const a = x / 2\nreturn <b>{a > 1 && b} Margin Call / Stop Out <i>buy / sell</i> {n / 2}</b>\n"
+        self.assertEqual({w for ln, w in self.changes("m.tsx", src) if "/" in w}, {"/ → *"})
+        self.assertEqual(sum(m["what"] == "/ → *" for m in mutate.mutants_of("m.tsx", src, None)), 2)
+
     def test_every_js_condition_is_closed(self):
         got = [m for m in mutate.js_mutants("if (f(a, (b))) go()\n", None) if m["what"] == "กลับเงื่อนไข"]
         self.assertEqual(got[0]["src"], "if (!(f(a, (b)))) go()\n")
