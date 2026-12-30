@@ -28,6 +28,11 @@ this story replaces the preset's structure: no `DO / DON'T` scene is needed.
 8. **A belief with two sides gets both sides tested and told** (buy and sell, up and down). If only one
    was tested, say so in the scene. The two sides often come out differently, and that is the story.
 
+**The test period is always on screen.** Every scene that shows a result from real data shows the market, the
+first and last month of the data, and the holding period: `S&P 500 รายวัน · ม.ค. 1970 – ธ.ค. 2026 · 20 วันถัดไป`. It
+need not be spoken. When several markets have different starts, show each start. An example chart shows its own
+window and says it was picked. If other settings you tried gave a different result, say so on screen too.
+
 **Saying a p value.** It is how often luck alone does this well, not the chance that the result is luck. Say
 `ต่อให้สุ่มวันซื้อ ก็ยังได้ดีเท่านี้ราว 18%`. Never `โอกาสบังเอิญ 18%`: the viewer hears that the other 82% is real.
 For the same reason ask which side `ได้ผลกว่า`, not `แม่นกว่า`, when the measure is the average return.
