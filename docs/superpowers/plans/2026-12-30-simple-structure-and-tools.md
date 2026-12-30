@@ -1,6 +1,6 @@
 # แผน: จัดโค้ดให้ดูแลง่าย แล้วค่อยเพิ่มเครื่องมือ
 
-สถานะ: **รอเจ้าของช่องอนุมัติ** · ยังไม่ได้แก้โค้ด · แทนที่หัวข้อ "ลำดับ" ของ [แผนเดิม](2026-12-30-skill-ready-for-real-use.md)
+สถานะ: **อนุมัติแล้ว 2026-12-30** รวมอินดิเคเตอร์ที่เหลือ · กำลังทำ · แทนที่หัวข้อ "ลำดับ" ของ [แผนเดิม](2026-12-30-skill-ready-for-real-use.md)
 
 **เป้าหมาย:** อยากแก้เรื่องไหน เปิดโฟลเดอร์เดียว แก้ไฟล์เดียว และรู้ทันทีว่ากระทบอะไร
 
@@ -79,7 +79,7 @@ codecraft/
 | 4 | คู่มือตามข้อ 4 และแผนที่หนึ่งหน้า "อยากแก้อะไร ไปไฟล์ไหน" | ครบทุกแถว |
 | | **หยุดรายงานตัวเลขก่อน/หลังให้ดู แล้วทำต่อ** | |
 | 5 | คลังคำอังกฤษ (แบบที่ 4) และแก้คำ "สุ่ม 100 รอบ" | overbought, oversold ใช้เสียงที่เลือกไว้ |
-| 6 | เครื่องมือ 4 อย่าง: ราคาครบ → ทดสอบทั้งชุด → ตอบข้อโต้แย้ง → แผ่น storyboard | สคริปต์ RSI สั้นลงชัดเจน ตัวเลขเดิมทุกตัว |
+| 6 | เครื่องมือ 5 อย่าง: ราคาครบ → อินดิเคเตอร์ที่เหลือ → ทดสอบทั้งชุด → ตอบข้อโต้แย้ง → แผ่น storyboard | สคริปต์ RSI สั้นลงชัดเจน ตัวเลขเดิมทุกตัว |
 | 7 | ทำ Short RSI ใหม่ด้วยของทั้งหมดนี้ | **ให้เจ้าของช่องดูและฟัง** |
 | 8 | ให้ AI ที่ไม่รู้เรื่องลอง 3 โจทย์: ทำ Short Golden Cross · แก้หนึ่งฉากในคลิปเดิม · ทำบทเรื่อง quant | ไม่ต้องเขียนเครื่องมือเพิ่ม |
 
@@ -174,9 +174,10 @@ A task ends with the full suite green, the baseline identical, and a commit. All
 - [ ] `cc voice word <word> "<English sentence>" <out.wav>` makes a new one to listen to. It goes into the folder only after the user says it sounds right (written in `references/audio.md`).
 - [ ] Wording of section 7 in `narrative.md`, `example-rsi.md`, `timeline-schema.md`; rename `random_as_good_of_100` to `others_as_good_of_100` and add `positions` (how many were compared) to what `after` returns.
 
-### Task 6: four tools
+### Task 6: five tools
 
 - [ ] **Prices** (`signals/prices.py`): `Market(time, close, high=None, low=None, volume=None)`; `Market.usable_from(field) -> str | None` = first day after which every 250-day stretch has at least 90% real values (`high > low`, `volume > 0`). `cc prices` prints it per market. Files without the new arrays still load.
+- [ ] **Indicators** (`signals/indicators.py`), each a line per day, NaN until there is enough history, as charting sites draw it: `ema(price, n)`; `macd(price, fast=12, slow=26, signal=9) -> (line, signal)`; `bollinger(price, n=20, width=2) -> (middle, upper, lower)` (population deviation); `stochastic(high, low, close, n=14, smooth=3) -> (k, d)`; `new_high(price, n)`, `new_low(price, n)` (first close beyond the previous `n` closes, today left out); `unusual_volume(volume, n=20, times=2)` (against the average of the `n` days before). Each test compares with a value worked out another way (a plain loop from the definition), and checks that changing tomorrow's price never changes today's value.
 - [ ] **Test all** (`signals/chance.py`): `Rule(signal: Callable[[Market], ndarray], expect: str)`; `test_all(prices, rules: dict[str, Rule], days=20) -> dict` with `assets.<market>.tests.<rule>`, `totals`, `days`, `pass_below_pct`. A rule that never fires is listed with `signals: 0` and left out of the totals.
 - [ ] **Objections** (same file): `other_days(prices, rule, days=(5, 10, 40, 60))`; `tune(prices, make_rule, choices, days=20)`: best choice on the first half, its result on the second half, and how many choices were tried.
 - [ ] **Storyboard sheet** (`video/sheets.py`, with the contact sheets from probe): `cc probe` also writes `build/probe/storyboard.jpg`: one frame per scene when everything is on screen, its id and seconds, the narration below. `SKILL.md` step 3 shows this one to the user.
