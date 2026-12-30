@@ -31,7 +31,7 @@ PROPS = {
     "SplitCompare": {"left": COLUMN, "right": COLUMN, "reveal": [{"at!": TIME, "side!": TEXT, "items_at": [TIME]}]},
     "MetricCallout": {"metric": TEXT, "value": NUMBER, "prefix": TEXT, "unit": TEXT, "caption": TEXT, "tone": TEXT,
                       "count_up": FLAG, "at": TIME, "source_label": LABEL},
-    "EndCard": {"title_lines": [TEXT], "rule": TEXT, "cta": TEXT, "question": TEXT},
+    "EndCard": {"title_lines": [TEXT], "rule": TEXT, "cta": TEXT, "question": TEXT, "picture": TEXT},
     "External": {"file": TEXT},
 }
 SCENE = {"id!": TEXT, "beat": TEXT, "template": TEXT, "display_text": TEXT, "tts_text": TEXT, "duration": NUMBER,

@@ -317,3 +317,33 @@ def test_long_hook_keeps_moving():
     changed = [t for t in np.arange(0.1, 6, 0.1)
                if np.abs(np.asarray(sc.frame(t), np.int16) - np.asarray(sc.frame(t - 0.1), np.int16)).max() > 8]
     assert max(b - a for a, b in zip([0.0, *changed], [*changed, 6.0])) < 3.5
+
+
+# ---- a picture on the end card (the channel's mascot) ----
+def owl_ep(tmp_path):
+    (tmp_path / "external").mkdir()
+    Image.new("RGBA", (300, 600), (200, 30, 30, 255)).save(tmp_path / "external" / "owl.png")
+    return tmp_path
+
+
+@pytest.mark.parametrize("fmt", ["T-Q1", "T-Q2"])
+def test_end_card_picture_covers_no_words(tmp_path, fmt):
+    sc, ctx = build("s06", fmt, mutate=lambda s: s["props"].update(picture="external/owl.png"), ep_dir=owl_ep(tmp_path))
+    boxes = sc.boxes(sc.dur - 0.05)
+    pic = next(b for b in boxes if b.id == "picture")
+    assert pic.y1 <= ctx.H - ctx.band and pic.y1 - pic.y0 > 0.2 * (ctx.H - ctx.band)
+    for b in boxes:
+        if b.id != "picture":
+            assert min(pic.x1, b.x1) <= max(pic.x0, b.x0) or min(pic.y1, b.y1) <= max(pic.y0, b.y0), b.id
+    r, g, b = sc.frame(sc.dur - 0.05).getpixel(((pic.x0 + pic.x1) // 2, (pic.y0 + pic.y1) // 2))
+    assert r > 180 and g < 60
+
+
+def test_end_card_without_a_picture_is_unchanged():
+    sc, _ = build("s06")
+    assert not [b for b in sc.boxes(sc.dur - 0.05) if b.id == "picture"]
+
+
+def test_end_card_missing_picture_names_the_file(tmp_path):
+    with pytest.raises(scenes.SceneError, match="external/none.png"):
+        build("s06", mutate=lambda s: s["props"].update(picture="external/none.png"), ep_dir=tmp_path)

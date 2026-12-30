@@ -86,6 +86,7 @@ whole model family believes.
   for a p value is now in [narrative.md](narrative.md) (user approved the corrected script, 2026-12-30).
 - User decision (2026-12-30): the word `quant` may be used, but never to describe the maker; viewers draw that
   conclusion themselves ([narrative.md](narrative.md)).
+- `EndCard` takes an optional `picture` (the channel's owl); first used in the RSI Short.
 - Pictures of real people and things: a licensed photo or our own drawing ([visual-system.md](visual-system.md)).
 
 ## Changes in 2026-12-30.10

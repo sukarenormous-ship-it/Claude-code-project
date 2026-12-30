@@ -201,6 +201,8 @@ def _check_props(s: dict, ep_dir: Path) -> list[Problem]:
         lines = props.get("title_lines")
         if lines and (not isinstance(lines, list) or len(lines) != 2):
             add("props.title_lines", "must be exactly 2 lines")
+        if props.get("picture") and not (ep_dir / props["picture"]).is_file():
+            add("props.picture", f"{props['picture']} not found in the episode folder")
 
     elif tpl == "External":
         if props.get("file") and not (ep_dir / props["file"]).is_file():

@@ -152,6 +152,7 @@ annotation; to compare two results, use two scenes.
 | `rule` | The Decision Rule, 1 line |
 | `cta` | Call to action |
 | `question` | Comment prompt |
+| `picture` | Optional. A transparent PNG in the episode's `external/` folder, e.g. the channel's mascot. It never covers words |
 
 ### How long a scene can hold
 
