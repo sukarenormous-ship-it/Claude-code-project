@@ -2,6 +2,13 @@
 
 Why the skill is the way it is, newest first. The skill itself does not read this file; what holds today is in its `references/`.
 
+## Changes in 2026-12-30.14
+
+- User decision (2026-12-30): of four ways to say `overbought`, the one cut from an English sentence in the same voice. `cc tts` now
+  puts such recordings into the take, moves the later marker times with them, and `cc voice word` makes a new one to listen to.
+- `signals.after` says how many other periods were compared (`others`), and `random_as_good_of_100` became `others_as_good_of_100`:
+  there were never 100 random tries, every other position in the history is counted.
+
 ## Changes in 2026-12-30.13
 
 - User decision (2026-12-30): split the toolkit by job before adding tools. One folder per job, one file per scene template, no

@@ -51,7 +51,7 @@ def test_after_matches_a_slow_count_of_every_shift(price):
     assert got["signals"] == len(days) and got["after_pct"] == pytest.approx(real, abs=6e-4)
     assert got["normal_pct"] == pytest.approx(later.mean(), abs=6e-4)
     assert got["p"] == pytest.approx(np.mean([s >= real for s in shifts]), abs=1e-3)
-    assert got["random_as_good_of_100"] == round(got["p"] * 100) and got["passed"] == (got["p"] < 0.05)
+    assert got["others_as_good_of_100"] == round(got["p"] * 100) and got["others"] == len(shifts) and got["passed"] == (got["p"] < 0.05)
 
 
 def test_expect_down_counts_the_other_side(price):

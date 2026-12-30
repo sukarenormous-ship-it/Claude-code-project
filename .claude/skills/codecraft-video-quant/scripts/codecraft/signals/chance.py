@@ -36,7 +36,7 @@ def after(signal: np.ndarray, price: np.ndarray, days: int, expect: str, among: 
             "after_median_pct": round(float(np.median(later[hit])), 3), "normal_median_pct": round(float(np.median(later)), 3),
             "up_share_pct": round(float((later[hit] > 0).mean() * 100), 1),
             "normal_up_share_pct": round(float((later > 0).mean() * 100), 1),
-            "days": days, "p": round(p, 4), "random_as_good_of_100": round(p * 100), "passed": round(p, 4) < PASS_BELOW}
+            "days": days, "p": round(p, 4), "others": len(moved), "others_as_good_of_100": round(p * 100), "passed": round(p, 4) < PASS_BELOW}
 
 
 def totals(results) -> dict:

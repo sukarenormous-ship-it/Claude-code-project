@@ -9,7 +9,7 @@ from ..episode.shape import NUMBER, TEXT, TIME
 from .base import LABEL, label_problems
 from .board import CALLOUT, MID, SMALL, Board, cols, rows
 
-TRACK_MAX = 25          # the "out of 100 random tries" track shows at least this much
+TRACK_MAX = 25          # the "out of 100 other periods" track shows at least this much
 
 
 class SignalBars(Board):
@@ -27,7 +27,7 @@ class SignalBars(Board):
             yield "props.bars", f"needs exactly 2 bars (after the signal, ordinary days), found {len(bars)}"
         for key in ("value", "limit") if bars and luck else ():
             if not 0 <= luck[key] <= 100:
-                yield f"props.luck.{key}", f"is {luck[key]}; it counts random tries out of 100"
+                yield f"props.luck.{key}", f"is {luck[key]}; it counts how many of 100 other periods did as well"
 
     def plan(self):
         c, p, P = self.ctx, self.p, self.portrait

@@ -19,6 +19,11 @@ Audio is generated before any picture. Scene length follows the voice, never the
 - **It listens to every take** and writes `heard_at` into `timeline.json`: when each `[#marker]` and each subtitle break is
   really spoken. Pictures, sounds and subtitles follow those times. A line starting `CHECK` names an English word that was heard as
   another word (`overbought` as `overboard`): listen, then `--retake`, or respell it in `pronunciation_map.json`.
+- **English words the `local` voice says badly in a Thai sentence come from recordings**: `assets/voices/male-words/`, one file per
+  word, the file name is the word (`overbought`, `oversold`). `cc tts` puts them into every take by itself. To add one:
+  `cc voice word drawdown "The worst drop is called the drawdown. Then it recovers." /tmp/drawdown.wav`, send the user the file, and copy
+  it into that folder only after they say it sounds right. Scenes spoken before that need `cc tts --retake`. Judge these by ear:
+  the listening tool may still write such a word differently when it stands in a Thai sentence.
 - A deliverable render is refused while a marker has no heard time. Only drafts (`--no-audio`) and `stub` may estimate.
   When one cannot be found (less than 90% of the script was heard), retake the scene, or set that `heard_at` by hand.
 

@@ -11,12 +11,12 @@ import tempfile
 import time
 from pathlib import Path
 
-from ..paths import SKILL_DIR
+from ..paths import VOICES_DIR
+from . import words
 from .transcript import spoken
 from .wav import F0_RANGE, SR, f0_median
 
 HOME = Path(os.environ.get("CODECRAFT_VOICE_HOME") or Path.home() / ".cache" / "codecraft" / "voice")
-VOICES = SKILL_DIR / "assets" / "voices"
 WORKER = Path(__file__).with_name("worker.py")
 PACKAGES = ("torch==2.9.1", "torchaudio==2.9.1", "voxcpm==2.0.3", "faster-whisper==1.2.1")
 CPU_INDEX = "https://download.pytorch.org/whl/cpu"
@@ -81,10 +81,10 @@ def speak(jobs: list[dict]) -> None:
     """Speak every job {"text", "out", "seed", "gender", "speed"}: `out` appears once its take is complete."""
     work = []
     for j in jobs:
-        ref = VOICES / f"{j['gender']}.wav"
+        ref = VOICES_DIR / f"{j['gender']}.wav"
         if not ref.is_file():
             raise VoiceError(f"assets/voices has no {j['gender']} voice; choose one of: "
-                             f"{', '.join(sorted(p.stem for p in VOICES.glob('*.wav')))}")
+                             f"{', '.join(sorted(p.stem for p in VOICES_DIR.glob('*.wav')))}")
         about = json.loads(ref.with_suffix(".json").read_text(encoding="utf-8"))
         work.append({"text": spoken(j["text"]), "seed": j["seed"], "out": str(Path(j["out"]).with_suffix(".raw.wav")),
                      "ref": str(ref), "ref_text": about["text"]})
@@ -137,17 +137,40 @@ def setup() -> None:
     (HOME / "ready.json").write_text(json.dumps({"packages": PACKAGES, "models": MODELS}, indent=1) + "\n", encoding="utf-8")
 
 
+def make_word(word: str, sentence: str, out: Path, gender: str, speed: float) -> None:
+    """Say an English sentence in the channel's voice and cut one word out of it."""
+    with tempfile.TemporaryDirectory() as tmp:
+        said = Path(tmp) / "sentence.wav"
+        speak([{"text": sentence, "out": str(said), "seed": 1, "gender": gender, "speed": speed}])
+        words.cut(said, word, sentence, listen([said])[str(said)], out)
+
+
 def voice_main(argv: list[str]) -> int:
-    """cc voice [setup]"""
+    """cc voice [setup | word <word> "<English sentence>" <out.wav>]"""
     ap = argparse.ArgumentParser(prog="cc voice", description="The channel's own Thai voice on this machine (free, offline "
                                  "once set up), also used to listen back to any narration.")
-    ap.add_argument("action", nargs="?", choices=("status", "setup"), default="status")
+    sub = ap.add_subparsers(dest="action")
+    sub.add_parser("status", help="is it installed? (the default)")
+    sub.add_parser("setup", help="install it once per machine")
+    w = sub.add_parser("word", help="an English word the voice says badly in Thai: cut it from an English sentence, to listen to")
+    w.add_argument("word")
+    w.add_argument("sentence", help="an English sentence with the word near its end, and another short sentence after it")
+    w.add_argument("out", type=Path)
+    w.add_argument("--gender", default="male")
+    w.add_argument("--speed", type=float, default=1.1, help="the pace of the narration it goes into (default 1.1)")
     a = ap.parse_args(argv)
-    if a.action == "setup":
-        try:
+    try:
+        if a.action == "setup":
             setup()
-        except VoiceError as e:
-            print(e)
-            return 1
+        if a.action == "word":
+            if not ready():
+                raise VoiceError("the local voice is not set up; run `cc voice setup`")
+            make_word(a.word, a.sentence, a.out, a.gender, a.speed)
+            print(f"{a.out}: let the user listen to it first; once they like it, it goes to "
+                  f"assets/voices/{a.gender}-words/{a.word.lower()}.wav and is used in every take")
+            return 0
+    except (VoiceError, ValueError) as e:
+        print(e)
+        return 2 if isinstance(e, ValueError) else 1
     print(f"voice: {'ready' if ready() else 'not set up; run `cc voice setup`'} ({HOME})")
     return 0 if ready() else 1

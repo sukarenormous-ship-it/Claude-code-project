@@ -8,3 +8,4 @@ SCRIPTS_DIR = SKILL_DIR / "scripts"
 CODE_DIR = SCRIPTS_DIR / "codecraft"
 FONTS_DIR = SKILL_DIR / "assets" / "fonts"
 ART_DIR = SKILL_DIR / "assets" / "art"              # the channel's mascot and illustrations: "art:<name>" in a timeline
+VOICES_DIR = SKILL_DIR / "assets" / "voices"

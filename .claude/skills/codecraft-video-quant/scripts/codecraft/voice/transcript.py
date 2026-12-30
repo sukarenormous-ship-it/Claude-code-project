@@ -12,7 +12,7 @@ MIN_COVERAGE = 0.9      # share of the script's characters that must be heard; g
 NEAR = 8                # a marker's time counts only when this many characters after it...
 NEAR_HIT = 3            # ...hold this many that were heard
 
-_WORD_RE = re.compile(r"[A-Za-z]+(?:&[A-Za-z]+)*")
+WORD_RE = re.compile(r"[A-Za-z]+(?:&[A-Za-z]+)*")
 _UNITS = "วัน|รอบ|ครั้ง|ปี|เดือน|แบบ|ตัว|บาท|นาที|วินาที|เท่า"
 _YEAR = r"(?<![\d.,])(?:19|20|25)\d\d(?![\d.,%])"
 # `keep`: a number inside an English name ("S&P 500"), or a year: the voice reads these well as written
@@ -31,38 +31,48 @@ def _letters(s: str) -> list[str]:
     return [c.lower() for c in T.NUMBER_RE.sub(T.read_number, s) if c.isalnum() or "\u0e31" <= c <= "\u0e4e"]
 
 
-def _heard_letters(words) -> tuple[list[str], list[float]]:
-    """The same for a transcript [[word, start, end], ...], with the time of every character. Whisper may split a
-    number over two words, so numbers are read from the joined text."""
-    raw, when = "", []
-    for word, start, end in words:
+def _heard_letters(words) -> tuple[list[str], list[float], list[int]]:
+    """The same for a transcript [[word, start, end], ...], with the time of every character and which word it is in.
+    Whisper may split a number over two words, so numbers are read from the joined text."""
+    raw, when, inside = "", [], []
+    for n, (word, start, end) in enumerate(words):
         when += [start + (end - start) * i / len(word) for i in range(len(word))]
+        inside += [n] * len(word)
         raw += word
     when.append(words[-1][2] if words else 0.0)
-    out, times, last = [], [], 0
+    out, times, which, last = [], [], [], 0
     for m in [*T.NUMBER_RE.finditer(raw), None]:
         for i in range(last, m.start() if m else len(raw)):
             kept = _letters(raw[i])
             out += kept
             times += [when[i]] * len(kept)
+            which += [inside[i]] * len(kept)
         if m:
             said, a, b = _letters(m.group()), when[m.start()], when[m.end()]
             out += said
             times += [a + (b - a) * i / len(said) for i in range(len(said))]
+            which += [inside[m.start()]] * len(said)
             last = m.end()
-    return out, times
+    return out, times, which
 
 
 def _misread(script: str, heard: str) -> list[str]:
     """English words of the script that came out as another English word ("overbought" heard as "overboard").
     A word heard in Thai letters says nothing: the recogniser often writes a well-read "Bitcoin" that way."""
-    want, got = _WORD_RE.findall(script), _WORD_RE.findall(heard)
+    want, got = WORD_RE.findall(script), WORD_RE.findall(heard)
     low = [w.lower() for w in want], [w.lower() for w in got]
     out = []
     for op, a, b, c, d in difflib.SequenceMatcher(None, *low, autojunk=False).get_opcodes():
         if op == "replace":
             out += [w for w in want[a:b] if any(difflib.SequenceMatcher(None, w.lower(), g).ratio() >= 0.5 for g in low[1][c:d])]
     return out
+
+
+def _lay(script: str, words: list) -> tuple[list[str], list[float], list[int], dict[int, int]]:
+    """The script's letters; the time and the heard word of every heard letter; and which heard letter each script letter is."""
+    want, (got, when, which) = _letters(script), _heard_letters(words)
+    blocks = difflib.SequenceMatcher(None, want, got, autojunk=False).get_matching_blocks()
+    return want, when, which, {a + i: b + i for a, b, n in blocks if n >= 2 for i in range(n)}   # single letters agree by chance
 
 
 def match(display_text: str, words: list) -> dict:
@@ -72,13 +82,8 @@ def match(display_text: str, words: list) -> dict:
     An anchor whose own words were not heard gets no time: a missing sentence must be noticed, not guessed over.
     """
     script = T.strip_markers(display_text).replace("|", "")
-    want, (got, when) = _letters(script), _heard_letters(words)
-    at, secs = [], []
-    for a, b, n in difflib.SequenceMatcher(None, want, got, autojunk=False).get_matching_blocks():
-        if n >= 2:                                      # single characters agree by chance
-            at += range(a, a + n)
-            secs += when[b:b + n]
-    hit, times = set(at), {}
+    want, when, _, hit = _lay(script, words)
+    at, secs, times = list(hit), [when[j] for j in hit.values()], {}
     for name, i in T.anchors(display_text).items():
         k = len(_letters(T.strip_markers(display_text[:i]).replace("|", "")))
         if sum(j in hit for j in range(k, k + NEAR)) >= NEAR_HIT:
@@ -87,3 +92,22 @@ def match(display_text: str, words: list) -> dict:
     counted = [j for j, c in enumerate(want) if j in hit or not c.isascii()]
     return {"times": times, "coverage": round(len(hit) / max(1, len(counted)), 3),
             "misread": _misread(script, "".join(w for w, _, _ in words))}
+
+
+def where(display_text: str, words: list, wanted: list[str]) -> list[tuple]:
+    """Every place a wanted English word was said: (word, start, end), or (word, None, None) when it cannot be told.
+
+    Its place is what was heard between the letters on both sides of it: the word itself may have been misheard."""
+    script, out = T.strip_markers(display_text).replace("|", ""), []
+    want, _, which, hit = _lay(script, words)
+    for m in WORD_RE.finditer(script):
+        if (word := m.group().lower()) not in wanted:
+            continue
+        k = len(_letters(script[:m.start()]))
+        end = k + len(_letters(m.group()))
+        first = hit.get(k - 1, -1 if k == 0 else None)
+        after = hit.get(end, len(which) if end == len(want) else None)
+        said = which[first + 1:after] if None not in (first, after) else []
+        alone = said and which[first:first + 1] != said[:1] and which[after:after + 1] != said[-1:]
+        out.append((word, words[said[0]][1], words[said[-1]][2]) if alone else (word, None, None))
+    return out

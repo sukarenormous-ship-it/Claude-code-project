@@ -201,13 +201,63 @@ def test_subtitles_start_when_the_words_are_heard():
 def test_a_misread_english_word_is_a_last_resort_and_is_reported(studio, capsys):
     ep, calls = studio
     tl = T.load(ep)
-    scene(tl, "s01")["display_text"] = "เกิน 70 เรียก overbought |คือราคาขึ้นมาแรงมาก"
+    scene(tl, "s01")["display_text"] = "เกิน 70 เรียก backtest |คือราคาขึ้นมาแรงมาก"
     T.save(ep, tl)
-    calls["script"]["s01"] = [{"heard": "เกิน 70 เรียก Overboard คือราคาขึ้นมาแรงมาก"}]
+    calls["script"]["s01"] = [{"heard": "เกิน 70 เรียก Baptist คือราคาขึ้นมาแรงมาก"}]
     assert narration.tts_main([str(ep)]) == 0
     out = capsys.readouterr().out
-    assert "CHECK s01: overbought" in out and "--retake s01" in out
+    assert "CHECK s01: backtest" in out and "--retake s01" in out
     assert sum(calls[n][0] == "s01" for n, _ in calls["said"]) == 3
+
+
+LINE = "เกิน 70 เรียก overbought |[#up]คือราคาขึ้นมาแรงมาก"
+
+
+def test_a_word_from_the_bank_replaces_the_one_the_voice_said(studio, capsys):
+    ep, calls = studio
+    tl = T.load(ep)
+    scene(tl, "s01")["display_text"] = LINE
+    T.save(ep, tl)
+    calls["script"]["s01"] = [{"heard": "เกิน 70 เรียก Over over overboard คือราคาขึ้นมาแรงมาก"}]
+    assert narration.tts_main([str(ep)]) == 0
+    assert "CHECK s01" not in capsys.readouterr().out
+    assert sum(calls[n][0] == "s01" for n, _ in calls["said"]) == 1                  # good at once: nothing to say again
+    kept, _ = wav.read_wav(ep / "audio_cache" / "s01.wav")
+    take, _ = wav.read_wav(next((ep / "audio_cache" / "takes").glob("*-1.wav")))
+    grew = (len(kept) - len(take)) / wav.SR
+    assert grew < -0.2                                                               # said slowly; the recording is shorter
+    before = transcript.match(LINE, local.listen([next(n for n in calls if str(n).endswith("-1.wav") and calls[n][0] == "s01")]).popitem()[1])
+    assert scene(T.load(ep), "s01")["heard_at"]["up"] == pytest.approx(before["times"]["up"] + T.LEAD_IN + grew, abs=0.06)
+    assert validate(ep) == []
+
+
+def test_a_take_where_the_word_cannot_be_placed_is_spoken_again(studio):
+    ep, calls = studio
+    tl = T.load(ep)
+    scene(tl, "s01")["display_text"] = LINE
+    T.save(ep, tl)
+    calls["script"]["s01"] = [{"heard": "เกิน 70 เรียด overbought คือราคาขึ้นมาแรงมาก"}, {}]
+    narration.synthesize(ep)
+    assert sum(calls[n][0] == "s01" for n, _ in calls["said"]) == 2
+
+
+def test_a_recorded_voice_keeps_its_own_words(tmp_path):
+    ep = recorded(tmp_path)
+    tl = T.load(ep)
+    scene(tl, "s01")["display_text"] = "เกิน 70 เรียก overbought |คือราคาขึ้นมาแรงมาก"
+    T.save(ep, tl)
+    narration.synthesize(ep)
+    assert np.array_equal(*(wav.read_wav(ep / d / "s01.wav")[0] for d in ("audio_cache", "vo_in")))
+
+
+def test_making_a_word_to_listen_to(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(local, "ready", lambda: True)
+    monkeypatch.setattr(local, "speak", lambda jobs: wav.write_wav(Path(jobs[0]["out"]), speechy(3.0, f0=120.0)))
+    monkeypatch.setattr(local, "listen", lambda wavs: {str(w): [["we call it", 0.0, 1.0], [" drawdown", 1.0, 1.6], [". Then", 1.7, 3.0]] for w in wavs})
+    out = tmp_path / "drawdown.wav"
+    assert local.voice_main(["word", "drawdown", "We call it drawdown. Then", str(out)]) == 0
+    assert 0.4 < len(wav.read_wav(out)[0]) / wav.SR < 0.8 and "listen" in capsys.readouterr().out
+    assert local.voice_main(["word", "drawdown", "A sentence without it.", str(out)]) == 2
 
 
 @pytest.mark.parametrize("f0,now", [(120.0, 120.0), (165.0, 147.0), (210.0, 210.0)])

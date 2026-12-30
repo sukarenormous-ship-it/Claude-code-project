@@ -16,7 +16,7 @@ from ..episode import timeline as T
 from ..episode.takes import file_digest, heard_words, plan, record_take, remember_words, take_path
 from ..facts import decisions
 from ..validate import validate
-from . import local, transcript
+from . import local, transcript, words
 from .gemini import buy_take
 from .wav import F0_RANGE, SR, f0_median, to_48k_mono, TTSError, write_wav
 
@@ -72,23 +72,33 @@ def _judge(s: dict, wav: Path, words: list, gender: str) -> tuple[str, list[str]
     return "", got["misread"]
 
 
+def _from_the_bank(s: dict, heard: list, gender: str, misread: list[str]) -> tuple[list[tuple], list[str]]:
+    """Where recorded words go in this take, and the English words that would still sound wrong in it."""
+    places = transcript.where(s["display_text"], heard, words.banked(s["display_text"], gender))
+    found = [p for p in places if p[1] is not None]
+    lost, done = [p[0] for p in places if p[1] is None], {p[0] for p in found}
+    return found, list(dict.fromkeys([w for w in misread if w.lower() not in done] + lost))
+
+
 def _speak_local(ep_dir: Path, jobs: list[dict], voice: dict, retake: list[str]) -> list[str]:
     """Speak, listen, and speak again what came out wrong. A take with a misread English word is a last resort."""
     scenes, takes = {s["id"]: s for s in T.load(ep_dir)["scenes"]}, ep_dir / "audio_cache" / "takes"
     takes.mkdir(parents=True, exist_ok=True)
     first = {j["id"]: len(list(takes.glob(f"{j['key']}-*.wav"))) if j["id"] in retake else 0 for j in jobs}
-    best: dict[str, tuple] = {}         # sid -> (misread, take, words)
+    best: dict[str, tuple] = {}         # sid -> (misread, take, heard, places for recorded words)
     why: dict[str, str] = {}
     todo = list(jobs)
 
     def keep(j):
-        misread, take, words = best[j["id"]]
+        _, take, heard, found = best[j["id"]]
         final = ep_dir / "audio_cache" / f"{j['id']}.wav"
-        shutil.copyfile(take, final.with_suffix(".part"))
-        os.replace(final.with_suffix(".part"), final)
+        part = final.with_suffix(".part")
+        shutil.copyfile(take, part)
+        heard = words.put_in(part, found, heard, voice["gender"])
+        os.replace(part, final)
         with wave.open(str(final)) as w:
             record_take(ep_dir, j["id"], j["key"], w.getnframes() / w.getframerate(), "local", None)
-        remember_words(ep_dir, j["id"], words)
+        remember_words(ep_dir, j["id"], heard)
     for n in range(1, MAX_TAKES + 1):
         path = {j["id"]: takes / f"{j['key']}-{first[j['id']] + n}.wav" for j in todo}
         if new := [{**j, "out": str(path[j["id"]]), "seed": first[j["id"]] + n, "gender": voice["gender"],
@@ -98,8 +108,9 @@ def _speak_local(ep_dir: Path, jobs: list[dict], voice: dict, retake: list[str])
         for j in list(todo):
             sid, take = j["id"], path[j["id"]]
             why[sid], misread = _judge(scenes[sid], take, heard[str(take)], voice["gender"])
+            found, misread = _from_the_bank(scenes[sid], heard[str(take)], voice["gender"], misread)
             if not why[sid] and (sid not in best or len(misread) < len(best[sid][0])):
-                best[sid] = (misread, take, heard[str(take)])
+                best[sid] = (misread, take, heard[str(take)], found)
             if sid in best and not best[sid][0]:
                 keep(j)
                 todo.remove(j)
