@@ -17,3 +17,5 @@ How to run one:
 |---|---|
 | [rsi-script.md](rsi-script.md) | Steps 1 and 2 from one sentence of the owner's, with real data |
 | [outline-before-script.md](outline-before-script.md) | Whether the writer stops at the outline and accounts for every part of the topic |
+| [memory.md](memory.md) | Whether a fresh agent knows where the channel stands, from the repository alone |
+| [storyboard.md](storyboard.md) | Step 3 from an approved script, and how much has to be written by hand |
