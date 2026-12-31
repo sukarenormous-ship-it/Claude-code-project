@@ -30,7 +30,8 @@ for name, want in told["ahead"]["markets"].items():
         by_slope.append(abs((close[t] + 20 * slope) / close[t + 20] - 1) * 100)
         off.append(abs(close[t] / (start + 99 * slope) - 1) * 100)
     got = (len(by_line), round(float(np.mean(by_line)), 2), *(round(float(np.mean(v)), 2) for v in (by_today, by_slope, off)))
-    print(name, *got, "same" if got == (want["days"], want["line_misses_pct"], want["same_price_misses_pct"], want["slope_from_today_misses_pct"], want["today_off_the_line_pct"]) else "DIFFERENT")
+    shown = [round(float(np.mean(v)), 1) for v in (by_line, by_today)]
+    print(name, *got, *shown, "same" if shown == want["on_screen"] and got == (want["days"], want["line_misses_pct"], want["same_price_misses_pct"], want["slope_from_today_misses_pct"], want["today_off_the_line_pct"]) else "DIFFERENT")
     if name == told["chart"]["market"]:
         slope, start = np.polyfit(np.arange(1, 101), close[-100:], 1)
         print("  chart", round(slope, 4), round(start + slope, 2), round(start + 100 * slope, 2), "told", told["chart"]["a_day"], told["chart"]["line_from"], told["chart"]["line_to"])

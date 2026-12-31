@@ -10,6 +10,7 @@ Written before the results were seen:
               (added when the owner agreed that the clip should say what the line is bad at)
   too_cold    what the line says for 20 degrees, a day unlike any it was drawn from
   chart       the same line through the last 100 closes of TDEX (across: the day, 1 to 100; up: the price)
+              tdex_window.csv holds those closes and that line, and the line carried on 20 days, for the pictures
   ahead       the line of the last 100 closes carried on 20 trading days, on every day of the 8 usual markets: how far it misses the price that
               came, on average, beside the plainest guess there is, that the price stays where it is
               why: is the miss where the line starts (its end is not at today's price) or where it points? The same slope started from today's
@@ -40,6 +41,7 @@ def ahead(close):
     today, came = close[DAYS - 1:-AHEAD], close[DAYS - 1 + AHEAD:]
     by_line, by_today = 100 * np.abs(line / came - 1), 100 * np.abs(today / came - 1)
     return {"days": len(came), "line_misses_pct": round(float(by_line.mean()), 2), "same_price_misses_pct": round(float(by_today.mean()), 2),
+            "on_screen": [round(float(by_line.mean()), 1), round(float(by_today.mean()), 1)],       # not the two above rounded again
             "line_nearer_of_100": round(100 * float(np.mean(by_line < by_today)), 1),
             "slope_from_today_misses_pct": round(float(np.mean(100 * np.abs((today + AHEAD * slope) / came - 1))), 2),
             "today_off_the_line_pct": round(float(np.mean(100 * np.abs(today / (line - AHEAD * slope) - 1))), 2)}
@@ -69,3 +71,8 @@ out = {
     "ahead": {"line_of": DAYS, "days_ahead": AHEAD, "markets": {k: ahead(m.close) for k, m in prices.items()}},
 }
 json.dump(out, open("line_summary.json", "w"), ensure_ascii=False, indent=1)
+with open("tdex_window.csv", "w") as f:
+    print("n,day,close,line", file=f)
+    for n in range(1, DAYS + AHEAD + 1):
+        past = len(tdex.close) - DAYS + n - 1
+        print(n, *((tdex.day(past), round(float(tdex.close[past]), 3)) if n <= DAYS else ("", "")), round(real.start + real.slope * n, 4), sep=",", file=f)
