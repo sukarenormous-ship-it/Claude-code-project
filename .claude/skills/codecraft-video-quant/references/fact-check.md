@@ -19,13 +19,16 @@ It lowers the error rate; it does not prove a script correct. Never tell the use
 
 ```
 draft timeline.json (spoken lines + on-screen text, no audio)  →  cc validate --no-audio
-write facts.json  →  cc facts            # numbers vs data, data scripts re-run, source pages opened
+cc facts (writes the first facts.json)  →  finish it  →  cc facts            # numbers vs data, data scripts re-run, source pages opened
 cc facts brief    →  reviewer  →  cc facts import <answer> --by "<who>" --independent
 fix every FIX line (edit the script, not the claim)  →  cc facts brief --scenes <changed ids>  →  import
 cc facts exits 0  →  show the user the contact sheet and facts.md  →  wait for their yes
 ```
 
-`cc facts` with no `facts.json` prints every scene id and its numbers as a starting list.
+`cc facts` with no `facts.json` writes a starting one and checks nothing yet: a claim for each scene with the scene's words and every
+number the viewer meets there. A number that stands on `รู้อะไรบ้าง` in `script.md` under one mark brings its source: the data file
+of `[ทำเอง: …]` (add the key after `#`), or the page of `[แหล่ง: …]` (copy the passage). Finish it: do not type claims from nothing.
+One claim for each statement, so a scene that makes two gets two; a scene that states nothing moves to `no_claims`.
 Only the scenes whose words, claims or sources changed need a new review; the rest keep theirs.
 A 5-minute script: one brief per act (`--scenes`), so each review stays small. Several briefs can be
 out at once; each answer carries its brief's code and is stored for that brief's scenes only.

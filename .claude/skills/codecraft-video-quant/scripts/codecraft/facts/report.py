@@ -9,9 +9,8 @@ from pathlib import Path
 
 from ..episode import manifest, timeline as T
 from . import decisions, evidence, glossary
-from .claims import GUIDE, exemptions, FactsError, Finding, load, sources, viewer_text
+from .claims import GUIDE, exemptions, FactsError, Finding, load, sources, starter
 from .decisions import STATE, accepted, inputs_digest, last_check, reapproval, tie, unaccepted
-from .numbers import numbers_in
 from .reviewer import brief, check_review, import_review, ReviewError, saved_review
 from .rules import UNCONFIRMED, check, check_evidence
 
@@ -131,12 +130,14 @@ def _who(ep_dir: Path) -> list[str]:
 
 
 def _starter(ep_dir: Path) -> str:
-    lines = [f"No facts.json in {ep_dir}. Write one ({GUIDE} shows how): one claim for each thing the video states,",
-             "with where it comes from. These scenes need claims; numbers must each be tied to a source:"]
-    for s in T.load(ep_dir)["scenes"]:
-        nums = sorted({n for _, t in viewer_text(s) for n in numbers_in(t)})
-        lines.append(f"  {s['id']}  numbers: {', '.join(nums) or 'none'}")
-    return "\n".join(lines)
+    """Write the first facts.json and say what is left to do in it."""
+    facts = starter(ep_dir)
+    (ep_dir / "facts.json").write_text(json.dumps(facts, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    brought = sum(bool(c["kind"]) for c in facts["claims"])
+    return (f"wrote {ep_dir / 'facts.json'}: {len(facts['claims'])} claims to finish, one a scene, each with the scene's words and every "
+            "number the viewer meets there" + (f" ({brought} with the source their numbers have on the sheet in script.md)" if brought else "")
+            + f".\nFinish it ({GUIDE}): `kind`, `evidence` and the source of each number; one claim for each statement, so a scene that "
+            'makes two gets two; a scene that states nothing goes to "no_claims" with the reason. Nothing is checked yet: `cc facts` again.')
 
 
 def _print(ep: Path, findings: list[Finding], as_json: bool) -> int:

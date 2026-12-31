@@ -6,7 +6,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..episode import timeline as T
+from ..episode import script, timeline as T
+from .numbers import number_key, numbers_in
 
 GUIDE = "references/fact-check.md"
 NOT_SHOWN = {"at", "from", "to", "until", "id", "tone", "emphasis_tone", "layout", "opening", "chart", "side",
@@ -111,3 +112,43 @@ def exemptions(ep_dir: Path | str) -> list[tuple[str, str, str]]:
             out.append((where, c.get("says", ""), c.get("why", "")))
     out += [(sid, "ไม่มีข้ออ้าง", str(why)) for sid, why in (facts.get("no_claims") or {}).items()]
     return out
+
+
+# ---- a first facts.json, so that no word and no number is copied by hand ----
+
+MARK = re.compile(r"\[(แหล่ง|ทำเอง):\s*([^\]\s]+)\]")        # how a line of the sheet is known: a page that was opened, or the episode's own data
+
+
+def _sheet_marks(ep_dir: Path) -> dict[str, set[tuple[str, str]]]:
+    """number → the marks of every line of the sheet in script.md that it stands on (a line with neither mark counts as one more)."""
+    try:
+        sheet = script.parts((ep_dir / "script.md").read_text(encoding="utf-8")).get(script.SHEET, "")
+    except OSError:
+        return {}
+    out: dict[str, set[tuple[str, str]]] = {}
+    for line in sheet.splitlines():
+        marks = set(MARK.findall(line)) or {("", "")}
+        for n in numbers_in(MARK.sub("", line)):
+            out.setdefault(number_key(n), set()).update(marks)
+    return out
+
+
+def starter(ep_dir: Path | str) -> dict:
+    """A claim for each scene the viewer hears or reads, with its words and every number met there. A number that stands on the sheet
+    under one mark brings that source: the data file (its key is the writer's to find) or, when the whole scene has one page, the page.
+    Everything else is left empty, and an empty source never passes the check."""
+    ep_dir = Path(ep_dir)
+    known, out = _sheet_marks(ep_dir), []
+    for s in T.load(ep_dir)["scenes"]:
+        fields = viewer_text(s)
+        if not fields:
+            continue
+        hint = {n: next(iter(m)) if len(m := known.get(number_key(n), set())) == 1 else ("", "")
+                for n in sorted({n for _, text in fields for n in numbers_in(text)})}
+        agreed = {m for m in hint.values() if m[0]}
+        how, where = next(iter(agreed)) if len(agreed) == 1 else ("", "")
+        out.append({"id": f"c{len(out) + 1:02d}", "scenes": [s["id"]], "says": fields[0][1],
+                    "kind": {"ทำเอง": "computed", "แหล่ง": "sourced"}.get(how, ""),
+                    "evidence": {"ทำเอง": {"data": where}, "แหล่ง": {"url": where, "passage": ""}}.get(how, {}),
+                    "numbers": {n: f"{t}#" if k == "ทำเอง" else "passage" if k and (k, t) == (how, where) else "" for n, (k, t) in hint.items()}})
+    return {"claims": out, "no_claims": {}}

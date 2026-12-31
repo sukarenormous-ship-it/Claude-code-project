@@ -27,6 +27,7 @@ it belongs in the earlier one. Import a module, not another file's private name:
 | Types and keys allowed in `timeline.json`, outside `props` · every other rule of `cc validate` | `episode/shape.py` · `validate.py` |
 | What `cc facts` stops or hands to the user | `facts/rules.py` (`check` lists the questions in order) |
 | How a number in Thai text is read and compared | `facts/numbers.py` |
+| What the viewer hears and reads in a scene; how `facts.json` is read; the first `facts.json` that `cc facts` writes (`starter`) | `facts/claims.py` |
 | Opening sources, running a data script again | `facts/evidence.py` |
 | The brief for the independent reviewer, and its answer | `facts/reviewer.py` |
 | `facts.md` · what an approval covers | `facts/report.py` · `facts/decisions.py` |

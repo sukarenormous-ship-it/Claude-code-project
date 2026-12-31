@@ -172,7 +172,7 @@ def test_missing_facts_file_says_how_to_start(tmp_path, capsys):
     (ep / "facts.json").unlink()
     assert cc.main(["facts", str(ep)]) == 2
     out = capsys.readouterr().out
-    assert "facts.json" in out and "s04" in out and "12" in out and "fact-check.md" in out
+    assert "facts.json" in out and "fact-check.md" in out                    # what it wrote: tests/test_facts_starter.py
 
 
 # ---------------------------------------------------------------- the independent reviewer
