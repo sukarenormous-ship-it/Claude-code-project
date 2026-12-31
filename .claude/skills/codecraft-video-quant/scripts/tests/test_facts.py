@@ -49,7 +49,7 @@ def found(ep, level="block"):
 
 @pytest.mark.parametrize("written,value,before,ok", [
     ("34%", 34.4, "", True), ("43%", 34.4, "", False), ("34.4", 34.4, "", True), ("1,000", 1000, "", True),
-    ("๑,๐๐๐", 1000, "", True), ("1%", 1.1, "ราว ๆ ", True), ("5%", -5.0, "ขาดทุน ", True), ("-5%", 5.0, "", False),
+    ("๑,๐๐๐", 1000, "", True), ("1%", 1.1, "ราว ๆ ", True), ("5%", -5.0, "ขาดทุน ", True), ("0.12%", -0.12, "วันจันทร์ลงเฉลี่ย ", True), ("5%", -5.0, "ลงทุนได้ ", False), ("-5%", 5.0, "", False),
     ("1,000", 1030, "ประมาณ ", True), ("1,000", 1030, "", False),
     ("1%", -0.6, "เหลือ ", False), ("35%", 34.5, "", True), ("20%", -20.3, "Max Drawdown ", True)])
 def test_same_number(written, value, before, ok):

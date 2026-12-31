@@ -55,7 +55,7 @@ A person, a book, a product or a place the script names:
 ## The channel's own pictures
 
 In `assets/art/`, drawn for this channel, used as `"picture": "art:<name>"`. `owl-think`, `owl-ok`, `owl-explain`, `owl-warn` are the
-mascot. The rest: `box`, `coin`, `dice`, `hourglass`, `magnifier`, `scales`, `shield`, `warning`.
+mascot. The rest: `box`, `coin`, `dice`, `hourglass`, `magnifier`, `scales`, `shield`, `slips` (a box of paper slips, some up and some down: drawing by luck), `warning`.
 
 1. At most three scenes of a Short carry a picture; most scenes need none.
 2. A picture must mean something in its scene (dice for chance), never decorate it.

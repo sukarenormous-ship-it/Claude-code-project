@@ -13,7 +13,7 @@ NUMBER_RE = re.compile(r"(?:(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]\.)|(?<=(?<![A-Za-z
 UNITS = {"พัน": 3, "หมื่น": 4, "แสน": 5, "ล้าน": 6, "พันล้าน": 9, "หมื่นล้าน": 10, "แสนล้าน": 11, "ล้านล้าน": 12, "k": 3}
 UNIT_RE = re.compile(r"\s*(พันล้าน|หมื่นล้าน|แสนล้าน|ล้านล้าน|พัน|หมื่น|แสน|ล้าน|[kK](?![A-Za-z]))")
 APPROX_RE = re.compile(r"ราว|ประมาณ|เกือบ|กว่า|ใกล้|เกิน|about|almost|around|[~≈]", re.I)
-LOSS_RE = re.compile(r"ขาดทุน|ติดลบ|ลดลง|ร่วง|หาย|เสีย|drawdown|loss|lose|down", re.I)
+LOSS_RE = re.compile(r"ขาดทุน|ติดลบ|ลดลง|ร่วง|ลงเฉลี่ย|หาย|เสีย|drawdown|loss|lose|down", re.I)
 
 
 def squash(text: str) -> str:

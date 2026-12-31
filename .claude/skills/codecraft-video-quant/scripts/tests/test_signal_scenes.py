@@ -40,6 +40,10 @@ PROPS = {
                    "rows": [{"name": n, "sub": "ตั้งแต่ 1970", "results": [False, n == "ทองคำ"]} for n in MARKETS],
                    "fill": {"from": 0.4, "to": 3.0}, "pass_at": 3.5,
                    "luck": {"text": "ลอง 16 แบบ บังเอิญผ่านได้ราว 1 แบบ", "at": 5.5}, "source_label": LABEL},
+    "HundredPeople": {"title": "1980 – 2026", "count": "100 คน จับสลากคนละ 2,239 ใบ", "fill": {"from": 0.2, "to": 1.4},
+                      "lit": {"value": 12, "text": "12 คน แย่เท่าวันจันทร์", "tone": "warn", "at": 2.5},
+                      "say": {"text": "เกณฑ์: ไม่ถึง 5 คน", "at": 4.0, "then": {"text": "เกินไปแล้ว", "at": 5.0}},
+                      "verdict": {"text": "ไม่ผ่าน", "tone": "risk", "at": 6.0}, "source_label": LABEL},
     "CanSay": {"cannot": {"title": "ไม่ได้แปลว่า", "text": "RSI ใช้ไม่ได้"},
                "can": {"title": "แต่ 70 กับ 30", "text": "ยังไม่ใช่คำสั่งซื้อขาย", "at": 2.5}},
 }
@@ -126,6 +130,9 @@ def test_validate_accepts_the_documented_props(tmp_path, name):
     ("SignalBars", lambda p: p["luck"].pop("unit"), "props.luck.unit"),
     ("ResultGrid", lambda p: p["rows"][2]["results"].pop(), "props.rows[2].results"),
     ("ResultGrid", lambda p: p.pop("source_label"), "props.source_label"),
+    ("HundredPeople", lambda p: p["lit"].update(value=101), "props.lit.value"),
+    ("HundredPeople", lambda p: p["lit"].update(value=12.3), "props.lit.value"),
+    ("HundredPeople", lambda p: p.pop("source_label"), "props.source_label"),
 ])
 def test_validate_names_the_wrong_prop(tmp_path, name, change, field):
     assert field in {p.field for p in validate(in_episode(tmp_path, name, change))}
@@ -267,6 +274,20 @@ def test_recounting_the_tries_can_start_before_the_conclusion_is_shown():
     shown = lambda t: {b.id for b in early.boxes(t)}
     assert "luck.text" not in shown(5.8) and "luck.text" in shown(7.5)
     assert np.abs(np.asarray(early.frame(5.5), int) - np.asarray(plain.frame(5.5), int)).max() > 40
+
+
+@pytest.mark.parametrize("value", [0, 12, 100])
+def test_exactly_as_many_people_light_up_as_the_result_says(value):
+    sc = build("HundredPeople", lit={"value": value, "text": "คน", "at": 2.5})
+    assert len(sc.people) == 100 and sc.lit(2.4) == set() and len(sc.lit(7.9)) == value
+    assert sc.lit(3.0) <= sc.lit(7.9) <= set(range(100))
+
+
+def test_a_hundred_people_can_stand_there_before_there_is_a_result(tmp_path):
+    ep = in_episode(tmp_path, "HundredPeople", lambda p: [p.pop(k) for k in ("lit", "verdict", "source_label")])
+    assert validate(ep) == []
+    sc = build("HundredPeople", lit=None, verdict=None)
+    assert sc.lit(7.9) == set() and lint.check(sc.boxes(7.9), sc.ctx) == []
 
 
 def test_the_second_line_is_part_of_what_the_viewer_reads():

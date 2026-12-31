@@ -23,6 +23,7 @@ from .end_card import EndCard
 from .external import External
 from .flow_diagram import FlowDiagram
 from .guess_cards import GuessCards
+from .hundred_people import HundredPeople
 from .level_gauge import LevelGauge
 from .metric_callout import MetricCallout
 from .result_grid import ResultGrid
@@ -32,7 +33,7 @@ from .title_hook import TitleHook
 
 TEMPLATES: dict[str, type[Scene]] = {c.__name__: c for c in (
     TitleHook, FlowDiagram, ChartReveal, SplitCompare, MetricCallout, EndCard, External,
-    AskHook, LevelGauge, GuessCards, SignalBars, ResultGrid, CanSay)}
+    AskHook, LevelGauge, GuessCards, SignalBars, HundredPeople, ResultGrid, CanSay)}
 
 
 def build_scene(spec: dict, ctx: Ctx, marker_times: dict | None = None) -> Scene:

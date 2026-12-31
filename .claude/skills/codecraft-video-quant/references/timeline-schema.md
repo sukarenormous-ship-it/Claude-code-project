@@ -9,7 +9,7 @@ page, trust the validator's message.
 - Top level
 - Scene fields
 - Markers and cue times
-- Template props: `AskHook`, `LevelGauge`, `GuessCards`, `SignalBars`, `ResultGrid`, `CanSay`, `TitleHook`, `FlowDiagram`, `ChartReveal`, `SplitCompare`, `MetricCallout`, `EndCard`, `External`, `custom:`
+- Template props: `AskHook`, `LevelGauge`, `GuessCards`, `SignalBars`, `HundredPeople`, `ResultGrid`, `CanSay`, `TitleHook`, `FlowDiagram`, `ChartReveal`, `SplitCompare`, `MetricCallout`, `EndCard`, `External`, `custom:`
 - Chart data and source labels
 - Worked example
 
@@ -100,6 +100,7 @@ own time, `"then": {"text": "ไม่ถึง 5 คน", "at": "#rule"}`: a bo
 | `LevelGauge` | A 0-100 indicator; the pointer goes past the high level, then below the low one | `title` · `high`, `low`: `{level, name, sub?, at?}` · `belief?`: `{text, at?}` |
 | `GuessCards` | Two sides to choose between, then the pass mark | `title` · `cards`: exactly 2 of `{title, sub?, tone?, move: "up"/"down", at?}` · `rule`: `{title, text, picture?, at?, title_at?, then?}` · `source_label` |
 | `SignalBars` | After the signal against an ordinary day, and the verdict | `title` · `count?` · `bars`: 2 of `{label, value, tone?, at?}` · `unit?` (after each value, `%` when left out) · `signed?` (`false` for a count: `25 ครั้ง`, not `+25 ครั้ง`) · `level_at?` (draws the gap) · `luck?`: `{text, value, limit, unit, at?}` (`unit`: what the numbers count, `คนใน 100`) · `verdict`, `extra?`: `{text, tone?, at?, then?}` · `source_label` |
+| `HundredPeople` | The 100 people who went by luck, and how many did as well | `title` · `count?` (small line under the title) · `fill?`: `{from, to}` (they walk in) · `lit?`: `{value, text, tone?, at?}` (`value` people light up; then `source_label` is required) · `say?`, `verdict?`: `{text, tone?, at?, then?}` · `source_label?` |
 | `ResultGrid` | Every market and side tried, passes standing out | `title` · `columns`: `{title, tone?}` · `rows`: `{name, sub?, results: [true, false]}` · `fill?`: `{from, to}` · `pass_at?` · `recount_at?` (counts the tries again) · `pass_word?` (default `ผ่าน`) · `luck?`: `{text, at?, then?}` · `source_label` |
 | `CanSay` | What the result does not say, and what it does | `cannot`, `can`: `{title, text, at?, text_at?}` (`text_at`: the text comes on its own word); `can` also takes `tone` |
 

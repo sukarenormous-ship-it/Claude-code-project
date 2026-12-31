@@ -8,7 +8,7 @@ description: >-
   สคริปต์วิดีโอ, พากย์เสียง / TTS, ซับไตเติล, or to revise, re-render, QC, or package an
   episode; or mentions Codecraft, timeline.json, or an episode folder under videos/.
 metadata:
-  version: 2026-12-30.25
+  version: 2026-12-31.26
   base: codecraft-video (2026-12-17)
 ---
 
@@ -136,8 +136,8 @@ rest. The first is the only record of what the user approved; without the second
 
 ## Engine routing
 
-- **Default: toolkit templates.** To test a belief: `AskHook`, `LevelGauge`, `GuessCards`, `SignalBars`, `ResultGrid`,
-  `CanSay`. For everything: `TitleHook`, `FlowDiagram`, `ChartReveal` (with indicator lines), `SplitCompare`
+- **Default: toolkit templates.** To test a belief: `AskHook`, `LevelGauge`, `GuessCards`, `SignalBars`, `HundredPeople`,
+  `ResultGrid`, `CanSay`. For everything: `TitleHook`, `FlowDiagram`, `ChartReveal` (with indicator lines), `SplitCompare`
   (`DO / DON'T`), `MetricCallout`, `EndCard`. The owl and the drawn pictures are `"art:<name>"`
   ([visual-system.md](references/visual-system.md)). A custom scene is the last resort: if the next episode would want
   it too, add it to the toolkit with a test instead.
