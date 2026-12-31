@@ -8,15 +8,16 @@ from __future__ import annotations
 
 import numpy as np
 
-from .batch import Rule
+from .batch import Rule, all_sound
 from .lines import mean
-from .prices import Market
+from .prices import Market, sound
 
 YEAR = 86400 * 365.25
 
 
 def deepest_fall(money: np.ndarray) -> dict:
     """The deepest fall from the highest the money (or a price) has been, in %, and the places of that top and that low (`m.day(top)`)."""
+    sound("money", money, above=-np.inf)
     fall = money / np.maximum.accumulate(money) - 1
     low = int(fall.argmin())
     return {"fall_pct": round(float(fall[low] * 100), 1), "top": int(money[:low + 1].argmax()), "low": low}
@@ -53,4 +54,5 @@ def rounds(prices: dict[str, Market], rule: Rule, first: int = 0) -> dict:
     if rule.among:
         raise ValueError("rounds() follows money through every day, and `among` does not say when to sell: put those days into the "
                          "signal (`signal & those_days` sells when they end), or start later with `first`")
+    all_sound(prices)
     return {name: _rounds(m, rule, first) for name, m in prices.items()}

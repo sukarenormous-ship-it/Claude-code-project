@@ -1,16 +1,30 @@
 """TitleHook: the opening line, with the words that matter in colour."""
 from __future__ import annotations
 
+import math
+import re
 from dataclasses import replace
 
 import numpy as np
 from PIL import ImageDraw
 
-from ..drawing import chart_kit, draw, text
+from ..drawing import chart_kit, draw, lively, text
 from ..drawing.core import Box
 from ..drawing.theme import ILLUSTRATIVE, ease_out, tone
 from ..episode.shape import TEXT
 from .base import Scene, SceneError
+
+
+_WORD, _SIGN = "[0-9A-Za-z๐-๙%‰°]", "[-‐-–−+±≈~<>≤≥=≠^×$€£¥฿]"
+# Every place inside a number, an English word, or a Thai letter with its vowels and tone marks: nothing may be parted there.
+_INSIDE = re.compile(f"(?<={_WORD})(?={_WORD}|{_SIGN}(?:{_WORD}|{_SIGN})|[.,:/][0-9๐-๙])|(?<={_SIGN})(?={_WORD}|{_SIGN})|(?<=[.,:/])(?=[0-9๐-๙])"
+                     "|(?=[\u0e30-\u0e3a\u0e45\u0e47-\u0e4e])|(?<=[\u0e40-\u0e44])(?=[ก-ฮ])")
+
+
+def alone(line: str, piece: str) -> int:
+    """Where `piece` stands in the line as a thing of its own; -1 when it is only ever a part: the 5% of -5%, 15% or 0.05%."""
+    inside = {m.start() for m in _INSIDE.finditer(line)}
+    return next((m.start() for m in re.finditer(f"(?={re.escape(piece)})", line) if not {m.start(), m.start() + len(piece)} & inside), -1)
 
 
 class TitleHook(Scene):
@@ -21,13 +35,17 @@ class TitleHook(Scene):
 
     SIZES = (168, 150, 132, 116, 100, 88, 76, 64)
     HIGHLIGHT_ALPHA = 52        # 0-255: the highlighter band behind the emphasised words
+    SIDE, REACH, AIR = 28, 20, 10       # px at full size: how far the label goes past its words, sideways and up; what stays free next to it
 
     @classmethod
     def problems(cls, props, ep_dir):
         if props.get("opening", "contrarian") not in cls.OPENINGS:
             yield "props.opening", f"choose one of: {', '.join(cls.OPENINGS)}"
-        if props.get("emphasis") and props["emphasis"] not in (props.get("headline") or ""):
+        words, headline = props.get("emphasis") or "", props.get("headline") or ""
+        if words not in headline:
             yield "props.emphasis", "must be an exact substring of headline"
+        elif any(piece and all(alone(line, piece) < 0 for line in headline.split("\n")) for piece in words.split("\n")):
+            yield "props.emphasis", f"{words!r} is only a part of a number, a word or a Thai letter there; mark the whole of it, with its sign and unit"
 
     def layout(self):
         ctx, p = self.ctx, self.p
@@ -38,7 +56,7 @@ class TitleHook(Scene):
         x0, y0, x1, y1 = self.area
         w = x1 - x0 - ctx.px(40)
         self.px = next((ctx.px(s) for s in self.SIZES
-                        if all(text.measure(l, ctx.px(s), "extrabold")[0] <= w for l in self.lines)), None)
+                        if all(self._laid(l, ctx.px(s))[1] <= w for l in self.lines)), None)
         if self.px is None:
             raise SceneError(f"[{self.id}] props.headline: a line is too wide even at the smallest size; "
                              "shorten it or add a line break (\\n)")
@@ -65,6 +83,7 @@ class TitleHook(Scene):
             self.line_boxes.append(whole)
             if emph is not None:
                 self.marks.append((i, emph))
+        self.reach = {i: self._free(b, self.line_boxes[:i], self.line_boxes[i + 1:]) for i, b in self.marks}
 
     def _sweep_t(self, i: int) -> float:
         """When the highlighter reaches line i. In a long hook it waits, so the picture never stands still for long."""
@@ -76,35 +95,53 @@ class TitleHook(Scene):
 
     def _segments(self, line: str):
         for piece in self.pieces:
-            k = line.find(piece)
+            k = alone(line, piece)
             if k >= 0:
                 return [(line[:k], False), (piece, True), (line[k + len(piece):], False)]
         return [(line, False)]
 
+    def _laid(self, line: str, px: int) -> tuple[list[tuple[str, bool, int]], int]:
+        """([(words, are they the key words, how far in they start)], the width of the line). In the lively look the key words leave room
+        for their label, also at the widest moment of its pop, wherever other words stand beside them."""
+        width = lambda s: text.measure(s, px, "extrabold")[0] if s else 0
+        parts = self._segments(line)
+        if len(parts) == 1:
+            return [(line, False, 0)], width(line)
+        (before, _), (key, _), (behind, _) = parts
+        side = self.ctx.px(self.SIDE)
+        room = side + math.ceil((width(key) + 2 * side) * (lively.PAST - 1) / 2) + self.ctx.px(self.AIR) if self.lively else 0
+        left = max(0, room - width(before) + width(before.rstrip())) if before.strip() else 0        # a space that is there already counts
+        right = max(0, room - width(behind) + width(behind.lstrip())) if behind.strip() else 0
+        at = width(before) + left
+        return [(before, False, 0), (key, True, at), (behind, False, at + width(key) + right)], width(line) + left + right
+
     def _draw_line(self, target, i: int, only_emphasis: bool = False, emph=None) -> tuple[Box, Box | None]:
         """Draw headline line i centred; returns (line box, box of its emphasised words)."""
-        line = self.lines[i]
-        total = text.measure(line, self.px, "extrabold")[0]
+        parts, total = self._laid(self.lines[i], self.px)
         x, y = self.cx - total // 2, self.top + i * self.line_h
         rgba = target.mode == "RGBA"
         whole, emph_box = None, None
-        for seg, is_emph in self._segments(line):
-            if not seg:
-                continue
-            if is_emph or not only_emphasis:
+        for seg, is_emph, at in parts:
+            if seg and (is_emph or not only_emphasis):
                 colour = (emph or self.emph) if is_emph else self.col("text")
-                b = text.draw_text(target, (x, y), seg, self.px, colour + ((255,) if rgba else ()), "extrabold",
+                b = text.draw_text(target, (x + at, y), seg, self.px, colour + ((255,) if rgba else ()), "extrabold",
                                    box_id=f"headline{i}")
                 emph_box = b if is_emph else emph_box
                 whole = b if whole is None else replace(whole, x0=min(whole.x0, b.x0), y0=min(whole.y0, b.y0),
                                                         x1=max(whole.x1, b.x1), y1=max(whole.y1, b.y1))
-            x += text.measure(seg, self.px, "extrabold")[0]
         return whole, emph_box
+
+    def _free(self, b: Box, over: list[Box], under: list[Box]) -> tuple[int, int]:
+        """How far a label may go above and below its words `b`: not onto the lines over and under it, also while they pop."""
+        most, grows = self.ctx.px(self.REACH), (lively.PAST - 1) / 2
+        taken = lambda o: math.ceil(grows * (b.y1 - b.y0 + 2 * most + o.y1 - o.y0)) + 2
+        return (max(0, min([most, *(b.y0 - o.y1 - taken(o) for o in over[-1:])])),
+                max(0, min([most, *(o.y0 - b.y1 - taken(o) for o in under[:1])])))
 
     def _tag(self, lay, i: int, b: Box) -> list[Box]:
         """The key words of line i, in the page's colour on a solid label of their own."""
-        side, pad = self.ctx.px(28), self.ctx.px(20)
-        ImageDraw.Draw(lay).rounded_rectangle((b.x0 - side, b.y0 - pad, b.x1 + side, b.y1 + pad), self.ctx.px(16), fill=self.emph + (255,))
+        side, (up, down) = self.ctx.px(self.SIDE), self.reach[i]
+        ImageDraw.Draw(lay).rounded_rectangle((b.x0 - side, b.y0 - up, b.x1 + side, b.y1 + down), self.ctx.px(16), fill=self.emph + (255,))
         self._draw_line(lay, i, True, self.col("bg"))
         return []
 

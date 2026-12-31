@@ -96,3 +96,10 @@ def test_a_market_too_short_to_trade_in_does_not_stop_the_others():
     long = market([10, 11, 12, 10, 9, 12])
     got = S.rounds({"new": market([10]), "A": long}, S.Rule(lambda m: np.ones(len(m.close), bool), "up"), first=1)
     assert got["new"] == {"rounds": 0, "too_few_days": 0} and got["A"] == S.rounds({"A": long}, S.Rule(lambda m: np.ones(6, bool), "up"), first=1)["A"]
+
+
+def test_the_deepest_fall_of_a_broken_record_is_refused():
+    """The place of the NaN came back as the low."""
+    with pytest.raises(ValueError, match="money: 1 of 3 .*place 1"):
+        S.deepest_fall(np.array([100, np.nan, 50]))
+    assert S.deepest_fall(np.array([100, 0.0]))["fall_pct"] == -100                   # all of it lost is a fall, not a fault

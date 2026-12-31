@@ -963,6 +963,130 @@ def test_a_number_is_judged_by_the_line_written_for_it(tmp_path):
     assert no_source(costs(tmp_path / "c", "ต้นทุน 5 เปอร์เซ็นต์", {"5": "margin_pct"}, margin_pct=5)) == []
 
 
+def told(tmp_path, claims_, screen=None, voice=None, **summary):
+    """s04 with a claim for each (words, {number: source}); the screen and the voice say those words, or what is given."""
+    said = " | ".join(words for words, _ in claims_)
+    def edit(f):
+        plain = claim(f, "c4")
+        plain.update(says=(voice or said).split(" | ")[0], kind="advice", why="x", numbers={"12": {"why": "ตัวเลขสมมติ"}}, evidence={})
+        f["claims"] += [{"id": f"n{i}", "scenes": ["s04"], "says": words, "kind": "computed", "evidence": {"data": "data/summary.json"},
+                         "numbers": {k: v if isinstance(v, dict) else f"data/summary.json#{v}" for k, v in numbers.items()}} for i, (words, numbers) in enumerate(claims_)]
+    def tl(t):
+        _s(t, "s04").update(display_text=voice or said)
+        _s(t, "s04")["props"].update({"metric": screen} if screen else {})
+    return ep_with(tmp_path, tl, edit, summary=summary)
+
+
+FEE, MARGIN = ("ต้นทุน 5%", {"5%": "cost_bps"}), ("หลักประกัน 5%", {"5%": "margin_pct"})
+
+
+@pytest.mark.parametrize("order", [(FEE, MARGIN), (MARGIN, FEE)])
+@pytest.mark.parametrize("apart", [False, True])
+def test_a_right_number_does_not_excuse_the_same_number_from_another_source(tmp_path, order, apart):
+    """5 bps written as 5% passed as soon as a true 5% stood in the same scene, in either order, in one line or one on screen and one in the voice."""
+    where = {"screen": order[0][0], "voice": order[1][0]} if apart else {}
+    (one,) = no_source(told(tmp_path, order, **where, cost_bps=5, margin_pct=5))
+    assert one.claim_id == "s04:5%" and "«ต้นทุน 5%»" in one.message and "cost_bps is 5" in one.message and "margin" not in one.message
+    assert "«ต้นทุน 5%»" in one.thai and "หลักประกัน" not in one.thai
+    right = [("ต้นทุน 0.05%", {"0.05%": "cost_bps"}) if c is FEE else c for c in order]
+    assert no_source(told(tmp_path / "right", right, cost_bps=5, margin_pct=5)) == [] == no_source(told(tmp_path / "both", order, cost_bps=500, margin_pct=5))
+
+
+def test_a_source_named_for_a_number_must_give_it_even_when_the_claims_words_leave_the_number_out(tmp_path):
+    ep = told(tmp_path, [("ต้นทุน", {"5%": "cost_bps"}), MARGIN], screen="ต้นทุน", cost_bps=5, margin_pct=5)
+    (one,) = no_source(ep)
+    assert one.claim_id == "n0:5%" and "cost_bps is 5" in one.message and "margin" not in one.message
+    alone = no_source(told(tmp_path / "alone", [("ต้นทุน", {"5%": "cost_bps"})], screen="5%", cost_bps=5))
+    assert [f.claim_id for f in alone] == ["s04:5%"]                                    # said once, where the viewer meets it
+
+
+def test_two_claims_on_the_same_words_are_both_held_to_their_source(tmp_path):
+    (one,) = no_source(told(tmp_path, [FEE, ("ต้นทุน 5% ต่อรอบ", {"5%": "fee_pct"})], voice="ต้นทุน 5% ต่อรอบ", cost_bps=5, fee_pct=5))
+    assert one.claim_id == "s04:5%" and "«ต้นทุน 5%»" in one.message and "cost_bps is 5" in one.message and "fee_pct" not in one.message
+
+
+def test_a_key_with_the_unit_speaks_before_one_without(tmp_path):
+    """"5" is the 5 bps here. It must not be held against the 5% beside it, which has a line of its own."""
+    ep = told(tmp_path, [("ต้นทุน 5 bps หลักประกัน 5%", {"5": "cost_bps", "5%": "margin_pct"})], cost_bps=5, margin_pct=5)
+    assert no_source(ep) == []
+    left = no_source(told(tmp_path / "left", [("หลักประกัน 5%", {"5%": "margin_pct", "5": "cost_bps"})], cost_bps=5, margin_pct=5))
+    assert [f.claim_id for f in left] == ["n0:5"]                                      # a line that gives no number of its scenes is a slip
+
+
+def test_two_wrong_sources_of_one_number_are_named_together(tmp_path):
+    """One finding speaks for a number of a scene. With only the first source in it, a yes to that one would have covered the second, unseen."""
+    tax = ("ภาษี 5%", {"5%": "tax_ratio"})
+    (one,) = no_source(told(tmp_path, [FEE, MARGIN, tax], cost_bps=5, margin_pct=5, tax_ratio=0.5))
+    assert all(w in one.message for w in ("«ต้นทุน 5%»", "«ภาษี 5%»", "cost_bps is 5", "tax_ratio is 0.5")) and "margin" not in one.message
+    hidden = no_source(told(tmp_path / "b", [FEE, ("ภาษี", {"5%": "tax_ratio"})], voice="ต้นทุน 5% ภาษี", cost_bps=5, tax_ratio=0.5))
+    assert [f.claim_id for f in hidden] == ["s04:5%", "n1:5%"] and "tax_ratio is 0.5" in hidden[1].message
+
+
+def test_a_claim_of_two_scenes_is_judged_where_its_words_are(tmp_path):
+    """n0 says "ราว 40%" of 41.5 in s04. "40%" in s02 belongs to another claim, and is no fault of n0."""
+    ep = told(tmp_path, [("กำไรราว 40%", {"40%": "gain_pct"}), ("ครบ 40%", {"40%": "part_pct"})], gain_pct=41.5, part_pct=40)
+    f, t = (json.loads((ep / n).read_text(encoding="utf-8")) for n in ("facts.json", "timeline.json"))
+    claim(f, "n0")["scenes"], claim(f, "n1")["scenes"] = ["s02", "s04"], ["s02"]
+    _s(t, "s02")["props"]["nodes"][0]["label"], _s(t, "s04")["display_text"] = "ครบ 40%", "กำไรราว 40%"
+    claim(f, "c4")["says"] = "กำไรราว"
+    for name, what in (("facts.json", f), ("timeline.json", t)):
+        (ep / name).write_text(json.dumps(what, ensure_ascii=False), encoding="utf-8")
+    assert no_source(ep) == []
+
+
+def test_every_place_of_a_number_is_judged_not_only_the_first(tmp_path):
+    """A loss of 5% said rightly, then shown bare as if it were a gain; and a gain and a loss of the same size, each with its own source."""
+    (bare,) = no_source(told(tmp_path / "a", [("ขาดทุน 5%", {"5%": "result_pct"})], screen="ผลตอบแทน 5%", result_pct=-5))
+    assert bare.claim_id == "s04:5%" and "props.metric" in bare.message
+    pair = [("กำไร 5%", {"5%": "first_pct"}), ("ขาดทุน 5%", {"5%": "second_pct"})]
+    assert no_source(told(tmp_path / "b", pair, first_pct=5, second_pct=-5)) == []
+    (one,) = no_source(told(tmp_path / "c", pair, first_pct=-5, second_pct=-5))
+    assert "«กำไร 5%»" in one.message and "second_pct" not in one.message
+    assert no_source(told(tmp_path / "d", [("แพ้ทีละ 20 บาท", {"20": "loss_baht"})], loss_baht=-20)) == []
+
+
+def test_a_bare_number_on_screen_is_the_one_the_claim_gives_a_unit(tmp_path):
+    assert no_source(told(tmp_path / "a", [("ผ่าน 5%", {"5%": "pass_ratio"})], screen="5", pass_ratio=0.05)) == []
+    assert [f.claim_id for f in no_source(told(tmp_path / "b", [("ผ่าน 5%", {"5%": "pass_ratio"})], screen="5", pass_ratio=0.5))] == ["s04:5%"]
+    assert [f.claim_id for f in no_source(told(tmp_path / "c", [("ผ่าน 5", {"5%": "pass_ratio"})], screen="5%", pass_ratio=0.5))] == ["s04:5%"]
+
+
+def test_a_number_said_twice_in_one_line_with_one_source_is_shown_to_the_user(tmp_path):
+    """The tool cannot know that both are the same thing: "ต้นทุน 5% หลักประกัน 5%" with a source for the second only."""
+    said = "ต้นทุน 5% หลักประกัน 5%"
+    twice = lambda ep: [f for f in found(ep, "judge") if f.claim_id.endswith(":twice")]
+    for i, words in enumerate((MARGIN[0], said)):                                      # the claim holds one of the two, or both at once
+        ep = told(tmp_path / str(i), [(words, {"5%": "margin_pct"})], voice=said, margin_pct=5)
+        (one,) = twice(ep)
+        assert no_source(ep) == [] and one.claim_id == "s04:5%:twice" and said in one.thai and "5%" in one.thai
+    assert twice(told(tmp_path / "both", [("ต้นทุน 5%", {"5%": "fee_pct"}), MARGIN], voice=said, fee_pct=5, margin_pct=5)) == []
+    assert twice(told(tmp_path / "why", [(said, {"5%": {"why": "ตัวเลขสมมติ"}})])) == []
+    assert twice(told(tmp_path / "apart", [MARGIN], screen=MARGIN[0], margin_pct=5)) == []      # on screen and in the voice: one thing told once
+
+
+@pytest.mark.parametrize("file", ["data/result.npy", "data/prices.npz", "data/result.JSON", "data/result.txt"])
+def test_a_claim_rests_only_on_files_a_review_can_be_tied_to(tmp_path, file):
+    """A .npy behind "more than holding" changed, and the old review still counted: nothing watched that kind of file."""
+    def edit(f):
+        claim(f, "c4").update(kind="computed", evidence={"data": file})
+    ep = ep_with(tmp_path, edit=edit)
+    (ep / file).write_bytes(b"\x93NUMPY")
+    assert any(f.claim_id == "c4" and ".json or .csv" in f.message for f in found(ep))
+
+
+def test_a_script_alone_does_not_say_which_result_a_claim_rests_on(tmp_path):
+    ep = numbered(tmp_path)
+    (ep / "data" / "gen.py").write_text("print(1)", encoding="utf-8")
+    def only(ev, numbers):
+        f = json.loads((ep / "facts.json").read_text(encoding="utf-8"))
+        claim(f, "c4").update(evidence=ev, numbers=numbers)
+        (ep / "facts.json").write_text(json.dumps(f, ensure_ascii=False), encoding="utf-8")
+        return [x.message for x in found(ep) if x.claim_id == "c4"]
+    (one,) = only({"script": "data/gen.py"}, {"12%": {"why": "x"}, "12.4": {"why": "x"}})
+    assert "name the .json or .csv" in one
+    assert only({"script": "data/gen.py"}, {"12%": "data/summary.json#cost.lost_pct", "12.4": "data/summary.json#cost.lost_pct"}) == []
+
+
 def better(tmp_path, **summary):
     """A review of "10%, more than holding" where holding made 5%."""
     summary = summary or {"strategy_pct": 10, "hold_pct": 5}

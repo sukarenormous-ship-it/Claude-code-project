@@ -339,6 +339,60 @@ def test_the_words_on_the_label_can_be_read_on_every_line(opening, i):
     assert len(here) > 20 and [round(t, 2) for t in here if lint.unreadable(sc.frame(t), [b])] == []
 
 
+def covered(sc, bare):
+    """The most px of other words that the label hides at any moment. `bare` is the same scene without its label."""
+    words, worst = [np.array(sc.col(c)) for c in ("text", "text2")], 0
+    start = min(sc._sweep_t(i) for i, _ in sc.marks)
+    moves = [sc._sweep_t(i) for i, _ in sc.marks] + [sc._line_t(i) for i in sc.late if sc._line_t(i) > start]
+    for t in [*sorted(at + k / FPS for at in moves for k in range(1, 10)), sc.dur - 0.1]:
+        a, b = (np.asarray(s.frame(t)).astype(int) for s in (sc, bare))
+        ink = np.min([np.abs(b - w).max(axis=2) for w in words], axis=0) < 40
+        worst = max(worst, int((ink & (np.abs(a - b).max(axis=2) > 40)).sum()))
+    return worst
+
+
+@pytest.mark.parametrize("fmt", ["T-Q1", "T-Q2"])
+@pytest.mark.parametrize("opening, headline, emphasis", [
+    ("contrarian", "ขาดทุน -5%ต่อปี\nจริงไหม?", "-5%"), ("contrarian", "กำไร15%ที่นี่\nจริงไหม?", "15%"), ("three_line", "ต้นทุน\nกำไร +5% ต่อปี\nจริงไหม?", "+5%"),
+    ("three_line", "ญู่ฐาน ผู้ใหญ่\nปั๊ม0.05%ที่นี่\nน้ำ ปั๊ม ที่นี่", "0.05%"), ("split", "ผู้ใหญ่ญี่ปุ่น\nปั๊ม ที่นี่\nได้−5%", "−5%"),
+    ("contrarian", "ญู่ฐาน ผู้ใหญ่\nปั๊ม ที่นี่\nน้ำ ปั๊ม ที่นั่น", "ปั๊ม ที่นี่"),
+    ("contrarian", "ญู่ฐาน ผู้ใหญ่ ญี่ปุ่น ผู้ใหญ่ ญี่ปุ่น\nปั๊ม ที่นี่\nน้ำ ปั๊ม ที่นั่น", "ปั๊ม ที่นี่"),            # small letters, lines close together
+    ("three_line", "ปั๊ม ที่นี่\nญู่ฐาน ผู้ใหญ่ ญี่ปุ่น ผู้ใหญ่ ญี่ปุ่น", "ปั๊ม ที่นี่"), ("split", "น้ำ\nกำไรเฉลี่ยราว15%ต่อปี", "15%")])
+def test_the_label_hides_no_other_word_at_any_moment(fmt, opening, headline, emphasis):
+    """It reached 28 px over what stood beside it: 5% of -5% was read as a gain, and the letters next to a whole number were gone."""
+    sc, bare = (older("TitleHook", fmt=fmt, opening=opening, headline=headline, emphasis=emphasis, kicker="ผู้ใหญ่ญี่ปุ่น") for _ in range(2))
+    assert [sc.lines[i][sc.lines[i].find(emphasis):][:len(emphasis)] for i, _ in sc.marks] == [emphasis]
+    bare.marks = []
+    assert covered(sc, bare) == 0
+    x0, _, x1, _ = sc.area
+    assert all(b.x1 - b.x0 <= x1 - x0 - sc.ctx.px(40) for b in sc.line_boxes)                      # the room for the label is counted in the size of the words
+
+
+@pytest.mark.parametrize("headline, emphasis", [
+    ("ขาดทุน -5%", "5%"), ("ขาดทุน −5%", "5%"), ("กำไร +5%", "5%"), ("กำไร 15%", "5%"), ("ต้นทุน 0.05%", "5%"), ("ต้นทุน 0.05%", "0.05"), ("ต้นทุน 0.05%", "05%"),
+    ("กำไร 1,500 บาท", "500"), ("กำไร 1,500 บาท", "1,"), ("กำไร 1,500 บาท", "1"), ("กำไร ๑๕%", "๕%"), ("≈5% ต่อปี", "5%"), ("เกิน ≥70", "70"), ("กำไร ฿500", "500"), ("แค่ MA50", "50"), ("Backtest สวย", "test"),
+    ("ที่นี่", "ที"), ("น้ำ", "น้"), ("เกม", "กม"), ("ปั๊ม", "ั๊ม"), ("ราคา", "ราค")])
+def test_a_part_of_a_number_or_of_a_letter_is_not_a_thing_to_mark(headline, emphasis):
+    """A label on "5%" of "-5%" says another number. The whole one is asked for, before anything is drawn."""
+    (field, why), = scenes.TEMPLATES["TitleHook"].problems({"headline": headline, "emphasis": emphasis}, None)
+    assert field == "props.emphasis" and "whole" in why and repr(emphasis) in why
+
+
+@pytest.mark.parametrize("headline, emphasis, at", [
+    ("ขาดทุน -5%", "-5%", 7), ("15% ไม่ใช่ 5%", "5%", 11), ("RSI เกิน 70, ขาย", "70", 9), ("กำไร5%ต่อปี", "5%", 4), ("“วันจันทร์”\nจะผ่านไหม?", "ผ่านไหม?", 2), ("จบที่ 5.", "5", 6),
+    ("Backtest สวย\n≠ เทรดจริง", "≠ เทรดจริง", 0), ("กำไร (5%)", "5%", 6)])
+def test_the_place_marked_is_the_one_that_stands_alone(headline, emphasis, at):
+    assert list(scenes.TEMPLATES["TitleHook"].problems({"headline": headline, "emphasis": emphasis}, None)) == []
+    sc = older("TitleHook", headline=headline, emphasis=emphasis)
+    (i, _), = sc.marks
+    assert len(sc._segments(sc.lines[i])[0][0]) == at
+
+
+def test_words_to_mark_that_break_over_two_lines_are_judged_line_by_line():
+    check = lambda h, e: [f for f, _ in scenes.TEMPLATES["TitleHook"].problems({"headline": h, "emphasis": e}, None)]
+    assert check("กำไร 5%\nต่อปี", "5%\nต่อปี") == [] and check("กำไร 15%\nต่อปี", "5%\nต่อปี") == ["props.emphasis"]
+
+
 def test_a_note_on_a_chart_pops_but_its_point_stays_on_the_curve():
     sc = older("ChartReveal")
     (x, y), *_ = sc.notes[0]

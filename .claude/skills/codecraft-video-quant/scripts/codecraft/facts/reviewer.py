@@ -12,7 +12,7 @@ from ..episode import timeline as T
 from ..files import write_json, write_text
 from . import glossary
 from .claims import GUIDE, Finding, load, sources, viewer_text, viewer_words
-from .numbers import inside, squash
+from .numbers import RESULTS, inside, squash
 
 VERDICTS = ("supported", "partly", "wrong", "unsure")
 ROWS = {        # each list in an answer: the fields a row must have, and the fields that are kept
@@ -70,10 +70,10 @@ class ReviewError(Exception):
 
 
 def _results(ep_dir: Path, claims: list) -> dict[str, str]:
-    """A mark for the contents of every result file the claims rest on. Not of a script (what it makes is the result), nor of a price
-    file: that one is not in the repository, so another machine would ask for every review again."""
+    """A mark for the contents of every result file the claims rest on. Not of a script: what it makes is the result. (No claim
+    may rest on another kind of file, rules.py. A price file is not in the repository, so another machine would ask for every review again.)"""
     out = {}
-    for name in sorted({n for c in claims for n in _files(c) if n.endswith((".json", ".csv"))}):
+    for name in sorted({n for c in claims for n in _files(c) if n.endswith(RESULTS)}):
         path = ep_dir / name
         if inside(ep_dir, name) and path.is_file():
             text = path.read_text(encoding="utf-8", errors="replace")

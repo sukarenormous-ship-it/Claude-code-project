@@ -48,7 +48,7 @@ used in its own file only. `tests/test_map.py` reads the line above and holds th
 | What `cc status <episode_dir>` says of a script with no yes yet: length, words not settled, lines from memory | `workflow/draft.py` |
 | What `cc status` reads from the channel's notebook, and when it calls it old · what prints it when a session starts | `workflow/notebook.py` · the hook in the repository's `.claude/settings.json` |
 | The review page · the delivery pack · what an episode made that the skill does not have | `workflow/review.py`, `workflow/review.html` · `workflow/pack.py` · `workflow/shelf.py` (`new`) |
-| One market from the feed, the price file · `cc prices`, the prices kept between episodes · indicators | `signals/prices.py` · `signals/store.py` · `signals/indicators.py` |
+| One market from the feed, the price file, and what is not a price (`sound`) · `cc prices`, the prices kept between episodes · indicators | `signals/prices.py` · `signals/store.py` · `signals/indicators.py` |
 | Is one signal luck? · many rules on many markets, other holding times, best setting | `signals/chance.py` · `signals/batch.py` |
 | The line that says how far one thing moves with another, and whether it is luck | `signals/lines.py` |
 | What a rule with an exit does to the money: how often it gains, how much, what is left | `signals/rounds.py` |

@@ -50,7 +50,7 @@ JSON by key (`main.assets.S&P 500.tests.sell70.signals`), and `cc facts` runs th
 |---|---|
 | `S.Rule(signal, expect, among=None)` | `signal(m)`: True on the days it happens, one value a day. `expect`: `"up"` or `"down"`, what people say follows. `among(m)`: judge it among these days only, e.g. `lambda m: m.close > S.sma(m.close, 200)`. `test_all`, `other_days` and `tune` all keep to those days; `rounds` cannot, and says so |
 | `m` (a market) | `m.close`, `m.high`, `m.low`, `m.volume`, one value a trading day; `m.day(i)` is the date. Old records copy the close into the high and low and leave volume 0: `cc prices` prints from which day each is usable |
-| `S.test_all(prices, rules, days=20)` | every rule on every market: `assets.<market>.tests.<rule>` (the table below; `{"signals": 0}` where it never happened; or, with `too_few_days`, a market or an `among` that leaves too few days to compare with: say "not enough history", not "it failed"), `assets.<market>.from` and `.to`, and `totals` |
+| `S.test_all(prices, rules, days=20)` | every rule on every market: `assets.<market>.tests.<rule>` (the table below; `{"signals": 0}` where it never happened; or, with `too_few_days`, a market or an `among` that leaves too few days to compare with: say "not enough history", not "it failed"), `assets.<market>.from` and `.to` (`null` for a market with no days), and `totals` |
 | `S.other_days(prices, rule, days=(5, 10, 40, 60))` | "what if I hold it longer?": `<market>.d5`, `.d10` … each as in the table below |
 | `S.tune(prices, make_rule, choices, days=20)` | "what if I use the best number for this market?": the best choice on the first half of the history, judged on the second |
 | Lines | `S.sma(price, n)`, `S.ema(price, n)`, `S.rsi(price, n=14)`, `S.macd(price, 12, 26, 9)` → (line, signal line), `S.bollinger(price, 20, 2)` → (middle, upper, lower), `S.stochastic(high, low, close, 14, 3)` → (K, D) |
@@ -73,7 +73,7 @@ One test, as `test_all` returns it (S&P 500, sell above 70, 1970 to 2026):
 | `others_as_good_of_100` | 59 | `p` as the count the voice says: `ใน 100 คนที่ไม่ดู RSI ก็มี 59 คนที่ทำได้ดีเท่านี้` |
 | `up_p` | 0.9494 | the same question about how often it went up |
 | `others_up_as_often_of_100` | 95 | |
-| `passed` | false | `p` below 0.05 |
+| `passed` | false | `p` below 0.05. `p` is written with 4 digits, or with more where 4 would put it on the other side of 0.05 (0.04995 passes) |
 
 | Key | Means |
 |---|---|
@@ -138,7 +138,7 @@ pair their changes by date yourself. `follows` returns:
 | `r2_pct` | 6.53 | how much of the other's ups and downs the line accounts for, of 100 |
 | `others_as_steep_of_100` | 0 | the first one put beside the wrong day, every way that is off by 20 days or more (`others` of them): how many of 100 give a line as steep (`p`, the same as a share). `passed`: fewer than 5 |
 | `steepest_other` | 0.054 | the steepest of those wrong lines |
-| `first_half_slope`, `second_half_slope` | 0.29, 0.196 | is it still so? `first_half_line_on_second_r2_pct`: how well the first half's line did on days it had not seen; below 0 is worse than guessing the average |
+| `first_half_slope`, `second_half_slope` | 0.29, 0.196 | is it still so? `first_half_line_on_second_r2_pct`: how well the first half's line did on days it had not seen; below 0 is worse than guessing the average. `null` for a half in which the first one never moves (`x_never_moves_in` names it): there is no line to draw there, and the rest of the result stands |
 | `rose_after_up_pct`, `rose_after_down_pct`, `rose_any_day_pct` | 55.8, 38.7, 48.1 | how often the other rose when the first one had risen, had fallen, and on any day |
 | `after_up_pct`, `after_down_pct`, `any_day_pct` | 0.218, −0.196, 0.032 | its average change then |
 
@@ -156,6 +156,8 @@ the plain line (`slope`, `start`, `r2_pct`, `left`: how far each point is from i
   counted again on real prices came out equal (2026-12-31). What does need a second way is what the episode's own code works out (a fee, a
   growth figure, a win rate), and the parts of a tool rebuilt by hand for `## รู้อะไรบ้าง`.
 - **A level or holding time tried until one passes.** Fix them in the header first; everything tried afterwards is told as tried afterwards, and `totals` counts it.
+- **A day whose price is missing (`NaN`), infinite or 0.** One of them turned an ordinary signal into a find. Every test now stops and names the market and the day; nothing
+  is left out in silence, since a day less makes every trade over it longer. `cc prices` keeps such days out; in a file of your own, put the price right, or drop the day before the rule is worked out and say so.
 - **A price that stands still for months.** A feed with nothing to give repeats the last one (PTTEP, 510 days to September 2005): `cc prices` names such stretches. Start after a long one;
   21 days in April 1972 (Nikkei 225) change nothing in 56 years. Yahoo's baht before March 2008 is the offshore rate (30 to the dollar in July 2007; the official average of that year was 34.5): a price turned into baht starts after it.
 - **Prices fetched by hand, with today's unfinished day in them.** `cc prices` leaves it out and records each market's last day in `data/prices.json` (commit it; `prices.npz` stays out of the repository).

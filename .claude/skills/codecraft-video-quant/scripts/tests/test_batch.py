@@ -94,3 +94,27 @@ def test_a_market_with_too_few_days_says_so_and_the_others_go_on(prices):
     assert best["S"] == {"choice": None, "tried": 1, "too_few_days": 0} == best["XS"] and best["A"]["choice"] == 1
     assert S.tune({"S": S.Market(np.arange(70) * 86400, 100.0 + np.arange(70))}, lambda _: every_other, [1], days=20)["S"]["too_few_days"] == 4
     assert "NaN" not in json.dumps([one_day, got, best])
+
+
+def test_an_empty_market_does_not_stop_the_others(prices):
+    """`from` was read from the first day of a market that has none. Its rule is not asked either: a 20-day average of nothing is an error."""
+    none, rule = S.Market(np.array([]), np.array([])), S.Rule(lambda m: m.close > S.sma(m.close, 20), "up")
+    alone, got = S.test_all(prices, {"r": rule}), S.test_all({"none": none, **prices}, {"r": rule})
+    assert got["assets"]["none"] == {"from": None, "to": None, "tests": {"r": {"signals": 0, "too_few_days": 0}}}
+    assert {k: v for k, v in got["assets"].items() if k != "none"} == alone["assets"] and got["totals"] == alone["totals"]
+    assert S.other_days({"none": none}, rule, days=(5,)) == {"none": {"d5": {"signals": 0, "too_few_days": 0}}}
+    assert S.tune({"none": none}, lambda _: rule, [1])["none"]["choice"] is None and S.rounds({"none": none}, rule)["none"]["rounds"] == 0
+
+
+@pytest.mark.parametrize("ask", [lambda p, r: S.test_all(p, {"r": r}), lambda p, r: S.other_days(p, r), lambda p, r: S.tune(p, lambda _: r, [1]), lambda p, r: S.rounds(p, r)])
+@pytest.mark.parametrize("value", [np.nan, np.inf, -np.inf, 0.0])
+def test_a_broken_price_is_named_with_its_market_and_its_day(prices, ask, value):
+    close = prices["B"].close.copy()
+    close[700] = value
+    with pytest.raises(ValueError, match="B: 1 of 1500 .*1971-12-02"):
+        ask({"A": prices["A"], "B": prices["B"]._replace(close=close)}, BUY)
+
+
+def test_tuning_refuses_a_signal_for_other_days_than_the_prices(prices):
+    with pytest.raises(ValueError, match="signal has 1501 days"):
+        S.tune(prices, lambda _: S.Rule(lambda m: np.zeros(len(m.close) + 1, bool), "up"), [1])

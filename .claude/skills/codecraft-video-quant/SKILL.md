@@ -10,7 +10,7 @@ description: >-
   episode; or mentions Codecraft, timeline.json, or an episode folder under videos/.
 compatibility: Python 3.10+, numpy, Pillow with RAQM, ffmpeg with libass, libharfbuzz and libx264; `cc preflight` checks them
 metadata:
-  version: 2026-12-31.53
+  version: 2026-12-31.54
   base: codecraft-video (2026-12-17)
 ---
 
@@ -148,7 +148,7 @@ rest. The first is the only record of what the user approved; without the second
 | `vo_in/` | Human VO files, when `voice.backend` is `file` |
 | `bgm/`, `sources.json` | Background music and the licence record of every sound |
 | `seo.json` | Thai `title`, `description`, and `tags` for the delivery pack |
-| `data/` | Chart arrays (`.csv` / `.npy`) with their source noted in the timeline, the script that made them, and a summary `.json` holding every number the video states |
+| `data/` | Chart arrays (`.csv` / `.npy`) with their source noted in the timeline, the script that made them, and a summary `.json` holding every number the video states (a claim rests on a `.json` or `.csv`) |
 | `custom_scenes.py`, `external/` | Only when no template fits: custom scene classes, or MP4s from Manim (see [render-encode.md](references/render-encode.md)) |
 | `build/` | Scene MP4s, probes, contact sheets, `review.html` (regenerable) |
 | `deliver/` | Versioned final pack |

@@ -6,11 +6,13 @@ import json
 import re
 from functools import cache
 from pathlib import Path
+from typing import NamedTuple
 
 from ..episode import shape, timeline as T
 from . import evidence, glossary
 from .claims import GUIDE, Finding, load, sources, viewer_text
-from .numbers import in_unit, inside, labelled, lookup, numbers_around, safe, same_label, same_number, squash, unit_of
+from .numbers import (RESULTS, in_unit, inside, labelled, lookup, number_key, numbers_around, numbers_at, safe, same_label, same_number, spans, squash,
+                      unit_of)
 
 KINDS = ("computed", "sourced", "advice")
 UNCONFIRMED = "source not confirmed"
@@ -63,10 +65,15 @@ def check(ep_dir: Path | str) -> list[Finding]:
         if claim["id"] in ids[:i]:
             out.append(_block("facts.json", claim["id"], f"claim id {claim['id']} is used more than once"))
         out += _claim(ep_dir, claim, texts)
+    places, reported = {}, []
     for sid, fields in texts.items():
         mine = [c for c in claims if sid in c["scenes"] and c["kind"] in KINDS]
+        places[sid] = _places(fields, mine)
+        wrong = _wrong_numbers(ep_dir, places[sid], mine)
+        reported += [line for _, lines in wrong for line in lines]
         out += _covered(sid, fields, mine, facts.get("no_claims") or {})
-        out += _amounts(ep_dir, sid, fields, mine)
+        out += _amounts(ep_dir, sid, fields, places[sid], wrong, mine)
+    out += _unheard_lines(ep_dir, [c for c in claims if c["kind"] in KINDS], places, reported)
     for sid, fields in texts.items():
         out += _wording(ep_dir, sid, fields, settled)
     return out + list(_seo(ep_dir, claims, settled))
@@ -103,6 +110,10 @@ def _claim(ep_dir: Path, c: dict, texts: dict):
                                     "viewer hears or reads it", f"ข้ออ้าง «{c['says']}» ไม่ตรงกับคำในฉาก {', '.join(where)}")
     for message in {"computed": _computed, "sourced": _sourced, "advice": _advice}[c["kind"]](ep_dir, c):
         yield _block(where[0], cid, message)
+    data = (c.get("evidence") or {}).get("data")
+    if data and data != "sim" and not data.endswith(RESULTS):
+        yield _block(where[0], cid, f"evidence.data: {data}: name the .json or .csv the results are in. A review is tied to those, and nobody can read "
+                                    "another kind", f"ข้ออ้าง «{c['says']}» อ้างไฟล์ {data} ต้องเป็นไฟล์ .json หรือ .csv")
     for key, src in (c.get("numbers") or {}).items():
         if isinstance(src, str) and src != "passage":
             try:
@@ -130,6 +141,8 @@ def _computed(ep_dir: Path, c: dict):
     if not ev.get("script") and not ev.get("data"):
         yield ('a computed claim needs evidence: {"script": "data/<file>.py"} or {"data": "data/<file>"} '
                '(or "sim" for a chart the toolkit simulates)')
+    elif not ev.get("data") and not sources(c):
+        yield f"evidence: name the .json or .csv that {ev['script']} writes as well (\"data\"), so that a review is tied to the result"
 
 
 def _sourced(ep_dir: Path, c: dict):
@@ -163,16 +176,76 @@ def _covered(sid: str, fields: list, mine: list[dict], quiet: dict):
                      f"ฉาก {sid} ยังไม่มีข้ออ้างหรือเหตุผลว่าทำไมไม่มี")
 
 
-def _amounts(ep_dir: Path, sid: str, fields: list, mine: list[dict]):
+class Place(NamedTuple):
+    """One number, where the viewer meets it."""
+    path: str
+    start: int
+    written: str
+    before: str         # with the label beside it on screen: "Max Drawdown" above 20.3 says what the number is
+    after: str
+    own: list[dict]     # the claims whose own words hold it
+
+    @property
+    def said(self) -> str:
+        return labelled(self.written, self.after)
+
+
+Line = tuple[dict, str]         # a claim, and one key of its `numbers`: "5%" comes from there
+
+
+def _places(fields: list, mine: list[dict]) -> list[Place]:
+    out = []
+    for path, text in fields:
+        held = [(c, *span) for c in mine for span in spans(text, c["says"])]
+        beside = " ".join(t for q, t in fields if q != path and q.rpartition(".")[0] == path.rpartition(".")[0] != "")
+        out += [Place(path, at, written, f"{beside} {before}", after, [c for c, a, b in held if a <= at and at + len(written) <= b])
+                for at, written, before, after in numbers_at(text)]
+    return out
+
+
+def _lines(claims: list[dict], said: str) -> list[Line]:
+    """Where the claims say this number comes from. A key in its own unit speaks for it ("5%" for 5%), before one that names no unit ("5")."""
+    fits = [(c, k) for c in claims for k in c.get("numbers") or {} if same_label(k, said)]
+    return [(c, k) for c, k in fits if unit_of(k) == unit_of(said)] or fits
+
+
+def _holds(ep_dir: Path, line: Line, place: Place) -> bool:
+    """Does the source of this line give the number that stands there?"""
+    claim, key = line
+    one = {"evidence": claim.get("evidence"), "numbers": {key: claim["numbers"][key]}}
+    units = {"", "" if unit_of(place.said) else unit_of(key)}           # "5" on screen may be the 5% of the claim
+    return any(_backs(ep_dir, one, place.written, place.before, unit + place.after) is None for unit in units)
+
+
+def _wrong_lines(ep_dir: Path, place: Place, mine: list[dict]) -> list[Line] | None:
+    """The lines that say this number comes from where it does not; None when all is well. A claim whose own words hold the number answers for
+    it: another claim's right "5%" does not excuse it. When no claim's words hold it, any claim of the scene may give it."""
+    if own := [line for c in place.own for line in _lines([c], place.said)]:
+        return [line for line in own if not _holds(ep_dir, line, place)] or None
+    lines = _lines(mine, place.said)
+    return None if any(_holds(ep_dir, line, place) for line in lines) else lines
+
+
+def _wrong_numbers(ep_dir: Path, places: list[Place], mine: list[dict]) -> list[tuple[list[Place], list[Line]]]:
+    """Each number of a scene that does not match, once: every place where it is wrong, and every line that is wrong there."""
+    wrong: list[tuple[list[Place], list[Line]]] = []
+    for place in sorted(places, key=lambda p: not unit_of(p.said)):                                         # "5" beside "5%" is that same 5
+        lines = _wrong_lines(ep_dir, place, mine)
+        if lines is None:
+            continue
+        there, known = next(((p, k) for p, k in wrong if same_label(place.said, p[0].said)), (None, None))
+        if there is None:
+            wrong.append(([place], lines))
+        else:
+            there.append(place)
+            known += [line for line in lines if line not in known]
+    return wrong
+
+
+def _amounts(ep_dir: Path, sid: str, fields: list, places: list[Place], wrong: list, mine: list[dict]):
     """Every number the viewer meets matches its data; an amount or a certainty in words goes to the user. Each is reported once a scene."""
-    met = [(path, *n) for path, text in fields for n in numbers_around(text)]
-    labels: list[str] = []
-    for path, written, before, after in sorted(met, key=lambda n: not unit_of(n[1], n[3])):         # "5" beside "5%" is that same 5
-        if not any(same_label(labelled(written, after), known) for known in labels):
-            labels.append(labelled(written, after))
-            # a label beside a number on screen ("Max Drawdown" above 20.3) says what the number is
-            beside = " ".join(t for q, t in fields if q != path and q.rpartition(".")[0] == path.rpartition(".")[0] != "")
-            yield from _number(ep_dir, sid, path, mine, written, f"{beside} {before}", after)
+    yield from (_wrong(ep_dir, sid, f"{sid}:{there[0].said}", there, lines) for there, lines in wrong)
+    yield from _twice(sid, dict(fields), [p for p in places if not any(same_label(p.said, there[0].said) for there, _ in wrong)], mine)
     done: set[str] = set()
     for path, text in fields:
         for word in (m.group() for m in JUDGE_RE.finditer(text)):
@@ -182,20 +255,43 @@ def _amounts(ep_dir: Path, sid: str, fields: list, mine: list[dict]):
                               "certainty the tool cannot compare with data", f"ฉาก {sid} ใช้คำว่า «{word}»: {text}")
 
 
-def _number(ep_dir: Path, sid: str, path: str, mine: list[dict], written: str, before: str, after: str):
-    said = labelled(written, after)
-    keys = {k for c in mine for k in c.get("numbers") or {} if same_label(k, said)}
-    keys = {k for k in keys if unit_of(k) == unit_of(said)} or keys                      # a line for "5%" speaks for 5%, before one for "5"
-    same = [{"evidence": c.get("evidence"), "numbers": {k: v for k, v in (c.get("numbers") or {}).items() if k in keys}} for c in mine]
-    if any(_backs(ep_dir, c, written, before, after) is None for c in same):
-        return
-    refs = [f"{src} is {safe(ep_dir, src)}" for c in same for src in c["numbers"].values() if isinstance(src, str)]
-    if refs:
-        yield _block(sid, f"{sid}:{said}", f"{path} says {said} but {'; '.join(refs)}",
-                     f"ฉาก {sid} บอกว่า {said} แต่ข้อมูลคือ {'; '.join(refs)}")
-    else:
-        yield _block(sid, f"{sid}:{said}", f"the number {said} in {path} has no source; add it to the `numbers` "
-                                           f"of a claim for {sid}", f"ตัวเลข {said} ในฉาก {sid} ยังไม่มีที่มา")
+def _wrong(ep_dir: Path, sid: str, about: str, there: list[Place], lines: list[Line]) -> Finding:
+    """The finding for one number: what its sources give instead, or that it has none."""
+    said, path, refs, words = there[0].said, there[0].path, [], [c["says"] for c, _ in lines if any(c in p.own for p in there)]
+    for c, key in lines:
+        src = c["numbers"][key]
+        if isinstance(src, str) and src:
+            refs.append(f"the passage quoted for {c['id']} does not say it" if src == "passage" else f"{src} is {safe(ep_dir, src)}")
+    if not refs:
+        return _block(sid, about, f"the number {said} in {path} has no source; add it to the `numbers` "
+                                  f"of a claim for {sid}", f"ตัวเลข {said} ในฉาก {sid} ยังไม่มีที่มา")
+    given, quoted = "; ".join(dict.fromkeys(refs)), " ".join(f"«{w}»" for w in dict.fromkeys(words))
+    return _block(sid, about, f"{path} says {said}{f' in {quoted}' if quoted else ''} but {given}",
+                  f"ฉาก {sid} บอกว่า {said}{f' ใน {quoted}' if quoted else ''} แต่ข้อมูลคือ {given}")
+
+
+def _twice(sid: str, texts: dict, places: list[Place], mine: list[dict]):
+    """The same number twice in one line of text, and no claim that holds one of the two alone: is it one thing said twice, or two things?"""
+    seen: set[str] = set()
+    for place in places:
+        same = [p for p in places if (p.path, number_key(p.said), unit_of(p.said)) == (place.path, number_key(place.said), unit_of(place.said))]
+        alone = any(sum(c in p.own for p in same) == 1 for c in place.own)
+        named = any(isinstance(c["numbers"][k], str) for c, k in _lines(mine, place.said))
+        if len(same) > 1 and not alone and named and place.said not in seen:
+            seen.add(place.said)
+            yield Finding("judge", sid, f"{sid}:{place.said}:twice", f"{place.path} says {place.said} {len(same)} times, and no claim quotes one of them alone, so the "
+                          "tool cannot tell whether each has its source; give each its own claim, with only its own words in `says`",
+                          f"ฉาก {sid} มีเลข {place.said} {len(same)} ที่ในประโยคเดียว โปรแกรมบอกไม่ได้ว่าเป็นเรื่องเดียวกันไหม: {texts[place.path]}")
+
+
+def _unheard_lines(ep_dir: Path, claims: list[dict], places: dict[str, list[Place]], reported: list[Line]):
+    """A claim that gives a source for a number its own words leave out: the source must still give it at one place in the claim's scenes."""
+    for c in claims:
+        near = [(sid, p) for sid in c["scenes"] for p in places.get(sid, ())]
+        for key in c.get("numbers") or {}:
+            line, fits = (c, key), [(sid, p) for sid, p in near if same_label(key, p.said)]
+            if fits and line not in reported and not any(_holds(ep_dir, line, p) for _, p in fits):
+                yield _wrong(ep_dir, fits[0][0], f"{c['id']}:{key}", [fits[0][1]], [line])
 
 
 def _wording(ep_dir: Path, sid: str, fields: list, settled: dict):

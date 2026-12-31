@@ -101,3 +101,54 @@ def test_the_lines_in_the_guide_run_and_every_key_is_explained_there():
     exec(re.search(r"```python\n(.*?)```", part, re.S)[1], names)
     assert names["out"]["days"] == len(days) - 2                                     # the first night has no session before it, the first day no close
     assert set(names["out"]) <= set(re.findall(r"`(\w+)`", part)), set(names["out"]) - set(re.findall(r"`(\w+)`", part))
+
+
+@pytest.mark.parametrize("value", [np.nan, np.inf, -np.inf])
+@pytest.mark.parametrize("which", ["x", "y"])
+def test_a_change_that_is_not_a_number_stops_the_line_and_is_named(pair, which, value):
+    """One missing change among 80 made the slope NaN and the line a find (p = 0)."""
+    broken = {"x": pair[0][:80].copy(), "y": pair[1][:80].copy()}
+    broken[which][2] = value
+    for ask in (S.follows, S.line):
+        with pytest.raises(ValueError, match=f"{which}: 1 of 80 .*place 2"):
+            ask(broken["x"], broken["y"])
+
+
+def test_last_night_names_a_broken_close():
+    night = market(["2020-01-01", "2020-01-02", "2020-01-03"], [100, 0, 102])
+    with pytest.raises(ValueError, match="night: 1 of 3 .*2020-01-02"):
+        S.last_night(market(["2020-01-02", "2020-01-03", "2020-01-04"], [1, 1, 1]), night)
+
+
+def test_a_line_without_a_direction_is_refused_and_one_without_a_fit_says_so():
+    with pytest.raises(ValueError, match="x never moves"):
+        S.line(np.full(9, 0.1), np.arange(9.0))
+    level = S.line(np.arange(9.0), np.full(9, 0.1))
+    assert level.slope == pytest.approx(0) and level.r2_pct is None                   # no ups and downs to account for
+
+
+def test_a_half_that_cannot_have_a_line_says_so_and_the_whole_stands(pair):
+    """x that lay still in the first half gave NaN for that half, which no JSON reader takes."""
+    import json
+    x, y = pair[0][:120].copy(), pair[1][:120].copy()
+    still = np.full(60, 0.1)                                                          # 0.1 has no exact form: its average is a little off it
+    whole = ("slope", "r2_pct", "p", "passed", "any_day_pct")
+    first, second = S.follows(np.r_[still, x[60:]], y), S.follows(np.r_[x[:60], still], y)
+    assert (first["first_half_slope"], first["first_half_line_on_second_r2_pct"], first["x_never_moves_in"]) == (None, None, ["first_half"])
+    assert first["second_half_slope"] == round(np.polyfit(x[60:], y[60:], 1)[0], 3)
+    assert (second["second_half_slope"], second["x_never_moves_in"]) == (None, ["second_half"]) and second["first_half_line_on_second_r2_pct"] is not None
+    assert first["slope"] == round(np.polyfit(np.r_[still, x[60:]], y, 1)[0], 3) and all(first[k] is not None for k in whole)
+    plain = S.follows(x, np.r_[np.tile([1.0, -1], 30), np.zeros(60)])                 # the second half is the first half's average on every day
+    assert plain["first_half_line_on_second_r2_pct"] is None and "x_never_moves_in" not in plain
+    json.dumps([first, second, plain], allow_nan=False)
+
+
+def test_the_pass_mark_is_put_to_the_whole_p_of_a_line_too(monkeypatch):
+    from codecraft.signals import chance
+    assert [chance.shown(p) for p in (50 / 1001, 0.05, 0.0499, 0.2 / 3, 250 / 5001, 0.0)] == [0.04995, 0.05, 0.0499, 0.0667, 0.04999, 0.0]
+    x, y = np.random.default_rng(3).normal(size=(2, 1041))                            # 1001 other pairings
+    for k in range(1041):
+        got = S.follows(np.roll(x, k), y)
+        if round(got["p"] * 1001) == 50:
+            break
+    assert round(got["p"] * 1001) == 50 and got["passed"] and got["p"] < 0.05

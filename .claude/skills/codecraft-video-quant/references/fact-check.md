@@ -60,9 +60,9 @@ One claim per statement a viewer could repeat as a fact: a number, a definition,
 
 | Field | Rule |
 |---|---|
-| `says` | Exact words from one of `scenes` (speech, subtitle or screen). The tool looks them up |
+| `says` | Exact words from one of `scenes` (speech, subtitle or screen). The tool looks them up. A number inside them must come from this claim's own source |
 | `kind` | `computed`: from this episode's code or data · `sourced`: from a page you opened · `advice`: reasoning, needs `why` |
-| `evidence` | `computed`: `script` and/or `data` in the episode folder (`"data": "sim"` for a chart the toolkit simulates). `sourced`: `url` + `passage`, an exact quote of 20+ characters copied from that page |
+| `evidence` | `computed`: `script` and/or `data` in the episode folder: `data` is the `.json` or `.csv` the result is in (a review is tied to it; not a `.npy` or the price file), or `"sim"` for a chart the toolkit simulates. A script with no `data` needs its numbers tied to a file. `sourced`: `url` + `passage`, an exact quote of 20+ characters copied from that page |
 | `numbers` | Every number the viewer meets in the scene, as written → `"data/file.json#key.path"`, `"passage"` (it is in the quoted passage), or `{"why": "..."}` when it is not a measurement. A `why` is an exemption and is listed for the user, so write it in Thai |
 | `true_only_if` | The condition under which the claim holds. Write it even when it is awkward |
 | `viewer_is_told` | Where the viewer hears or reads that condition: scene id + exact words |
@@ -73,6 +73,10 @@ One claim per statement a viewer could repeat as a fact: a number, a definition,
 - **Name the unit in the key**: `cost_bps`, `fall_pct`, `weight_ratio`. A `%` or a `bps` in the script is then compared in the same unit (5 under
   `cost_bps` is `0.05%` or `5 bps`, never `5%`). A name with no unit is compared as it stands, and `facts.md` lists it for a person to look at.
   `5%` and `5 bps` in one scene are two numbers: give each its own line in `numbers`.
+- **The same number for two things is two claims**, each with only its own words in `says` (`ต้นทุน 5%`, `หลักประกัน 5%`): each is held to its own source, and
+  a right one does not excuse the other. Said twice in one sentence with no claim that quotes one of them alone, it goes to the user (`:twice`).
+  What the tool cannot see: a source that gives the right number for the wrong thing (`ต้นทุน 5%` tied to `margin_pct`), and whether a number in the
+  title is about the same thing as in the video. Those are for the reviewer, and for you.
 - A data script lives in a folder of its own (`data/`), never beside `timeline.json`. It is re-run in a
   copy of that folder and must write every JSON its claims read numbers from, with the same values:
   fix the random seed, write no timestamps. A script that only prints proves nothing and is a `FIX`.
@@ -81,7 +85,7 @@ One claim per statement a viewer could repeat as a fact: a number, a definition,
   data is kept in that unit). Amounts written in words (`สี่สิบสามเปอร์เซ็นต์`, `หนึ่งในสาม`) cannot be
   compared with data and go to the user: write digits.
 - Rounding is fine (`34%` for 34.4). `ราว`, `เกือบ`, `กว่า` allow 5%. A loss needs a loss word
-  (`ขาดทุน 5%` for −5); a bare `5%` for −5 is a mismatch.
+  (`ขาดทุน 5%`, `แพ้ทีละ 5` for −5); a bare `5%` for −5 is a mismatch.
 - Numbers in `seo.json` (title, description, tags) must be numbers a claim backs.
 - Cite only a page you opened in this session. A quote that is not on the page stops the episode.
   A page the tool cannot open (SSRN, SEC and SET refuse; PDFs; a busy site) is reported as

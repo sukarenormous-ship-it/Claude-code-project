@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from .prices import sound
+
 PASS_BELOW = 0.05
 LEAST_OTHERS = round(1 / PASS_BELOW)        # with fewer other placings, being the best of them is not rare yet
 TIE = 1e-9                                  # two sums of the same days differ in their last digits; no two real results are this close
@@ -20,9 +22,17 @@ TIE = 1e-9                                  # two sums of the same days differ i
 
 def counted(signal: np.ndarray, prices: int, days: int, among: np.ndarray | None = None) -> np.ndarray:
     """For each day that counts (a trade from it can still end, and `among` allows it): did the signal happen?"""
+    for name, marks in (("the signal", signal), ("among", among)):
+        if marks is not None and len(marks) != prices:
+            raise ValueError(f"{name} has {len(marks)} days and the prices {prices}: a mark must stand beside its own day")
     n = max(0, prices - days - 1)
     hit = np.asarray(signal[:n], bool)
     return hit if among is None else hit[np.asarray(among[:n], bool)]
+
+
+def shown(p: float) -> float:
+    """p to 4 digits, or as many more as it takes to stay on its own side of the pass mark: 0.04995 is below 0.05, and 0.05 is not."""
+    return next(r for digits in range(4, 18) if ((r := round(p, digits)) < PASS_BELOW) == (p < PASS_BELOW))
 
 
 def after(signal: np.ndarray, price: np.ndarray, days: int, expect: str, among: np.ndarray | None = None) -> dict:
@@ -33,6 +43,7 @@ def after(signal: np.ndarray, price: np.ndarray, days: int, expect: str, among: 
     """
     if expect not in ("up", "down"):
         raise ValueError(f'expect must be "up" or "down", not {expect!r}')
+    sound("price", price)
     hit = counted(signal, len(price), days, among)
     count = int(hit.sum())
     if len(hit) <= LEAST_OTHERS:
@@ -52,8 +63,8 @@ def after(signal: np.ndarray, price: np.ndarray, days: int, expect: str, among: 
             "after_median_pct": round(float(np.median(later[hit])), 3), "normal_median_pct": round(float(np.median(later)), 3),
             "up_share_pct": round(float((later[hit] > 0).mean() * 100), 1),
             "normal_up_share_pct": round(float((later > 0).mean() * 100), 1),
-            "days": days, "p": round(p, 4), "others": len(moved), "others_as_good_of_100": round(p * 100),
-            "up_p": round(up_p, 4), "others_up_as_often_of_100": round(up_p * 100), "passed": round(p, 4) < PASS_BELOW}
+            "days": days, "p": shown(p), "others": len(moved), "others_as_good_of_100": round(p * 100),
+            "up_p": round(up_p, 4), "others_up_as_often_of_100": round(up_p * 100), "passed": p < PASS_BELOW}
 
 
 def totals(results) -> dict:

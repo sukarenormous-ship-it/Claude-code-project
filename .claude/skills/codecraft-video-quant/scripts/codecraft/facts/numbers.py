@@ -17,11 +17,21 @@ APPROX_RE = re.compile(r"ราว|ประมาณ|เกือบ|กว่�
 SHARES = {"%": Decimal(1), "bps": Decimal(100), "ratio": Decimal("0.01")}
 SAID_UNIT = re.compile(r"\s*(?:(%|เปอร์เซ็นต์|percent\b|per cent\b)|(bps\b|basis points?\b))", re.I)
 NAMED_UNIT = re.compile(r"(?:^|[._])(pct|percent|bps|ratio)(?=$|[._])", re.I)
-LOSS_RE = re.compile(r"ขาดทุน|ติดลบ|ลดลง|ร่วง|ลงเฉลี่ย|หาย|เสีย|drawdown|loss|lose|down", re.I)
+LOSS_RE = re.compile(r"ขาดทุน|แพ้|ติดลบ|ลดลง|ร่วง|ลงเฉลี่ย|หาย|เสีย|drawdown|loss|lose|down", re.I)
+
+
+# What a claim may rest on: results that a person can open, a rerun can compare, and a review can be tied to.
+RESULTS = (".json", ".csv")
 
 
 def squash(text: str) -> str:
     return re.sub(r"[\s|]+", "", text).lower()
+
+
+def spans(text: str, words: str) -> list[tuple[int, int]]:
+    """Where `words` stand in `text`, however the two are spaced: (start, end) of each time."""
+    at, whole, part = [i for i, ch in enumerate(text) for _ in squash(ch)], squash(text), squash(words)
+    return [(at[m.start()], at[m.start() + len(part) - 1] + 1) for m in re.finditer(f"(?={re.escape(part)})", whole)] if part else []
 
 
 def number_key(written: str) -> str:
@@ -29,10 +39,15 @@ def number_key(written: str) -> str:
     return re.sub(r"(?i)\s*(bps|basis points?)$", "", written.translate(THAI_DIGITS)).replace(",", "").replace("−", "-").replace(" ", "").strip("+%")
 
 
+def numbers_at(text: str) -> list[tuple[int, str, str, str]]:
+    """(where it starts, the number as written, the 20 characters before it, the 12 after it)."""
+    text = text.translate(THAI_DIGITS)
+    return [(m.start(), m.group(), text[max(0, m.start() - 20):m.start()], text[m.end():m.end() + 12]) for m in NUMBER_RE.finditer(text)]
+
+
 def numbers_around(text: str) -> list[tuple[str, str, str]]:
     """(number as written, the 20 characters before it, the 12 after it)."""
-    text = text.translate(THAI_DIGITS)
-    return [(m.group(), text[max(0, m.start() - 20):m.start()], text[m.end():m.end() + 12]) for m in NUMBER_RE.finditer(text)]
+    return [n[1:] for n in numbers_at(text)]
 
 
 def numbers_in(text: str) -> list[str]:

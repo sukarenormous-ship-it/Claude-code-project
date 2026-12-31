@@ -182,3 +182,39 @@ def test_the_data_script_in_the_guide_runs_and_gives_the_keys_the_guide_names(tm
     named = set(re.findall(r"^\| `(\w+)`", page, re.M))                    # the keys the page's tables explain
     assert set(one) <= named and set(out["main"]["totals"]) <= named and set(out["own_level"]["ก"]) <= named
     assert set(out["other_days"]["sell70"]["ก"]) == {"d5", "d10", "d40", "d60"} and set(out["wider"]["assets"]["ข"]["tests"]) == {"sell80", "buy20"}
+
+
+BAD = [np.nan, np.inf, -np.inf, 0.0, -5.0]
+
+
+@pytest.mark.parametrize("value", BAD)
+@pytest.mark.parametrize("place", [0, 1, 30, 61])
+def test_a_price_that_cannot_be_one_stops_the_test_and_is_named(value, place):
+    """One missing close among 62 made the ordinary day NaN, every comparison false, and the signal a find (p = 0)."""
+    broken = 100 + np.cumsum(np.sin(np.arange(62) * 1.7))
+    broken[place] = value
+    with pytest.raises(ValueError, match=rf"price: 1 of 62 .*place {place}\b"):
+        S.after(np.arange(62) % 2 == 1, broken, 1, "up")
+
+
+@pytest.mark.parametrize("signal, among, which", [(61, None, "signal"), (63, None, "signal"), (62, 61, "among"), (62, 63, "among")])
+def test_a_signal_for_other_days_than_the_prices_is_refused(signal, among, which):
+    """One day too many was cut off without a word, so every signal could stand beside the wrong day."""
+    with pytest.raises(ValueError, match=f"{which} has .* days and the prices 62"):
+        S.after(np.ones(signal, bool), 100.0 + np.arange(62) % 7, 1, "up", among=None if among is None else np.ones(among, bool))
+
+
+def test_the_pass_mark_is_put_to_the_whole_p_not_to_the_rounded_one():
+    """50 of 1001 placings is below 0.05, and was turned down because 0.04995 rounds to 0.05."""
+    price = 100.0 + np.arange(1004)                                                   # each later day gains less, so 50 days do better than day 50
+    got = S.after(np.arange(1004) == 50, price, 1, "up")
+    assert got["others"] == 1001 and got["passed"] and 0.0499 < got["p"] < 0.05
+    one_later = S.after(np.arange(1004) == 51, price, 1, "up")
+    assert one_later["p"] == round(51 / 1001, 4) and not one_later["passed"]
+    exactly = S.after(np.arange(1003) == 50, 100.0 + np.arange(1003), 1, "up")        # 50 of 1000 is the mark itself, not below it
+    assert (exactly["others"], exactly["p"], exactly["passed"]) == (1000, 0.05, False)
+
+
+def test_an_empty_history_has_no_first_usable_day():
+    none = np.array([])
+    assert S.Market(none, none, none, none, none).usable_from("volume") is None is S.Market(none, none, none, none, none).usable_from("high")

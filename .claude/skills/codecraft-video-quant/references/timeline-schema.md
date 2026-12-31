@@ -117,7 +117,7 @@ own time, `"then": {"text": "ไม่ถึง 5 คน", "at": "#rule"}`: a bo
 | `opening` | `contrarian` (default), `broken_chart`, `split`, `three_line` |
 | `kicker` | Small line above the headline (optional) |
 | `headline` | The hook. Large |
-| `emphasis` | Substring of `headline` to colour; `emphasis_tone` sets the tone (default `risk`) |
+| `emphasis` | Substring of `headline` to colour; `emphasis_tone` sets the tone (default `risk`). The whole of a number with its sign and unit (`-5%`, not `5%`), a whole English word, whole Thai letters: a part is refused. In the lively look the words get a label, and the line opens up to make room for it |
 
 ### `FlowDiagram`
 

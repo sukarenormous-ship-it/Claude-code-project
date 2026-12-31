@@ -15,6 +15,16 @@ from ..files import part_path, publish
 STRETCH, REAL_SHARE = 250, 0.9          # about a year of trading days, and how much of it must be real
 
 
+def sound(what: str, values: np.ndarray, above: float = 0.0, day=None) -> None:
+    """Stops at a value that is not a number above `above` and names it. It is not left out: without that day every later trade would be held
+    longer than the rule says, and one NaN makes an average NaN and every comparison with it false."""
+    values = np.asarray(values, float)
+    bad = np.flatnonzero(~(np.isfinite(values) & (values > above)))
+    if len(bad):
+        raise ValueError(f"{what}: {len(bad)} of {len(values)} {'is' if len(bad) == 1 else 'are'} not a number{' above 0' if above == 0 else ''}, the first "
+                         f"{values[bad[0]]} {f'on {day(bad[0])}' if day else f'at place {bad[0]}'}; put the data right before working out the rule")
+
+
 class Market(NamedTuple):
     time: np.ndarray            # seconds since 1970, one per trading day
     close: np.ndarray
@@ -30,7 +40,7 @@ class Market(NamedTuple):
         Old records often copy the close into the high and the low, and leave volume at 0."""
         if field not in ("high", "low", "volume"):
             raise ValueError(f"asks about high, low or volume, not {field!r}")
-        if self.volume is None if field == "volume" else self.high is None or self.low is None:
+        if not len(self.close) or (self.volume is None if field == "volume" else self.high is None or self.low is None):
             return None
         real = np.r_[0, np.cumsum(self.volume > 0 if field == "volume" else self.high > self.low)]
         n = min(STRETCH, len(self.close))

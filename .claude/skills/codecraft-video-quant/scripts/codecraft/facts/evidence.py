@@ -20,6 +20,7 @@ from pathlib import Path
 
 from ..files import read_json, write_json
 from ..paths import SCRIPTS_DIR
+from .numbers import RESULTS
 
 RERUN_SECONDS = 120
 PAGE_SECONDS = 15
@@ -108,7 +109,7 @@ def rerun(ep_dir: Path | str, script: str, timeout: float = RERUN_SECONDS, must_
                 ran = ran or not run.returncode
                 continue                                # perhaps it writes paths relative to the episode folder
             out = []
-            for new in sorted(p for p in (root / rel).rglob("*") if p.suffix in (".json", ".csv")):
+            for new in sorted(p for p in (root / rel).rglob("*") if p.suffix in RESULTS):
                 old = ep_dir / new.relative_to(root)
                 if old.is_file() and (why := _differs(old, new)):
                     out.append(f"{old.relative_to(ep_dir).as_posix()}: {why}")
