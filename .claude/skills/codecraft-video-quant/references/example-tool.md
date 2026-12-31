@@ -1,6 +1,6 @@
 # Worked example: a Short on a tool
 
-Read at steps 1 and 2 with [narrative.md](narrative.md#know-the-whole-topic-then-choose), "the core content". The user on this script (2026-12-31): `perfect เลย`. Copy the shape, never the sentences,
+Read at steps 1 and 2 with [narrative.md](narrative.md#the-idea-every-script-shares), where the six moves of this script stand beside those of RSI, linear regression and probability. The user on this script (2026-12-31): `perfect เลย`. Copy the shape, never the sentences,
 the shop or the numbers: another tool has its own working, its own cause and its own test. Data: S&P 500, daily closes, October 1970 to December 2026, no dividends or fees; above the
 200-day line hold, below it cash, traded at the next close.
 
@@ -22,18 +22,7 @@ the shop or the numbers: another tool has its own working, its own cause and its
 | s12 | แต่หุ้นแต่ละตัว เส้นนี้ช่วยได้ไม่เท่ากันนะครับ / อย่าง PTT ทำตามเส้นก็ยังเคยหายไป 60% / เปลี่ยนจำนวนวัน ผลก็เปลี่ยนด้วย / ก่อนใช้ ลองเปิดกราฟเก่าของตัวนั้นดู ว่าตอนลงหนักๆ เส้นพาออกมาทันไหม | How far to trust it: where it helped little, what changes it, and how to check one's own stock |
 | s13 | สรุปว่า เส้นนี้ไม่ได้ช่วยให้ได้เงินมากขึ้นครับ / แต่ที่ผ่านมา มันช่วยให้เจ็บน้อยลง / ลองถามตัวเองดูนะครับ / ว่าเรากลัวได้กำไรน้อย หรือกลัวเจ็บหนัก มากกว่ากัน | No more than was found, then a question about themselves, not about the tool |
 
-## The three Shorts side by side
-
-| | Moving average | Linear regression | RSI |
-|---|---|---|---|
-| The question | does the line help us | can the line tell what comes | does the formula work |
-| `คิดจากอะไร` | a shop's sales, 5 days | the same shop: heat and cups, to the end | one sentence and a needle |
-| `เอาไปใช้ยังไง` | today against the average | 34 degrees, so prepare 55 cups | the formula itself: over 70 sell, under 30 buy |
-| The good | out before the worst of a long fall | one line, whoever works it out | none found |
-| The cost | slow: fooled when prices go up and down | one odd day bends the line | selling at 70 gave up a normal rise |
-| Its cause | it is an average | far misses count much more | (tested, not explained) |
-| The answer turns round | no | no | no |
-| Luck, told with 100 people | no: the good passes easily | no: nothing is claimed | yes: the 30 side looks good and luck does as well |
+## The same topic, told badly
 
 What the first script on moving average did instead, and the user's words for it (`ไม่ได้กระชับมาก และไม่รู้ว่าเอามาใช้ยังไง เหมือนไม่บอกข้อดีข้อเสียเลย บรรยายน้ำท่วมทุ่ง`): two measures, each with its own
 luck test, then seven other markets, then five other lengths. Every line was true and understood. The answers went no, yes, some, no, and both the good and the cost were numbers with no name.

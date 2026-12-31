@@ -84,7 +84,7 @@ One test, as `test_all` returns it (S&P 500, sell above 70, 1970 to 2026):
 
 How the comparison works, for the script: the signal is known at a day's close, so the trade starts at the next close. The whole pattern of
 signals is then slid to every other place in the history, which keeps signals that come in clusters together, and `p` is how many placings
-do as well. Nothing is random: a rerun gives the same answer. How to say it to a viewer: [narrative.md](narrative.md#testing-a-belief).
+do as well. Nothing is random: a rerun gives the same answer. How to say it to a viewer: [narrative.md](narrative.md#testing-a-belief-the-channels-own-story).
 
 ## When one thing is said to move with another
 

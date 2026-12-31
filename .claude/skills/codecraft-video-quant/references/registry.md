@@ -103,5 +103,7 @@ draft; four places a listener lost were not, and only the fresh reader found the
 is never skipped, and a writer that cannot start a reader says so before showing the script. Record: `docs/superpowers/trials/moving-average-script.md` of the
 channel's repository.
 
-2026-12-31, `.47`: "the core content" for a script on a tool ([narrative.md](narrative.md#know-the-whole-topic-then-choose), [example-tool.md](example-tool.md)), from the moving average Short the user called
+2026-12-31, `.47`: "the core content" for a script on a tool ([example-tool.md](example-tool.md)), from the moving average Short the user called
 `perfect`. Before it, the guide asked that a tool be tested and only allowed its good and its cost to be told; it did not ask that the viewer be able to use it.
+Same day, `.48`: widened to every topic at the user's word (`อยากให้เขียนเรื่องอื่นๆ ได้ไอเดียแบบ RSI, linear regression และ MA`): [the six moves](narrative.md#the-idea-every-script-shares), first in the guide and
+first in the outline. The approved script on probability, written before, makes the same six.
