@@ -13,6 +13,11 @@ plain = {k: round(float(np.sum(np.abs(cups - k[1] - k[0] * heat))), 6) for k in 
 equal = [k for k in plain if plain[k] == min(plain.values())]
 print("without the signs: least", min(plain.values()), "reached by", len(equal), "of the lines tried", equal,
       "same" if len(equal) > 1 and all(t["total"] == min(plain.values()) for t in told["stall"]["no_sign"]) else "DIFFERENT")
+odd = np.append(cups[:-1], 20.)
+tilt = np.polyfit(heat, odd, 1).round(2)
+print("one odd day: polyfit", tilt, "same" if tilt[0] == told["stall"]["odd_day"]["slope"] else "DIFFERENT")
+print("50 cups every day:", float(np.sum((cups - 50) ** 2)), "gone with the line:", round(100 * (1 - tried[best] / np.sum((cups - 50) ** 2)), 1),
+      "same" if round(100 * (1 - tried[best] / np.sum((cups - 50) ** 2)), 1) == told["stall"]["r2_pct"] else "DIFFERENT")
 prices = np.load("prices.npz", allow_pickle=True)
 number = {str(name): i for i, name in enumerate(prices["names"])}
 for name, want in told["ahead"]["markets"].items():

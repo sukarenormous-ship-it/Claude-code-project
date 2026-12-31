@@ -6,6 +6,8 @@ Written before the results were seen:
   moved       the best line moved up and down without turning: is it worse every time?
   no_sign     the other way people ask about: drop the minus signs and add. Two different lines, to see whether that picks only one
               (added after a reader asked "why squares?")
+  odd_day     one day out of line: at 35 degrees the stall was shut for half the day and sold 20 cups, not 60. Where does the line go?
+              (added when the owner agreed that the clip should say what the line is bad at)
   too_cold    what the line says for 20 degrees, a day unlike any it was drawn from
   chart       the same line through the last 100 closes of TDEX (across: the day, 1 to 100; up: the price)
   ahead       the line of the last 100 closes carried on 20 trading days, on every day of the 8 usual markets: how far it misses the price that
@@ -43,6 +45,7 @@ def no_sign(slope, up=0.0):
 
 
 best = S.line(heat, cups)
+odd = S.line(heat, np.append(cups[:-1], 20.))
 prices = S.load_prices("prices.npz")
 tdex = prices["TDEX"]
 day = np.arange(1., DAYS + 1)
@@ -50,8 +53,10 @@ real = S.line(day, tdex.close[-DAYS:])
 out = {
     "stall": {"heat": heat.tolist(), "cups": cups.tolist(), "average_day": [float(heat.mean()), float(cups.mean())],
               "turned": [missed(s) for s in (3., 4., 5., 6., 7.)], "moved": {str(u): missed(5., u)["total"] for u in (-2., -1., 1., 2.)},
+              "odd_day": {"heat": 35, "cups": 20, "slope": round(odd.slope, 2), "from_the_good_line": float(cups[-1] - 20 - missed(5.)["miss"][-1]),
+                          "square": float(cups[-1] - 20 - missed(5.)["miss"][-1]) ** 2},
               "no_sign": [no_sign(5.), no_sign(4.5, 1.)],
-              "slope": round(best.slope, 2), "start": round(best.start, 2), "at_34": round(best.start + best.slope * 34, 1),
+              "slope": round(best.slope, 2), "start": round(best.start, 2), "usual_guess_total": float(np.sum((cups - cups.mean()) ** 2)), "r2_pct": round(best.r2_pct, 1), "at_34": round(best.start + best.slope * 34, 1),
               "too_cold": {"heat": 20, "cups": round(best.start + best.slope * 20, 1)}},
     "chart": {"market": "TDEX", "from": tdex.day(len(tdex.close) - DAYS), "to": tdex.day(len(tdex.close) - 1), "days": DAYS,
               "first_close": round(float(tdex.close[-DAYS]), 2), "last_close": round(float(tdex.close[-1]), 2), "a_day": round(real.slope, 4),

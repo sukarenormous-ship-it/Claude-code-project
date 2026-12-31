@@ -26,7 +26,8 @@ def stall():
     heat, cups = np.array([31., 32, 33, 34, 35]), np.array([42., 42, 50, 56, 60])
     line = S.line(heat, cups)
     return {"heat": heat.tolist(), "cups": cups.tolist(), "on_the_line": (cups - line.left).round(1).tolist(), "left": line.left.round(1).tolist(),
-            "squares": float(round(np.sum(line.left ** 2), 1)), "slope": round(line.slope, 2), "start": round(line.start, 2), "r2_pct": round(line.r2_pct, 1)}
+            "squares": float(round(np.sum(line.left ** 2), 1)),
+            "same_guess_every_day": {"cups": float(cups.mean()), "squares": float(np.sum((cups - cups.mean()) ** 2))}, "slope": round(line.slope, 2), "start": round(line.start, 2), "r2_pct": round(line.r2_pct, 1)}
 
 
 prices = S.load_prices("prices.npz")
