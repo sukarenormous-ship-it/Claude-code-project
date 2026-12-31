@@ -8,7 +8,7 @@ description: >-
   สคริปต์วิดีโอ, พากย์เสียง / TTS, ซับไตเติล, or to revise, re-render, QC, or package an
   episode; or mentions Codecraft, timeline.json, or an episode folder under videos/.
 metadata:
-  version: 2026-12-31.27
+  version: 2026-12-31.28
   base: codecraft-video (2026-12-17)
 ---
 
@@ -77,12 +77,12 @@ Helper commands, usable at any step:
 
 ## Workflow
 
-Six steps. The user looks three times, at the steps marked **✅**, and listens once at step 4: show the output, ask, and wait.
+Six steps. The user looks at the steps marked **✅** (twice at step 2: the outline, then the words) and listens once at step 4: show the output, ask, and wait.
 
 | Step | Do | Done when | Read first |
 |---|---|---|---|
-| 1. Topic | `cc preflight` once a session, `cc init <episode_dir>`. Choose the belief to test and test it on real data before writing a word: `cc prices`, then a data script: for a buy or sell signal it holds only the rule and calls `codecraft.signals`; for anything else (a ratio, a cost, a portfolio) it works the numbers out itself, under the same rules: decide what to measure first, compare with doing nothing special, and check the main numbers with a second piece of code | the result is in `data/*.json`, and it, not your first idea, decides the angle | [narrative.md](references/narrative.md), [fact-check.md](references/fact-check.md); [example-rsi.md](references/example-rsi.md) for a belief to test |
-| 2. Script **✅** | `script.md`: a table with one row a scene (what is heard, what is on screen, where each number comes from), as in [example-rsi.md](references/example-rsi.md). Say how long it should run at the real voice's pace, and what differs from the template and why. Before the user sees it, a fresh agent reads the Thai alone and you fix what it stumbled on ([The second pass](references/narrative.md#the-second-pass)) | every line of [A finished script](references/narrative.md#a-finished-script) is answered at the end of `script.md`, and the user approves the words | [narrative.md](references/narrative.md) |
+| 1. Topic | `cc preflight` once a session, `cc init <episode_dir>`. Start `script.md` with `## รู้อะไรบ้าง`: the whole topic, each line marked with how it is known, before any angle ([Know the whole topic, then choose](references/narrative.md#know-the-whole-topic-then-choose)). Choose the belief to test and test it on real data before writing a word: `cc prices`, then a data script: for a buy or sell signal it holds only the rule and calls `codecraft.signals`; for anything else (a ratio, a cost, a portfolio) it works the numbers out itself, under the same rules: decide what to measure first, compare with doing nothing special, and check the main numbers with a second piece of code | the sheet covers every part of the topic, the result is in `data/*.json`, and it, not your first idea, decides the angle | [narrative.md](references/narrative.md), [fact-check.md](references/fact-check.md); [example-rsi.md](references/example-rsi.md) for a belief to test |
+| 2. Script **✅** | First `## โครงเรื่อง` (core, viewer, ladder, what is in, kept and left out): show it with the sheet, ask what is missing or wrong, and wait for the user's yes. Then `script.md`: a table with one row a scene (what is heard, what is on screen, where each number comes from), as in [example-rsi.md](references/example-rsi.md). Say how long it should run at the real voice's pace, and what differs from the template and why. Before the user sees it, a fresh agent reads the Thai alone and you fix what it stumbled on ([The second pass](references/narrative.md#the-second-pass)) | every line of [A finished script](references/narrative.md#a-finished-script) is answered at the end of `script.md`, and the user approves the words | [narrative.md](references/narrative.md) |
 | 3. Storyboard **✅** | Write `timeline.json` with the real scenes, voice `stub` (silent). `cc validate --no-audio`, `cc shaping`, `cc tts`, `cc probe`. Write `facts.json`, `cc facts`; an independent reviewer checks every scene once (`brief`, `import`), then only the scenes you changed once more. Show the user `build/probe/storyboard.jpg` (each scene once, its words below; more than 8 scenes: `storyboard_2.jpg` too), `facts.md` with your advice on each `ให้คุณตัดสิน` item, anything reworded since step 2, and ask which voice to use | `cc facts` and `cc probe` exit 0; the user approves pictures, content check and voice | [timeline-schema.md](references/timeline-schema.md), [visual-system.md](references/visual-system.md), [fact-check.md](references/fact-check.md) |
 | 4. Voice | Set `episode.voice`. Speak the hardest scenes first: `cc tts --scenes <ids>` for one with a year, one with a decimal or a percent, and each one with an English term this voice has not said in a clip before. Send those to the user and ask them to listen. After their yes, `cc tts` for the rest: it speaks, listens back, and times every `[#marker]` and subtitle break from the real voice | exit 0; every `CHECK` line listened to or read, and retaken when wrong; the user has heard the hardest scenes | [audio.md](references/audio.md) |
 | 5. Clip **✅** | `cc probe`, `cc render --mode full`, `cc mix`, `cc subs`, `cc qc`, `cc review`. Look at real frames for Thai marks and at the last second of the end card. Give the user the video and `build/review.html`; ask them to watch once with sound | `cc qc` exits 0; the user has no more notes | [qc-gates.md](references/qc-gates.md), [subtitles-thai.md](references/subtitles-thai.md) |
@@ -119,7 +119,7 @@ rest. The first is the only record of what the user approved; without the second
 
 | Path | Role |
 |---|---|
-| `script.md` | The script the user approved at step 2 |
+| `script.md` | What is known of the topic, the outline, and the script the user approved at step 2 |
 | `facts.json`, `facts-review.json`, `facts.md` | The claims and their sources (you write) · the reviewer's verdicts (`cc facts import` writes) · the Thai report the user reads at step 3 (`cc facts` writes) |
 | `timeline.json` | Single source of truth: scenes, `tts_text`, `display_text`, props, cues, SFX |
 | `manifest.json` | Cross-session state: approvals, finished steps and their fingerprints, voice backend. Written by `cc` only |
@@ -165,5 +165,6 @@ Full list: [registry.md](references/registry.md).
 | Adding motion to raise a full-frame score on Light Editorial | Thresholds apply to the ROI, not the whole frame |
 | Opening many probe frames one by one | View `contact_sheet.jpg` once |
 | A number in the script differs from the data, so the claim is edited to match the script | Fix the script. `facts.json` records what is true, not what was written |
+| Writing scenes from what you remember of the topic | Fill `รู้อะไรบ้าง` first: every part, each line marked with how it is known. A `[จำได้]` line carries nothing |
 | Telling the reviewer what the script means, or what you expect | Give only the brief's path. A primed reviewer repeats your blind spots |
 | A caveat written in `script.md` but never said or shown | Put it in the scene and quote it in `viewer_is_told` |

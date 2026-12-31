@@ -8,6 +8,67 @@ Data: 8 markets, daily closes, earliest 1970, to December 2026. Entry one day af
 return of the next 20 trading days against an ordinary 20 days, pass = the same signals moved to other dates
 do this well less than 5% of the time.
 
+## Before the script: what is known, and the outline
+
+These two blocks stand at the top of `script.md` ([narrative.md](narrative.md#know-the-whole-topic-then-choose)). The sheet holds the whole of RSI; the Short uses a third of it, and says where the rest went.
+
+```markdown
+## รู้อะไรบ้าง
+
+คืออะไร มาจากไหน
+- Welles Wilder เสนอไว้ในหนังสือปี 1978 ใช้วัดว่าช่วงที่ผ่านมา ฝั่งขึ้นหรือฝั่งลงแรงกว่ากัน [แหล่ง: https://en.wikipedia.org/wiki/Relative_strength_index]
+
+ทำจากอะไร
+- เลขเดียว วิ่งระหว่าง 0 ถึง 100 [แหล่ง: https://en.wikipedia.org/wiki/Relative_strength_index] [ทำเอง: data/gen_rsi.py]
+- RS = ค่าเฉลี่ยของวันที่ขึ้น หารด้วยค่าเฉลี่ยของวันที่ลง แล้ว RSI = 100 − 100 / (1 + RS) [แหล่ง: https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/relative-strength-index-rsi] [ทำเอง: data/gen_rsi.py]
+- ค่าเฉลี่ยเป็นแบบถ่วงของ Wilder: เอาค่าเดิมคูณ 13 บวกค่าวันนี้ แล้วหาร 14 [แหล่ง: https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/relative-strength-index-rsi] [ทำเอง: data/gen_rsi.py]
+- ย้อนดู 14 วัน เป็นค่าตั้งต้นที่ Wilder แนะนำ ปรับได้ [แหล่ง: https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/relative-strength-index-rsi]
+- เส้น 70 กับ 30 เป็นเส้นที่ขีดไว้ บางคนใช้ 80 กับ 20 [แหล่ง: https://en.wikipedia.org/wiki/Relative_strength_index]
+
+คนใช้ยังไง
+- เกิน 70 เรียก overbought ต่ำกว่า 30 เรียก oversold แล้วซื้อขายสวนทาง [แหล่ง: https://en.wikipedia.org/wiki/Relative_strength_index] [แหล่ง: https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/relative-strength-index-rsi]
+- divergence: ราคากับ RSI ไปคนละทาง [แหล่ง: https://en.wikipedia.org/wiki/Relative_strength_index] [แหล่ง: https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/relative-strength-index-rsi]
+- failure swing และการข้ามเส้น 50 [แหล่ง: https://en.wikipedia.org/wiki/Relative_strength_index] [แหล่ง: https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/relative-strength-index-rsi]
+- ดูช่วงที่ RSI แกว่ง: ขาขึ้นมักอยู่ 40 ถึง 80 ขาลงมักอยู่ 20 ถึง 60 (Cardwell) [แหล่ง: https://en.wikipedia.org/wiki/Relative_strength_index]
+
+ต้องรู้อะไรก่อน
+- ค่าเฉลี่ย · ราคาปิดรายวัน · อ่านกราฟเส้นได้
+
+เข้าใจผิดบ่อย และข้อจำกัด
+- 70 กับ 30 ไม่ใช่กฎ: S&P 500 อยู่เหนือ 70 ราว 9% ของวันทั้งหมด [ทำเอง: data/rsi_summary.json]
+- เลขเดียวกันแปลไม่เหมือนกันในแต่ละตัว: Bitcoin เกิน 70 ราว 12% ของวัน AOT ราว 6% [ทำเอง: data/rsi_summary.json]
+- divergence หลอกได้ในเทรนด์ที่แรง [แหล่ง: https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/relative-strength-index-rsi]
+
+เราทดสอบแล้วได้อะไร
+- S&P 500 ปี 1970 ถึง 2026 ถือ 20 วัน: ข้าม 70 แล้วขาย 324 ครั้ง ไม่ผ่าน · หลุด 30 แล้วซื้อ 150 ครั้ง ไม่ผ่าน (17 จาก 100 คน) [ทำเอง: data/rsi_summary.json]
+- 8 ตัว 16 แบบ ผ่าน 1 แบบ [ทำเอง: data/rsi_summary.json]
+
+ยังไม่รู้
+- ทำไมฝั่ง 30 ถึงผ่านเมื่อถือ 40 กับ 60 วัน: ลองทีหลัง ยังไม่ได้ลองกับข้อมูลใหม่
+
+## โครงเรื่อง
+
+แก่น: ดูจบแล้ว คนดูจะบอกเพื่อนได้ว่า 70 กับ 30 เป็นแค่เส้นที่ขีดไว้ ลองกับข้อมูลจริงแล้วยังไม่เห็นว่าซื้อขายตามมันแล้วได้เปรียบ
+คนดู: มีแอปเทรด เคยเห็น RSI ใต้กราฟ ไม่เคยรู้ว่าคิดยังไง
+
+บันได
+1. สิ่งที่ได้ยินกัน: เกิน 70 ให้ขาย ต่ำกว่า 30 ให้ซื้อ (คนดูเคยได้ยินแล้ว)
+2. RSI คือเลข 0 ถึง 100 ที่บอกว่า 14 วันที่ผ่านมาฝั่งไหนแรงกว่า · คำใหม่: overbought, oversold
+3. จะรู้ว่าจริงไหม ต้องนับทุกครั้งที่เกิด แล้วเทียบกับช่วงปกติ
+4. ผลดีครั้งเดียวอาจฟลุก: คนโยนเหรียญ → 100 คนที่ไม่ดู RSI → เกณฑ์ไม่ถึง 5 คน
+5. ผลฝั่ง 70 · ผลฝั่ง 30
+6. ลองอีก 7 ตัว
+7. สรุปได้แค่ไหน และคำถามที่เอาไปใช้ต่อ
+
+เอา / เก็บ / ไม่เอา
+- เอา: เลข 0 ถึง 100, 14 วัน, เส้น 70 กับ 30, overbought กับ oversold
+- เก็บไว้คลิปยาว: สูตร RS, ที่มาจาก Wilder, divergence, 80 กับ 20
+- เก็บไว้เป็นคลิปของมันเอง: ดูเทรนด์ก่อน, หาเลขเฉพาะของแต่ละตัว
+- ไม่เอา: failure swing, ข้ามเส้น 50, ช่วงของ Cardwell เพราะยังไม่ได้ทดสอบ และคนดูใหม่ไม่ได้ใช้ บอกไว้ในคำอธิบายคลิป
+
+โครง: "<คำของเจ้าของช่อง>" <วันที่>
+```
+
 ## Long (about 3 minutes)
 
 Copy its shape only. Its words are from before the user chose how the channel talks (`เฉลี่ยบวก`, `ช่วงทั่วไป`, `คนสมมติ`, `เรา`): tell it again, as in the Short, before it is voiced.

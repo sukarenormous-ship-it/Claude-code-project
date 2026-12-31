@@ -4,7 +4,7 @@ Read at step 1 (topic) and step 2 (script).
 
 ## Contents
 
-[Format presets](#format-presets) · [Who is speaking](#who-is-speaking) · [Testing a belief: the channel's own story](#testing-a-belief-the-channels-own-story) · [Length](#length) · [Five-beat pattern](#five-beat-pattern) · [Openings](#openings) · [Script pacing](#script-pacing) · [A finished script](#a-finished-script) · [Words the channel uses](#words-the-channel-uses) · [Talk like a kind teacher](#talk-like-a-kind-teacher) · [Thai that a Thai would say](#thai-that-a-thai-would-say) · [Claims the viewer can trust](#claims-the-viewer-can-trust)
+[Format presets](#format-presets) · [Who is speaking](#who-is-speaking) · [Know the whole topic, then choose](#know-the-whole-topic-then-choose) · [Testing a belief: the channel's own story](#testing-a-belief-the-channels-own-story) · [Length](#length) · [Five-beat pattern](#five-beat-pattern) · [Openings](#openings) · [Script pacing](#script-pacing) · [A finished script](#a-finished-script) · [Words the channel uses](#words-the-channel-uses) · [Talk like a kind teacher](#talk-like-a-kind-teacher) · [Thai that a Thai would say](#thai-that-a-thai-would-say) · [Claims the viewer can trust](#claims-the-viewer-can-trust)
 
 ## Format presets
 
@@ -41,9 +41,60 @@ and a long video tell is in the table under [A Short is not the long video cut d
 
 **Three things hold a script together** (the user agreed, 2026-12-30):
 
-- Before the first line, write one sentence: `ดูจบแล้ว คนดูจะเข้าใจว่า…`. What does not serve it goes into another video.
+- One sentence, `แก่น` in the outline ([Know the whole topic, then choose](#know-the-whole-topic-then-choose)). What does not serve it goes into another video.
 - Scenes join with `แต่`, `เพราะ`, `เลย`, `ทีนี้`. Where only `แล้วก็` fits, the story is not moving: reorder or cut.
 - The voice gives the meaning; the screen gives the number or the picture. The screen never repeats the sentence.
+
+## Know the whole topic, then choose
+
+A script that leaves out a part of its topic, or that a newcomer cannot follow, was written before its writer knew the whole topic:
+only what the video shows had been looked up. The user's words (2026-12-31): real and correct knowledge of our own matters as much as the
+sources, and knowing all of it first makes it easier to present. So `script.md` begins with two blocks, written before any scene, and the
+user sees both before a scene is written. A filled-in pair: [example-rsi.md](example-rsi.md#before-the-script-what-is-known-and-the-outline).
+
+### `## รู้อะไรบ้าง`: everything known
+
+Start it at step 1, before choosing what to test. It holds the whole topic, not the part the video will use: one line a fact, under
+these headings. A heading with nothing under it says why.
+
+| Heading | Holds |
+|---|---|
+| `คืออะไร มาจากไหน` | what it is for, who made it and when, the problem it answered |
+| `ทำจากอะไร` | every part a person meets: each line, bar and number on their screen, each term of the formula, each setting, and how each is worked out |
+| `คนใช้ยังไง` | each way people really use it, the most common first, and the usual variants |
+| `ต้องรู้อะไรก่อน` | what someone must already understand for it to make sense (an average, a percentage, how to read a chart) |
+| `เข้าใจผิดบ่อย และข้อจำกัด` | what people get wrong, when it misleads, what its maker warned about |
+| `เราทดสอบแล้วได้อะไร` | step 1's result with its period and count, once there is one |
+| `ยังไม่รู้` | open questions, and where the sources disagree |
+
+Every line ends with how it is known:
+
+| Mark | Means |
+|---|---|
+| `[แหล่ง: <url>]` | you opened the page and it says so. The lists of parts and of uses need two unrelated pages: one page's list is one author's choice |
+| `[ทำเอง: data/<file>]` | you worked it out here: each part of a tool rebuilt from prices by your own code, a concept worked once by hand in small round numbers and then simulated |
+| `[เจ้าของช่อง]` | the user said so |
+| `[จำได้]` | from memory, not checked. It may stand on the sheet; nothing in the script rests on it until it carries one of the marks above |
+
+Knowing is being able to rebuild it. A tool whose parts you computed yourself is known. One described from a page is only quoted, and
+what is only quoted is where a script goes wrong with confidence.
+
+### `## โครงเรื่อง`: the outline
+
+| Slot | Fill in |
+|---|---|
+| `แก่น` | `ดูจบแล้ว คนดูจะบอกเพื่อนได้ว่า …`: one sentence |
+| `คนดู` | who, and what they already know. Unless the user says otherwise: someone with a trading app who has never studied this topic |
+| `บันได` | the ideas in the order they are told, one line a rung. A rung uses only the rungs before it and what `คนดู` already knows. The first rung is something from daily life, or something they have seen on their own screen. A new term is written at the rung that explains it. A calculation gets a rung for each step: a number the viewer cannot work out from what they have been shown is a jump |
+| `เอา / เก็บ / ไม่เอา` | every line under `ทำจากอะไร` and `คนใช้ยังไง`: in this video, kept for the long one, or left out and why. Leaving out a part the viewer sees on their own screen needs a reason they would accept, said in the video or its description |
+
+The belief story and the five-beat pattern below arrange the rungs; they do not replace them. A topic that is an idea rather than a
+belief (a concept, what a word means) is mostly ladder: start from what the viewer knows, show the idea working once, and only then
+give it its name.
+
+Show the user the outline first, with the sheet under it, and ask what is missing or wrong: they may know the field better than any page,
+and what they add goes on the sheet as `[เจ้าของช่อง]`. Write scenes after their yes, and note it under the outline
+(`โครง: "<their words>" <date>`). The yes that `cc gate approve 2` records is still the one to the words.
 
 ## Testing a belief: the channel's own story
 
@@ -126,7 +177,7 @@ Short:
 | Beat | Fill in |
 |---|---|
 | 1. Belief | what people say, in their words; the question; an offer to go and look together |
-| 2. Why believed | the term in one breath (what it looks at, what high and low mean), why the belief makes sense. Grant that it does |
+| 2. Why believed | the parts marked `เอา` in the outline, each in one breath (what it looks at, what high and low mean), why the belief makes sense. Grant that it does |
 | 3. The test | the data, since when, what is watched, for how long |
 | 3a. Luck | why one good number is not enough, with something from daily life (many people tossing coins); then the 100 people and the pass mark |
 | 3b. Guess | its own short scene, after a pause: two answers, both believable |
@@ -209,7 +260,7 @@ Step 2 is where a script is cheap to change. After it come a review of every sce
 every second of voice. So before the user is asked, answer each line below at the end of `script.md`, with yes or with what is
 missing, and show them that list with the script:
 
-1. One sentence says what the viewer will understand; one question is asked first and answered last; the angle is the one the data gave.
+1. The script follows `โครงเรื่อง`, which the user agreed to: each scene is a rung in the ladder's order, every term and every step of a calculation comes before it is used, and nothing rests on a `[จำได้]` line. One question is asked first and answered last; the angle is the one the data gave.
 2. Every number is in `data/*.json` or on a quoted page, written in digits (the toolkit writes them out for the voice), with its period and its condition in the same scene.
 3. Before any result: what is measured, on what, since when, compared with what, and the pass mark.
 4. Each result stands beside its comparison and the number of cases it rests on, spoken or on screen.
@@ -218,7 +269,7 @@ missing, and show them that list with the script:
 7. Told, not written ([Talk like a kind teacher](#talk-like-a-kind-teacher)); the speaker claims no title and asks for no trust.
 8. Every English term is in the glossary, explained where it is first said, and the voice has a way to say it ([audio.md](audio.md)).
 9. Read aloud once, as the voice will say it: no number, year or term a speaker would stumble on, no scene ending on its key word, a space only where the speaker breathes.
-10. With it: the length estimated at the voice's pace ([Script pacing](#script-pacing)), what differs from the template and why, and what the fresh reader stumbled on ([The second pass](#the-second-pass)). A draft that fails lines 1 to 7 is rewritten before any reader sees it.
+10. With it: the length estimated at the voice's pace ([Script pacing](#script-pacing)), what differs from the template and why, what the fresh reader stumbled on, and its one sentence beside `แก่น` ([The second pass](#the-second-pass)). A draft that fails lines 1 to 7 is rewritten before any reader sees it.
 
 A topic with nothing to test answers 3 to 5 with "nothing to test" and says what it shows instead.
 
@@ -292,9 +343,11 @@ user sees a script (a translated article too):
    > ทุกบรรทัด: (ก) เข้าใจว่าบรรทัดนี้บอกอะไร พูดด้วยคำของตัวเอง ถ้าไม่เข้าใจให้บอกว่าตรงไหน (ข) ท่อนไหนที่คนไทยไม่พูดแบบนี้เวลาคุยกัน
    > ยกท่อนนั้นมา และบอกว่าคุณจะพูดว่าอะไร ถ้าไม่มีให้เขียนว่า "ไม่มี" อย่าหาเรื่องแก้เพื่อให้มีคำตอบ
    > ท้ายตารางตอบสั้นๆ: คนพูดฟังเป็นคนแบบไหน และมีตรงไหนที่ฟังเหมือนอ่านให้ฟัง ดูถูกคนฟัง หรือเยิ่นเย้อบ้าง
+   > แล้วตอบอีกสามข้อ: (1) ฟังจบแล้ว คลิปนี้บอกอะไรคุณ ตอบหนึ่งประโยค (2) คำไหนโผล่มาก่อนที่จะมีใครอธิบาย (3) ตรงไหนที่รู้สึกว่าข้ามขั้น คือต้องรู้อะไรบางอย่างที่คลิปยังไม่ได้บอก
 
    For an article, `ฟังคลิป` becomes `อ่านบทความ` and `พูดแบบนี้เวลาคุยกัน` becomes `เขียนแบบนี้`.
-2. Compare (ก) with what the line is meant to say. A line understood wrongly comes first, however smooth it is.
+2. Compare (ก) with what the line is meant to say. A line understood wrongly comes first, however smooth it is. Compare the reader's one
+   sentence with `แก่น`: when they differ, or the reader names a jump, the outline is what is wrong. Go back to the ladder, not to the words.
 3. Rewrite with the source and the data open. Never paste a suggestion in unchecked: `ถึงจะเชื่อว่าไม่ฟลุก` was smooth, and wrong,
    because passing a test is not proof. For a line that says how something was counted, work out from the data the number its words
    literally describe; when that is not the number in the line, the line is wrong. Do this before the user
