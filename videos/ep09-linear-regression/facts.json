@@ -1,0 +1,595 @@
+{
+ "claims": [
+  {
+   "id": "c01",
+   "scenes": [
+    "s01"
+   ],
+   "says": "เคยเห็นคนลากเส้นตรง บนกราฟหุ้น",
+   "kind": "sourced",
+   "evidence": {
+    "url": "https://www.tradingview.com/support/solutions/43000644936-linear-regression-channel/",
+    "passage": "The Linear Regression indicator visualizes the general price trend of a specific part of the chart based on the Linear Regression calculation."
+   }
+  },
+  {
+   "id": "c02",
+   "scenes": [
+    "s01",
+    "s10",
+    "s11b",
+    "s12"
+   ],
+   "says": "TDEX ราคาปิดรายวัน",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_line.py",
+    "data": "data/line_summary.json"
+   },
+   "numbers": {
+    "100": "data/line_summary.json#chart.days",
+    "4": {
+     "why": "วันแรกของกราฟคือ 2026-08-04 (chart.from)"
+    },
+    "29": {
+     "why": "วันสุดท้ายของกราฟคือ 2026-12-29 (chart.to)"
+    },
+    "2026": {
+     "why": "ปีของราคาในกราฟ และปีสุดท้ายของข้อมูล"
+    }
+   }
+  },
+  {
+   "id": "c03",
+   "scenes": [
+    "s02"
+   ],
+   "says": "คือหาเส้นที่อยู่ใกล้ทุกจุดที่สุด",
+   "kind": "sourced",
+   "evidence": {
+    "url": "https://en.wikipedia.org/wiki/Regression_analysis",
+    "passage": "one finds the line or hyperplane that most closely fits the data according to a specific mathematical criterion"
+   }
+  },
+  {
+   "id": "c04",
+   "scenes": [
+    "s02"
+   ],
+   "says": "จดไว้ 5 วัน ว่าร้อนกี่องศา ขายได้กี่แก้ว",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_line.py",
+    "data": "data/line_summary.json"
+   },
+   "numbers": {
+    "5": {
+     "why": "จำนวนวันที่จดในตัวอย่างสมมติ (stall.heat มี 5 ค่า)"
+    },
+    "31": "data/line_summary.json#stall.heat.0",
+    "32": "data/line_summary.json#stall.heat.1",
+    "33": "data/line_summary.json#stall.heat.2",
+    "34": "data/line_summary.json#stall.heat.3",
+    "35": "data/line_summary.json#stall.heat.4",
+    "42": "data/line_summary.json#stall.cups.0",
+    "50": "data/line_summary.json#stall.cups.2",
+    "56": "data/line_summary.json#stall.cups.3",
+    "60": "data/line_summary.json#stall.cups.4"
+   },
+   "true_only_if": "เป็นตัวเลขสมมติ ไม่ใช่ร้านจริง",
+   "viewer_is_told": {
+    "scene": "s02",
+    "words": "ตัวอย่างสมมติ"
+   }
+  },
+  {
+   "id": "c05",
+   "scenes": [
+    "s02"
+   ],
+   "says": "ยิ่งร้อนก็ยิ่งขายดี จุดเลยไล่สูงขึ้นไป",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_line.py",
+    "data": "data/line_summary.json"
+   },
+   "numbers": {
+    "5": {
+     "why": "จำนวนวันที่จดในตัวอย่างสมมติ (stall.heat มี 5 ค่า)"
+    }
+   },
+   "true_only_if": "มองทั้ง 5 วันรวมกัน เพราะวันที่ 31 กับ 32 องศา ขายได้ 42 แก้วเท่ากัน (เลขสองตัวนี้คนดูเห็นบนจอ แต่ไม่ได้พูด)"
+  },
+  {
+   "id": "c06",
+   "scenes": [
+    "s03"
+   ],
+   "says": "เส้นนี้ก็เหมือนคำทายของเรา",
+   "kind": "sourced",
+   "evidence": {
+    "url": "https://en.m.wikipedia.org/wiki/Simple_linear_regression",
+    "passage": "as accurately as possible, predicts the dependent variable values as a function of the independent variable"
+   }
+  },
+  {
+   "id": "c07",
+   "scenes": [
+    "s03"
+   ],
+   "says": "เส้นทายว่าจะขายได้ 47 แก้ว แต่วันนั้นขายจริงได้ 42 ก็คือทายพลาดไป 5 แก้ว",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_line.py",
+    "data": "data/line_summary.json"
+   },
+   "numbers": {
+    "32": "data/line_summary.json#stall.heat.1",
+    "47": "data/line_summary.json#stall.turned.0.guess.1",
+    "42": "data/line_summary.json#stall.cups.1",
+    "5": {
+     "why": "47 ลบ 42 (ในข้อมูลเก็บเป็น −5 ที่ stall.turned.0.miss.1 เพราะนับจากของจริงลบที่ทาย)"
+    }
+   }
+  },
+  {
+   "id": "c08",
+   "scenes": [
+    "s04"
+   ],
+   "says": "เพราะบางวันทายเกิน บางวันทายขาด บวกแล้วมันหักล้างกันหมด เส้นนี้บวกได้ 0 พอดี",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_line.py",
+    "data": "data/line_summary.json"
+   },
+   "numbers": {
+    "0": "data/line_summary.json#stall.turned.0.plain_sum",
+    "5": {
+     "why": "จำนวนวันที่จดในตัวอย่างสมมติ (stall.heat มี 5 ค่า)"
+    },
+    "3": "data/line_summary.json#stall.turned.0.miss.3",
+    "2": {
+     "why": "วันที่ 31 องศา ทายเกินไป 2 แก้ว (stall.turned.0.miss.0 เก็บเป็น −2)"
+    },
+    "7": {
+     "why": "ทายเกิน 2 + 5 และทายขาด 3 + 4 ได้ 7 เท่ากัน"
+    }
+   },
+   "true_only_if": "เส้นผ่านวันเฉลี่ย (33 องศา 50 แก้ว) เส้นที่ไม่ผ่านจุดนี้บวกแล้วไม่ได้ 0",
+   "viewer_is_told": {
+    "scene": "s04",
+    "words": "เส้นนี้บวกได้ 0 พอดี"
+   }
+  },
+  {
+   "id": "c09",
+   "scenes": [
+    "s05"
+   ],
+   "says": "เขาเลยเอาที่พลาด มาทำเป็นสี่เหลี่ยมครับ ทีนี้ไม่หักล้างกันแล้ว",
+   "kind": "sourced",
+   "evidence": {
+    "url": "https://en.m.wikipedia.org/wiki/Simple_linear_regression",
+    "passage": "the accuracy of each predicted value is measured by its squared residual (vertical distance between the point of the data set and the fitted line), and the goal is to make the sum of these squared deviations as small as possible"
+   }
+  },
+  {
+   "id": "c10",
+   "scenes": [
+    "s05"
+   ],
+   "says": "ยิ่งทายห่าง ก็ยิ่งโดนลงโทษหนัก",
+   "kind": "sourced",
+   "evidence": {
+    "url": "https://en.m.wikipedia.org/wiki/Least_absolute_deviations",
+    "passage": "by squaring the residuals, gives more weight to large residuals"
+   }
+  },
+  {
+   "id": "c11",
+   "scenes": [
+    "s05"
+   ],
+   "says": "พลาด 2 แก้ว โดนไป 4 ช่อง แต่พลาด 5 แก้ว ไม่ได้โดนแค่ 5 นะครับ โดนไป 25 ช่องเลย รวมทั้ง 5 วัน เส้นนี้โดนไป 54 ช่อง",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_line.py",
+    "data": "data/line_summary.json"
+   },
+   "numbers": {
+    "4": "data/line_summary.json#stall.turned.0.squares.0",
+    "25": "data/line_summary.json#stall.turned.0.squares.1",
+    "0": "data/line_summary.json#stall.turned.0.squares.2",
+    "9": "data/line_summary.json#stall.turned.0.squares.3",
+    "16": "data/line_summary.json#stall.turned.0.squares.4",
+    "54": "data/line_summary.json#stall.turned.0.total",
+    "2": {
+     "why": "วันที่ 31 องศา ทาย 44 ขายจริง 42 พลาด 2 (stall.turned.0.miss.0 เก็บเป็น −2)"
+    },
+    "5": {
+     "why": "วันที่ 32 องศา ทาย 47 ขายจริง 42 พลาด 5 (stall.turned.0.miss.1 เก็บเป็น −5) และจำนวนวันที่จด 5 วัน"
+    }
+   }
+  },
+  {
+   "id": "c12",
+   "scenes": [
+    "s06"
+   ],
+   "says": "สี่เหลี่ยมเล็กลง รวมแล้วเหลือ 24 ช่อง หมุนอีกนิด เหลือ 14",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_line.py",
+    "data": "data/line_summary.json"
+   },
+   "numbers": {
+    "24": "data/line_summary.json#stall.turned.1.total",
+    "14": "data/line_summary.json#stall.turned.2.total",
+    "54": "data/line_summary.json#stall.turned.0.total"
+   }
+  },
+  {
+   "id": "c13",
+   "scenes": [
+    "s06"
+   ],
+   "says": "หมุนต่ออีก อ้าว ใหญ่ขึ้นมาใหม่ เป็น 24 แล้ว",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_line.py",
+    "data": "data/line_summary.json"
+   },
+   "numbers": {
+    "24": "data/line_summary.json#stall.turned.3.total"
+   }
+  },
+  {
+   "id": "c14",
+   "scenes": [
+    "s07"
+   ],
+   "says": "เส้นที่ได้ 14 ช่องนี่แหละครับ คือ linear regression",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_line.py",
+    "data": "data/line_summary.json"
+   },
+   "numbers": {
+    "14": "data/line_summary.json#stall.turned.2.total"
+   }
+  },
+  {
+   "id": "c15",
+   "scenes": [
+    "s07"
+   ],
+   "says": "เส้นที่พลาดรวมกันน้อยที่สุด",
+   "kind": "sourced",
+   "evidence": {
+    "url": "https://en.wikipedia.org/wiki/Regression_analysis",
+    "passage": "the method of ordinary least squares computes the unique line (or hyperplane) that minimizes the sum of squared differences between the true data and that line (or hyperplane)"
+   },
+   "true_only_if": "นับที่พลาดเป็นช่องสี่เหลี่ยม (ยกกำลังสอง) ถ้านับเป็นแก้วเฉยๆ ร้านนี้มีสองเส้นที่พลาดรวม 6 แก้วเท่ากัน (stall.no_sign)",
+   "viewer_is_told": {
+    "scene": "s07",
+    "words": "เส้นที่ได้ 14 ช่องนี่แหละครับ"
+   }
+  },
+  {
+   "id": "c16",
+   "scenes": [
+    "s07"
+   ],
+   "says": "ใครคิดก็ได้เส้นเดียวกัน",
+   "kind": "sourced",
+   "evidence": {
+    "url": "https://en.wikipedia.org/wiki/Regression_analysis",
+    "passage": "computes the unique line (or hyperplane) that minimizes the sum of squared differences"
+   },
+   "true_only_if": "ทุกคนใช้จุดชุดเดียวกัน บนกราฟหุ้น คนที่เลือก 100 วันกับคนที่เลือก 50 วัน ได้คนละเส้น"
+  },
+  {
+   "id": "c17",
+   "scenes": [
+    "s07"
+   ],
+   "says": "ของจริงมีสูตรคิดให้ ไม่ต้องหมุนเอง",
+   "kind": "sourced",
+   "evidence": {
+    "url": "https://en.wikipedia.org/wiki/Least_squares",
+    "passage": "The linear least-squares problem occurs in statistical regression analysis ; it has a closed-form solution"
+   }
+  },
+  {
+   "id": "c18",
+   "scenes": [
+    "s08"
+   ],
+   "says": "เส้นนี้บอกว่า ร้อนขึ้น 1 องศา ก็ขายได้เพิ่มเฉลี่ย 5 แก้ว",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_line.py",
+    "data": "data/line_summary.json"
+   },
+   "numbers": {
+    "5": "data/line_summary.json#stall.slope",
+    "1": {
+     "why": "หน่วยของความชัน: อากาศร้อนขึ้นทีละ 1 องศา"
+    }
+   }
+  },
+  {
+   "id": "c19",
+   "scenes": [
+    "s08"
+   ],
+   "says": "อันนี้เขาเรียกว่าความชันครับ",
+   "kind": "sourced",
+   "evidence": {
+    "url": "https://en.m.wikipedia.org/wiki/Simple_linear_regression",
+    "passage": "which describes a line with slope β and y -intercept α"
+   }
+  },
+  {
+   "id": "c20",
+   "scenes": [
+    "s08"
+   ],
+   "says": "ถ้าพรุ่งนี้ร้อน 34 องศา ก็เตรียมของไว้สัก 55 แก้ว",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_line.py",
+    "data": "data/line_summary.json"
+   },
+   "numbers": {
+    "34": "data/line_summary.json#stall.heat.3",
+    "55": "data/line_summary.json#stall.at_34",
+    "31": "data/line_summary.json#stall.heat.0",
+    "35": "data/line_summary.json#stall.heat.4"
+   },
+   "true_only_if": "34 องศาอยู่ในช่วงที่เคยจดไว้",
+   "viewer_is_told": {
+    "scene": "s08",
+    "words": "34 องศา ยังอยู่ในช่วงที่เคยจด"
+   }
+  },
+  {
+   "id": "c21",
+   "scenes": [
+    "s09"
+   ],
+   "says": "เลยขายได้แค่ 20 แก้ว เราก็ต้องเอียงเส้นลงไปหาจุดนี้ ถึงจะโดนน้อยที่สุด กลายเป็นยิ่งร้อน ยิ่งขายไม่ออก",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_line.py",
+    "data": "data/line_summary.json"
+   },
+   "numbers": {
+    "35": "data/line_summary.json#stall.odd_day.heat",
+    "20": "data/line_summary.json#stall.odd_day.cups",
+    "-3": "data/line_summary.json#stall.odd_day.slope",
+    "5": "data/line_summary.json#stall.slope",
+    "60": "data/line_summary.json#stall.cups.4",
+    "1": {
+     "why": "หน่วยของความชัน: อากาศร้อนขึ้นทีละ 1 องศา"
+    }
+   },
+   "true_only_if": "เป็นวันแปลกที่สมมติขึ้น",
+   "viewer_is_told": {
+    "scene": "s09",
+    "words": "สมมติวันที่ร้อน 35 องศา"
+   }
+  },
+  {
+   "id": "c22",
+   "scenes": [
+    "s09"
+   ],
+   "says": "วันแปลกวันเดียว เบี้ยวทั้งเส้นเลย",
+   "kind": "sourced",
+   "evidence": {
+    "url": "https://www.itl.nist.gov/div898/handbook/pmd/section1/pmd141.htm",
+    "passage": "One or two outliers can sometimes seriously skew the results of a least squares analysis."
+   },
+   "true_only_if": "มีจุดน้อยแบบตัวอย่างนี้ (5 จุด) และวันแปลกอยู่ปลายเส้น ถ้ามีจุดเป็นร้อย วันเดียวดึงเส้นได้น้อยกว่านี้มาก"
+  },
+  {
+   "id": "c23",
+   "scenes": [
+    "s10"
+   ],
+   "says": "กราฟหุ้นก็คิดแบบเดียวกันครับ แค่ดูวันที่กับราคาแทน",
+   "kind": "sourced",
+   "evidence": {
+    "url": "https://www.tradingview.com/support/solutions/43000644936-linear-regression-channel/",
+    "passage": "The number of bars linear regression uses for its calculations: i.e. if the number is 100, the channel will be calculated on the last 100 bars."
+   },
+   "numbers": {
+    "100": "passage"
+   }
+  },
+  {
+   "id": "c24",
+   "scenes": [
+    "s10"
+   ],
+   "says": "ทีนี้เอาเส้นของ 100 วันล่าสุด ลากต่อไปอีก 20 วัน แข่งกับคนที่ทายเฉยๆ ว่าราคาก็เท่าวันนี้แหละ",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_line.py",
+    "data": "data/line_summary.json"
+   },
+   "numbers": {
+    "100": "data/line_summary.json#ahead.line_of",
+    "20": "data/line_summary.json#ahead.days_ahead"
+   }
+  },
+  {
+   "id": "c25",
+   "scenes": [
+    "s11"
+   ],
+   "says": "TDEX กองทุนหุ้นไทย",
+   "kind": "sourced",
+   "evidence": {
+    "url": "https://stockanalysis.com/quote/bkk/TDEX",
+    "passage": "The fund seeks to replicate the performance of the SET50 Index"
+   }
+  },
+  {
+   "id": "c26",
+   "scenes": [
+    "s11"
+   ],
+   "says": "เส้นพลาดเฉลี่ย 5.7% อีกคนพลาดแค่ 4%",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_line.py",
+    "data": "data/line_summary.json"
+   },
+   "numbers": {
+    "5.7%": "data/line_summary.json#ahead.markets.TDEX.line_misses_pct",
+    "4%": "data/line_summary.json#ahead.markets.TDEX.same_price_misses_pct",
+    "4.0%": "data/line_summary.json#ahead.markets.TDEX.on_screen.1",
+    "20": "data/line_summary.json#ahead.days_ahead",
+    "100": "data/line_summary.json#ahead.line_of"
+   },
+   "true_only_if": "วัดเป็นค่าเฉลี่ยของทุกวันที่ลอง ว่าห่างจากราคาที่เกิดขึ้นจริงในอีก 20 วันทำการกี่ %",
+   "viewer_is_told": {
+    "scene": "s11",
+    "words": "อีก 20 วัน พลาดเฉลี่ยกี่ %"
+   }
+  },
+  {
+   "id": "c27",
+   "scenes": [
+    "s11"
+   ],
+   "says": "ผมลอง 8 ตัว ทั้งหุ้น ทองคำ แล้วก็ Bitcoin เส้นแพ้หมดเลย",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_line.py",
+    "data": "data/line_summary.json"
+   },
+   "numbers": {
+    "8": {
+     "why": "จำนวนชื่อใน ahead.markets"
+    },
+    "4.5%": "data/line_summary.json#ahead.markets.S&P 500.on_screen.0",
+    "3.4%": "data/line_summary.json#ahead.markets.S&P 500.on_screen.1",
+    "7.1%": "data/line_summary.json#ahead.markets.Nasdaq 100.on_screen.0",
+    "5.0%": "data/line_summary.json#ahead.markets.Nasdaq 100.on_screen.1",
+    "6.0%": "data/line_summary.json#ahead.markets.Nikkei 225.on_screen.0",
+    "4.3%": "data/line_summary.json#ahead.markets.Nikkei 225.on_screen.1",
+    "4.9%": "data/line_summary.json#ahead.markets.ทองคำ.on_screen.0",
+    "3.7%": "data/line_summary.json#ahead.markets.ทองคำ.on_screen.1",
+    "18.2%": "data/line_summary.json#ahead.markets.Bitcoin.on_screen.0",
+    "11.9%": "data/line_summary.json#ahead.markets.Bitcoin.on_screen.1",
+    "8.1%": "data/line_summary.json#ahead.markets.PTT.on_screen.0",
+    "5.9%": "data/line_summary.json#ahead.markets.PTT.on_screen.1",
+    "8.9%": "data/line_summary.json#ahead.markets.AOT.on_screen.0",
+    "6.4%": "data/line_summary.json#ahead.markets.AOT.on_screen.1"
+   },
+   "true_only_if": "แพ้ในค่าเฉลี่ย ไม่ใช่ทุกครั้ง: ใน 100 วันมีราว 30 ถึง 39 วันที่เส้นทายใกล้กว่า (line_nearer_of_100)"
+  },
+  {
+   "id": "c28",
+   "scenes": [
+    "s11"
+   ],
+   "says": "ตั้งแต่มีข้อมูล ถึง ธ.ค. 2026",
+   "kind": "computed",
+   "evidence": {
+    "data": "data/prices.json"
+   },
+   "numbers": {
+    "2026": {
+     "why": "ปีสุดท้ายของข้อมูลทั้ง 8 ตัว (to ใน data/prices.json)"
+    }
+   },
+   "true_only_if": "S&P 500 กับ Nikkei 225 เริ่มนับที่ปี 1970 เพราะดึงราคามาแค่นั้น ทั้งที่แหล่งมีราคาตั้งแต่ปี 1927 และ 1965 อีก 6 ตัวนับตั้งแต่วันแรกที่มีข้อมูลจริง"
+  },
+  {
+   "id": "c29",
+   "scenes": [
+    "s11b"
+   ],
+   "says": "ส่วนใหญ่เพราะ เส้นลากผ่านกลางราคา ไม่ได้เริ่มจากราคาวันนี้",
+   "kind": "computed",
+   "why": "ลองเริ่มจากราคาวันนี้ด้วยความชันเดิม (slope_from_today_misses_pct): TDEX พลาดเหลือ 4.34% จาก 5.72% ส่วนทายเท่าวันนี้พลาด 3.98% จุดเริ่มจึงอธิบาย 79 ใน 100 ส่วนของที่แพ้ อีก 7 ตัวอยู่ระหว่าง 73 ถึง 82",
+   "evidence": {
+    "script": "data/gen_line.py",
+    "data": "data/line_summary.json"
+   }
+  },
+  {
+   "id": "c30",
+   "scenes": [
+    "s11b"
+   ],
+   "says": "แค่ตั้งต้นก็ห่างไปแล้ว",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_line.py",
+    "data": "data/line_summary.json"
+   },
+   "numbers": {
+    "3.2%": "data/line_summary.json#ahead.markets.TDEX.today_off_the_line_pct"
+   },
+   "true_only_if": "3.2% เป็นค่าเฉลี่ยของ TDEX ทุกวันที่มีข้อมูล วันในภาพ (29 ธ.ค. 2026) ห่าง 2.7%",
+   "viewer_is_told": {
+    "scene": "s11b",
+    "words": "เฉลี่ยทุกวันที่มีข้อมูล ห่าง 3.2%"
+   }
+  },
+  {
+   "id": "c31",
+   "scenes": [
+    "s12"
+   ],
+   "says": "เส้นนี้บอกได้ครับ ว่าที่ผ่านมาราคาไปทางไหน",
+   "kind": "sourced",
+   "evidence": {
+    "url": "https://www.tradingview.com/support/solutions/43000644936-linear-regression-channel/",
+    "passage": "visualizes the general price trend of a specific part of the chart"
+   }
+  },
+  {
+   "id": "c32",
+   "scenes": [
+    "s12"
+   ],
+   "says": "แต่วันข้างหน้า ยังไม่มีใครจดไว้ ไม่เหมือน 34 องศาของร้านน้ำปั่น",
+   "kind": "sourced",
+   "evidence": {
+    "url": "https://en.wikipedia.org/wiki/Regression_analysis",
+    "passage": "The further the extrapolation goes outside the data, the more room there is for the model to fail due to differences between the assumptions and the sample data or the true values."
+   },
+   "numbers": {
+    "34": "data/line_summary.json#stall.heat.3"
+   }
+  },
+  {
+   "id": "c33",
+   "scenes": [
+    "s12"
+   ],
+   "says": "ลากไปแล้วก็อย่าเพิ่งเชื่อนะครับ",
+   "kind": "advice",
+   "why": "เส้นที่ลากต่อพลาดเฉลี่ยมากกว่าการทายว่าราคาเท่าเดิมในทั้ง 8 ตัวที่ลอง และวันข้างหน้าอยู่นอกช่วงที่ใช้คิดเส้น",
+   "numbers": {
+    "100": "data/line_summary.json#ahead.line_of",
+    "20": "data/line_summary.json#ahead.days_ahead"
+   },
+   "true_only_if": "ลองแค่เส้น 100 วัน ลากต่อ 20 วัน ความยาวอื่นยังไม่ได้ลอง",
+   "viewer_is_told": {
+    "scene": "s12",
+    "words": "ลองแค่เส้น 100 วัน ทาย 20 วัน"
+   }
+  }
+ ],
+ "no_claims": {
+  "s13": "คำถามให้คนดูเอาไปถามต่อ กับชื่อตอนหน้า ไม่ได้บอกว่าอะไรจริง"
+ }
+}

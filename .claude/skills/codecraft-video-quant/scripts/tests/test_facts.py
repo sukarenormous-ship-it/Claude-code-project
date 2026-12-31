@@ -86,6 +86,12 @@ def test_on_screen_value_is_checked_too(tmp_path):
     assert found(numbered(tmp_path / "ok")) == []
 
 
+def test_a_time_given_to_a_scene_of_its_own_is_not_words_on_screen():
+    from codecraft.facts import claims
+    scene = {"props": {"label": "เส้นนี้", "line_at": "#line", "cups": {"text": "42 แก้ว", "sold_at": ["#sold", 3.5]}}}
+    assert [t for _, t in claims.viewer_text(scene)] == ["เส้นนี้", "42 แก้ว"]
+
+
 def test_number_without_a_claim_blocks(tmp_path):
     ep = ep_with(tmp_path, lambda t: _s(t, "s02").update(display_text="ลองกฎ 200 แบบ | [#signal] Signal | [#risk] Risk | [#exec] ส่ง"),
                  lambda f: claim(f, "c2").update(says="ลองกฎ 200 แบบ"))

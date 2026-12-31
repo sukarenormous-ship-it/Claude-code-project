@@ -11,7 +11,7 @@ from .numbers import number_key, numbers_in
 
 GUIDE = "references/fact-check.md"
 NOT_SHOWN = {"at", "from", "to", "until", "id", "tone", "emphasis_tone", "layout", "opening", "chart", "side",
-             "items_at", "title_at", "question_at", "text_at", "level_at", "pass_at", "recount_at", "activate", "packet", "edges", "file", "picture", "x", "y", "data", "reveal", "series_tone",
+             "activate", "packet", "edges", "file", "picture", "x", "y", "data", "reveal", "series_tone",
              "emphasis", "count_up", "move", "on"}
 
 
@@ -42,7 +42,7 @@ def viewer_text(scene: dict) -> list[tuple[str, str]]:
     def walk(node, path, key=""):
         if isinstance(node, dict):
             for k, v in node.items():
-                if k not in NOT_SHOWN:
+                if k not in NOT_SHOWN and not k.endswith("_at"):   # `..._at` is when something shows, in every scene
                     walk(v, f"{path}.{k}", k)
         elif isinstance(node, list):
             for i, v in enumerate(node):

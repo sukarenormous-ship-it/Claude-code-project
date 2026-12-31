@@ -27,3 +27,20 @@ claim to be a quant · English terms kept · under 3 minutes · nothing in the c
 - Cost: 19 minutes to the first draft, 7 more for the second; about 260,000 tokens for the writer, 160,000 for its two readers.
 
 Not measured: a second run, a topic with no prices to test, whether the owner likes it. To make it an episode, copy the folder to `videos/` and run `cc prices`.
+
+## What the owner said, and the rewrite
+
+`อธิบายดี แต่ไม่ได้กระชับมาก และไม่รู้ว่าเอามาใช้ยังไง เหมือนไม่บอกข้อดีข้อเสียเลย บรรยายน้ำท่วมทุ่ง จนรู้สึกไม่อยากจะใช้เครื่องมือนี้เลย`. So the checks above measured
+whether a listener followed the script, not whether it was the script the owner wants. Beside the two approved scripts:
+
+| | RSI (ep08) | linear regression 1 (ep09) | moving average, `script.md` |
+|---|---|---|---|
+| Questions asked | one | one | two (money, deepest fall), each tested for luck, then other markets, then other lengths |
+| Answers | all one way | all one way | no, yes, some, no, then both |
+| The everyday example | the exam, for luck only | the drink shop, to the end | travel time, two scenes, then dropped |
+| The drawback | | follows from the principle just taught (squares) | a result, its cause only in small text |
+| "How it is used", "the good", "the bad" said aloud | no (it tests a formula everyone knows) | use and drawback, yes | no |
+
+[script-short.md](moving-average/script-short.md) puts those right: one cause (an average is slow) gives both the good and the bad, the shop runs through, about 145 s.
+Two new listeners read it on the way; the second could say how to use it, its good and its bad, and answered `อยากลอง`. Their stumbles are put right in the file;
+nobody has read those last lines fresh. Whether the owner wants it is not known yet, and the guide is not changed until they say so.
