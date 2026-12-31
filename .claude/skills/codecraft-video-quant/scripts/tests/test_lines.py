@@ -73,6 +73,17 @@ def market(days, close):
     return S.Market(t, c, c, c, np.zeros(len(c)))
 
 
+def test_a_line_needs_enough_wrong_pairings_to_be_compared_with():
+    """With one other pairing, being steeper than it is no find. A line on points that repeat exactly ties with every pairing (the last digit called some of them losses)."""
+    rng = np.random.default_rng(0)
+    x, y = rng.normal(size=(2, 59))
+    with pytest.raises(ValueError, match="too few"):
+        S.follows(x, y)
+    assert S.follows(*rng.normal(size=(2, 60)))["p"] >= 0
+    wave = np.tile([1.0, 2.5, -0.7, 0.3], 60)
+    assert S.follows(wave, 3 * wave)["p"] == pytest.approx(np.mean([k % 4 == 0 for k in range(20, 221)]), abs=0.01)
+
+
 def test_last_night_is_the_one_session_between_two_days():
     day = market(["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-12"], [1, 1, 1, 1, 1])
     night = market(["2026-01-02", "2026-01-05", "2026-01-06", "2026-01-08", "2026-01-09"], [100, 110, 99, 99, 198])

@@ -154,6 +154,26 @@ def test_probe_reports_lint_problem_with_scene(tmp_path, capsys):
     assert lint_rows and lint_rows[0]["scene"] == "s05" and lint_rows[0]["rule"] == "in_subtitle_band"
 
 
+@pytest.mark.parametrize("colour, lost", [("accent", True), ("bg", False)])
+def test_words_in_the_colour_behind_them_are_reported(tmp_path, colour, lost):
+    """A box says where the words are, not whether they can be seen: a title whose key words had vanished passed the probe."""
+    ep = mini(tmp_path)
+    (ep / "custom_scenes.py").write_text(
+        "from codecraft.drawing import draw, text\nfrom codecraft.scenes import Scene\n"
+        "class Label(Scene):\n"
+        "    def render(self, t, hero=True):\n"
+        "        lay = draw.layer(self.ctx)\n"
+        "        x = self.ctx.px(80) + int(t * 60)\n"
+        "        lay.paste(self.col('accent') + (255,), (x, self.ctx.px(300), x + self.ctx.px(700), self.ctx.px(700)))\n"
+        f"        return lay, [text.draw_text(lay, (x + self.ctx.px(60), self.ctx.px(400)), 'คำเน้น', self.ctx.px(160), self.col('{colour}') + (255,))]\n")
+    tl = json.loads((ep / "timeline.json").read_text())
+    tl["scenes"].insert(1, {"id": "s05", "beat": "mechanism", "template": "custom:Label", "duration": 2.0, "props": {}})
+    (ep / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False))
+    rows = probe.look_at((ep, "s05"))["lint"]
+    assert [r["rule"] for r in rows] == (["text_unreadable"] if lost else [])
+    assert lint.unreadable(Image.new("RGB", (100, 100)), [lint.Box("out", "text", 10, -30, 90, -5)]) == []        # `off_frame` has said it
+
+
 def test_contact_sheet_has_3_columns_per_scene():
     ctx = Ctx(W=1080, H=1920, fps=30, theme=THEMES["light_editorial"], band=400)
     tile = Image.new("RGB", (1080, 1920), "#336699")

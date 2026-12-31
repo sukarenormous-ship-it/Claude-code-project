@@ -48,9 +48,9 @@ JSON by key (`main.assets.S&P 500.tests.sell70.signals`), and `cc facts` runs th
 
 | Piece | Is |
 |---|---|
-| `S.Rule(signal, expect, among=None)` | `signal(m)`: True on the days it happens, one value a day. `expect`: `"up"` or `"down"`, what people say follows. `among(m)`: judge it among these days only, e.g. `lambda m: m.close > S.sma(m.close, 200)` |
+| `S.Rule(signal, expect, among=None)` | `signal(m)`: True on the days it happens, one value a day. `expect`: `"up"` or `"down"`, what people say follows. `among(m)`: judge it among these days only, e.g. `lambda m: m.close > S.sma(m.close, 200)`. `test_all`, `other_days` and `tune` all keep to those days; `rounds` cannot, and says so |
 | `m` (a market) | `m.close`, `m.high`, `m.low`, `m.volume`, one value a trading day; `m.day(i)` is the date. Old records copy the close into the high and low and leave volume 0: `cc prices` prints from which day each is usable |
-| `S.test_all(prices, rules, days=20)` | every rule on every market: `assets.<market>.tests.<rule>` (the table below, or `{"signals": 0}` where it never happened), `assets.<market>.from` and `.to`, and `totals` |
+| `S.test_all(prices, rules, days=20)` | every rule on every market: `assets.<market>.tests.<rule>` (the table below; `{"signals": 0}` where it never happened; or, with `too_few_days`, a market or an `among` that leaves too few days to compare with: say "not enough history", not "it failed"), `assets.<market>.from` and `.to`, and `totals` |
 | `S.other_days(prices, rule, days=(5, 10, 40, 60))` | "what if I hold it longer?": `<market>.d5`, `.d10` … each as in the table below |
 | `S.tune(prices, make_rule, choices, days=20)` | "what if I use the best number for this market?": the best choice on the first half of the history, judged on the second |
 | Lines | `S.sma(price, n)`, `S.ema(price, n)`, `S.rsi(price, n=14)`, `S.macd(price, 12, 26, 9)` → (line, signal line), `S.bollinger(price, 20, 2)` → (middle, upper, lower), `S.stochastic(high, low, close, 14, 3)` → (K, D) |
@@ -77,7 +77,8 @@ One test, as `test_all` returns it (S&P 500, sell above 70, 1970 to 2026):
 
 | Key | Means |
 |---|---|
-| `tests` | how many tests were run (rules × markets where the rule happened) |
+| `tests` | how many tests were run (rules × markets where the rule happened and there were days enough to compare) |
+| `too_few_days` | in place of a result: only this many days count, and it takes more than 20, or the best of a handful would "pass" by being the best of a handful. The other markets go on. In `tune`: the first half has only this many to choose on (10 is the least) |
 | `passed` | how many passed |
 | `expected_by_chance` | how many would pass if no rule did anything: `tests` × 0.05. Sixteen tests give 0.8, so one pass is what luck gives |
 | `choice` | (`tune`) the choice that did best on the first half, or `None` when none had 10 signals there |
@@ -88,7 +89,7 @@ One test, as `test_all` returns it (S&P 500, sell above 70, 1970 to 2026):
 
 How the comparison works, for the script: the signal is known at a day's close, so the trade starts at the next close. The whole pattern of
 signals is then slid to every other place in the history, which keeps signals that come in clusters together, and `p` is how many placings
-do as well. Nothing is random: a rerun gives the same answer. How to say it to a viewer: [narrative.md](narrative.md#testing-a-belief-the-channels-own-story).
+do as well. A placing that does exactly as well counts, so a signal on every day gets `p` 1: there is nothing to compare it with. Nothing is random: a rerun gives the same answer. How to say it to a viewer: [narrative.md](narrative.md#testing-a-belief-the-channels-own-story).
 
 ## When the rule says when to sell as well
 
@@ -101,6 +102,8 @@ def low_to_middle(m):
 
 out["money"] = S.rounds(prices, S.Rule(low_to_middle, "up"), first=19)   # first: the first day there is a line (n - 1)
 ```
+
+A rule with `among` is refused here: `among` says which days are judged, not when to sell. Own it on those days only with `signal & those_days`.
 
 One market of the result (TDEX, 2008 to 2026). It counts what happened; whether it is luck is still `test_all` of the same rule with `days=1`:
 

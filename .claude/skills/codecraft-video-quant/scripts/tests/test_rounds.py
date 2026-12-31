@@ -84,3 +84,15 @@ def test_the_guide_names_every_key():
 def test_the_deepest_fall_says_from_which_day_to_which():
     assert S.deepest_fall(np.array([10, 12, 9, 15, 14, 6, 20.0])) == {"fall_pct": -60.0, "top": 3, "low": 5}
     assert S.deepest_fall(np.array([1, 2, 3.0]))["fall_pct"] == 0.0
+
+
+def test_a_rule_judged_among_some_days_only_is_not_followed_as_if_it_were_for_every_day():
+    """`among` says which days count, not when to sell, so money cannot follow it: the days belong in the signal, or in `first`."""
+    with pytest.raises(ValueError, match="among.*signal"):
+        S.rounds({"A": market([10, 11, 12, 10])}, held([1, 1, 0, 0])._replace(among=lambda m: np.ones(4, bool)))
+
+
+def test_a_market_too_short_to_trade_in_does_not_stop_the_others():
+    long = market([10, 11, 12, 10, 9, 12])
+    got = S.rounds({"new": market([10]), "A": long}, S.Rule(lambda m: np.ones(len(m.close), bool), "up"), first=1)
+    assert got["new"] == {"rounds": 0, "too_few_days": 0} and got["A"] == S.rounds({"A": long}, S.Rule(lambda m: np.ones(6, bool), "up"), first=1)["A"]

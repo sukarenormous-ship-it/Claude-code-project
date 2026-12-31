@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..episode import script, timeline as T
-from .numbers import number_key, numbers_in
+from .numbers import labelled, number_key, numbers_around, numbers_in
 
 GUIDE = "references/fact-check.md"
 NOT_SHOWN = {"at", "from", "to", "until", "id", "tone", "emphasis_tone", "layout", "opening", "chart", "side",
@@ -144,7 +144,7 @@ def starter(ep_dir: Path | str) -> dict:
         if not fields:
             continue
         hint = {n: next(iter(m)) if len(m := known.get(number_key(n), set())) == 1 else ("", "")
-                for n in sorted({n for _, text in fields for n in numbers_in(text)})}
+                for n in sorted({labelled(n, rest) for _, text in fields for n, _, rest in numbers_around(text)})}
         agreed = {m for m in hint.values() if m[0]}
         how, where = next(iter(agreed)) if len(agreed) == 1 else ("", "")
         out.append({"id": f"c{len(out) + 1:02d}", "scenes": [s["id"]], "says": fields[0][1],

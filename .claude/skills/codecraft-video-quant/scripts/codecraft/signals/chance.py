@@ -5,6 +5,7 @@ days. The average change after a signal is compared with the average over every 
 signals is slid to every other position in the history (which keeps signals that come in clusters together), and
 `p` is the share of positions that do at least as well. There are no random numbers, so a rerun gives the same answer.
 `up_p` asks the same about how often the price went up. The average decides `passed`; when the two disagree, tell the viewer both.
+A placing that does exactly as well counts as "at least as well", so a signal that every placing repeats (one on every day) is no find.
 Changes are price only: no dividends, fee or slippage. Decide the rule, the holding time and the markets before looking at any
 result, and report every one that was tried.
 """
@@ -13,6 +14,15 @@ from __future__ import annotations
 import numpy as np
 
 PASS_BELOW = 0.05
+LEAST_OTHERS = round(1 / PASS_BELOW)        # with fewer other placings, being the best of them is not rare yet
+TIE = 1e-9                                  # two sums of the same days differ in their last digits; no two real results are this close
+
+
+def counted(signal: np.ndarray, prices: int, days: int, among: np.ndarray | None = None) -> np.ndarray:
+    """For each day that counts (a trade from it can still end, and `among` allows it): did the signal happen?"""
+    n = max(0, prices - days - 1)
+    hit = np.asarray(signal[:n], bool)
+    return hit if among is None else hit[np.asarray(among[:n], bool)]
 
 
 def after(signal: np.ndarray, price: np.ndarray, days: int, expect: str, among: np.ndarray | None = None) -> dict:
@@ -23,16 +33,18 @@ def after(signal: np.ndarray, price: np.ndarray, days: int, expect: str, among: 
     """
     if expect not in ("up", "down"):
         raise ValueError(f'expect must be "up" or "down", not {expect!r}')
-    n = len(price) - days - 1
-    later, hit = (price[1 + days:] / price[1:-days] - 1) * 100, np.asarray(signal[:n], bool)
-    if among is not None:
-        later, hit = later[among[:n]], hit[among[:n]]
+    hit = counted(signal, len(price), days, among)
     count = int(hit.sum())
+    if len(hit) <= LEAST_OTHERS:
+        raise ValueError(f"too few days: {len(hit)} count, and a comparison needs more than {LEAST_OTHERS}")
     if not count:
         raise ValueError("the signal never happens in these days, so there is nothing to compare")
+    later = (price[1 + days:] / price[1:-days] - 1) * 100
+    if among is not None:
+        later = later[np.asarray(among[:len(later)], bool)]
     real, sign = later[hit].mean(), 1 if expect == "up" else -1
     moved = np.fft.irfft(np.fft.rfft(later) * np.conj(np.fft.rfft(hit.astype(float))), len(later))[1:] / count
-    p = float((sign * moved >= sign * real).mean())
+    p = float((sign * moved >= sign * real - TIE).mean())
     up = (later > 0).astype(float)                      # the same question about how often it went up
     ups = np.fft.irfft(np.fft.rfft(up) * np.conj(np.fft.rfft(hit.astype(float))), len(later))[1:].round()
     up_p = float((sign * ups >= sign * up[hit].sum()).mean())

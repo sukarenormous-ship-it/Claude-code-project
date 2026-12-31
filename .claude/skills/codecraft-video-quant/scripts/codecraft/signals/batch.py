@@ -5,7 +5,7 @@ from typing import Callable, Iterable, NamedTuple
 
 import numpy as np
 
-from .chance import PASS_BELOW, after, totals
+from .chance import LEAST_OTHERS, PASS_BELOW, after, counted, totals
 from .prices import Market
 
 ENOUGH = 10             # signals a setting needs in the first half before it may be chosen
@@ -18,17 +18,24 @@ class Rule(NamedTuple):
 
 
 def _try(m: Market, rule: Rule, days: int) -> dict:
-    """The result of `after`, or {"signals": 0} when the rule never happened there."""
-    signal, among = np.asarray(rule.signal(m), bool), rule.among(m) if rule.among else None
-    counted = signal[:len(signal) - days - 1] if among is None else (signal & among)[:len(signal) - days - 1]
-    return after(signal, m.close, days, rule.expect, among=among) if counted.any() else {"signals": 0}
+    """The result of `after`. {"signals": 0}: the rule never happened there. With `too_few_days`: only that many days to compare it with."""
+    signal, among = rule.signal(m), rule.among(m) if rule.among else None
+    hit = counted(signal, len(m.close), days, among)
+    if len(hit) <= LEAST_OTHERS:
+        return {"signals": int(hit.sum()), "too_few_days": len(hit)}
+    return after(signal, m.close, days, rule.expect, among=among) if hit.any() else {"signals": 0}
+
+
+def _allowed(rule: Rule, m: Market) -> np.ndarray:
+    """The days on which the rule may be judged: all of them, unless it names some."""
+    return np.asarray(rule.among(m), bool) if rule.among else np.ones(len(m.close), bool)
 
 
 def test_all(prices: dict[str, Market], rules: dict[str, Rule], days: int = 20) -> dict:
     """Every rule on every market, with how many were tried and how many luck alone would pass."""
     assets = {name: {"from": m.day(0), "to": m.day(-1), "tests": {key: _try(m, rule, days) for key, rule in rules.items()}}
               for name, m in prices.items()}
-    return {"assets": assets, "totals": totals(t for a in assets.values() for t in a["tests"].values() if t["signals"]),
+    return {"assets": assets, "totals": totals(t for a in assets.values() for t in a["tests"].values() if "p" in t),
             "days": days, "pass_below_pct": round(PASS_BELOW * 100)}
 
 
@@ -38,23 +45,29 @@ def other_days(prices: dict[str, Market], rule: Rule, days: Iterable[int] = (5, 
 
 
 def tune(prices: dict[str, Market], make_rule: Callable[..., Rule], choices: Iterable, days: int = 20) -> dict:
-    """"What if I use the best number for this market?" The best choice on the first half of the history, judged on the second."""
+    """"What if I use the best number for this market?" The best choice on the first half of the history, judged on the second.
+    A rule with `among` is chosen, and judged, among those days only. `too_few_days`: the first half had only that many to choose on."""
     choices, out = list(choices), {}
     for name, m in prices.items():
-        n = len(m.close) - days - 1
-        half, later = n // 2, (m.close[1 + days:] / m.close[1:-days] - 1) * 100
-        first, best = later[:half - days], None                 # a trade still open at the half may not help to choose
+        half = max(0, len(m.close) - days - 1) // 2
+        many, best = half - days, None                          # a trade still open at the half may not help to choose
+        if many < ENOUGH:
+            out[name] = {"choice": None, "tried": len(choices), "too_few_days": max(0, many)}
+            continue
+        first = (m.close[1 + days:] / m.close[1:-days] - 1)[:many] * 100
         for choice in choices:
             rule = make_rule(choice)
-            hit = np.asarray(rule.signal(m), bool)[:half - days]
-            edge = first[hit].mean() - first.mean() if hit.sum() >= ENOUGH else None
+            hit, ok = np.asarray(rule.signal(m), bool)[:many], _allowed(rule, m)[:many]
+            hit = hit & ok
+            edge = first[hit].mean() - first[ok].mean() if hit.sum() >= ENOUGH else None
             better = -1 if rule.expect == "down" else 1
             if edge is not None and (best is None or better * edge > better * best[1]):
                 best = choice, edge, rule
         out[name] = {"choice": None, "tried": len(choices)}
         if best:
-            second = _try(m, best[2]._replace(among=lambda m: np.arange(len(m.close)) >= half), days)
+            ok = _allowed(best[2], m) & (np.arange(len(m.close)) >= half)
+            second = _try(m, best[2]._replace(among=lambda _: ok), days)
             out[name] = {"choice": best[0], "tried": len(choices), "first_half_edge_pct": round(float(best[1]), 3), "second_half": second}
-            if second["signals"]:
+            if "p" in second:
                 out[name]["second_half_edge_pct"] = round(second["after_pct"] - second["normal_pct"], 3)
     return out

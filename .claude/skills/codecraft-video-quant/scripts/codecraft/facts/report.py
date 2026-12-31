@@ -12,7 +12,8 @@ from ..files import write_json, write_text
 from . import decisions, evidence, glossary
 from .claims import GUIDE, exemptions, FactsError, Finding, load, sources, starter
 from .decisions import STATE, accepted, inputs_digest, last_check, reapproval, tie, unaccepted
-from .reviewer import brief, check_review, import_review, ReviewError, saved_review
+from .numbers import NAMED_UNIT, unit_of
+from .reviewer import brief, check_review, import_review, ReviewError, saved_review, scene_digests
 from .rules import UNCONFIRMED, check, check_evidence
 
 
@@ -65,6 +66,7 @@ def report(ep_dir: Path | str, findings: list[Finding]) -> Path:
            f"ต้องแก้ {len(still)} ข้อ · ให้คุณตัดสิน {len(judge)} ข้อ"
            + (f" · ยังไม่ได้ยืนยันแหล่งอ้างอิง {len(unopened)} ข้อ" if unopened else ""), "",
            "การตรวจนี้ลดข้อผิดพลาด แต่ไม่รับประกันว่าเนื้อหาถูกทั้งหมด ผู้ตรวจเป็น AI และพลาดได้", "",
+           "## ตรวจอะไรแล้ว ยังไม่ได้ตรวจอะไร", "", *_looked_at(ep_dir, claims, findings, unopened), "",
            *_to_fix(ep_dir, findings, still), *_to_judge(judge),
            "## ผู้เขียนระบุว่าไม่ต้องมีแหล่งอ้างอิง", "",
            *([f"- **{where}** «{_one(what)}» เหตุผลของผู้เขียน: {_one(why)}" for where, what, why in free] or ["ไม่มี"]), "",
@@ -78,6 +80,40 @@ def report(ep_dir: Path | str, findings: list[Finding]) -> Path:
 def _one(text) -> str:
     """On one line: a reviewer's words never start a line of their own."""
     return " ".join(str(text).split())
+
+
+def _looked_at(ep_dir: Path, claims: list[dict], findings: list[Finding], unopened: set[str]) -> list[str]:
+    """What each check covered, and what it left out: a clean page must not look as if everything had been looked at."""
+    if any(f.scene == "facts.json" for f in findings):
+        return ["- ยังไม่ได้ตรวจแหล่งอ้างอิง สคริปต์ข้อมูล และผู้ตรวจ: ต้องแก้ไฟล์ facts.json ให้ถูกรูปแบบก่อน"]
+    flagged = _flagged(findings)
+    tied = [(said, src) for c in claims if c["id"] not in flagged for said, src in (c.get("numbers") or {}).items()]
+    stored = [(said, src.partition("#")[2]) for said, src in tied if isinstance(src, str) and "#" in src]
+    excused = sum(isinstance(src, dict) for _, src in tied)
+    out = [f"ตัวเลข: เทียบกับข้อมูลของตอนแล้ว {len(stored)} ตัว" + (f" · ผู้เขียนให้เหตุผลแทนที่มา {excused} ตัว" if excused else "")]
+    if shares := [(said, name) for said, name in stored if unit_of(said)]:
+        unnamed = list(dict.fromkeys(said for said, name in shares if not NAMED_UNIT.search(name)))
+        out.append(f"หน่วย: เขียนเป็น % หรือ bps {len(shares)} ตัว " + (
+            f"ชื่อข้อมูลไม่บอกหน่วย {len(unnamed)} ตัว ({', '.join(unnamed)}) ต้องดูเอง" if unnamed else "ชื่อข้อมูลบอกหน่วยครบ"))
+    if scripts := {c["evidence"]["script"] for c in claims if (c.get("evidence") or {}).get("script")}:
+        out.append(f"สคริปต์ข้อมูล: รันซ้ำแล้วได้ผลเดิม {sum((ep_dir / s).is_file() and f'rerun:{s}' not in flagged for s in scripts)} จาก {len(scripts)} ไฟล์")
+    if pages := {c["id"] for c in claims if c.get("kind") == "sourced"}:
+        out.append(f"แหล่งอ้างอิง: เปิดหน้าแล้วพบข้อความที่อ้าง {len(pages - unopened - flagged)} จาก {len(pages)} ข้อ"
+                   + (f" · ยังไม่ได้เปิดหน้าอ้างอิง {len(pages & unopened)} ข้อ" if pages & unopened else ""))
+    out += [_read_by(ep_dir), "ยังไม่ได้ตรวจในหน้านี้: ภาพอ่านออกไหม (ดูจาก storyboard) เสียงอ่านถูกไหม (ฟังตอนลงเสียง)"]
+    return [f"- {line}" for line in out]
+
+
+def _read_by(ep_dir: Path) -> str:
+    """How many scenes a reviewer has read as they are now: these words, resting on these results."""
+    try:
+        now, seen = scene_digests(ep_dir), (saved_review(ep_dir) or {}).get("scenes", {})
+    except (FactsError, ReviewError):
+        return "ข้อสรุป: ยังไม่ได้ตรวจ"
+    current = [seen[sid] for sid, digest in now.items() if (seen.get(sid) or {}).get("digest") == digest]
+    fresh = sum(bool(entry.get("independent")) for entry in current)
+    return (f"ข้อสรุป: ผู้ตรวจอิสระอ่านแล้ว {fresh} จาก {len(now)} ฉาก (คำและข้อมูลชุดปัจจุบัน)"
+            + (f" · ผู้เขียนตรวจเอง {len(current) - fresh} ฉาก" if len(current) > fresh else ""))
 
 
 def _to_fix(ep_dir: Path, findings: list[Finding], still: list[Finding]) -> list[str]:
@@ -96,9 +132,16 @@ def _to_judge(judge: list[Finding]) -> list[str]:
     return out
 
 
+def _flagged(findings: list[Finding]) -> set[str]:
+    """The claims (and scenes, and scripts) with something left to fix."""
+    return {i for f in findings if f.level == "block" for i in (f.claim_id, f.claim_id.split(":")[0])}
+
+
 def _passed(claims: list[dict], findings: list[Finding], unopened: set[str]) -> list[str]:
-    """Claims tied to data or to a page, with nothing left to fix in them, their script or their scenes."""
-    flagged = {i for f in findings if f.level == "block" for i in (f.claim_id, f.claim_id.split(":")[0])}
+    """Claims tied to data or to a page, with nothing left to fix in them, their script or their scenes. None, while facts.json itself is wrong."""
+    if any(f.scene == "facts.json" for f in findings):
+        return []
+    flagged = _flagged(findings)
     noted = {f.claim_id for f in findings if f.level == "judge"}
     wrong_in = {f.scene for f in findings if f.level == "block" and not f.claim_id.endswith("unreviewed")}
     out = []

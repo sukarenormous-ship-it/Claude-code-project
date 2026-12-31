@@ -10,7 +10,7 @@ from pathlib import Path
 from ..episode import shape, timeline as T
 from . import evidence, glossary
 from .claims import GUIDE, Finding, load, sources, viewer_text
-from .numbers import inside, lookup, number_key, numbers_around, numbers_in, safe, same_number, squash
+from .numbers import in_unit, inside, labelled, lookup, numbers_around, safe, same_label, same_number, squash, unit_of
 
 KINDS = ("computed", "sourced", "advice")
 UNCONFIRMED = "source not confirmed"
@@ -32,19 +32,20 @@ SPEC = {"claims": [{"id!": shape.TEXT, "scenes!": [shape.TEXT], "says!": shape.T
 
 def _backs(ep_dir: Path, claim: dict, written: str, before: str, after: str = "") -> str | None:
     """Why this claim does not back `written`, or None when it does."""
+    said = labelled(written, after)
     for key, src in (claim.get("numbers") or {}).items():
         if isinstance(src, dict) and src.get("why"):
-            if number_key(key) == number_key(written):
+            if same_label(key, said):
                 return None
         elif src == "passage":
-            if number_key(written) in map(number_key, numbers_in((claim.get("evidence") or {}).get("passage", ""))):
+            if any(same_label(said, labelled(n, rest)) for n, _, rest in numbers_around((claim.get("evidence") or {}).get("passage", ""))):
                 return None
         elif isinstance(src, str):
             try:
                 value = lookup(ep_dir, src)
             except ValueError:
                 continue
-            if same_number(written, value, before, after):
+            if same_number(written, in_unit(value, src.partition("#")[2], unit_of(written, after)), before, after):
                 return None
     return "no claim backs it"
 
@@ -164,14 +165,16 @@ def _covered(sid: str, fields: list, mine: list[dict], quiet: dict):
 
 def _amounts(ep_dir: Path, sid: str, fields: list, mine: list[dict]):
     """Every number the viewer meets matches its data; an amount or a certainty in words goes to the user. Each is reported once a scene."""
+    met = [(path, *n) for path, text in fields for n in numbers_around(text)]
+    labels: list[str] = []
+    for path, written, before, after in sorted(met, key=lambda n: not unit_of(n[1], n[3])):         # "5" beside "5%" is that same 5
+        if not any(same_label(labelled(written, after), known) for known in labels):
+            labels.append(labelled(written, after))
+            # a label beside a number on screen ("Max Drawdown" above 20.3) says what the number is
+            beside = " ".join(t for q, t in fields if q != path and q.rpartition(".")[0] == path.rpartition(".")[0] != "")
+            yield from _number(ep_dir, sid, path, mine, written, f"{beside} {before}", after)
     done: set[str] = set()
     for path, text in fields:
-        # a label beside a number on screen ("Max Drawdown" above 20.3) says what the number is
-        beside = " ".join(t for q, t in fields if q != path and q.rpartition(".")[0] == path.rpartition(".")[0] != "")
-        for written, before, after in numbers_around(text):
-            if number_key(written) not in done:
-                done.add(number_key(written))
-                yield from _number(ep_dir, sid, path, mine, written, f"{beside} {before}", after)
         for word in (m.group() for m in JUDGE_RE.finditer(text)):
             if word not in done:
                 done.add(word)
@@ -180,17 +183,19 @@ def _amounts(ep_dir: Path, sid: str, fields: list, mine: list[dict]):
 
 
 def _number(ep_dir: Path, sid: str, path: str, mine: list[dict], written: str, before: str, after: str):
-    same = [{"evidence": c.get("evidence"), "numbers": {k: v for k, v in (c.get("numbers") or {}).items() if number_key(k) == number_key(written)}}
-            for c in mine]
+    said = labelled(written, after)
+    keys = {k for c in mine for k in c.get("numbers") or {} if same_label(k, said)}
+    keys = {k for k in keys if unit_of(k) == unit_of(said)} or keys                      # a line for "5%" speaks for 5%, before one for "5"
+    same = [{"evidence": c.get("evidence"), "numbers": {k: v for k, v in (c.get("numbers") or {}).items() if k in keys}} for c in mine]
     if any(_backs(ep_dir, c, written, before, after) is None for c in same):
         return
     refs = [f"{src} is {safe(ep_dir, src)}" for c in same for src in c["numbers"].values() if isinstance(src, str)]
     if refs:
-        yield _block(sid, f"{sid}:{written}", f"{path} says {written} but {'; '.join(refs)}",
-                     f"ฉาก {sid} บอกว่า {written} แต่ข้อมูลคือ {'; '.join(refs)}")
+        yield _block(sid, f"{sid}:{said}", f"{path} says {said} but {'; '.join(refs)}",
+                     f"ฉาก {sid} บอกว่า {said} แต่ข้อมูลคือ {'; '.join(refs)}")
     else:
-        yield _block(sid, f"{sid}:{written}", f"the number {written} in {path} has no source; add it to the `numbers` "
-                                              f"of a claim for {sid}", f"ตัวเลข {written} ในฉาก {sid} ยังไม่มีที่มา")
+        yield _block(sid, f"{sid}:{said}", f"the number {said} in {path} has no source; add it to the `numbers` "
+                                           f"of a claim for {sid}", f"ตัวเลข {said} ในฉาก {sid} ยังไม่มีที่มา")
 
 
 def _wording(ep_dir: Path, sid: str, fields: list, settled: dict):

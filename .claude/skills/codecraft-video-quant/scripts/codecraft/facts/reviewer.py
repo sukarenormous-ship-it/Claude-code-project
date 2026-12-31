@@ -12,7 +12,7 @@ from ..episode import timeline as T
 from ..files import write_json, write_text
 from . import glossary
 from .claims import GUIDE, Finding, load, sources, viewer_text, viewer_words
-from .numbers import squash
+from .numbers import inside, squash
 
 VERDICTS = ("supported", "partly", "wrong", "unsure")
 ROWS = {        # each list in an answer: the fields a row must have, and the fields that are kept
@@ -69,18 +69,37 @@ class ReviewError(Exception):
     """A reviewer's answer cannot be used as it is."""
 
 
-def scene_digest(scene: dict, claims: list) -> str:
-    """What a reviewer is shown for one scene. A review stands for as long as this does not change."""
+def _results(ep_dir: Path, claims: list) -> dict[str, str]:
+    """A mark for the contents of every result file the claims rest on. Not of a script (what it makes is the result), nor of a price
+    file: that one is not in the repository, so another machine would ask for every review again."""
+    out = {}
+    for name in sorted({n for c in claims for n in _files(c) if n.endswith((".json", ".csv"))}):
+        path = ep_dir / name
+        if inside(ep_dir, name) and path.is_file():
+            text = path.read_text(encoding="utf-8", errors="replace")
+            try:
+                text = json.dumps(json.loads(text), sort_keys=True)         # the same results laid out another way are the same
+            except ValueError:
+                pass
+            out[name] = hashlib.sha256(text.encode()).hexdigest()[:16]
+    return out
+
+
+def scene_digest(scene: dict, claims: list, results: dict[str, str] | None = None) -> str:
+    """What a reviewer is shown for one scene: its words, its claims, and the results these rest on. A review stands for as long as none
+    of it changes. A claim compares ("more than holding") with values the script does not say, so the whole file counts."""
     mine = sorted((c for c in claims if scene["id"] in (c.get("scenes") or [])), key=lambda c: str(c.get("id")))
     shown = [{"says": c.get("says"), "kind": c.get("kind"), "evidence": c.get("evidence"),
               "numbers": {k: v if isinstance(v, str) else "no source" for k, v in (c.get("numbers") or {}).items()}} for c in mine]
-    blob = json.dumps({"text": viewer_words(scene), "claims": shown}, sort_keys=True, ensure_ascii=False)
+    behind = {n: mark for n, mark in (results or {}).items() if any(n in _files(c) for c in mine)}
+    blob = json.dumps({"text": viewer_words(scene), "claims": shown, **({"results": behind} if behind else {})}, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(blob.encode()).hexdigest()[:16]
 
 
 def scene_digests(ep_dir: Path) -> dict[str, str]:
     claims = load(ep_dir).get("claims") or []
-    return {s["id"]: scene_digest(s, claims) for s in T.load(ep_dir)["scenes"] if viewer_text(s)}
+    results = _results(Path(ep_dir), claims)
+    return {s["id"]: scene_digest(s, claims, results) for s in T.load(ep_dir)["scenes"] if viewer_text(s)}
 
 
 def brief(ep_dir: Path | str, only: list[str] | None = None) -> Path:
@@ -130,7 +149,7 @@ def _scene_page(sid: str, fields: dict) -> list[str]:
 def _files(claim: dict) -> set[str]:
     """The files of the episode a claim rests on."""
     ev = claim.get("evidence") or {}
-    return {*sources(claim), *(ev[k] for k in ("script", "data") if ev.get(k) and ev[k] != "sim")}
+    return {*sources(claim), *(ev[k] for k in ("script", "data") if ev.get(k) and isinstance(ev[k], str) and ev[k] != "sim")}
 
 
 def _claim_lines(c: dict) -> list[str]:

@@ -60,3 +60,37 @@ def test_the_best_setting_is_chosen_on_the_first_half_and_judged_on_the_second(p
 def test_no_setting_with_enough_signals_says_so(prices):
     got = S.tune(prices, lambda v: NEVER, [1, 2])["A"]
     assert got == {"choice": None, "tried": 2}
+
+
+def test_the_best_setting_is_chosen_and_judged_among_the_same_days_as_the_rule(prices):
+    """The days of `among` were forgotten while choosing and written over while judging: a rule with no day left still found 25 signals."""
+    m = prices["A"]
+    calm = lambda m: np.arange(len(m.close)) % 3 != 0
+    make = lambda level: S.Rule(lambda m: S.crosses_below(S.rsi(m.close, 14), level), "up", among=calm)
+    got = S.tune({"A": m}, make, [35, 40, 45, 50], days=5)["A"]
+    later = (m.close[6:] / m.close[1:-5] - 1) * 100
+    half = len(later) // 2
+    ok = calm(m)[:half - 5]
+    edge = {v: later[:half - 5][make(v).signal(m)[:half - 5] & ok].mean() - later[:half - 5][ok].mean() for v in (35, 40, 45, 50)
+            if (make(v).signal(m)[:half - 5] & ok).sum() >= 10}
+    assert got["choice"] == max(edge, key=edge.get) and got["first_half_edge_pct"] == pytest.approx(max(edge.values()), abs=6e-4)
+    assert got["second_half"] == S.after(make(got["choice"]).signal(m), m.close, 5, "up", among=calm(m) & (np.arange(len(m.close)) >= half))
+    no_day, early = (S.tune({"A": m}, lambda v, w=w: S.Rule(lambda m: np.arange(len(m.close)) % 2 == 0, "up", among=w), [1], days=1)["A"]
+                     for w in (lambda m: np.zeros(len(m.close), bool), lambda m: np.arange(len(m.close)) < 700))
+    assert no_day == {"choice": None, "tried": 1}
+    assert early["choice"] == 1 and early["second_half"] == {"signals": 0, "too_few_days": 0}
+
+
+def test_a_market_with_too_few_days_says_so_and_the_others_go_on(prices):
+    """One short history stopped the whole run. `signals` 0 (it never happened) is not the same as too few days to compare it with."""
+    import json
+    every_other = S.Rule(lambda m: np.arange(len(m.close)) % 2 == 0, "up")
+    short = {"S": S.Market(np.arange(60) * 86400, 100.0 + np.arange(60)), "XS": S.Market(np.arange(9) * 86400, 100.0 + np.arange(9)), **prices}
+    one_day = S.test_all(short, {"one": every_other._replace(among=lambda m: np.arange(len(m.close)) == 4)}, days=1)
+    assert one_day["assets"]["S"]["tests"]["one"] == {"signals": 1, "too_few_days": 1} and one_day["totals"]["tests"] == 0
+    got = S.test_all(short, {"buy": every_other}, days=20)
+    assert got["assets"]["XS"]["tests"]["buy"] == {"signals": 0, "too_few_days": 0} and got["totals"]["tests"] == 3
+    best = S.tune(short, lambda _: every_other, [1], days=20)
+    assert best["S"] == {"choice": None, "tried": 1, "too_few_days": 0} == best["XS"] and best["A"]["choice"] == 1
+    assert S.tune({"S": S.Market(np.arange(70) * 86400, 100.0 + np.arange(70))}, lambda _: every_other, [1], days=20)["S"]["too_few_days"] == 4
+    assert "NaN" not in json.dumps([one_day, got, best])

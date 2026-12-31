@@ -10,7 +10,7 @@ description: >-
   episode; or mentions Codecraft, timeline.json, or an episode folder under videos/.
 compatibility: Python 3.10+, numpy, Pillow with RAQM, ffmpeg with libass, libharfbuzz and libx264; `cc preflight` checks them
 metadata:
-  version: 2026-12-31.52
+  version: 2026-12-31.53
   base: codecraft-video (2026-12-17)
 ---
 
@@ -117,7 +117,7 @@ it needs no review and no new yes.
 `voice.backend` `file`, rename the recordings in `vo_in/` first.
 
 After **any** edit to `timeline.json`, data, or `custom_scenes.py`: `cc facts` if words or numbers
-the viewer meets changed, `cc tts` if spoken words changed, then `cc probe` (it runs `cc validate` first), then carry on from the step you were at.
+the viewer meets changed, or the data behind them, `cc tts` if spoken words changed, then `cc probe` (it runs `cc validate` first), then carry on from the step you were at.
 
 ## The notebook
 

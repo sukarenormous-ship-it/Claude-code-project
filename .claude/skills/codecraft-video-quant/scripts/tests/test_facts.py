@@ -916,3 +916,151 @@ def test_an_older_episode_with_scenes_and_no_script_still_counts_them(tmp_path, 
     (ep / "script.md").unlink()
     steps.status_main([str(ep)])
     assert "scenes: 6 " in capsys.readouterr().out
+
+
+def no_source(ep):
+    return [f for f in found(ep) if ":term:" not in f.claim_id]          # whether the channel says "bps" is another question
+
+
+def costs(tmp_path, said, numbers, **summary):
+    """s04 says `said`; its claim ties the numbers to keys of data/summary.json."""
+    def edit(f):
+        claim(f, "c4").update(says=said, kind="computed", evidence={"data": "data/summary.json"},
+                              numbers={"12": {"why": "ตัวเลขสมมติ"}, **{k: f"data/summary.json#{v}" for k, v in numbers.items()}})
+    return ep_with(tmp_path, lambda t: _s(t, "s04").update(display_text=said), edit, summary=summary)
+
+
+@pytest.mark.parametrize("said, key, value, ok", [
+    ("5 bps", "cost_bps", 5, True), ("0.05%", "cost_bps", 5, True), ("5%", "cost_bps", 5, False), ("6%", "cost_bps", 5, False), ("50 bps", "cost_bps", 5, False),
+    ("0.05%", "cost_ratio", 0.0005, True), ("5 bps", "cost_ratio", 0.0005, True), ("5 bps", "cost_pct", 0.05, True), ("5 bps", "cost_pct", 5, False),
+    ("5%", "leg.bps.each", 5, False), ("5%", "margin", 5, True), ("5", "margin_pct", 5, True)])
+def test_a_percent_is_not_a_basis_point(tmp_path, said, key, value, ok):
+    """5 bps written as 5% passed: a hundred times too much. The unit is read from the name of the value."""
+    node = value
+    for part in reversed(key.split(".")):
+        node = {part: node}
+    assert (no_source(costs(tmp_path, f"ต้นทุน {said} ต่อขา", {said: key}, **node)) == []) is ok
+
+
+def test_the_same_digits_with_two_units_in_one_scene_are_two_numbers(tmp_path):
+    said = "ต้นทุน 5 bps ต่อขา | หลักประกัน 5%"
+    assert no_source(costs(tmp_path / "a", said, {"5 bps": "cost_bps", "5%": "margin_pct"}, cost_bps=5, margin_pct=5)) == []
+    swapped = no_source(costs(tmp_path / "b", said, {"5 bps": "margin_pct", "5%": "cost_bps"}, cost_bps=5, margin_pct=5))
+    assert [f.claim_id for f in swapped] == ["s04:5 bps", "s04:5%"] and "cost_bps is 5" in swapped[1].message
+    one = no_source(costs(tmp_path / "c", said, {"5 bps": "cost_bps"}, cost_bps=5))
+    assert [f.claim_id for f in one] == ["s04:5%"]                        # the second 5 needs a source of its own
+
+
+def test_a_number_is_judged_by_the_line_written_for_it(tmp_path):
+    """"5 วัน" with a reason of its own must not excuse "5%" with a wrong source, in either order. A key with no unit still serves a number with one."""
+    for i, said in enumerate(("ถือ 5 วัน | ต้นทุน 5%", "ต้นทุน 5% | ถือ 5 วัน")):
+        ep = costs(tmp_path / str(i), said, {"5%": "cost_bps"}, cost_bps=5)
+        f = json.loads((ep / "facts.json").read_text(encoding="utf-8"))
+        claim(f, "c4")["numbers"]["5"] = {"why": "จำนวนวันที่ตั้งไว้เอง"}
+        (ep / "facts.json").write_text(json.dumps(f, ensure_ascii=False), encoding="utf-8")
+        assert [x.claim_id for x in no_source(ep)] == ["s04:5%"]
+    assert no_source(costs(tmp_path / "b", "ต้นทุน 5 bps", {"5": "cost_bps"}, cost_bps=5)) == []
+    assert no_source(costs(tmp_path / "c", "ต้นทุน 5 เปอร์เซ็นต์", {"5": "margin_pct"}, margin_pct=5)) == []
+
+
+def better(tmp_path, **summary):
+    """A review of "10%, more than holding" where holding made 5%."""
+    summary = summary or {"strategy_pct": 10, "hold_pct": 5}
+    ep = costs(tmp_path, "กำไร 10% มากกว่าถือเฉยๆ", {"10%": "strategy_pct"}, **summary)
+    assert cc.main(["facts", str(ep), "brief"]) == 0 and send(ep, tmp_path) == 0
+    return ep
+
+
+def test_a_review_does_not_outlive_the_data_it_was_about(tmp_path):
+    """Holding went from 5% to 20%, so "more than holding" was wrong; the 10% in the script was still right, and the old review still stood."""
+    ep = better(tmp_path)
+    open_now = lambda: [f.claim_id for f in reviewer.check_review(ep) if f.level == "block"]
+    data = ep / "data" / "summary.json"
+    codes = lambda: set(json.loads((ep / "build" / "facts" / "brief.json").read_text(encoding="utf-8"))["briefs"])
+    assert open_now() == [] and len(codes()) == 1
+    data.write_text(json.dumps({"hold_pct": 5, "strategy_pct": 10}, indent=3), encoding="utf-8")              # the same data, written another way
+    assert open_now() == []
+    data.write_text(json.dumps({"strategy_pct": 10, "hold_pct": 20}), encoding="utf-8")
+    assert open_now() == ["s04:unreviewed"]                                                                   # the scenes that rest on other data keep theirs
+    assert cc.main(["facts", str(ep), "--offline"]) == 1 and open_now() == ["s04:unreviewed"]
+    assert cc.main(["facts", str(ep), "brief"]) == 0 and len(codes()) == 2                                     # a new brief has a code of its own
+
+
+def test_an_answer_about_the_old_data_is_not_stored(tmp_path, capsys):
+    ep = better(tmp_path)
+    (ep / "data" / "summary.json").write_text(json.dumps({"strategy_pct": 10, "hold_pct": 20}), encoding="utf-8")
+    send(ep, tmp_path)
+    assert "not stored: s04" in capsys.readouterr().out
+
+
+def test_a_machine_without_the_prices_keeps_the_review(tmp_path):
+    """Price files are not in the repository, so what a scene rests on is its result files."""
+    ep = better(tmp_path)
+    claims_file = json.loads((ep / "facts.json").read_text(encoding="utf-8"))
+    claim(claims_file, "c4")["evidence"]["data"] = "data/prices.npz"
+    (ep / "facts.json").write_text(json.dumps(claims_file, ensure_ascii=False), encoding="utf-8")
+    before = reviewer.scene_digests(ep)["s04"]
+    (ep / "data" / "prices.npz").write_bytes(b"x")
+    assert reviewer.scene_digests(ep)["s04"] == before
+    (tmp_path / "outside.json").write_text("{}", encoding="utf-8")
+    assert reviewer._results(ep, [{"evidence": {"data": "../../outside.json"}}]) == {}                        # nothing outside the episode is read
+
+
+def test_the_report_opens_with_what_was_checked_and_what_was_not(tmp_path):
+    ep = better(tmp_path)
+    checked(ep)
+    page = (ep / "facts.md").read_text(encoding="utf-8")
+    part = page.split("## ตรวจอะไรแล้ว ยังไม่ได้ตรวจอะไร")[1].split("## ต้องแก้")[0]
+    assert "เทียบกับข้อมูลของตอนแล้ว 1 ตัว · ผู้เขียนให้เหตุผลแทนที่มา 1 ตัว" in part and "เขียนเป็น % หรือ bps 1 ตัว ชื่อข้อมูลบอกหน่วยครบ" in part
+    assert "ผู้ตรวจอิสระอ่านแล้ว 6 จาก 6 ฉาก" in part and "ภาพ" in part and "เสียง" in part
+    (ep / "data" / "summary.json").write_text(json.dumps({"strategy_pct": 10, "hold_pct": 20}), encoding="utf-8")
+    checked(ep)
+    assert "ผู้ตรวจอิสระอ่านแล้ว 5 จาก 6 ฉาก" in (ep / "facts.md").read_text(encoding="utf-8")
+
+
+def test_the_report_owns_up_to_what_it_could_not_check(tmp_path, monkeypatch):
+    """A page not opened, a value whose name gives no unit, and a review by the writer are not the same as checked."""
+    def edit(f):
+        claim(f, "c2").update(says="โตปีละ 1.5%", kind="sourced", numbers={"1.5%": "passage"},
+                              evidence={"url": "https://example.org/a", "passage": "grew by 1.5% a year over the period studied"})
+        claim(f, "c4").update(says="หลักประกัน 5%", kind="computed", evidence={"data": "data/summary.json"},
+                              numbers={"12": {"why": "ตัวเลขสมมติ"}, "5%": "data/summary.json#margin"})
+    monkeypatch.setattr("codecraft.facts.evidence.read_page", lambda *a, **k: (None, "unreachable"))           # no test asks the web
+    ep = ep_with(tmp_path, lambda t: (_s(t, "s02").update(display_text="ระบบเทรดเริ่มจาก Data | โตปีละ 1.5%"), _s(t, "s04").update(display_text="หลักประกัน 5%")),
+                 edit, summary={"margin": 5})
+    assert cc.main(["facts", str(ep), "brief"]) == 0
+    send(ep, tmp_path, flag="--self")
+    checked(ep)
+    part = (ep / "facts.md").read_text(encoding="utf-8").split("## ตรวจอะไรแล้ว ยังไม่ได้ตรวจอะไร")[1].split("## ต้องแก้")[0]
+    assert "พบข้อความที่อ้าง 0 จาก 1 ข้อ · ยังไม่ได้เปิดหน้าอ้างอิง 1 ข้อ" in part and "ชื่อข้อมูลไม่บอกหน่วย 1 ตัว (5%)" in part
+    assert "ผู้ตรวจอิสระอ่านแล้ว 0 จาก 6 ฉาก" in part and "ผู้เขียนตรวจเอง 6 ฉาก" in part
+
+
+def test_what_could_not_be_found_does_not_count_as_checked(tmp_path):
+    """A script that is not there, a value under no such name and a quote too short to prove anything: none of the three was looked at."""
+    def edit(f):
+        claim(f, "c2").update(kind="sourced", evidence={"url": "https://example.org/a", "passage": "too short"})
+        claim(f, "c4").update(says="หลักประกัน 5%", kind="computed", evidence={"data": "data/summary.json", "script": "data/gone.py"},
+                              numbers={"12": {"why": "ตัวเลขสมมติ"}, "5%": "data/summary.json#no_such_pct"})
+    ep = ep_with(tmp_path, lambda t: _s(t, "s04").update(display_text="หลักประกัน 5%"), edit, summary={"margin_pct": 5})
+    assert checked(ep) == 1
+    part = (ep / "facts.md").read_text(encoding="utf-8").split("## ตรวจอะไรแล้ว ยังไม่ได้ตรวจอะไร")[1].split("## ต้องแก้")[0]
+    assert "เทียบกับข้อมูลของตอนแล้ว 0 ตัว" in part and "หน่วย" not in part
+    assert "รันซ้ำแล้วได้ผลเดิม 0 จาก 1 ไฟล์" in part and "พบข้อความที่อ้าง 0 จาก 1 ข้อ" in part
+    for script, again in (("raise SystemExit(3)", 0), ("import json; json.dump({'no_such_pct': 5}, open('summary.json', 'w'))", 1)):
+        (ep / "data" / "summary.json").write_text('{"no_such_pct": 5}', encoding="utf-8")
+        (ep / "data" / "gone.py").write_text(script, encoding="utf-8")
+        checked(ep)
+        assert f"รันซ้ำแล้วได้ผลเดิม {again} จาก 1 ไฟล์" in (ep / "facts.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("change", [{"id": None}, {"kind": "computed", "evidence": {"script": 5}}, {"kind": "computed", "evidence": {"data": ["data/a.json"]}}])
+def test_a_claim_written_badly_is_named_in_the_report_not_crashed_on(tmp_path, change):
+    ep = ep_with(tmp_path, edit=lambda f: (f.update(claims=[claim(f, "c4")]), claim(f, "c4").update(change)))
+    if change == {"id": None}:
+        f = json.loads((ep / "facts.json").read_text(encoding="utf-8"))
+        f["claims"] = [{k: v for k, v in c.items() if v is not None} for c in f["claims"]]
+        (ep / "facts.json").write_text(json.dumps(f, ensure_ascii=False), encoding="utf-8")
+    assert checked(ep) == 1
+    page = (ep / "facts.md").read_text(encoding="utf-8")
+    assert "ต้องแก้ไฟล์ facts.json ให้ถูกรูปแบบก่อน" in page and page.split("## ผ่านแล้ว")[1].split("##")[0].strip() == "ไม่มี"

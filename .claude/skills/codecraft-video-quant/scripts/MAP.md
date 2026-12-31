@@ -30,7 +30,7 @@ used in its own file only. `tests/test_map.py` reads the line above and holds th
 | When a step counts as out of date · which code makes a finished scene out of date (`DRAWS`) | `episode/manifest.py` · `episode/fingerprint.py` |
 | Types and keys allowed in `timeline.json`, outside `props` · every other rule of `cc validate`, and what a command says when it needs a timeline without problems (`refused`) | `episode/shape.py` · `validate.py` |
 | What `cc facts` stops or hands to the user | `facts/rules.py` (`check` lists the questions in order) |
-| How a number in Thai text is read and compared · the channel's settled words | `facts/numbers.py` · `facts/glossary.py` |
+| How a number in Thai text is read and compared, and its unit · the channel's settled words | `facts/numbers.py` · `facts/glossary.py` |
 | What the viewer hears and reads in a scene; how `facts.json` is read; the first `facts.json` that `cc facts` writes (`starter`) | `facts/claims.py` |
 | Opening sources, keeping a page's text, running a data script again | `facts/evidence.py` |
 | The brief for the independent reviewer, and its answer | `facts/reviewer.py` |

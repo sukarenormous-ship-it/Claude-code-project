@@ -122,3 +122,6 @@ holds back the yes of step 2, and `cc status` tells an outline from a finished s
 `.52`: every page read again beside the code, by two readers who had not written them; about 30 places had fallen behind (names of sounds, props that may be left out, when prices are downloaded again, what travels to
 another machine) and the owner's character sheet told an older way to place the owl. A test now looks for each prop where the page tells of its template, not anywhere on the page. A second line (`then`) in a `verdict` or a
 `belief`, which nothing drew, is refused.
+`.53`: six faults an outside reader found by running the tools, each now with a test that failed first. Key words on a late line of a title were drawn over in their own colour, and the probe passed (it now looks at the
+end of each scene whether words can be told from what is behind them). A review outlived the data it was about (reviews stored before this version need one more reading where a claim rests on data). `tune` forgot the
+days of `among`, and `rounds` did not say it cannot use them. A placing that ties was counted as a loss. `5%` was backed by 5 basis points. Too few days stopped the run. `facts.md` now opens with what was checked and what was not.

@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from .chance import PASS_BELOW
+from .chance import LEAST_OTHERS, PASS_BELOW, TIE
 from .prices import Market
 
 
@@ -37,15 +37,15 @@ def follows(x: np.ndarray, y: np.ndarray, skip: int = 20) -> dict:
     """The line of y on x with what it is compared with. x and y: changes in %, one pair a day, in the order of the days."""
     if len(x) != len(y):
         raise ValueError(f"x and y must have as many days as each other, not {len(x)} and {len(y)}")
-    if len(x) <= 2 * skip:
-        raise ValueError(f"{len(x)} days are too few to shift by {skip} or more")
+    if len(x) < 2 * skip + LEAST_OTHERS:
+        raise ValueError(f"{len(x)} days are too few: shifted by {skip} or more, {LEAST_OTHERS} wrong pairings are the least to compare with")
     if np.ptp(x) == 0 or np.ptp(y) == 0:
         raise ValueError("one of the two never moves, so there is no line to draw")
     slope, start, r2, _ = line(x, y)
     dx, dy = x - x.mean(), y - y.mean()
     every = np.fft.irfft(np.conj(np.fft.rfft(dx)) * np.fft.rfft(dy), len(x)) / np.sum(dx ** 2)          # slope with x moved 0, 1, 2 ... days on
     others = np.abs(every[skip:len(x) - skip])
-    p, half, when = float(np.mean(others >= abs(slope))), len(x) // 2, {"up": x > 0, "down": x < 0}
+    p, half, when = float(np.mean(others >= abs(slope) - TIE)), len(x) // 2, {"up": x > 0, "down": x < 0}
     first, second = line(x[:half], y[:half]), line(x[half:], y[half:])
     miss, plain = y[half:] - first.start - first.slope * x[half:], y[half:] - y[:half].mean()
     return {"days": len(x), "slope": round(slope, 3), "start_pct": round(start, 3), "r2_pct": round(r2, 2),

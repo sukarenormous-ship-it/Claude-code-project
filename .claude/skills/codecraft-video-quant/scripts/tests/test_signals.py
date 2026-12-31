@@ -83,6 +83,29 @@ def test_too_few_signals_is_an_error_not_a_number(price):
         S.after(np.zeros(len(price), bool), price, 20, "up")
 
 
+def test_a_signal_no_other_placing_can_differ_from_is_not_a_find():
+    """On every day, or on every 5th day exactly: the other placings tie, and the last digit of the arithmetic counted 59 ties of 59 as losses (p 0, passed)."""
+    rising = 100.0 + np.arange(62)
+    got = S.after(np.ones(62, bool), rising, 1, "up")
+    assert got["p"] == 1 and not got["passed"] and S.after(np.ones(62, bool), rising, 1, "down")["p"] == 1
+    for seed in range(30):
+        p = 100 * np.exp(np.cumsum(np.random.default_rng(seed).normal(0, 0.01, 306)))
+        every5, later = np.arange(306) % 5 == 0, (p[6:] / p[1:-5] - 1) * 100
+        for expect, sign in (("up", 1), ("down", -1)):
+            real = later[every5[:300]].mean()
+            slow = np.mean([sign * later[np.roll(every5[:300], k)].mean() >= sign * real - 1e-9 for k in range(1, 300)])
+            assert S.after(every5, p, 5, expect)["p"] == pytest.approx(slow, abs=6e-5) and slow > 0.19
+
+
+def test_too_few_days_to_compare_is_said_in_words(price):
+    """With 5 other placings the best of 6 "passes" by being first of 6. One day left gave a NaN error, and fewer days than the holding time an index error."""
+    few = np.zeros(1500, bool)
+    few[100:115] = True
+    for p, among in ((price, few), (price[:15], None), (price[:21], None)):
+        with pytest.raises(ValueError, match="too few days"):
+            S.after(np.ones(len(p), bool), p, 20, "up", among=among)
+
+
 def test_a_random_signal_passes_about_one_time_in_twenty(price):
     rng, passed = np.random.default_rng(5), 0
     for _ in range(400):

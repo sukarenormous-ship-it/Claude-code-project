@@ -30,10 +30,11 @@ cc facts exits 0  →  show the user the contact sheet and facts.md  →  wait f
 number the viewer meets there. A number that stands on `รู้อะไรบ้าง` in `script.md` under one mark brings its source: the data file
 of `[ทำเอง: …]` (add the key after `#`), or the page of `[แหล่ง: …]` (copy the passage). Finish it: do not type claims from nothing.
 One claim for each statement, so a scene that makes two gets two; a scene that states nothing moves to `no_claims`.
-Only the scenes whose words, claims or sources changed need a new review; the rest keep theirs.
+Only the scenes whose words, claims or sources changed need a new review, or whose result files (the `.json` and `.csv` a claim rests on) hold
+something else than when they were read: "10%, more than holding" is wrong the day holding makes 20%, with the 10 still right. The rest keep theirs.
 A 5-minute script: one brief per act (`--scenes`), so each review stays small. Several briefs can be
 out at once; each answer carries its brief's code and is stored for that brief's scenes only.
-If a scene's words change after its brief was written, the answer for it is not stored: brief it again.
+If a scene's words or its data change after its brief was written, the answer for it is not stored: brief it again.
 Measured on a 60 s script: one review took 3–4 minutes and about 95,000 tokens.
 
 ## `facts.json`
@@ -68,7 +69,10 @@ One claim per statement a viewer could repeat as a fact: a number, a definition,
 | `no_claims` | A reason, for a scene that states nothing checkable |
 
 - Number sources are JSON only, inside the episode folder. A data script writes a small summary JSON
-  next to its CSV. Changing that JSON or its script alone does not call for a new render.
+  next to its CSV. Changing that JSON alone does not call for a new render, but for a new review of the scenes that rest on it.
+- **Name the unit in the key**: `cost_bps`, `fall_pct`, `weight_ratio`. A `%` or a `bps` in the script is then compared in the same unit (5 under
+  `cost_bps` is `0.05%` or `5 bps`, never `5%`). A name with no unit is compared as it stands, and `facts.md` lists it for a person to look at.
+  `5%` and `5 bps` in one scene are two numbers: give each its own line in `numbers`.
 - A data script lives in a folder of its own (`data/`), never beside `timeline.json`. It is re-run in a
   copy of that folder and must write every JSON its claims read numbers from, with the same values:
   fix the random seed, write no timestamps. A script that only prints proves nothing and is a `FIX`.
@@ -128,7 +132,8 @@ While a `FIX` is open, the toolkit refuses the step 3 approval, a real voice (`c
 and `cc pack`. `stub` voice, `cc still`, `cc probe` and `--mode smoke` keep working. A real voice also waits for the step 3 approval
 itself, and a scene reworded after it waits for a new one; a pause moved (a space or `|` in the narration) is not a rewording.
 
-At step 3 give the user `facts.md` with the contact sheet. For each `ให้คุณตัดสิน` item say what you
+At step 3 give the user `facts.md` with the contact sheet. It opens with what was checked and what was not (numbers, units, data scripts, pages, the
+reviewer): read that part first, and do not call the rest checked. For each `ให้คุณตัดสิน` item say what you
 recommend: reword (with the words), add an on-screen line, or leave it, and why. Do not hide the list
 because it is long; fix what is cheap to fix first so that it is short.
 

@@ -189,7 +189,7 @@ def look_at(job: tuple[Path, str]) -> dict:
     failures = _motion_failure(sid, template, entry["motion"]) + _hero_failure(sid, entry["hero"]) + _quiet_failure(sid, template, quiet(sc))
     lint_rows: dict = {}                                       # each problem once, at the first moment it is seen
     for t in times:
-        for p in lint.check(sc.boxes(t), ctx, sid):
+        for p in lint.check(sc.boxes(t), ctx, sid) + (lint.unreadable(frames[2], sc.boxes(t), sid) if t == times[2] else []):
             lint_rows.setdefault((p.field, p.message), {"scene": sid, "t": t, "rule": p.field, "message": p.message})
     paper = Image.new("RGB", frames[2].size, ctx.theme["bg"])
     return {"entry": entry, "lint": list(lint_rows.values()), "failures": failures + [f"[{sid}] lint {rule}: {message}" for rule, message in lint_rows],

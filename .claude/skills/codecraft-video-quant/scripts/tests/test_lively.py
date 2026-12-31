@@ -325,6 +325,20 @@ def test_the_words_that_matter_in_a_title_become_a_label():
     assert solid(sc) > 0.5 > solid(calm)
 
 
+@pytest.mark.parametrize("opening", ["contrarian", "three_line", "split"])
+@pytest.mark.parametrize("i", [0, 1, 2])
+def test_the_words_on_the_label_can_be_read_on_every_line(opening, i):
+    """A line that arrives late was drawn over its own label, in the label's colour: the key words were gone, and the probe passed."""
+    lines = ["ต้นทุนต่อรอบ", "กำหนดเกณฑ์"]
+    lines.insert(i, "หลักประกัน 5%")
+    sc = older("TitleHook", opening=opening, headline="\n".join(lines), emphasis="หลักประกัน 5%", emphasis_tone="accent")
+    (_, b), = sc.marks
+    seen = lambda t: (np.abs(np.asarray(sc.frame(t).crop((b.x0, b.y0, b.x1, b.y1))).astype(int) - sc.col("bg")).max(axis=2) < 25).mean()
+    assert seen(sc.dur - 0.1) > 0.25
+    here = np.arange(sc._line_t(i) + 0.5 if i else 0.5, sc.dur, 0.04)                      # and at no moment while the label comes in
+    assert len(here) > 20 and [round(t, 2) for t in here if lint.unreadable(sc.frame(t), [b])] == []
+
+
 def test_a_note_on_a_chart_pops_but_its_point_stays_on_the_curve():
     sc = older("ChartReveal")
     (x, y), *_ = sc.notes[0]

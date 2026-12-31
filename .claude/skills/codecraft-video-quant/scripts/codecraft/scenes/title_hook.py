@@ -130,8 +130,6 @@ class TitleHook(Scene):
         lay, boxes = draw.layer(ctx), []
         if hero:
             pad = ctx.px(16)
-            for i, b in self.marks if self.lively else ():      # the key words become a label
-                boxes += self.arrive(lay, self.sprite(("tag", i), lambda l, i=i, b=b: self._tag(l, i, b)), t, self._sweep_t(i))
             for i, b in self.marks if not self.lively else ():  # the highlighter sweeps in behind the key words
                 u = ease_out((t - self._sweep_t(i)) / 0.5)
                 if u > 0:
@@ -145,6 +143,8 @@ class TitleHook(Scene):
             for i in self.late:
                 sp = self.sprite(("line", i), lambda l, i=i: [self._draw_line(l, i)[0]])
                 boxes += self.arrive(lay, sp, t, self._line_t(i))
+            for i, b in self.marks if self.lively else ():      # the key words become a label, on top of a line that came late
+                boxes += self.arrive(lay, self.sprite(("tag", i), lambda l, i=i, b=b: self._tag(l, i, b)), t, self._sweep_t(i))
             if self.opening == "broken_chart":
                 x, y = self.series
                 u = min(1.0, max(0.0, (t - 0.2) / max(0.1, self.dur * 0.6)))
