@@ -15,7 +15,18 @@ def demo(tmp_path: Path, mutate=None) -> Path:
     manifest.write(ep, {"approved_gates": {}, "steps": {}})             # as `cc init` leaves it
     if mutate:
         edit(ep, mutate)
+        write_script(ep)
     return ep
+
+
+def write_script(ep: Path) -> None:
+    """script.md as its writer would show it at step 2: the title and one row for each scene that speaks."""
+    tl = json.loads((ep / "timeline.json").read_text(encoding="utf-8"))
+    rows = "".join(f"| {s['id']} · {s.get('template', '')} | {T.strip_markers(s['display_text']).replace('|', chr(92) + '|')} | ({s.get('beat', '')}) |\n"
+                   for s in (tl.get("scenes") if isinstance(tl, dict) and isinstance(tl.get("scenes"), list) else [])
+                   if isinstance(s, dict) and isinstance(s.get("display_text"), str) and s.get("id"))
+    title = tl["episode"].get("title", "") if isinstance(tl, dict) and isinstance(tl.get("episode"), dict) else ""
+    (ep / "script.md").write_text(f"# {title}\n\n| ฉาก | เสียงพูด | บนจอ |\n|---|---|---|\n{rows}", encoding="utf-8")
 
 
 def edit(ep: Path, fn) -> None:

@@ -534,9 +534,10 @@ def test_report_lists_claims_with_their_sources_as_passed(tmp_path):
 def test_a_yes_is_recorded_only_for_something_the_user_could_have_seen(tmp_path, capsys):
     """The storyboard was approved with no script approved, and the script with none written: the voice then spoke words nobody had finished."""
     ep = demo(tmp_path)
+    written = (ep / "script.md").read_text(encoding="utf-8")
     (ep / "script.md").unlink()
     assert cc.main(["gate", str(ep), "approve", "2", "--note", "ok"]) == 1 and "script.md" in capsys.readouterr().out
-    (ep / "script.md").write_text("บท", encoding="utf-8")
+    (ep / "script.md").write_text(written, encoding="utf-8")
     assert cc.main(["gate", str(ep), "approve", "3", "--note", "ok"]) == 1 and "approve 2" in capsys.readouterr().out
     assert manifest.read(ep)["approved_gates"] == {}
     assert cc.main(["gate", str(ep), "approve", "2", "--note", "ok"]) == 0 and cc.main(["gate", str(ep), "approve", "3", "--note", "ok"]) == 0
@@ -545,9 +546,10 @@ def test_a_yes_is_recorded_only_for_something_the_user_could_have_seen(tmp_path,
 @gate
 def test_status_asks_for_the_script_then_the_check_then_the_storyboard(tmp_path):
     ep = demo(tmp_path)
+    written = (ep / "script.md").read_text(encoding="utf-8")
     (ep / "script.md").unlink()
     assert steps.next_step(ep).startswith("Step 2: write script.md")
-    (ep / "script.md").write_text("x")
+    (ep / "script.md").write_text(written, encoding="utf-8")
     assert steps.next_step(ep).startswith("Step 2: show script.md")            # written, and still waiting for a yes
     steps.approve(ep, 2, "ok")
     assert steps.next_step(ep).startswith("Step 3") and "cc facts" in steps.next_step(ep)

@@ -41,7 +41,7 @@ def test_the_title_and_the_parts_by_their_headings():
 
 def test_the_scenes_are_the_rows_of_the_first_scene_table_only():
     rows = script.scenes(TEXT)
-    assert [(r.id, r.template) for r in rows] == [("s01", "AskHook"), ("s02", None), ("14b", None)]
+    assert [(r.id, r.template) for r in rows] == [("s01", "AskHook"), ("s02", None), ("s14b", None)]       # as the timeline names its scenes
     assert rows[1].say == "RSI คือตัวเลข" and rows[1].show == "เกจ 0 ถึง 100"
 
 
@@ -55,7 +55,7 @@ def test_a_script_with_no_table_has_no_scenes():
 
 def test_a_table_that_is_not_about_scenes_is_passed_over():
     text = "## รู้อะไรบ้าง\n\n| ค่า | ความหมาย |\n|---|---|\n| 70 | overbought |\n\n| ฉาก | เสียงพูด | บนจอ |\n|---|---|---|\n| 1 | ก | ข |\n"
-    assert [r.id for r in script.scenes(text)] == ["1"]
+    assert [r.id for r in script.scenes(text)] == ["s01"]
 
 
 def test_a_table_whose_columns_are_not_words_then_screen_is_refused_and_not_guessed():
@@ -73,6 +73,11 @@ def test_a_row_with_a_cell_missing_is_refused_by_its_name():
     with pytest.raises(script.ScriptError) as e:
         script.scenes("| ฉาก | เสียงพูด | บนจอ |\n|---|---|---|\n| 1 | ก | ข |\n| 2 | ค |\n")
     assert "row `2`" in str(e.value)
+
+
+def test_a_scene_is_named_as_the_timeline_names_it():
+    rows = script.scenes("| ฉาก | เสียงพูด | บนจอ |\n|---|---|---|\n| 1 | ก | ข |\n| 12 | ก | ข |\n| 3b | ก | ข |\n| s04 | ก | ข |\n| ฉาก 5 | ก | ข |\n")
+    assert [r.id for r in rows] == ["s01", "s12", "s03b", "s04", "s05"]
 
 
 def test_the_lines_still_from_memory_are_those_of_the_sheet():

@@ -21,7 +21,7 @@ it belongs in the earlier one. Import a module, not another file's private name:
 | One scene template: its props, its checks, its drawing | `scenes/<template>.py` |
 | What every scene shares · what the belief-testing scenes share | `scenes/base.py` · `scenes/board.py` |
 | `#marker` times, silence before and after the voice, scene lengths | `episode/timeline.py` |
-| How `script.md` is read: its title, its `## ` parts, the table of scenes | `episode/script.py` |
+| How `script.md` is read: its title, its `## ` parts, the table of scenes; the scenes laid out from an approved script (`layout`), and the scenes that no longer say its words (`changed`) | `episode/script.py` |
 | How narration is cut into subtitles · how they look and are burned in | `episode/subtitle_cues.py` · `video/subs.py` |
 | When a step counts as out of date | `episode/fingerprint.py`, `episode/manifest.py` |
 | Types and keys allowed in `timeline.json`, outside `props` · every other rule of `cc validate` | `episode/shape.py` · `validate.py` |

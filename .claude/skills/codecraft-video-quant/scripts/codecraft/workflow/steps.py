@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-from ..episode import fingerprint, timeline as T
+from ..episode import fingerprint, script, timeline as T
 from ..episode.manifest import STEP_COMMAND, STEPS, read, timestamp, write
 from ..facts import decisions
 from ..validate import validate
@@ -34,10 +34,29 @@ def approve(ep_dir: Path | str, gate: int, note: str) -> None:
             raise Refused(why)
     if gate == 3:
         m["facts_approved"] = decisions.wording(ep_dir)     # the words the user said yes to
+    if gate == 2:
+        m["script_approved"] = _lay_out(Path(ep_dir))
     m["approved_gates"][str(gate)] = {"note": note, "at": timestamp()}
     if gate == 5:           # approves one exact cut: any later change needs a new look
         m["approved_gates"]["5"]["fingerprint"] = fingerprint.compute(ep_dir)
     write(ep_dir, m)
+
+
+def _lay_out(ep: Path) -> list[list[str]]:
+    """Put every row of the approved script in the timeline as a scene (one already written is left alone; the two
+    placeholders of `cc init` go), and give back the words that were said yes to."""
+    try:
+        rows = script.scenes((ep / "script.md").read_text(encoding="utf-8"))
+    except script.ScriptError as e:
+        raise Refused(f"step 2 approval refused: {e}") from None
+    if not rows:
+        raise Refused(f"step 2 approval refused: script.md has no table of scenes (its first row: `{script.HEAD}`), so there are no "
+                      "words the user could have said yes to")
+    tl = T.load(ep)
+    laid = script.layout(rows, [] if tl["scenes"] == STARTER["scenes"] else tl["scenes"])
+    if laid != tl["scenes"]:
+        T.save(ep, {**tl, "scenes": laid})
+    return script.words(rows)
 
 
 def close(ep_dir: Path | str, note: str | None) -> None:

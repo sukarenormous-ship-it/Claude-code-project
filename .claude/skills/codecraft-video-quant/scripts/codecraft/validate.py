@@ -13,7 +13,7 @@ from . import scenes
 from .drawing import text
 from .drawing.core import Problem
 from .drawing.theme import FORMATS, THEMES, TONES
-from .episode import shape, timeline as T
+from .episode import script, shape, timeline as T
 from .episode.manifest import read
 from .episode.subtitle_cues import FONT_PX, cues_for_scene, SubsError
 from .episode.takes import stale
@@ -246,6 +246,9 @@ def validate(ep_dir: Path | str, require_audio: bool = True, retiming: bool = Fa
             out += _check_subtitles(s, episode)
         if require_audio:
             out += _check_audio(s, episode, ep_dir, mapping, fps, m)
+    out += [Problem(sid, "display_text", f"{what}. Approved words change only with the user's yes: put the new words in script.md, show "
+                    'them, and after the yes `cc gate <episode_dir> approve 2 --note "<their words>"`')
+            for sid, what in script.changed(m.get("script_approved") or [], tl["scenes"])]
     last = tl["scenes"][-1]
     if last.get("template") != "EndCard":
         out.append(Problem(last.get("id", "?"), "template", "the last scene must use template EndCard"))
