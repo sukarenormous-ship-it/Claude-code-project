@@ -94,7 +94,8 @@ The reviewer must not have written the script and must not see this conversation
    file. `cc facts import` finds the JSON inside a chat reply.
 3. **You check your own work**: when you cannot start a separate agent. Do not wait for the user: do this one, tell them at the stop that
    the writer checked their own script, which is weaker, and offer them the brief for option 2. Import with `--self`; `facts.md` says it too.
-   Three things find mistakes here: work the main numbers out again without `codecraft.signals`; read each source once more for the
+   Three things find mistakes here: work out again, another way, the numbers the episode's own code computes (not the ones `codecraft.signals`
+   returns: see [test-a-belief.md](test-a-belief.md), "Mistakes that were made"); read each source once more for the
    sentence that disagrees with you; read every line, approved ones too, for a second meaning (`ตอนเห็นผลแล้ว` also says `it works`).
 
 Cost: a reviewer that runs inside this session (a subagent) is part of step 3; run it, and tell the

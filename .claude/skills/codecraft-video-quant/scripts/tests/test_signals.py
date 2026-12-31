@@ -139,3 +139,23 @@ def test_a_rule_with_an_exit_marks_the_days_it_is_in_the_market():
     buy, sell = np.zeros(8, bool), np.zeros(8, bool)
     buy[[1, 2, 6]], sell[[0, 4]] = True, True
     assert list(np.flatnonzero(S.between(buy, sell))) == [1, 2, 3, 6, 7]     # bought on 1, out on 4, bought again on 6
+
+
+def test_the_data_script_in_the_guide_runs_and_gives_the_keys_the_guide_names(tmp_path):
+    """references/test-a-belief.md is how a writer learns the test without opening this code, so its example has to work."""
+    import json
+    import re
+    import subprocess
+    import sys
+    from pathlib import Path
+    scripts = Path(__file__).resolve().parents[1]
+    page = (scripts.parent / "references" / "test-a-belief.md").read_text(encoding="utf-8")
+    (tmp_path / "gen_rsi.py").write_text(re.search(r"```python\n(.*?)```", page, re.S)[1], encoding="utf-8")
+    rng, days = np.random.default_rng(3), np.arange(3000) * 86400
+    S.save_prices(tmp_path / "prices.npz", {name: S.Market(days, 100 * np.exp(np.cumsum(rng.normal(0, 0.02, 3000)))) for name in ("ก", "ข")})
+    subprocess.run([sys.executable, "gen_rsi.py"], cwd=tmp_path, env={"PYTHONPATH": str(scripts), "PATH": ""}, check=True)
+    out = json.loads((tmp_path / "rsi_summary.json").read_text(encoding="utf-8"))
+    one = out["main"]["assets"]["ก"]["tests"]["sell70"]
+    named = set(re.findall(r"^\| `(\w+)`", page, re.M))                    # the keys the page's tables explain
+    assert set(one) <= named and set(out["main"]["totals"]) <= named and set(out["own_level"]["ก"]) <= named
+    assert set(out["other_days"]["sell70"]["ก"]) == {"d5", "d10", "d40", "d60"} and set(out["wider"]["assets"]["ข"]["tests"]) == {"sell80", "buy20"}

@@ -150,7 +150,8 @@ Do not ask `มีใครเคยพิสูจน์ไหม` when publish
 
 Run a data script from the episode's `data/` with the toolkit on its path: `PYTHONPATH="${CLAUDE_SKILL_DIR}/scripts" python3 gen_x.py` (an absolute path).
 `codecraft.signals` runs all of this: `test_all` (every rule on every market, with the count), `other_days` and `tune` (the two objections
-viewers raise next). Its first lines show how.
+viewers raise next). [test-a-belief.md](test-a-belief.md) is the whole of it on one page: a data script that runs, every key it returns, and the
+mistakes already made. Read that page, not the toolkit's code.
 
 Fix the rule, the period and the pass mark before looking at any result, and count every variant tried:
 the video states how many tests were run and how many would pass by luck. The voice gives the tests planned

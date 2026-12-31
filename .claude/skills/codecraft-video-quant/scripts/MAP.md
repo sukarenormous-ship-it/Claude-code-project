@@ -40,6 +40,7 @@ it belongs in the earlier one. Import a module, not another file's private name:
 | The review page · the delivery pack | `workflow/review.py`, `workflow/review.html` · `workflow/pack.py` |
 | One market from the feed, the price file · `cc prices`, the prices kept between episodes · indicators | `signals/prices.py` · `signals/store.py` · `signals/indicators.py` |
 | Is one signal luck? · many rules on many markets, other holding times, best setting | `signals/chance.py` · `signals/batch.py` |
+| What a writer is told about all of `signals` (keep it true when a function or a key changes; a test runs its example) | `references/test-a-belief.md` |
 | Which function a command starts | `cc.py` |
 | The channel's pictures: the code that drew them, the owl's source pictures and character sheet | `assets/art/make/` (not part of the toolkit: run by hand, see its `README.md`) |
 
