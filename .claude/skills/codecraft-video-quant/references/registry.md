@@ -97,3 +97,8 @@ The four-part message was added for this: three re-runs on a smaller model came 
 probability gave the idea its field name at the rung that shows it.
 
 Not measured: whether a yes to the outline holds through the script, a 5-minute video, a topic with few pages to open.
+
+One more run (`2026-12-31.43`), on moving average, from one sentence to a finished script: the story, the principle and the test were right in the first
+draft; four places a listener lost were not, and only the fresh reader found them. The writer then put them right from the raw report. So the second pass
+is never skipped, and a writer that cannot start a reader says so before showing the script. Record: `docs/superpowers/trials/moving-average-script.md` of the
+channel's repository.

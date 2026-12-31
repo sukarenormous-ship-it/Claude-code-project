@@ -10,7 +10,7 @@ Read at step 1 (topic) and step 2 (script).
 
 | ID | Format | Runtime and grid | Structure |
 |---|---|---|---|
-| `T-Q1` | Short explainer | 45–70 s for one idea, over two minutes for a tested belief with two sides ([Length](#length)) · `1080×1920 @ 30 fps` | Contrarian Hook (3 s) → Flow + Case → Gain vs Trade-off → `DO / DON'T` → CTA |
+| `T-Q1` | Short explainer | 45–70 s for one idea, over two minutes for a tested belief with two sides ([Length](#length)) · `1080×1920 @ 30 fps` | Contrarian Hook (3 s) → Flow + Case → Gain vs Trade-off → `DO / DON'T` → CTA. A belief that is tested has [its own story](#testing-a-belief-the-channels-own-story) instead |
 | `T-Q2` | Long deep-dive | 2.5–6 min · `1920×1080 @ 30 fps` | Hook (15–20 s) → **3 Acts** (each: Hook → Mechanism / Chart → Trade-off → Rule) → Summary + End Card |
 
 ## Who is speaking
@@ -335,9 +335,9 @@ missing, and show them that list with the script:
 1. The script follows `โครงเรื่อง`, which the user agreed to: each scene is a rung in the ladder's order, every term and every step of a calculation comes before it is used, and nothing rests on a `[จำได้]` line. One question is asked first and answered last; the angle is the one the data gave.
 2. Every number is in `data/*.json` or on a quoted page, written in digits (the toolkit writes them out for the voice), with its period and its condition in the same scene.
 3. Before any result: what is measured, on what, since when, compared with what, and the pass mark.
-4. Each result stands beside its comparison and the number of cases it rests on, spoken or on screen.
+4. Each result stands beside its comparison and the number of cases it rests on, spoken or on screen. `ไม่ผ่าน` also says which it is: it did not help, or it helped no more than luck did.
 5. Luck is dealt with: how many of 100 do as well, how many things were tried, how many luck alone would pass.
-6. The conclusion is no wider than the test; both sides are told; what was left out or not tested is said in a scene.
+6. The conclusion is no wider than the test, and rests only on what the voice has said; a result that goes against it is answered beside it, not left a scene earlier; both sides are told; what was left out or not tested is said in a scene.
 7. Told, not written ([Talk like a kind teacher](#talk-like-a-kind-teacher)); the speaker claims no title and asks for no trust.
 8. Every English term is in the glossary, explained where it is first said, and the voice has a way to say it ([audio.md](audio.md)).
 9. Read aloud once, as the voice will say it: no number, year or term a speaker would stumble on, no scene ending on its key word, a space only where the speaker breathes.
