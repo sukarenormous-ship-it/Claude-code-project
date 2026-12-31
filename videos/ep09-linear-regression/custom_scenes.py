@@ -102,7 +102,7 @@ class Stall(Smooth):
             self.fixed(self.axes)
         title = self.p.get("title")
         if title:
-            at, paint = title.get("at"), self.label("title.text", title["text"], self.top, TITLE, title.get("tone"), -1.5)
+            at, paint = title.get("at"), self.label("title.text", title["text"], self.top, TITLE, title.get("tone"))
             self.later("title", self.at(at), paint) if at is not None else self.fixed(paint)
         self.scene()
 
@@ -300,14 +300,14 @@ class PlainSum(Stall):
                 x, over = self.X(self.heat[i]), m < 0
                 y = self.Y(self.one["guess"][i]) + (-c.px(80) if over else c.px(16))
                 self.later(f"miss{i}", self.times["over" if m < 0 else "under"] + 0.15 * (i % 2),
-                           self.badge((round(x + (c.px(18) if over else -c.px(18))), round(y)), f"{'เกิน' if over else 'ขาด'} {num(abs(m))}", "warn" if over else "risk", "r" if over else "l", 40, f"miss{i}"))
+                           self.badge((round(x + (c.px(18) if over else -c.px(18 if i < 4 else 36))), round(y)), f"{'เกิน' if over else 'ขาด'} {num(abs(m))}", "warn" if over else "risk", "r" if over else "l", 40, f"miss{i}"))
         self.bar = (r[0], r[1] + c.px(74), r[2], r[1] + c.px(174))
         half = (r[0] + r[2]) // 2
         over, under = [num(-m) for m in miss if m < 0], [num(m) for m in miss if m > 0]
         for key, words, side, tone in (("over", f"ทายเกิน {' + '.join(over)} = {num(self.sum[0])}", (r[0], r[1], half - c.px(10), r[1] + c.px(66)), "warn"),
                                        ("under", f"ทายขาด {' + '.join(under)} = {num(self.sum[1])}", (half + c.px(10), r[1], r[2], r[1] + c.px(66)), "risk")):
             self.later(key, self.times[key], self.words(key, words, side, SMALL, self.tone(tone)))
-        self.later("zero", self.times["zero"], self.label("zero.text", p["zero"], (r[0], self.bar[1] + c.px(10), r[2], r[3]), MID, "risk", -2.0), how="stamp")
+        self.later("zero", self.times["zero"], self.label("zero.text", p["zero"], (r[0], self.bar[1] + c.px(26), r[2], self.bar[1] + c.px(156)), MID, "risk"), how="stamp")
 
     def shapes(self, d, f, t, hero):
         self.line(d, f, self.one["slope"], self.tone("accent"))
@@ -350,7 +350,7 @@ class Squares(Stall):
         a, b = rows(r, [c.px(176), None], c.px(18))
         m = [abs(v) for v in self.one["miss"]]
         self.cards([(f"พลาด {num(m[i])} แก้ว", f"{num(m[i])} × {num(m[i])} = {num(self.one['squares'][i])} ช่อง") for i in (0, 1)], [p["small_at"], p["large_at"]], a, "risk", (60, 54, 48, 44))
-        self.later("total", self.total, self.label("total", " + ".join(num(v) for v in self.one["squares"]) + f" = {num(self.one['total'])} ช่อง", b, MID, "risk", -1.2), how="stamp")
+        self.later("total", self.total, self.label("total", " + ".join(num(v) for v in self.one["squares"]) + f" = {num(self.one['total'])} ช่อง", b, MID, "risk"), how="stamp")
 
     def shapes(self, d, f, t, hero):
         for i, g in enumerate(self.one["guess"]):
@@ -609,7 +609,7 @@ class Hook(Price):
         self.figure(p["picture"], (owl[0], owl[3] - min(c.px(660), owl[3] - owl[1]), *owl[2:]))
         says, name, ask = rows(side, [c.px(190), c.px(150), None], c.px(14))
         self.later("says", self.at(p["says"]["at"]), self.words("says.text", p["says"]["text"], says, MID, self.col("text2"), "bold"))
-        self.later("name", self.at(p["name"]["at"]), self.label("name.text", p["name"]["text"], name, MID, "do", -2.0))
+        self.later("name", self.at(p["name"]["at"]), self.label("name.text", p["name"]["text"], name, MID, "do"))
         self.later("question", self.at(p["question"]["at"]), self.words("question.text", p["question"]["text"], ask, BIG, None, "extrabold"))
         self.fixed(self.note(note))
 
@@ -631,7 +631,7 @@ class Race(Price):
         self.chart(chart)
         self.t = {k: self.at(p[k]["at"]) for k in ("line", "same", "title")}
         self.window = self.at(p["window_at"])
-        self.later("title", self.t["title"], self.label("title.text", p["title"]["text"], title, TITLE, "accent", -1.5))
+        self.later("title", self.t["title"], self.label("title.text", p["title"]["text"], title, TITLE, "accent"))
         self.halves = []
         for key, tone, r in zip(("line", "same"), ("do", "accent"), cols(two, 0.5, c.px(30))):
             pad = c.px(20)
@@ -672,7 +672,7 @@ class Versus(Smooth):
         pair = lambda k: found[k]["on_screen"]
         title, head, names, table, verdict, note = rows(self.area, [c.px(150), c.px(340), c.px(52), None, c.px(150), c.px(56)], c.px(14))
         self.fixed(self.note(note), self.panel(head, self.col("grid"), 0, 3, "first"))
-        self.later("title", self.at(p["title"]["at"]), self.label("title.text", p["title"]["text"], title, TITLE, "accent", -1.5))
+        self.later("title", self.at(p["title"]["at"]), self.label("title.text", p["title"]["text"], title, TITLE, "accent"))
         a = pair(p["first"])
         self.fixed(self.words("first", p["first"], (head[0] + c.px(24), head[1] + c.px(10), head[2] - c.px(24), head[1] + c.px(78)), (46, 42), None, "extrabold", "l"),
                    self.words("what", p["what"], (head[0] + c.px(200), head[1] + c.px(10), head[2] - c.px(24), head[1] + c.px(78)), (38, 36, 34, 32), self.col("text2"), "medium", "r"))
@@ -702,7 +702,7 @@ class Versus(Smooth):
                 return []
             self.later(f"row{i}", start + (stop - start) * i / len(others), paint, self.words(f"market{i}", k, (table[0] + c.px(20), y0, mid - c.px(8), y1), (42, 38, 34), None, "bold", "l"),
                        *[self.words(f"m{i}.{n}", f"{v[n]:.1f}%", cell(n), (44, 40, 36, 32), self.col("bg") if n == near else self.col("text2"), "bold") for n in range(2)])
-        self.later("verdict", self.at(p["verdict"]["at"]), self.label("verdict.text", p["verdict"]["text"], verdict, MID, "risk", -2.0), how="stamp")
+        self.later("verdict", self.at(p["verdict"]["at"]), self.label("verdict.text", p["verdict"]["text"], verdict, MID, "risk"), how="stamp")
 
     def moving(self, lay, t, hero):
         d = ImageDraw.Draw(lay)
@@ -721,12 +721,12 @@ class Gap(Price):
         title, chart, low, note = rows(self.area, [c.px(150), None, c.px(200), c.px(56)], c.px(22))
         self.chart(chart, 116)
         self.today, self.gap_at = self.at(p["today"]["at"]), self.at(p["gap"]["at"])
-        self.later("title", self.at(p["title"]["at"]), self.label("title.text", p["title"]["text"], title, TITLE, "do", -1.5))
+        self.later("title", self.at(p["title"]["at"]), self.label("title.text", p["title"]["text"], title, TITLE, "do"))
         n = len(self.close)
         x = round(self.X(n) + c.px(30))
         self.later("today", self.today, self.badge((x + c.px(80), round(self.Y(self.close[-1]) - c.px(100))), p["today"]["text"], "accent", "r", 40, "today"))
         self.later("end", self.today + 0.6, self.badge((x + c.px(80), round(self.Y(self.trend[n - 1]) + c.px(36))), p["end"], "do", "r", 40, "end"))
-        self.later("gap", self.gap_at, self.label("gap.text", p["gap"]["text"], low, MID, "risk", -2.0), how="stamp")
+        self.later("gap", self.gap_at, self.label("gap.text", p["gap"]["text"], low, MID, "risk"), how="stamp")
         self.fixed(self.note(note))
 
     def shapes(self, d, f, t, hero):
@@ -765,7 +765,7 @@ class InRange(Price):
         inner = (glass[2] + c.px(10), stall[1] + c.px(12), stall[2] - c.px(20), stall[1] + c.px(94))
         self.later("stall", self.inside, self.panel(stall, self.col("grid"), 0, 3, "stall"), self.picture(p["picture"], glass, "middle"),
                    self.words("stall.text", p["stall"]["text"], inner, (48, 44, 40, 36), self.col("text"), "bold"), self.days)
-        self.later("verdict", self.at(p["verdict"]["at"]), self.label("verdict.text", p["verdict"]["text"], verdict, MID, "risk", -2.0), how="stamp")
+        self.later("verdict", self.at(p["verdict"]["at"]), self.label("verdict.text", p["verdict"]["text"], verdict, MID, "risk"), how="stamp")
         self.fixed(self.note(note))
 
     def days(self, lay):

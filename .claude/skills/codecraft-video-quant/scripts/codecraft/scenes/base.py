@@ -159,9 +159,10 @@ class Scene:
     def lively(self) -> bool:
         return self.ctx.look == "lively"
 
-    def arrive(self, lay: Image.Image, sp: Sprite, t: float, at: float, how: str = "pop", until: float | None = None, rise: bool = True) -> list[Box]:
+    def arrive(self, lay: Image.Image, sp: Sprite, t: float, at: float, how: str = "pop", until: float | None = None, rise: bool = True,
+               label: bool = False) -> list[Box]:
         """A sprite from its cue on: it fades in in the calm look (lifting into place, unless `rise` is off), and does `how` (pop, stamp, drop)
-        in the lively one. With `until` it is gone again by then."""
+        in the lively one, where a `label` also swings to level. With `until` it is gone again by then."""
         shown = ramp(t, at, until, self.ctx.fps)
         if not self.lively:
             return self.place(lay, sp, shown, rise=rise)
@@ -171,6 +172,8 @@ class Scene:
             return []
         fall, size = (round(amount * self.ctx.px(FALL)), 1.0) if how == "drop" else (0, amount)
         img, x, y = lively.sized(sp.img, sp.x, sp.y, size, size)
+        if label and (turn := lively.swing(t, at, self.ctx.fps)):
+            img, x, y = lively.turned(img, x, y, turn)
         lively.put(lay, draw.fade(img, alpha), x, y - fall)
         return _shift(sp.boxes, -fall)
 

@@ -171,12 +171,34 @@ def test_a_scene_with_the_owl_is_drawn_again_when_it_is_spoken_again(tmp_path):
 
 # ---- tags, people, falling cards ----
 
-def test_a_line_with_a_meaning_is_a_tilted_label_in_its_colour():
-    sc = build("AskHook")
-    label = next(b for b in sc.boxes(7.9) if b.id == "lines[0].text")
-    img = np.asarray(sc.frame(7.9))[label.y0:label.y1, label.x0:label.x1].reshape(-1, 3)
-    red = (np.abs(img.astype(int) - sc.tone("risk")).max(axis=1) < 12).mean()
-    assert red > 0.35 and abs(sc.tilts["lines[0].text"]) >= 1
+def label_of(sc, t, id="lines[1].text"):
+    """(share of the label's first rows in its colour, height of what is drawn there) at `t`."""
+    b = next(b for b in sc.boxes(7.9) if b.id == id)
+    rim = sc.ctx.px(80)
+    drawn = sc.dynamic_layer(t).crop((sc.area[0], b.y0 - rim, sc.area[2], b.y1 + rim))
+    top = np.asarray(sc.frame(t).crop((b.x0 + sc.ctx.px(20), b.y0 + 2, b.x1 - sc.ctx.px(20), b.y0 + 6))).reshape(-1, 3)
+    x0, y0, x1, y1 = drawn.getchannel("A").getbbox()
+    return (np.abs(top.astype(int) - sc.tone("risk")).max(axis=1) < 12).mean(), y1 - y0
+
+
+def test_a_line_with_a_meaning_is_a_label_in_its_colour_that_comes_in_tilted_and_rests_straight():
+    lines = [{"text": "ราคาขึ้นมาไกล"}, {"text": "ขายได้แล้ว", "tone": "risk", "at": 2.0}]
+    sc = build("AskHook", lines=lines, question_at=6.0, picture=None)
+    colour, height = label_of(sc, 5.0)
+    assert colour == 1.0                                                                        # its upper edge is level
+    assert label_of(sc, 2.0 + 2 / FPS)[1] > 1.15 * height and label_of(sc, 2.0 + 10 / FPS) == (colour, height)
+
+
+def test_a_label_swings_past_level_once_and_ends_exactly_there():
+    turn = [lively.swing(1.0 + i / FPS, 1.0, FPS) for i in range(1, 16)]
+    assert turn[0] < -2 and 0 < max(turn) < 2 and set(turn[8:]) == {0.0}
+    assert turn[:6] == sorted(turn[:6]) and turn[5:] == sorted(turn[5:], reverse=True)
+
+
+def test_only_a_label_swings():
+    lines = [{"text": "ราคาขึ้นมาไกล"}, {"text": "ขายได้แล้ว", "at": 2.0}]
+    sc = build("AskHook", lines=lines, question_at=6.0, picture=None)
+    assert label_of(sc, 2.0 + 2 / FPS)[1] < 1.1 * label_of(sc, 5.0)[1]
 
 
 def test_as_many_people_light_up_as_the_data_says():

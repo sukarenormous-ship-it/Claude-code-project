@@ -57,7 +57,7 @@ class HundredPeople(Board):
         if lit:
             colour = self.tone(lit.get("tone"), "warn")
             self.lit_at, self.coloured = self.at(lit.get("at"), self.dur * 0.4), draw.person(self.cell, colour)
-            self.later("lit", self.lit_at + 0.3, self.label("lit.text", lit["text"], a, MID, lit.get("tone") or "warn", -1.5))
+            self.later("lit", self.lit_at + 0.3, self.label("lit.text", lit["text"], a, MID, lit.get("tone") or "warn"))
         if say:
             self.said("say", say, (b[0] + c.px(24), b[1] + c.px(8), b[2] - c.px(24), b[3] - c.px(8)), MID, self.at(say.get("at"), self.dur * 0.6),
                       self.panel(b, self.tone(say.get("tone")), id="say"))

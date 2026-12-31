@@ -39,7 +39,7 @@ Allowed motions, each tied to a meaning:
 | pop | grows a little past its size, rests after 8 frames | words, boxes, cards, badges: what the voice has just reached |
 | stamp | lands from above the page in 6 frames | a verdict, or a pass in a table; at most one in a scene |
 | drop | falls into its place in 7 frames | the cards of a table, one by one |
-| label | a tilted, solid label in the colour of its meaning | the few words the scene is about |
+| label | a solid label in the colour of its meaning: it comes in tilted, swings to level in 9 frames, and rests straight | the few words the scene is about |
 | sway | the owl moves with the loudness of the voice | the owl, wherever it stands; it is still while nobody speaks |
 
 - Each movement belongs to a word: give it the word's `[#marker]`. Nothing moves to fill time, and nothing loops.

@@ -42,7 +42,7 @@ class Board(Scene):
 
     def layout(self):
         self.portrait = self.ctx.H > self.ctx.W
-        self.parts, self.blocks, self.tilts = [], [], {}
+        self.parts, self.blocks, self.labels = [], [], set()
         self.plan()
 
     def plan(self):
@@ -90,33 +90,23 @@ class Board(Scene):
         pic = art_image(self, "picture", name, rect[2] - rect[0], rect[3] - rect[1])
         self.sticker(name, pic, (rect[0] + rect[2] - pic.width) // 2, rect[3] - pic.height)
 
-    def label(self, prop: str, s, rect, sizes, colour_name: str | None, wish: float = 2.0):
-        """Words with a meaning: in their colour, and in the lively look on a tilted label of that colour."""
+    def label(self, prop: str, s, rect, sizes, colour_name: str | None):
+        """Words with a meaning: in their colour, and in the lively look on a label of that colour."""
         if not (self.lively and colour_name):
             return self.words(prop, s, rect, sizes, self.tone(colour_name), "extrabold")
-        return self.tagged(prop, s, rect, sizes, self.tone(colour_name), wish, prop)
+        return self.tagged(prop, s, rect, sizes, self.tone(colour_name), prop)
 
-    def tagged(self, prop: str, s, rect, sizes, colour, wish: float, id: str):
-        """A tilted label as large as `rect` allows. Where it is too low for any tilt, the label stands straight."""
-        c, (w, h) = self.ctx, (rect[2] - rect[0], rect[3] - rect[1])
-        room = w - c.px(2 * lively.PAD_X + 40), h - 2 * c.px(lively.PAD_Y)
-        for size in sizes:
-            try:
-                px, lines = text.fit(str(s), *room, [c.px(size)], "bold")
-            except text.TextOverflow:
-                continue
-            if (tilt := lively.tilt_that_fits(*lively.label_size(lines, px, c), h, wish)) == wish:
-                break
-        else:
-            px, lines = self.fit(prop, str(s), *room, sizes)
-            tilt = lively.tilt_that_fits(*lively.label_size(lines, px, c), h, wish)
-        self.tilts[id] = tilt
-        return lambda lay: [lively.tag(lay, ((rect[0] + rect[2]) // 2, (rect[1] + rect[3]) // 2), lines, px, colour, c, tilt, id)]
+    def tagged(self, prop: str, s, rect, sizes, colour, id: str):
+        """A label as large as `rect` allows. It swings to level when it arrives as a block of its own."""
+        c = self.ctx
+        px, lines = self.fit(prop, str(s), rect[2] - rect[0] - c.px(2 * lively.PAD_X + 40), rect[3] - rect[1] - 2 * c.px(lively.PAD_Y), sizes)
+        self.labels.add(id)
+        return lambda lay: [lively.tag(lay, ((rect[0] + rect[2]) // 2, (rect[1] + rect[3]) // 2), lines, px, colour, c, id)]
 
     def pill(self, prop: str, s, rect, colour, id: str):
         """Words on a solid rounded bar as wide as they need; in the lively look, a label."""
         if self.lively:
-            return self.tagged(prop, s, rect, MID + (30, 28), colour, -1.5, id)
+            return self.tagged(prop, s, rect, MID + (30, 28), colour, id)
         px, lines = self.fit(prop, str(s), rect[2] - rect[0] - self.ctx.px(80), rect[3] - rect[1], MID + (30, 28))
         w = max(text.measure(l, px)[0] for l in lines) + self.ctx.px(80)
         cx, h = (rect[0] + rect[2]) // 2, rect[3] - rect[1]
@@ -154,5 +144,6 @@ class Board(Scene):
         for n, (key, at, painters, how) in enumerate(self.blocks):
             if hero or key != self.HERO:
                 paint = lambda l, ps=painters: [b for p in ps for b in p(l)]
-                boxes += self.arrive(lay, self.sprite((key, n), paint), t, at, how)
+                sp = self.sprite((key, n), paint)
+                boxes += self.arrive(lay, sp, t, at, how, label={b.id for b in sp.boxes} <= self.labels)
         return lay, boxes
