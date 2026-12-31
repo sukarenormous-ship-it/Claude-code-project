@@ -10,6 +10,7 @@ from . import timeline as T
 SHEET, OUTLINE = "รู้อะไรบ้าง", "โครงเรื่อง"          # the two `## ` parts written before any scene
 HEAD = "| ฉาก | เสียงพูด | บนจอ |"                    # how the table of scenes begins; more columns may follow
 FROM_MEMORY = "[จำได้]"                               # the mark of a line of the sheet nobody has checked
+NO_NUMBER_YET = "[รอเลข]"                             # stands where a real number goes, when no price could be fetched
 CELL = re.compile(r"(?<!\\)\|")                       # a `\|` inside a cell is a pause mark in the words, not a new cell
 
 
@@ -66,6 +67,11 @@ def scenes(text: str) -> list[Row]:
         name, _, template = (s.strip() for s in cells[0].partition("·"))
         rows.append(Row(_scene_id(name), template or None, cells[1], cells[2]))
     return rows
+
+
+def waiting(rows: list[Row]) -> str:
+    """The scenes that still have a place left for a number, named in one line."""
+    return ", ".join(r.id for r in rows if NO_NUMBER_YET in r.say + r.show)
 
 
 def from_memory(text: str) -> list[str]:

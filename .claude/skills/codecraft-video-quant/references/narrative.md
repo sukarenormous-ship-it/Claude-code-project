@@ -45,8 +45,7 @@ What makes the moves hold together:
 6. **The last scene asks only for what the clip has shown.** After a fall that did not bounce, `ถ้ารอบนี้ไม่เด้ง เราจะทำยังไง` can be answered. `ยอมเสียแค่ไหน`, in a clip that never spoke of a way out, opens a new topic, and so does
    `หยุดดูก่อน` without saying at what.
 
-The three whole scripts: moving average, scene by scene with the job of each, in [example-tool.md](example-tool.md); RSI in [example-rsi.md](example-rsi.md); linear regression in the channel's
-`videos/ep09-linear-regression/script.md`.
+The three whole scripts are here: moving average, scene by scene with the job of each, and linear regression, with what is on the screen, in [example-tool.md](example-tool.md); RSI in [example-rsi.md](example-rsi.md).
 
 ## Format presets
 
@@ -204,7 +203,7 @@ the data gave, and where it stands. The user sees it with the first outline; eac
 Use this whenever the topic is something people already believe or trade on (a famous number, a rule, a
 saying). [The six moves](#the-idea-every-script-shares) say what is told; this section says how a test is made and told. Full scripts in both lengths: [example-rsi.md](example-rsi.md). For a topic with
 nothing to test (what a term means), the six moves are enough. A term people trust (`Sharpe ratio เกิน 2 คือดี`) is
-both: explain it in one scene, then test the belief about it. For a belief,
+both: explain it (move 2), then test the belief about it, luck first (how many of 100 people with no skill would show that number?). For a belief,
 this story replaces the preset's structure: no `DO / DON'T` scene is needed.
 
 1. **Open with the belief**, in the words people use. Not with a definition.

@@ -5,6 +5,8 @@ Read at step 3 (which voice, and its cost), step 4 (`cc tts`), and step 5 (`cc m
 The real voice comes after the user's yes to the words and the pictures (step 3). Before it, the silent `stub` voice gives each scene a
 length from its script. Scene length follows the voice, never the reverse, so `cc probe` runs again once the real voice exists.
 
+[Per-scene TTS](#per-scene-tts) · [SFX and BGM](#sfx-and-bgm) · [Mixing rules](#mixing-rules)
+
 ## Per-scene TTS
 
 - `cc tts` generates `audio_cache/sNN.wav` for each scene from `tts_text`, after applying

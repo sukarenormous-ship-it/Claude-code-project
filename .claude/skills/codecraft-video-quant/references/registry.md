@@ -3,6 +3,8 @@
 Read at step 1. Add a dated line here whenever a technique is proven or banned on a real
 episode. A technique not listed as verified is unproven: probe it before relying on it.
 
+[Verified](#verified) · [Banned](#banned) · [Pending verification](#pending-verification) · [Content check: what it caught (2026-12-30)](#content-check-what-it-caught-2026-12-30) · [Outline before script: first reading (2026-12-31)](#outline-before-script-first-reading-2026-12-31)
+
 ## Verified
 
 | Technique | Verified |
@@ -114,3 +116,5 @@ round open on, or sold on, the last day. `cc status` no longer says `1 to fix` a
 `.50`: `S.deepest_fall` for money a script worked out itself (second use: moving average, then the diversification trial); `cc prices` names stretches where the feed repeats one price for two weeks or more. Guide:
 what two scripts on new topics taught (one long move; the link between good and cost said aloud; a comparison differs in one thing; the last scene asks only for what was shown). Trial:
 `docs/superpowers/trials/six-moves.md` in the channel's repository.
+`.51`: made ready for upload as a skill of the owner's claude.ai account. The site takes 200 files and the skill had 203: `scripts/bundle.py` makes the ZIP without the tests. Held against Anthropic's own checklist for skills: long
+pages open with their contents, and a test follows every link. The approved script on linear regression is now in the skill, not only in the channel's repository.

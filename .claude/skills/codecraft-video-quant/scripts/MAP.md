@@ -54,6 +54,7 @@ used in its own file only. `tests/test_map.py` reads the line above and holds th
 | What a rule with an exit does to the money: how often it gains, how much, what is left | `signals/rounds.py` |
 | What a writer is told about all of `signals` (keep it true when a function or a key changes; a test runs its example) | `references/test-a-belief.md` |
 | Which function a command starts, and what is said when a file cannot be read or a library is not installed | `cc.py` |
+| The ZIP for claude.ai: what goes in, what the site would refuse | `bundle.py` (`tests/`, `run_tests.sh`, `same_pictures.py`, `graph-review.json` and itself stay in the repository) |
 | The channel's pictures: the code that drew them, the owl's source pictures and character sheet | `assets/art/make/` (not part of the toolkit: run by hand, see its `README.md`) |
 
 ## To add something

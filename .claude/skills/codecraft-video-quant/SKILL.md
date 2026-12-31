@@ -4,11 +4,13 @@ description: >-
   Produces Thai-language programmatic explainer videos (9:16 Shorts and 5-minute 16:9
   deep-dives) on Tech, System Design, and Quant / algorithmic-trading topics, rendered
   from code (Python PIL + numpy + ffmpeg) instead of AI-generated footage. Use when the
-  user asks to ทำคลิป, ทำวิดีโอ, ทำ Shorts / Reels / TikTok, explainer, storyboard,
-  สคริปต์วิดีโอ, พากย์เสียง / TTS, ซับไตเติล, or to revise, re-render, QC, or package an
+  user asks to เขียนบท, ขอบท, ทำคลิป, ทำวิดีโอ, ทำ Shorts / Reels / TikTok, explainer, storyboard,
+  สคริปต์วิดีโอ, พากย์เสียง / TTS, ซับไตเติล, also when only the script of a clip on an indicator,
+  statistics or trading is wanted; or to revise, re-render, QC, or package an
   episode; or mentions Codecraft, timeline.json, or an episode folder under videos/.
+compatibility: Python 3.10+, numpy, Pillow with RAQM, ffmpeg with libass, libharfbuzz and libx264; `cc preflight` checks them
 metadata:
-  version: 2026-12-31.50
+  version: 2026-12-31.51
   base: codecraft-video (2026-12-17)
 ---
 
@@ -49,10 +51,10 @@ Exit codes: `0` pass, `1` a check failed, `2` wrong usage or missing input.
 
 Needs Python 3.10+, Pillow with RAQM, numpy, and ffmpeg with libass, libharfbuzz and libx264; `cc preflight` checks them,
 and that Thai text, a chart and the mascot are drawn here as in the channel's clips. The channel's own voice is installed by `cc voice setup`.
-A machine that has made no clip yet, or another channel taking this skill: [new-machine.md](references/new-machine.md). Before
+A claude.ai chat, a machine that has made no clip yet, or another channel taking this skill: [new-machine.md](references/new-machine.md) says what works there. Before
 changing a colour, the voice, a picture or anything else a viewer would recognise: [channel.md](references/channel.md).
 
-If a command fails or lacks something you need, fix or extend the toolkit and its tests: [scripts/MAP.md](scripts/MAP.md) says
+If a command fails or lacks something you need, fix or extend the toolkit and its tests, in the channel's repository: [scripts/MAP.md](scripts/MAP.md) says
 which file to open. Do not hand-write a replacement pipeline inside an episode.
 
 A 5-minute episode takes minutes per step (render ≈ 2.5, probe ≈ 1, subs ≈ 2 on 4 CPUs). Run those
@@ -84,7 +86,7 @@ Six steps. The user looks at the steps marked **✅** (twice at step 2: the outl
 
 | Step | Do | Done when | Read first |
 |---|---|---|---|
-| 1. Topic | `cc preflight` once a session, `cc init <episode_dir>`. Start `script.md` with `## รู้อะไรบ้าง`: the whole topic, each line marked with how it is known, before any angle ([Know the whole topic, then choose](references/narrative.md#know-the-whole-topic-then-choose)). Choose the belief to test and test it on real data before writing a word: `cc prices`, then a data script: for a buy or sell signal, or for one thing said to move with another, it holds only the rule and calls `codecraft.signals` ([test-a-belief.md](references/test-a-belief.md) is all you need: do not read the toolkit's code, and do not count its results again); for anything else (a ratio, a cost, a portfolio) it works the numbers out itself, under the same rules: decide what to measure first, compare with doing nothing special, and check the main numbers with a second piece of code | the sheet covers every part of the topic, the result is in `data/*.json`, and it, not your first idea, decides the angle | [narrative.md](references/narrative.md), [fact-check.md](references/fact-check.md); [test-a-belief.md](references/test-a-belief.md) and [example-tool.md](references/example-tool.md) for a tool; [example-rsi.md](references/example-rsi.md) for a belief to test |
+| 1. Topic | `cc preflight` once a session, `cc init <episode_dir>`. Start `script.md` with `## รู้อะไรบ้าง`: the whole topic, each line marked with how it is known, before any angle ([Know the whole topic, then choose](references/narrative.md#know-the-whole-topic-then-choose)). Choose the belief to test and test it on real data before writing a word: `cc prices`, then a data script: for a buy or sell signal, or for one thing said to move with another, it holds only the rule and calls `codecraft.signals` ([test-a-belief.md](references/test-a-belief.md) is all you need: do not read the toolkit's code, and do not count its results again); for anything else (a ratio, a cost, a portfolio) it works the numbers out itself, under the same rules: decide what to measure first, compare with doing nothing special, and check the main numbers with a second piece of code. No price or page can be reached: do not stop, show the outline all the same ([how](references/new-machine.md#when-the-network-is-closed)) | the sheet covers every part of the topic, the result is in `data/*.json`, and it, not your first idea, decides the angle | [narrative.md](references/narrative.md), [fact-check.md](references/fact-check.md); [test-a-belief.md](references/test-a-belief.md) and [example-tool.md](references/example-tool.md) for a tool; [example-rsi.md](references/example-rsi.md) for a belief to test |
 | 2. Script **✅** | First `## โครงเรื่อง` ([the six moves](references/narrative.md#the-idea-every-script-shares) that every script of this channel makes, core, how many clips, viewer, ladder, what is in, kept and left out). Aim for one clip with one question; split only what does not fit; make the long video after the Short, from the same sheet, by putting back what the Short kept out ([One clip, or several?](references/narrative.md#one-clip-or-several)). Show it in a message that reads in two minutes, ask what is missing or wrong, and wait for the user's yes ([the outline](references/narrative.md#know-the-whole-topic-then-choose)). Then `script.md`: a table with one row a scene, its first row `| ฉาก | เสียงพูด | บนจอ |` and after those any column you need (where each number comes from), as in [example-tool.md](references/example-tool.md) and [example-rsi.md](references/example-rsi.md). Run `cc status <episode_dir>`: until the script has its yes it prints the length of each scene and of the whole at the real voice's pace, the words the glossary does not hold, and the lines still `[จำได้]`. Put right what it marks, or say why not. Say what differs from the template and why. Before the user sees it, a fresh agent reads the words and the screen, nothing else, and you fix what it stumbled on ([The second pass](references/narrative.md#the-second-pass)) | every line of [A finished script](references/narrative.md#a-finished-script) is answered at the end of `script.md`, and the user approves the words | [narrative.md](references/narrative.md) |
 | 3. Storyboard **✅** | The yes of step 2 put every row of the script in `timeline.json` as a scene: its id, its words, and its template when the table names one. Give each scene its beat, template, props and `[#markers]` (a row may be told in two scenes, `s02` and `s02b`); voice `stub` (silent). `cc validate --no-audio`, `cc shaping`, `cc tts`, `cc probe`. `cc facts` (its first run writes a starting `facts.json` from the scenes and the sheet: finish it, run again); an independent reviewer checks every scene once (`brief`, `import`), then only the scenes you changed once more. Show the user `build/probe/storyboard.jpg` (each scene once, its words below; more than 8 scenes: `storyboard_2.jpg` and so on, show them all), `facts.md` with your advice on each `ให้คุณตัดสิน` item, anything reworded since step 2, and ask which voice to use | `cc facts` and `cc probe` exit 0; the user approves pictures, content check and voice | [timeline-schema.md](references/timeline-schema.md), [visual-system.md](references/visual-system.md), [fact-check.md](references/fact-check.md) |
 | 4. Voice | Set `episode.voice`. Speak the hardest scenes first: `cc tts --scenes <ids>` for one with a year, one with a decimal or a percent, and each one with an English term this voice has not said in a clip before. Send those to the user and ask them to listen. After their yes, `cc tts` for the rest: it speaks, listens back, and times every `[#marker]` and subtitle break from the real voice | exit 0; every `CHECK` line listened to or read, and retaken when wrong; the user has heard the hardest scenes | [audio.md](references/audio.md) |
@@ -120,7 +122,7 @@ the viewer meets changed, `cc tts` if spoken words changed, then `cc probe` (it 
 ## The notebook
 
 `videos/NOTEBOOK.md` is the channel's memory between sessions and between machines: what is going on, what waits for the user, what comes
-next, what is parked, and what the user decided that no guide holds yet. It is one page, in Thai. `cc status` prints its first three parts and says
+next, what is parked, and what the user decided that no guide holds yet. It is one page, in Thai: a line `ปรับล่าสุด: YYYY-MM-DD HH:MM UTC`, then a list under each of `## ตอนนี้`, `## รอเจ้าของช่อง`, `## ทำต่อ`, `## พักไว้`, `## ตัดสินแล้ว`. `cc status` prints its first three parts and says
 when it is older than the last approval, or too long.
 
 Write in it at three moments, in the same turn, and set its `ปรับล่าสุด` line to the time:

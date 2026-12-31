@@ -53,6 +53,8 @@ def _lay_out(ep: Path) -> list[list[str]]:
     if not rows:
         raise Refused(f"step 2 approval refused: script.md has no table of scenes (its first row: `{script.HEAD}`), so there are no "
                       "words the user could have said yes to")
+    if ids := script.waiting(rows):
+        raise Refused(f"step 2 approval refused: still `{script.NO_NUMBER_YET}` in {ids}, where a real number goes")
     tl = T.load(ep, empty=True)
     laid = script.layout(rows, [] if tl["scenes"] == STARTER["scenes"] else tl["scenes"])
     if laid != tl["scenes"]:
@@ -85,7 +87,10 @@ def next_step(ep_dir: Path | str) -> str:
         return ("manifest.json is missing, so there is no record of what the user approved (a copy of the project can lose it). Do not start "
                 f"over: ask the user which steps they already said yes to, and record each with `cc gate {ep_dir} approve <2, 3 or 5> --note ...`")
     if "2" not in gates:
-        return (f"Step 2: {'show script.md' if (ep_dir / 'script.md').is_file() else 'write script.md, show it'} to the user, and wait. "
+        if not (ep_dir / "script.md").is_file():
+            return ("Step 1: start script.md with `## รู้อะไรบ้าง` (the whole topic, and what can be tested, tested). "
+                    "Then Step 2: `## โครงเรื่อง` in the same file; show the outline to the user, and wait")
+        return ("Step 2: show script.md to the user, and wait. "
                 f"After they say yes: `cc gate {ep_dir} approve 2 --note ...`")
     if open_ := decisions.blockers(ep_dir):
         return f"{'Step 3: ' if '3' not in gates else ''}content check: `cc facts {ep_dir}` ({open_[0].message})"
@@ -179,7 +184,8 @@ def status_main(argv: list[str]) -> int:
     e = tl["episode"]
     print(f"episode: {e.get('slug')}  format {e.get('format')}  theme {e.get('theme')}  "
           f"subtitles {e.get('subtitle_style')}  voice {e.get('voice', {}).get('backend')}")
-    print(f"scenes: {len(tl['scenes'])}  duration {T.total_duration(tl):.1f}s")
+    print(f"scenes: {len(tl['scenes'])}  duration {T.total_duration(tl):.1f}s" if (ep / "script.md").is_file() or m["approved_gates"]
+          else "scenes: none yet (timeline.json is the starter file; the yes to the script fills it)")
     gates = ", ".join(f"{g} ({v['note']})" for g, v in sorted(m["approved_gates"].items(), key=lambda kv: int(kv[0])))
     print(f"approved steps: {gates or 'none'}")
     if "2" not in m["approved_gates"] and not (ep / "facts.json").is_file():

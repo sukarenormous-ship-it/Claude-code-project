@@ -160,7 +160,7 @@ def _page(ep: Path, url: str | None) -> int:
         return 2
     path, state = evidence.keep_page(ep, url)
     if path is None:
-        print(f"{url}: " + ("no such page" if state == "missing" else "the tool cannot read it (blocked, a PDF, or it needs JavaScript); find another source"))
+        print(f"{url}: " + ("no such page" if state == "missing" else "the tool cannot read it (blocked, a PDF, or it needs JavaScript); find another source. When no page opens at all, this machine's network is closed: references/new-machine.md"))
         return 1
     print(f"{path} ({path.stat().st_size // 1000} kB)" + ("; only the start of a very long page" if state == "cut" else "")
           + "\nCopy the passage for facts.json from this file: the check looks for it in the same text.")

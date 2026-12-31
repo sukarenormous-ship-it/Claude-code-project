@@ -14,6 +14,7 @@ It lowers the error rate; it does not prove a script correct. Never tell the use
 - [Who reviews](#who-reviews)
 - [What stops, what the user decides](#what-stops-what-the-user-decides)
 - [Writing so the check passes honestly](#writing-so-the-check-passes-honestly)
+- [Words](#words)
 
 ## The loop
 

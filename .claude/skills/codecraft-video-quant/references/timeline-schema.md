@@ -4,14 +4,7 @@ Read at step 3 before writing the timeline, and when `cc validate` reports an er
 `cc init` writes a starter file. `cc validate` is the authority: when it disagrees with this
 page, trust the validator's message.
 
-## Contents
-
-- Top level
-- Scene fields
-- Markers and cue times
-- Template props: `AskHook`, `LevelGauge`, `GuessCards`, `SignalBars`, `HundredPeople`, `ResultGrid`, `CanSay`, `TitleHook`, `FlowDiagram`, `ChartReveal`, `SplitCompare`, `MetricCallout`, `EndCard`, `External`, `custom:`
-- Chart data and source labels
-- Worked example
+[Top level](#top-level) · [Scene fields](#scene-fields) · [Markers and cue times](#markers-and-cue-times) · [Template props](#template-props) (`AskHook`, `LevelGauge`, `GuessCards`, `SignalBars`, `HundredPeople`, `ResultGrid`, `CanSay`, `TitleHook`, `FlowDiagram`, `ChartReveal`, `SplitCompare`, `MetricCallout`, `EndCard`, `External`, `custom:`) · [Chart data and source labels](#chart-data-and-source-labels) · [Worked example](#worked-example)
 
 ## Top level
 

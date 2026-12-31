@@ -47,4 +47,6 @@ def report(ep: Path) -> list[str]:
     if ceiling and total > ceiling:
         out.append(f"  ! about {total - ceiling:.0f} s over {ceiling} s: cut what is said twice, then see whether it is two clips or one with less in it "
                    '(references/narrative.md, "One clip, or several?")')
+    if ids := script.waiting(rows):
+        out.append(f"  ! still `{script.NO_NUMBER_YET}` in {ids}: put the real number in before the user is asked for a yes")
     return out + _words(Path(ep), rows) + memory

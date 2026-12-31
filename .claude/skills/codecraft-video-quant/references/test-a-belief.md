@@ -3,6 +3,8 @@
 For step 1, when the topic holds a belief that prices can test (`RSI เกิน 70 ให้ขาย`). Everything needed is on this page: do not open
 the toolkit's code, and do not fetch prices or write the test yourself.
 
+[The whole data script](#the-whole-data-script) · [What the pieces are](#what-the-pieces-are) · [When the rule says when to sell as well](#when-the-rule-says-when-to-sell-as-well) · [When one thing is said to move with another](#when-one-thing-is-said-to-move-with-another) · [Mistakes that were made, so they are not made again](#mistakes-that-were-made-so-they-are-not-made-again)
+
 ## The whole data script
 
 `cc prices <episode_dir>` writes `data/prices.npz` with the channel's eight markets ([markets.json](markets.json); for others, name them:

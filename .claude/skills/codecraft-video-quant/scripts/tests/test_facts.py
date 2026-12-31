@@ -568,7 +568,7 @@ def test_status_asks_for_the_script_then_the_check_then_the_storyboard(tmp_path)
     ep = demo(tmp_path)
     written = (ep / "script.md").read_text(encoding="utf-8")
     (ep / "script.md").unlink()
-    assert steps.next_step(ep).startswith("Step 2: write script.md")
+    assert steps.next_step(ep).startswith("Step 1: start script.md with `## รู้อะไรบ้าง`") and "Step 2: `## โครงเรื่อง`" in steps.next_step(ep)
     (ep / "script.md").write_text(written, encoding="utf-8")
     assert steps.next_step(ep).startswith("Step 2: show script.md")            # written, and still waiting for a yes
     steps.approve(ep, 2, "ok")
@@ -893,3 +893,11 @@ def test_the_same_words_drawn_by_another_template_keep_their_review():
     assert reviewer.scene_digest(a, []) == reviewer.scene_digest(b, [])
     for other in ({**b, "props": {"question": "ข", "lines": ["ก"]}}, {**b, "tts_text": "หนึ่ง สาม"}, {**b, "display_text": "หนึ่ง"}):
         assert reviewer.scene_digest(b, []) != reviewer.scene_digest(other, [])
+
+
+def test_a_new_episode_does_not_count_the_starter_file_as_its_scenes(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    steps.init_main(["videos/ep01-new"])
+    steps.status_main(["videos/ep01-new"])
+    out = capsys.readouterr().out
+    assert "scenes: none yet" in out and "7.0s" not in out

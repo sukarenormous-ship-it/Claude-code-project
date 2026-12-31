@@ -76,6 +76,14 @@ def test_lines_still_from_memory_are_counted_and_shown(tmp_path):
     assert lines[-3:] == ["  ! 2 lines of `รู้อะไรบ้าง` are still `[จำได้]`: nothing in the script may rest on such a line", "      - ก [จำได้]", "      - ค [จำได้]"]
 
 
+def test_a_place_left_for_a_number_is_named_and_gets_no_yes(tmp_path):
+    """A script written while no price could be fetched: `[รอเลข]` must not reach the voice."""
+    ep = write(demo(tmp_path), [("s01", "คำ", "ภาพ"), ("s02", "ขึ้น [รอเลข]%", "ภาพ"), ("s03", "คำ", "แท่ง [รอเลข]")])
+    assert "  ! still `[รอเลข]` in s02, s03: put the real number in before the user is asked for a yes" in draft.report(ep)
+    with pytest.raises(steps.Refused, match=r"s02, s03"):
+        steps.approve(ep, 2, "ok")
+
+
 def test_a_table_that_cannot_be_read_is_said_so_and_nothing_is_estimated(tmp_path):
     ep = demo(tmp_path)
     (ep / "script.md").write_text("| ฉาก | บนจอ | เสียงพูด |\n|---|---|---|\n| 1 | ภาพ | คำ |\n", encoding="utf-8")

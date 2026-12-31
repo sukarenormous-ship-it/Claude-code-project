@@ -7,6 +7,8 @@ Data: 8 markets, daily closes, earliest 1970, to December 2026. Entry one day af
 return of the next 20 trading days against an ordinary 20 days, pass = the same signals moved to other dates
 do this well less than 5% of the time.
 
+[Before the script: what is known, and the outline](#before-the-script-what-is-known-and-the-outline) · [Long (about 3 minutes)](#long-about-3-minutes) · [Short (13 scenes, about 167 s)](#short-13-scenes-about-167-s)
+
 ## Before the script: what is known, and the outline
 
 These two blocks stand at the top of `script.md` ([narrative.md](narrative.md#know-the-whole-topic-then-choose)). The sheet holds the whole of RSI; the Short uses a third of it, and says where the rest went.
@@ -109,9 +111,9 @@ Copy its shape only. Its words are from before the user chose how the channel ta
 
 ## Short (13 scenes, about 167 s)
 
-The words to learn from: `videos/ep08-rsi-short/script.md`, approved by the owner on 2026-12-31. An AI that had never seen the channel wrote it from this
+The words to learn from, approved by the owner on 2026-12-31. An AI that had never seen the channel wrote it from this
 skill alone, and the owner said of it: `เนื่องเรื่องน่าสนใจกว่า เข้าใจง่ายกว่า`. It keeps the kind teacher the owner had asked for the day before (`ผมชอบบทคุณครูใจดีนะ เข้าใจง่ายขึ้นมาก`).
-A `script.md` table has one more column than this one, `บนจอ` (what is on screen), and may have another for where each number comes from: look there for both.
+A `script.md` table has one more column than this one, `บนจอ` (what is on screen), as the second script of [example-tool.md](example-tool.md) shows, and may have another for where each number comes from.
 
 | ฉาก · template | เสียงพูด | Job |
 |---|---|---|

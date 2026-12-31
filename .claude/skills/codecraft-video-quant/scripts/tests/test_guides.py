@@ -1,0 +1,40 @@
+"""The pages Claude reads: a long one opens with its contents (Claude may see only the first lines), and no link leads nowhere."""
+import re
+
+import pytest
+from codecraft.paths import SKILL_DIR
+
+PAGES = [SKILL_DIR / "SKILL.md", SKILL_DIR / "scripts" / "MAP.md", *sorted((SKILL_DIR / "references").glob("*.md"))]
+
+
+def headings(page, level="##+ "):
+    text = re.sub(r"^```.*?^```", "", page.read_text(encoding="utf-8"), flags=re.M | re.S)
+    return [h.strip() for h in re.findall(rf"^{level}(.+)$", text, re.M)]
+
+
+def anchor(heading):
+    plain = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading).lower()
+    return "".join(c for c in plain if c.isalnum() or c in " -_" or "\u0e30" <= c <= "\u0e4e").replace(" ", "-")
+
+
+@pytest.mark.parametrize("page", [p for p in PAGES if p.parent.name == "references"], ids=lambda p: p.stem)
+def test_a_page_over_100_lines_opens_with_its_contents(page):
+    lines = page.read_text(encoding="utf-8").splitlines()
+    if len(lines) > 100:
+        missing = [h for h in headings(page, "## ") if h != "Contents" and f"](#{anchor(h)})" not in "\n".join(lines[:30])]
+        assert not missing, f"not in the contents of {page.name}: {missing}"
+
+
+@pytest.mark.parametrize("page", PAGES, ids=lambda p: p.stem)
+def test_every_link_leads_somewhere(page):
+    dead = []
+    for path, part in re.findall(r"\]\(([^)#\s:]*)(?:#([^)\s]+))?\)", page.read_text(encoding="utf-8")):
+        target = (page.parent / path) if path else page
+        if not target.exists() or part and target.suffix == ".md" and part not in map(anchor, headings(target, "#+ ")):
+            dead.append(f"{path}#{part}")
+    assert not dead
+
+
+def test_every_page_is_named_in_skill_md():
+    text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+    assert [p.name for p in PAGES[1:] if p.name not in text] == []
