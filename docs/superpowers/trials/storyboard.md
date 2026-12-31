@@ -24,6 +24,7 @@ place a guide or a tool was unclear or wrong, and every line that needs the owne
 | Date | Episode | Skill | Time | Tokens | Result |
 |---|---|---|---|---|---|
 | 2026-12-31 | `ep05-macd-short`, 15 rows | 2026-12-31.36 | 994 s, after an earlier agent had begun the chart scene | 163,000 for this agent | 17 scenes, words unchanged, no conversion script. One scene of its own (`PanelChart`: price with indicator panes on one time axis), because no template stacks panes. 33 claims |
+| 2026-12-31 | `ep06-probability`, 14 rows | 2026-12-31.36 | 965 s | 152,000 | 22 scenes, words unchanged, no conversion script. Two scenes of its own: `Coins` (heads and tails, one by one or in rows) and `Trades` (gains above the line, losses below). The data script gained the sums the pictures needed; its old values are unchanged |
 
 What it stumbled on, and what was done the same day:
 
@@ -35,3 +36,7 @@ What it stumbled on, and what was done the same day:
 | "90 s this format aims at" against the 170 s of the guide | one limit, 170 s, in `drawing/theme.py` |
 | Only `storyboard_2.jpg` was named; 17 scenes make three sheets | the guides say to show them all |
 | A wrong pane number in a custom scene came out as a traceback of `cc probe` | left: whoever writes the scene can use the traceback |
+| A box of `FlowDiagram` that is done fades until it is hard to read, and the scene ends that way (both episodes) | waits for the owner's answer on the lively look, where it would change |
+| `ChartReveal` bars have one colour for a gain and a loss, and no line at zero | `Trades` in `ep06-probability` draws them; it moves to the toolkit when a second episode needs it |
+| Every row told in two scenes adds about half a second; 14 rows became 22 scenes, 185 s | known; the owner chooses the cut |
+| Wikipedia refuses a page now and then when several are asked for at once, so a source is "not confirmed" on one run and found on the next | left: run `cc facts` again later |
