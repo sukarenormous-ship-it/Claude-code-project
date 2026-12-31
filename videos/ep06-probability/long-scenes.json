@@ -1,0 +1,150 @@
+{
+  "scenes": [
+    {
+      "id": "s04b",
+      "beat": "mechanism",
+      "template": "custom:Coins",
+      "display_text": "แต่ไม่ใช่ว่า[#tails]ออกก้อยติดกัน|หลายครั้ง |แล้ว[#next]ครั้งหน้า|จะออกหัวมาชดเชยให้นะครับ |[#mem]เหรียญมันจำอะไรไม่ได้",
+      "props": {
+        "title": "ออกก้อย 4 ครั้งติด",
+        "rows": [
+          {
+            "faces": "ก้อย ก้อย ก้อย ก้อย",
+            "from": 0.3,
+            "to": "#next"
+          },
+          {
+            "text": "ครั้งหน้าล่ะ?",
+            "at": "#next",
+            "faces": "?",
+            "from": "#next",
+            "to": "#next"
+          }
+        ],
+        "verdict": {
+          "text": "โอกาสออกหัว ยัง 50%",
+          "tone": "accent",
+          "at": "#mem"
+        }
+      },
+      "sfx": [
+        {
+          "at": "#next",
+          "name": "blip"
+        },
+        {
+          "at": "#mem",
+          "name": "pop"
+        }
+      ],
+      "duration": 7.8,
+      "tts_hash": "196ed5b1faad3030def89436f98adbe62cf533938c57ccf0b28f7c8bff50698d"
+    },
+    {
+      "id": "s06b",
+      "beat": "mechanism",
+      "template": "custom:Coins",
+      "display_text": "ไม่ใช่เงินที่จะได้ในครั้งนี้ |เพราะ[#once]เล่นครั้งเดียว |[#win]ไม่ได้ 120 |[#lose]ก็เสีย 100 |[#none]ไม่มีใครได้ 10 บาทหรอก",
+      "props": {
+        "title": "เล่นครั้งเดียว",
+        "pair": [
+          {
+            "face": "หัว",
+            "text": "+120 บาท",
+            "at": "#win"
+          },
+          {
+            "face": "ก้อย",
+            "text": "-100 บาท",
+            "at": "#lose"
+          }
+        ],
+        "flip": {
+          "at": "#once"
+        },
+        "verdict": {
+          "text": "ไม่มีหน้าไหนได้ 10 บาท",
+          "tone": "warn",
+          "at": "#none"
+        },
+        "turns": {
+          "at": "#once"
+        }
+      },
+      "sfx": [
+        {
+          "at": "#once",
+          "name": "click"
+        },
+        {
+          "at": "#win",
+          "name": "blip"
+        },
+        {
+          "at": "#lose",
+          "name": "blip"
+        },
+        {
+          "at": "#none",
+          "name": "pop"
+        }
+      ],
+      "duration": 7.733333333333333,
+      "tts_hash": "1e28bd5d6e186df0d149fc6176991ba1797db4f350d7ee209ce4dd7e0090a7d0"
+    }
+  ],
+  "claims": [
+    {
+      "id": "c09",
+      "scenes": [
+        "s04b"
+      ],
+      "says": "เหรียญมันจำอะไรไม่ได้",
+      "kind": "sourced",
+      "evidence": {
+        "url": "https://en.wikipedia.org/wiki/Gambler%27s_fallacy",
+        "passage": "it is a fallacy that a sequence of trials carries a memory of past results which tend to favor or disfavor future outcomes"
+      },
+      "numbers": {
+        "4": {
+          "why": "จำนวนก้อยที่ออกติดกันในภาพตัวอย่าง"
+        },
+        "50%": {
+          "why": "นิยามของเหรียญที่สองหน้ามีโอกาสเท่ากัน"
+        }
+      },
+      "true_only_if": "the coin is fair: heads and tails equally likely, tosses independent",
+      "viewer_is_told": {
+        "scene": "s02",
+        "words": "โอกาสเท่ากัน"
+      }
+    },
+    {
+      "id": "c12",
+      "scenes": [
+        "s06b"
+      ],
+      "says": "เพราะเล่นครั้งเดียว ไม่ได้ 120 ก็เสีย 100 ไม่มีใครได้ 10 บาทหรอก",
+      "kind": "computed",
+      "evidence": {
+        "script": "data/gen_coins.py",
+        "data": "data/coins.json"
+      },
+      "numbers": {
+        "+120": {
+          "why": "กติกาของเกมที่เราตั้งขึ้นเอง"
+        },
+        "-100": {
+          "why": "กติกาของเกมที่เราตั้งขึ้นเอง"
+        },
+        "120": {
+          "why": "กติกาของเกมที่เราตั้งขึ้นเอง"
+        },
+        "100": {
+          "why": "กติกาของเกมที่เราตั้งขึ้นเอง"
+        },
+        "10": "data/coins.json#expected_value_baht"
+      }
+    }
+  ]
+}

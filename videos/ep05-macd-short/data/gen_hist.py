@@ -31,6 +31,11 @@ for name, m in prices.items():
     out["trades"][name] = {"trades": k, "won_pct": round(float((r > 0).mean() * 100), 1), "days_held_avg": round(float((e[:k] - i[:k]).mean()), 1),
         "growth_rule": round(float(np.prod(1 + r)), 2), "growth_rule_after_fee": round(float(np.prod((1 + r) * (1 - FEE) ** 2)), 2),
         "time_in_market_pct": round(float(hold[i[0]:].mean() * 100), 1)}
+cross = json.load(open("macd_summary.json"))["trades"]           # what the crossing rule made, for "ดีขึ้นกว่าเดิม": true on how many of them?
+less = [name for name in prices if out["trades"][name]["growth_rule"] < cross[name]["growth_rule"]]
+out["early_against_cross"] = {"less": len(less), "of": len(prices), "names": less}
+luck = 1 - 0.95 ** len(prices)                                     # one or more pass by luck alone, if they had nothing to do with each other
+out["one_or_more_by_luck"] = {"pct": round(luck * 100, 1), "one_in": round(1 / luck)}
 json.dump(out, open("hist_summary.json", "w"), indent=1)
 for name in prices:
     t = out["early"]["assets"][name]["tests"]["early"]; print(f"{name:11}", out["same_day"][name], f"| in {t['after_pct']:.4f} vs {t['normal_pct']:.4f} others {t['p']*100:.1f} {t['passed']} |", out["trades"][name])
