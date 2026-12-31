@@ -151,15 +151,28 @@ def _print(ep: Path, findings: list[Finding], as_json: bool) -> int:
     return 1 if still else 0
 
 
+def _page(ep: Path, url: str | None) -> int:
+    if not url:
+        print("usage: cc facts <episode_dir> page <url>")
+        return 2
+    path, state = evidence.keep_page(ep, url)
+    if path is None:
+        print(f"{url}: " + ("no such page" if state == "missing" else "the tool cannot read it (blocked, a PDF, or it needs JavaScript); find another source"))
+        return 1
+    print(f"{path} ({path.stat().st_size // 1000} kB)" + ("; only the start of a very long page" if state == "cut" else "")
+          + "\nCopy the passage for facts.json from this file: the check looks for it in the same text.")
+    return 0
+
+
 def facts_main(argv: list[str]) -> int:
     """cc facts <episode_dir> [brief | import <answer> --by <name> (--independent | --self) | accept <id> --note "..."]"""
     ap = argparse.ArgumentParser(prog="cc facts", description="Check the episode's claims: every number against its "
                                  "data, every claim against its source, and the script by an independent reviewer.",
-                                 epilog="brief: write the reviewer's work order. import: store the reviewer's answer. "
+                                 epilog="page: keep a web page's text to read and quote from. brief: write the reviewer's work order. import: store the reviewer's answer. "
                                  "accept: record that the user accepts one finding as it stands.")
     ap.add_argument("episode_dir")
-    ap.add_argument("action", nargs="?", default="check", choices=("check", "brief", "import", "accept"))
-    ap.add_argument("target", nargs="?", help="import: the file holding the reviewer's answer. accept: the finding's id")
+    ap.add_argument("action", nargs="?", default="check", choices=("check", "page", "brief", "import", "accept"))
+    ap.add_argument("target", nargs="?", help="page: the address. import: the file holding the reviewer's answer. accept: the finding's id")
     ap.add_argument("--scenes", help="brief: comma-separated scene ids, to re-check only what changed")
     ap.add_argument("--by", help="import: who reviewed (a model or a person)")
     who = ap.add_mutually_exclusive_group()
@@ -172,6 +185,8 @@ def facts_main(argv: list[str]) -> int:
     a = ap.parse_args(argv)
     ep = Path(a.episode_dir)
     try:
+        if a.action == "page":
+            return _page(ep, a.target)
         if a.action == "brief":
             out = brief(ep, [s for s in a.scenes.split(",") if s] if a.scenes else None)
             print(f"brief: {out}\nGive it to a reviewer that did not write the script and cannot see this session, then:\n"

@@ -150,6 +150,8 @@ def _fetch(url: str, timeout: float) -> tuple[str | None, str]:
     except LookupError:
         text = raw[:MAX_PAGE].decode("utf-8", "replace")
     text = re.sub(r"(?is)<(script|style|noscript)\b.*?</\1\s*>", " ", text)
+    if "<" in text:
+        text = re.sub(r"(?i)</(p|div|li|tr|h[1-6]|table|section)\s*>|<br\b[^>]*>", "\n", re.sub(r"\s+", " ", text))
     return re.sub(r"(?s)<[^>]+>", " ", text), "cut" if len(raw) > MAX_PAGE else "ok"
 
 
@@ -165,6 +167,19 @@ def find_passage(url: str, passage: str, timeout: float = PAGE_SECONDS) -> str:
     if want in have:
         return "found"
     return "unreachable" if state == "cut" else "absent"
+
+
+def keep_page(ep_dir: Path | str, url: str, timeout: float = PAGE_SECONDS) -> tuple[Path | None, str]:
+    """The page's text in build/facts/pages/, one line for each of its paragraphs, to read and to copy a passage from."""
+    text, state = _fetch(url, timeout)
+    if text is None or len(_squash(text)) < MIN_PAGE:
+        return None, state if state == "missing" else "unreachable"
+    lines = (" ".join(x.split()) for x in html.unescape(text).splitlines())
+    name = re.sub(r"[^\w.-]+", "-", urllib.parse.unquote(url).split("://", 1)[-1]).strip("-")[:60]
+    path = Path(ep_dir) / "build" / "facts" / "pages" / f"{name}-{hashlib.sha256(url.encode()).hexdigest()[:6]}.txt"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(url + "\n" + "\n".join(x for x in lines if x) + "\n", encoding="utf-8")
+    return path, state
 
 
 def write_json(path: Path, data) -> None:

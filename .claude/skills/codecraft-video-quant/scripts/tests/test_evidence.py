@@ -286,3 +286,28 @@ def test_a_broken_memory_file_is_started_again(tmp_path, web):
     (ep / "build" / "facts").mkdir(parents=True)
     (ep / "build" / "facts" / "evidence.json").write_text('{"page:')
     assert rules.check_evidence(ep) == []
+
+
+# ---- reading a page before there is anything to check ----
+
+def test_a_page_is_kept_as_text_a_passage_can_be_copied_from(web, tmp_path, capsys):
+    from codecraft.facts.report import facts_main
+
+    assert facts_main([str(tmp_path), "page", web.url + "/ok"]) == 0
+    said = capsys.readouterr().out
+    kept = next((tmp_path / "build" / "facts" / "pages").glob("*.txt"))
+    assert str(kept) in said
+    text = kept.read_text(encoding="utf-8")
+    assert text.startswith(web.url + "/ok\n") and "<" not in text and "hidden words" not in text
+    line = next(x for x in text.splitlines() if "corresponds too closely" in x)
+    assert evidence.find_passage(web.url + "/ok", line) == "found"      # what is copied from the file is what the check looks for
+
+
+def test_a_page_that_cannot_be_read_leaves_no_file(web, tmp_path, capsys):
+    from codecraft.facts.report import facts_main
+
+    assert facts_main([str(tmp_path), "page", web.url + "/gone"]) == 1
+    assert "no such page" in capsys.readouterr().out
+    assert not (tmp_path / "build").exists()
+    assert facts_main([str(tmp_path), "page"]) == 2
+    assert "usage: cc facts <episode_dir> page <url>" in capsys.readouterr().out

@@ -8,7 +8,7 @@ description: >-
   สคริปต์วิดีโอ, พากย์เสียง / TTS, ซับไตเติล, or to revise, re-render, QC, or package an
   episode; or mentions Codecraft, timeline.json, or an episode folder under videos/.
 metadata:
-  version: 2026-12-31.36
+  version: 2026-12-31.37
   base: codecraft-video (2026-12-17)
 ---
 
@@ -70,7 +70,7 @@ Helper commands, usable at any step:
 |---|---|
 | `cc gate <episode_dir> approve <n> --note "<what they approved>"` | Record the user's yes to step 2, 3 or 5 |
 | `cc gate <episode_dir> close --note "<why>"`, `cc gate <episode_dir> reopen` | An episode the user will not go on with (replaced, kept for reference): `cc status` stops asking for its next step · work on it again |
-| `cc facts`, `cc facts brief [--scenes <ids>]`, `cc facts import <answer> --by "<who>" --independent` | Check claims and numbers, write the reviewer's work order, store the review ([fact-check.md](references/fact-check.md)) |
+| `cc facts`, `cc facts page <url>`, `cc facts brief [--scenes <ids>]`, `cc facts import <answer> --by "<who>" --independent` | Check claims and numbers, keep the text of a source page to quote from, write the reviewer's work order, store the review ([fact-check.md](references/fact-check.md)) |
 | `cc status <episode_dir> --times` | List when each scene starts and each `#marker` falls |
 | `cc still --at <time>` or `--scene <id> --t <scene_seconds>` | Render one frame to look at; `<time>` is seconds or `MM:SS.s`. Add `--video` to take the frame from the current subtitled video instead |
 | `cc tts --retake <ids>` | Another reading of the same words from a generated voice (a paid voice charges again) |

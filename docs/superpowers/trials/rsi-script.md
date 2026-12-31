@@ -62,8 +62,9 @@ D. How it is known
 |---|---|---|---|---|
 | 2026-12-31 | 2026-12-30.27 (before the sheet and the outline) | 698 s | 212,000 | [rsi-script-old-skill.md](rsi-script-old-skill.md): 13 scenes, about 2 min 40 s |
 | 2026-12-31 | 2026-12-31.29 | 945 s | 252,000 | `videos/ep08-rsi-short/script.md` as first written (commit that added this file): 13 scenes, about 2 min 39 s. The outline message it would have sent: [rsi-script-new-skill-asked.md](rsi-script-new-skill-asked.md) |
+| 2026-12-31 | 2026-12-31.36 | 762 s | 270,000 | [rsi-script-third-run.md](rsi-script-third-run.md) (the message with the script): 14 scenes, about 2 min 50 s |
 
-Both covered the same points of the list. The owner's reading: the second "เนื้อเรื่องน่าสนใจกว่า เข้าใจง่ายกว่า". What differs is the telling:
+The first two covered the same points of the list. The owner's reading: the second "เนื้อเรื่องน่าสนใจกว่า เข้าใจง่ายกว่า". What differs is the telling:
 the terms are explained before the belief, it says why the comparison is with ordinary days, the guess is answered at once, and the
 surprise about other holding times is a scene of its own. Left out by both, because the Short's template leaves them out: Wilder's
 formula step by step, divergence, and that 70 and 30 are only defaults (the owner then asked for one sentence on 80 and 20).
@@ -73,10 +74,18 @@ What each agent had to make for itself, which is what the skill lacked on that d
 | Made by the agent | Since then |
 |---|---|
 | Downloaded the prices twice; found for itself that Yahoo holds one day of the SET index and that TDEX stands in | `cc prices` keeps prices between episodes and has the channel's markets (`references/markets.json`) |
-| A second script that works the numbers out again another way | open: the plan of 2026-12-31, part 1 |
-| Its own estimate of the length, and its own check of the words against the glossary | open: part 2 |
-| Read the source of `codecraft.signals` (about 22,000 characters) to learn how a rule is written | open: part 1 |
-| Its own text-from-HTML for the pages it opened | open: part 1, last |
+| A second script that works the numbers out again another way | settled: not needed for what the toolkit counts (`test-a-belief.md`); rebuilding the tool by hand for the sheet stays |
+| Its own estimate of the length, and its own check of the words against the glossary | `cc status` gives both |
+| Read the source of `codecraft.signals` (about 22,000 characters) to learn how a rule is written | one page: `test-a-belief.md` |
+| Its own text-from-HTML for the pages it opened | `cc facts <episode_dir> page <url>`, added after the third run |
 
 A mistake to look for next time: the second run reported "80 / 20 fails in all 12 tests" from a test of each market's best level
 (`tune`), which is another question. The real test of 80 / 20 on those six markets: 0 of 12 pass, with few signals (S&P 500: 34 sells, 18 buys).
+
+The third run, against the second: 183 s less, 18,000 tokens more, and one of the five jobs above instead of five (the text of the pages, since
+then a part of the toolkit). It downloaded all eight markets once, worked out 80 / 20 properly, and rebuilt RSI by hand on every market. It
+tested more (eight markets, 152 tests in all) and wrote a longer script; no single job explains the extra tokens.
+
+What it still left out, for the second time: that 70 and 30 are only numbers someone chose. It tried 80 / 20 and kept the result for "another
+video", which is what the Short's template told it to do, and which the owner had already asked to have in. Since then the template has a row for
+the belief's own numbers.

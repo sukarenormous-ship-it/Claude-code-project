@@ -144,6 +144,9 @@ After step 3 is approved, any change to what the viewer hears or reads opens a `
 the user is told what changed, sees the new frames and `facts.md`, and says yes again
 (`cc gate <episode_dir> approve 3 --note "<their words>"`). Timing, voice and layout changes do not.
 
+`cc facts <episode_dir> page <url>` keeps a page's text in `build/facts/pages/`: read it there, and copy the passage from it. The check looks in the
+same text, so a passage copied from that file is found. It works before there is a `facts.json`, while `## รู้อะไรบ้าง` is being written.
+
 `--offline` opens no pages (sources show as not opened) · `--refetch` opens them again · `--json`.
 `cc facts import` runs the whole check after storing the answer, so its last line is the real state.
 

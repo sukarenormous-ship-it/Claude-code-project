@@ -72,7 +72,7 @@ Every line ends with how it is known:
 
 | Mark | Means |
 |---|---|
-| `[แหล่ง: <url>]` | you opened the page and it says so. The lists of parts and of uses need two unrelated pages: one page's list is one author's choice |
+| `[แหล่ง: <url>]` | you opened the page and it says so (`cc facts <episode_dir> page <url>` keeps its text in a file to read and quote from). The lists of parts and of uses need two unrelated pages: one page's list is one author's choice |
 | `[ทำเอง: data/<file>]` | you worked it out here: each part of a tool rebuilt from prices by your own code, a concept worked once by hand in small round numbers and then simulated |
 | `[เจ้าของช่อง]` | the user said so |
 | `[จำได้]` | from memory, not checked. It may stand on the sheet; nothing in the script rests on it until it carries one of the marks above |
@@ -170,6 +170,7 @@ as plainly as one that fails. When the data does not support the angle you start
 | Ways of using it | all the common ones | one |
 | Origin and formula | told, with a small worked example in round numbers (`ขึ้นรวม 8 บาท ลงรวม 2 บาท RSI ก็คือ 80`) | one sentence on what it looks at |
 | The method of the test | a picture from daily life, then how the test was set up and why | the picture from daily life only (`100 คนที่ไม่ดู RSI`) |
+| The belief's own numbers (`70` and `30`) | where they come from, that they are settings and not a law, other settings people use, and what those gave | one sentence: they are numbers someone chose to start with, and what the next common choice gave (`80 กับ 20 ก็ลองแล้ว`) |
 | Names of methods | only one the viewer could look up and use (`out-of-sample`), with what it means | none |
 | What stays open | its own scene | one line |
 | Numbers spoken | one comparison a scene | one comparison a side, plus the chance figure when it decides the result |
@@ -193,7 +194,7 @@ Short:
 | 3b. Guess | its own short scene, after a pause: two answers, both believable |
 | 4. Answer, side one | the verdict first in plain words, then the number, then the same thing on ordinary days |
 | 5. Answer, side two | the verdict, the number, then how many of the 100 did as well |
-| 6. Others | how many markets, how many tries, how many passed, how many luck alone would pass (go back to the coins) |
+| 6. Others | the other setting people use (the belief's numbers are only a start); how many markets, how many tries, how many passed, how many luck alone would pass (go back to the coins) |
 | 7. Conclusion, question | reassure the person who uses it; no more than the evidence; one or two questions they can keep |
 
 One picture cannot stay alive for 20 s of speech, so the set-up is several scenes. The words for all of these: the Short in [example-rsi.md](example-rsi.md). How the 100 people are counted stays as it is there, because other words were untrue;
