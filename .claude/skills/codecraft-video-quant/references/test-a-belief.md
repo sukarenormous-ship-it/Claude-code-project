@@ -109,6 +109,8 @@ One market of the result (TDEX, 2008 to 2026). It counts what happened; whether 
 | `rule_100_becomes`, `hold_100_becomes` | 57, 182 | 100 followed by the rule, and 100 held over the same days (`from`, `to`, `years`). Say both: the second is what gives the first its meaning |
 | `rule_deepest_fall_pct`, `hold_deepest_fall_pct` | −52.3, −58.3 | the deepest fall from the highest the money had been |
 
+`S.deepest_fall(money)` gives the same for any row of prices or money you worked out yourself (a portfolio): `fall_pct`, and `top` and `low`, the places of the two days (`m.day(top)`).
+
 ## When one thing is said to move with another
 
 `หุ้นอเมริกาขึ้น หุ้นไทยก็ขึ้นตาม` has no day to buy on: it is a line, not a signal. Give both as changes in %, one pair a day.
@@ -147,4 +149,6 @@ the plain line (`slope`, `start`, `r2_pct`, `left`: how far each point is from i
   counted again on real prices came out equal (2026-12-31). What does need a second way is what the episode's own code works out (a fee, a
   growth figure, a win rate), and the parts of a tool rebuilt by hand for `## รู้อะไรบ้าง`.
 - **A level or holding time tried until one passes.** Fix them in the header first; everything tried afterwards is told as tried afterwards, and `totals` counts it.
+- **A price that stands still for months.** A feed with nothing to give repeats the last one (PTTEP, 510 days to September 2005): `cc prices` names such stretches. Start after a long one;
+  21 days in April 1972 (Nikkei 225) change nothing in 56 years. Yahoo's baht before March 2008 is the offshore rate (30 to the dollar in July 2007; the official average of that year was 34.5): a price turned into baht starts after it.
 - **Prices fetched by hand, with today's unfinished day in them.** `cc prices` leaves it out and records each market's last day in `data/prices.json` (commit it; `prices.npz` stays out of the repository).

@@ -96,6 +96,9 @@ def _describe(name: str, m, note: str, before: dict | None) -> None:
     ranges, volume = m.usable_from("high"), m.usable_from("volume")
     print(f"{name}: {len(m.close)} days, {m.day(0)} to {m.day(-1)}; {f'high and low from {ranges}' if ranges else 'no usable high and low'}; "
           f"{f'volume from {volume}' if volume else 'no usable volume'} ({note})")
+    if stuck := m.stuck():
+        print(f"  the feed repeats one price for two weeks or more, {len(stuck)} time{'s' * (len(stuck) > 1)}, the last {' to '.join(stuck[-1])}: "
+              "not a real market then (references/test-a-belief.md, \"Mistakes\")")
     if before:
         print(f"  this episode used {before['days']} days, {before['from']} to {before['to']}: its numbers may change. "
               "Run its data script again and compare")

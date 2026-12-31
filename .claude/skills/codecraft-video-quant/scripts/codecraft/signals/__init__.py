@@ -26,8 +26,8 @@ from .indicators import (between, bollinger, crosses_above, crosses_below, diver
                          unusual_volume)
 from .lines import follows, last_night, line
 from .prices import fetch, load_prices, Market, save_prices
-from .rounds import rounds
+from .rounds import deepest_fall, rounds
 
-__all__ = ["PASS_BELOW", "Market", "Rule", "after", "between", "bollinger", "crosses_above", "crosses_below", "divergence", "ema", "fetch",
+__all__ = ["PASS_BELOW", "Market", "Rule", "after", "between", "bollinger", "crosses_above", "crosses_below", "deepest_fall", "divergence", "ema", "fetch",
            "follows", "last_night", "line", "load_prices", "macd", "new_high", "new_low", "other_days", "rounds", "rsi", "save_prices", "sma", "stochastic", "test_all", "totals",
            "tune", "unusual_volume"]

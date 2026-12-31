@@ -79,3 +79,8 @@ def test_the_guide_names_every_key():
     page = (Path(__file__).resolve().parents[2] / "references" / "test-a-belief.md").read_text(encoding="utf-8")
     got = S.rounds({"A": market([10, 11, 12, 10, 8, 9, 12])}, held([1, 1, 0, 0, 1, 0, 0]))["A"]
     assert "S.rounds(" in page and not [k for k in got if not re.search(rf"`{k}`", page)]
+
+
+def test_the_deepest_fall_says_from_which_day_to_which():
+    assert S.deepest_fall(np.array([10, 12, 9, 15, 14, 6, 20.0])) == {"fall_pct": -60.0, "top": 3, "low": 5}
+    assert S.deepest_fall(np.array([1, 2, 3.0]))["fall_pct"] == 0.0

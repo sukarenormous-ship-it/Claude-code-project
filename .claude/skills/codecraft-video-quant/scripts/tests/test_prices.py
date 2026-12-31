@@ -60,3 +60,18 @@ def test_prices_says_from_when_each_part_can_be_used(monkeypatch, tmp_path, caps
     out = capsys.readouterr().out
     assert "high and low from 1970-01-01" in out and "no usable volume" in out
     assert S.load_prices(tmp_path / "data" / "prices.npz")["ดัชนี"].high is not None
+
+
+def test_a_close_that_does_not_move_for_two_weeks_is_a_broken_record_not_a_calm_market():
+    m = market()
+    c = m.close.copy()
+    c[100:112], c[500:508] = c[100], c[500]                                 # a real share has stood still 8 days; a feed, for two years
+    assert m._replace(close=c).stuck() == [("1970-04-11", "1970-04-22")] and market().stuck() == []
+
+
+def test_prices_names_a_stretch_of_one_repeated_price(monkeypatch, tmp_path, capsys):
+    c = market().close.copy()
+    c[100:112], c[300:350] = c[100], c[300]
+    monkeypatch.setattr(store, "fetch", lambda symbol: market(close=c))
+    assert store.prices_main([str(tmp_path), "หุ้น=STILL"]) == 0
+    assert "2 times, the last 1970-10-28 to 1970-12-16" in capsys.readouterr().out

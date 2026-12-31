@@ -15,10 +15,11 @@ from .prices import Market
 YEAR = 86400 * 365.25
 
 
-def _deepest(steps: np.ndarray) -> float:
-    """The deepest fall in %, from the highest the money has been. `steps`: what each day multiplies it by."""
-    money = np.cumprod(np.r_[1.0, steps])
-    return round(float((money / np.maximum.accumulate(money) - 1).min() * 100), 1)
+def deepest_fall(money: np.ndarray) -> dict:
+    """The deepest fall from the highest the money (or a price) has been, in %, and the places of that top and that low (`m.day(top)`)."""
+    fall = money / np.maximum.accumulate(money) - 1
+    low = int(fall.argmin())
+    return {"fall_pct": round(float(fall[low] * 100), 1), "top": int(money[:low + 1].argmax()), "low": low}
 
 
 def _rounds(m: Market, rule: Rule, first: int) -> dict:
@@ -39,7 +40,8 @@ def _rounds(m: Market, rule: Rule, first: int) -> dict:
             "worst_from": None if worst is None else day(buy[worst]), "worst_to": None if worst is None else day(sell[worst]),
             "days_a_round": mean(sell - buy, 1), "in_market_pct": mean(100.0 * held, 1),
             "rule_100_becomes": round(float(100 * mine.prod())), "hold_100_becomes": round(float(100 * step.prod())),
-            "rule_deepest_fall_pct": _deepest(mine), "hold_deepest_fall_pct": _deepest(step)}
+            "rule_deepest_fall_pct": deepest_fall(np.cumprod(np.r_[1.0, mine]))["fall_pct"],
+            "hold_deepest_fall_pct": deepest_fall(c)["fall_pct"]}
 
 
 def rounds(prices: dict[str, Market], rule: Rule, first: int = 0) -> dict:

@@ -38,6 +38,12 @@ class Market(NamedTuple):
         start = bad[-1] + 1 if len(bad) else 0
         return self.day(start) if start <= len(self.close) - n else None
 
+    def stuck(self, days: int = 10) -> list[tuple[str, str]]:
+        """Stretches where the close is the same `days` days running or more, first and last day of each. Real shares have stood still
+        for 8 days; a feed with nothing to give has repeated one price for two years."""
+        turn = np.flatnonzero(np.r_[True, np.diff(self.close) != 0, True])
+        return [(self.day(a), self.day(b - 1)) for a, b in zip(turn, turn[1:]) if b - a >= days]
+
 
 KEYS = "tphlv"                          # how the file names each field of a Market, in order
 

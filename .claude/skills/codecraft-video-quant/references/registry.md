@@ -111,3 +111,6 @@ first in the outline. The approved script on probability, written before, makes 
 2026-12-31, `.49`: `S.rounds`, what a rule with an exit does to the money (how often it gains, how much a round, what 100 becomes beside just holding). The second
 episode that needed it: moving average and the Bollinger Bands trial had each written their own. The same numbers as both on 8 markets; the one place they differ is a
 round open on, or sold on, the last day. `cc status` no longer says `1 to fix` about a content check that comes a step later.
+`.50`: `S.deepest_fall` for money a script worked out itself (second use: moving average, then the diversification trial); `cc prices` names stretches where the feed repeats one price for two weeks or more. Guide:
+what two scripts on new topics taught (one long move; the link between good and cost said aloud; a comparison differs in one thing; the last scene asks only for what was shown). Trial:
+`docs/superpowers/trials/six-moves.md` in the channel's repository.

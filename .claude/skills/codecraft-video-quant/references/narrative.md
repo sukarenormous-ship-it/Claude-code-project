@@ -135,7 +135,8 @@ what is only quoted is where a script goes wrong with confidence.
 
 The six moves say what is told, and the ladder in which steps. A topic that is an idea rather than a
 belief (a concept, what a word means) is mostly ladder: start from what the viewer knows, show the idea working once, then give it
-the name people in the field use, at that same rung. A viewer left with the idea but not its name cannot look it up or recognise it elsewhere.
+the name people in the field use, at that same rung. A viewer left with the idea but not its name cannot look it up or recognise it elsewhere;
+a name there is no time to explain (`correlation`) stands on the screen at that rung, for looking up.
 
 **When the topic is a tool**, two things more:
 
@@ -211,7 +212,8 @@ this story replaces the preset's structure: no `DO / DON'T` scene is needed.
 3. **Teach the belief fairly first**: how people really use it and why it sounds right. Then test it.
 4. **Turn the story with two real pictures**: one where it worked perfectly, one where it failed. Say that
    both were picked. That is why every case has to be counted.
-5. **Give the pass mark before the result**, and never a result without what it is compared with.
+5. **Give the pass mark before the result**, and never a result without what it is compared with. The two sides of a comparison differ in the one thing the clip is about: ten shares against half a share
+   and half gold differ in two, and the listener asks whether gold helped or just owning less. The same half moved to another share (62% lost), to gold (40%) or to cash (36%) answers it.
 6. **Ask the viewer's objection for them** (`งั้นหาเลขเฉพาะตัวเลยสิ`) and test that too.
 7. **Conclude no more than the evidence**: `ยังไม่เห็นหลักฐาน`, not `ใช้ไม่ได้`. Leave a question the viewer can
    use on the next claim they hear.
@@ -371,10 +373,10 @@ every second of voice. So before the user is asked, answer each line below at th
 missing, and show them that list with the script:
 
 1. The script follows `โครงเรื่อง`, which the user agreed to, and all [six moves](#the-idea-every-script-shares) are heard in it: each scene is a rung in the ladder's order, every term and every step of a calculation comes before it is used, and nothing rests on a `[จำได้]` line. One question is asked first and answered last; the angle is the one the data gave.
-2. Every number is in `data/*.json` or on a quoted page, written in digits (the toolkit writes them out for the voice), with its period and its condition in the same scene.
+2. Every number is in `data/*.json` or on a quoted page, written in digits (the toolkit writes them out for the voice), with its period and its condition in the same scene. A sum the viewer can do in their head comes out (half of 52 and half of 8 is `ราวๆ 30`, not 31).
 3. Before any result: what is measured, on what, since when, and compared with what; where the verdict hangs on luck, the pass mark too.
 4. Each result stands beside its comparison and the number of cases it rests on, spoken or on screen. `ไม่ผ่าน` also says which it is: it did not help, or it helped no more than luck did.
-5. Luck is worked out: how many of 100 do as well, how many things were tried, how many luck alone would pass. It is told where the verdict hangs on it; otherwise this line says why it is not.
+5. Luck is worked out: how many of 100 do as well, how many things were tried, how many luck alone would pass. It is told where the verdict hangs on it; otherwise this line says why it is not. For two ways of holding money compared: does it hold for the other shares, markets and periods tried.
 6. The conclusion is no wider than the test, and rests only on what the voice has said; a result that goes against it is answered beside it, not left a scene earlier; both sides are told; what was left out or not tested is said in a scene.
 7. Told, not written ([Talk like a kind teacher](#talk-like-a-kind-teacher)); the speaker claims no title and asks for no trust.
 8. Every English term is in the glossary, explained where it is first said, and the voice has a way to say it ([audio.md](audio.md)).

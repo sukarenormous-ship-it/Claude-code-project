@@ -18,6 +18,7 @@ How to run one:
 | [rsi-script.md](rsi-script.md) | Steps 1 and 2 from one sentence of the owner's, with real data |
 | [outline-before-script.md](outline-before-script.md) | Whether the writer stops at the outline and accounts for every part of the topic |
 | [moving-average-script.md](moving-average-script.md) | Whether one plain sentence gives the script the owner wants, before and after the fresh reader |
+| [six-moves.md](six-moves.md) | Whether the idea of the three approved scripts carries over to a topic nobody had written yet |
 | [memory.md](memory.md) | Whether a fresh agent knows where the channel stands, from the repository alone |
 | [storyboard.md](storyboard.md) | Step 3 from an approved script, and how much has to be written by hand |
 | [lively-look.md](lively-look.md) | Whether someone who has read only the guides makes pictures that move the way the owner chose |
