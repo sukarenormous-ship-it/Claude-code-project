@@ -14,7 +14,7 @@ Fixed before looking at any result (2026-12-31):
   pair      belief: two companies in one business drift apart, then come back.
             KBANK-BBL, KBANK-KTB, PTT-PTTEP. Line through the last 250 days of log prices; the day the gap first passes 2 standard deviations,
             hold the gap with that day's slope for 20 days, bet on it closing. Same pass mark: the same days shifted along the history.
-  one day   how much a single day can move the line of ep09: the day that changes the slope most when left out.
+  one day   how much a single day can move the line of ep10: the day that changes the slope most when left out.
 Price only: no dividends, fee or slippage. PTTEP counts from 2005-09-30: before that Yahoo repeats one price for 509 days (seen after the first run).
 """
 import json

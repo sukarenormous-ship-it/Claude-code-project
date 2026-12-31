@@ -94,6 +94,18 @@ The belief story and the five-beat pattern below arrange the rungs; they do not 
 belief (a concept, what a word means) is mostly ladder: start from what the viewer knows, show the idea working once, then give it
 the name people in the field use, at that same rung. A viewer left with the idea but not its name cannot look it up or recognise it elsewhere.
 
+**When the topic is a tool, show what it is worked out from, so that it can be seen.** The user's words (2026-12-31), on a script that said what
+the line of linear regression is for and hardly how it comes about: explain the principle, the way the RSI script says simply what RSI is worked
+out from; that one was easy to follow and `เห็นภาพ`. Its way of telling, in this order:
+
+1. One sentence on what the tool looks at, before any step: `มันดูราคาช่วง 14 วันที่ผ่านมา ว่าฝั่งขึ้นหรือฝั่งลงแรงกว่ากัน`, `หาเส้นที่อยู่ใกล้ทุกจุดที่สุด`.
+2. The calculation once, in numbers small enough to check in one's head, one step a scene: `ขึ้นรวม 8 บาท ลงรวม 2 บาท RSI ก็คือ 80`.
+3. A picture for each step that is the step itself and moves as it is told: the needle climbs past 70; each miss opens into a square, the line turns
+   and the squares shrink. A step you cannot picture is one you have not understood yet.
+4. The reason for each step, before the viewer asks for it: `บวกกันตรงๆ ไม่ได้ เพราะมันหักล้างกันหมด`.
+
+When this does not fit beside the test of the tool, it is a clip of its own and comes first.
+
 The user sees the outline before any scene is written. The message that shows it reads in about two minutes and holds four things, in
 this order:
 

@@ -8,7 +8,7 @@ description: >-
   สคริปต์วิดีโอ, พากย์เสียง / TTS, ซับไตเติล, or to revise, re-render, QC, or package an
   episode; or mentions Codecraft, timeline.json, or an episode folder under videos/.
 metadata:
-  version: 2026-12-31.41
+  version: 2026-12-31.42
   base: codecraft-video (2026-12-17)
 ---
 
@@ -184,6 +184,7 @@ Full list: [registry.md](references/registry.md).
 | Adding motion to raise a full-frame score on Light Editorial | Thresholds apply to the ROI, not the whole frame |
 | Opening many probe frames one by one | View `contact_sheet.jpg` once |
 | A number in the script differs from the data, so the claim is edited to match the script | Fix the script. `facts.json` records what is true, not what was written |
+| A tool explained by what it is for, and hardly by what it is worked out from | One sentence, then the calculation once in small numbers, each step a picture ([narrative.md](references/narrative.md#the-outline)) |
 | Two questions squeezed into one Short, or a series planned only because there is more to say | Cut what is said twice, then the table in [One clip, or several?](references/narrative.md#one-clip-or-several). What is merely more goes to `เก็บ`, for the long video |
 | Writing scenes from what you remember of the topic | Fill `รู้อะไรบ้าง` first: every part, each line marked with how it is known. A `[จำได้]` line carries nothing |
 | Telling the reviewer what the script means, or what you expect | Give only the brief's path. A primed reviewer repeats your blind spots |

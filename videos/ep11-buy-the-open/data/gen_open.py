@@ -4,7 +4,7 @@ Fixed before looking at any result (2026-12-31):
   belief      American shares rose last night, so buy Thai shares when the market opens: they will rise after them
   x           last night: the change of the S&P 500 in the one New York session between two Thai trading days (other nights left out and counted)
   y           the day of TDEX cut in two at the opening price: last close to open (`jump`), which nobody who buys at the open gets, and open to close
-              (`rest`), which they do; and the two together (`whole`, the number of ep09)
+              (`rest`), which they do; and the two together (`whole`, the number of ep10)
   pass mark   the same nights put beside other days, every shift of at least 20 days: fewer than 5 of 100 give a slope as steep
   first day   the first day from which the market has a real opening price (open differs from close on 90% of the days of a year)
 Tried afterwards, and told as such: PTT and AOT; and the trade itself, bought at the open and sold at the close on every day after a night that rose

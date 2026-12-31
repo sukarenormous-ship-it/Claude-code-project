@@ -8,8 +8,8 @@ Fixed before looking at any result (2026-12-31):
   line        ordinary least squares, y = start + slope * x
   pass mark   the same nights put beside other days, every shift of at least 20 days: fewer than 5 of 100 give a slope as steep
   new data    a line drawn on the first half of the days, judged on the second half against guessing the average of the first half
-  first day   9 Dec 2008, the first day from which Yahoo has real opening prices of TDEX, so that this episode and the next (ep10, which cuts the
-              day in two at the opening price) cover the same years; ep10 has 3 days fewer, days whose opening price is missing
+  first day   9 Dec 2008, the first day from which Yahoo has real opening prices of TDEX, so that this episode and the next (ep11, which cuts the
+              day in two at the opening price) cover the same years; ep11 has 3 days fewer, days whose opening price is missing
 Price only: no dividends, fee or slippage.
 """
 import json

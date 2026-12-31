@@ -110,7 +110,7 @@ pair their changes by date yourself. `follows` returns:
 | `rose_after_up_pct`, `rose_after_down_pct`, `rose_any_day_pct` | 55.8, 38.7, 48.1 | how often the other rose when the first one had risen, had fallen, and on any day |
 | `after_up_pct`, `after_down_pct`, `any_day_pct` | 0.218, −0.196, 0.032 | its average change then |
 
-A line that is there is not yet money: ask when in the day the move happens, and what is left once a viewer could have bought (ep10). `S.line(x, y)` is
+A line that is there is not yet money: ask when in the day the move happens, and what is left once a viewer could have bought (ep11). `S.line(x, y)` is
 the plain line (`slope`, `start`, `r2_pct`, `left`: how far each point is from it), for a worked example in round numbers.
 
 ## Mistakes that were made, so they are not made again
