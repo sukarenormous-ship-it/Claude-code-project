@@ -31,12 +31,13 @@ it belongs in the earlier one. Import a module, not another file's private name:
 | Opening sources, running a data script again | `facts/evidence.py` |
 | The brief for the independent reviewer, and its answer | `facts/reviewer.py` |
 | `facts.md` · what an approval covers | `facts/report.py` · `facts/decisions.py` |
-| The channel's own voice · how it sounds · a paid voice | `voice/local.py`, `voice/worker.py` · `voice/trim.py` · `voice/gemini.py` |
+| The channel's own voice, and its comparison with the kept recording · how it sounds · a paid voice | `voice/local.py` (`compare_with_kept`), `voice/worker.py` · `voice/trim.py` · `voice/gemini.py` |
 | When each word was heard, which were misread; how long the voice takes to say a line (`seconds`) | `voice/transcript.py` |
 | English words cut from a recording | `voice/words.py`; the recordings: `assets/voices/male-words/` |
 | `cc tts` | `voice/narration.py`; takes on disk: `episode/takes.py` |
 | The storyboard and the contact sheet | `video/sheets.py` |
 | Rendering · motion and layout checks · sound · final check | `video/render.py` · `video/probe.py`, `video/lint.py` · `video/sound.py` · `video/qc.py` |
+| `cc preflight`: the programs, and the kept pictures drawn again | `workflow/preflight.py`; the pictures and the kept voice: `assets/reference/` |
 | The six steps, `cc status`, `cc gate` (approve, close, reopen), `cc init` | `workflow/steps.py` |
 | What `cc status` and `cc init` say is already there: in each episode, and for the whole channel | `workflow/shelf.py` |
 | What `cc status <episode_dir>` says of a script with no yes yet: length, words not settled, lines from memory | `workflow/draft.py` |

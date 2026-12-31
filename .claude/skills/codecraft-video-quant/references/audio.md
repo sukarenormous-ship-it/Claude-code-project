@@ -46,7 +46,7 @@ length from its script. Scene length follows the voice, never the reverse, so `c
 
 | Backend (`episode.voice.backend`) | Use | Cost |
 |---|---|---|
-| `local` | **The channel's male voice** (VoxCPM2, on this machine). `cc voice setup` installs it once per machine: 2 min 39 s and 8.7 GB of disk when measured. It needs about 8 GB of memory while it speaks, so a second voice run waits for the first. Numbers are read as Thai words; up to 3 takes a scene until one passes. Leave `speed` at 1.0: speeding up finished speech makes it echo, and `cc tts` refuses it | none |
+| `local` | **The channel's male voice** (VoxCPM2, on this machine). `cc voice setup` installs it once per machine (2 min 39 s and 8.7 GB of disk when measured), then says one kept sentence and compares it with the channel's recording ([new-machine.md](new-machine.md)). It needs about 8 GB of memory while it speaks, so a second voice run waits for the first. Numbers are read as Thai words; up to 3 takes a scene until one passes. Leave `speed` at 1.0: speeding up finished speech makes it echo, and `cc tts` refuses it | none |
 | `gemini` | Google AI Studio, model `gemini-3.8-flash-tts` (supports Thai; the `-lite` model does not). Needs `GEMINI_API_KEY` | **Paid: confirm with the user first** |
 | `file` | Human VO, or takes made elsewhere. Put `sNN.wav` files in `vo_in/`. Heard and timed the same way when `cc voice setup` has been run | none |
 | `stub` | Silent placeholders sized from the script, for layout work before the voice exists | none |
@@ -54,7 +54,7 @@ length from its script. Scene length follows the voice, never the reverse, so `c
 Speaking is slow: an 88 s Short took 15 minutes on 4 CPUs, so run `cc tts` in the background. Moving a marker or a subtitle
 break later costs nothing: run `cc tts` again, and it takes the time of its new word from what was already heard.
 
-A cloud machine is wiped between sessions, so a new session runs `cc voice setup` again. If the download is refused, use `file`.
+A cloud machine is wiped between sessions, so a new session that makes narration runs `cc voice setup` again. If the download is refused, use `file`.
 
 The Gemini API has no numeric speed: `voice.speed` and `voice.style` are sent as a description of
 the delivery, so pace is approximate. Every paid take is kept in `audio_cache/takes/`, even one that is then

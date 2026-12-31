@@ -398,3 +398,60 @@ def test_two_voice_runs_take_turns(tmp_path, monkeypatch):
     [r.start() for r in runs]
     [r.join() for r in runs]
     assert log.read_text().split() == ["in", "out", "in", "out"]
+
+
+# ---- after `cc voice setup`: the kept sentence is said again and compared with the kept recording ----
+
+def _duller(x):
+    return np.convolve(x, np.ones(160) / 160, mode="same")
+
+
+@pytest.fixture
+def newly_set_up(tmp_path, monkeypatch):
+    """A machine where the voice was just installed. Returns a function that decides how it sounds there."""
+    kept = tmp_path / "reference" / "voice.wav"
+    kept.parent.mkdir()
+    wav.write_wav(kept, speechy(5.0, f0=130.0))
+    kept.with_suffix(".json").write_text(json.dumps({"text": "ประโยคต้นแบบ", "seed": 1, "gender": "male"}), encoding="utf-8")
+    asked = []
+
+    def sounds(samples):
+        monkeypatch.setattr(local, "speak", lambda jobs: (asked.extend(jobs), wav.write_wav(Path(jobs[0]["out"]), samples)))
+    monkeypatch.setattr(local, "KEPT", kept)
+    monkeypatch.setattr(local, "HOME", tmp_path / "home")
+    monkeypatch.setattr(local, "setup", lambda: None)
+    monkeypatch.setattr(local, "ready", lambda: True)
+    sounds.asked = asked
+    return sounds
+
+
+def test_the_channels_voice_on_a_new_machine_passes(newly_set_up, capsys):
+    newly_set_up(speechy(5.1, f0=132.0))
+    assert local.voice_main(["setup"]) == 0
+    out = capsys.readouterr().out
+    assert "sounds like the kept recording" in out and str(local.HOME / "said-here.wav") in out
+    assert [(j["text"], j["seed"], j["gender"]) for j in newly_set_up.asked] == [("ประโยคต้นแบบ", 1, "male")]
+
+
+@pytest.mark.parametrize("samples, what", [
+    (speechy(5.0, f0=165.0), ["pitch", "brightness"]), (speechy(3.5, f0=130.0), ["length"]),
+    (_duller(speechy(5.0, f0=130.0)), ["brightness"])], ids=["higher", "faster", "duller"])
+def test_another_voice_does_not_pass_and_the_difference_is_named(newly_set_up, capsys, samples, what):
+    newly_set_up(samples)
+    assert local.voice_main(["setup"]) == 1
+    out = capsys.readouterr().out
+    assert [w for w in ("pitch", "length", "brightness") if f"{w} " in out.split("differs")[1]] == what
+    assert "listen" in out and str(local.KEPT) in out and str(local.HOME / "said-here.wav") in out
+
+
+def test_a_channel_with_no_kept_recording_is_told_and_not_stopped(newly_set_up, capsys, tmp_path, monkeypatch):
+    monkeypatch.setattr(local, "KEPT", tmp_path / "none.wav")
+    newly_set_up(speechy(5.0, f0=165.0))
+    assert local.voice_main(["setup"]) == 0
+    assert "no kept recording" in capsys.readouterr().out and not newly_set_up.asked
+
+
+def test_the_kept_recording_is_the_channels_voice_and_the_earlier_voice_is_not():
+    earlier = local.VOICES_DIR / "earlier" / "male.wav"
+    assert local.differences(local.KEPT, local.KEPT) == []
+    assert any(d.startswith("pitch") for d in local.differences(earlier, local.KEPT))

@@ -1,4 +1,4 @@
-"""WAV files: read, write, convert to 48 kHz mono, and measure the pitch."""
+"""WAV files: read, write, convert to 48 kHz mono, and measure the pitch and the brightness."""
 from __future__ import annotations
 
 import subprocess
@@ -36,6 +36,20 @@ def to_48k_mono(src: Path, dst: Path) -> None:
                         "-c:a", "pcm_s16le", "-f", "wav", str(dst)], capture_output=True, text=True)
     if r.returncode != 0:
         raise TTSError(f"{src} is not readable audio: {r.stderr.strip()[-300:]}")
+
+
+def brightness(wav_path: Path | str) -> float:
+    """Where the weight of the voice's sound lies, in Hz (spectral centroid below 8 kHz over the loud frames), or 0.0 if silent."""
+    x, sr = read_wav(Path(wav_path))
+    size, hop = int(sr * 0.04), int(sr * 0.02)
+    if len(x) < size or np.abs(x).max() < 1e-3:
+        return 0.0
+    frames = np.lib.stride_tricks.sliding_window_view(x, size)[::hop]
+    rms = np.sqrt((frames ** 2).mean(axis=1))
+    power = (np.abs(np.fft.rfft(frames[rms > 0.25 * rms.max()] * np.hanning(size), axis=1)) ** 2).mean(axis=0)
+    hz = np.fft.rfftfreq(size, 1 / sr)
+    low = hz <= 8000
+    return float((hz[low] * power[low]).sum() / power[low].sum())
 
 
 def f0_median(wav_path: Path | str) -> float:

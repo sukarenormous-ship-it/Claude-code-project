@@ -12,11 +12,11 @@ import tempfile
 import time
 from pathlib import Path
 
-from ..paths import VOICES_DIR
+from ..paths import SKILL_DIR, VOICES_DIR
 from . import words
 from .transcript import spoken
 from .trim import trim
-from .wav import read_wav, to_48k_mono, write_wav
+from .wav import brightness, f0_median, read_wav, to_48k_mono, write_wav
 
 HOME = Path(os.environ.get("CODECRAFT_VOICE_HOME") or Path.home() / ".cache" / "codecraft" / "voice")
 WORKER = Path(__file__).with_name("worker.py")
@@ -25,6 +25,8 @@ CPU_INDEX = "https://download.pytorch.org/whl/cpu"
 MODELS = {"voxcpm2": ("openbmb/VoxCPM2", "7936080b41163874f38610f46f438e2c0757f9fd"),
           "whisper": ("mobiuslabsgmbh/faster-whisper-large-v3-turbo", "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf")}
 NEED_GB = 12
+KEPT = SKILL_DIR / "assets" / "reference" / "voice.wav"    # one sentence as the channel's owner accepted it; its words and seed in voice.json
+NEAR = {"pitch": 0.10, "length": 0.10, "brightness": 0.25}     # how far a new recording of the same sentence may be from it
 
 
 class VoiceError(Exception):
@@ -137,6 +139,32 @@ def setup() -> None:
     (HOME / "ready.json").write_text(_parts(), encoding="utf-8")
 
 
+def differences(said: Path, kept: Path) -> list[str]:
+    """How a recording of the kept sentence differs from the kept one: another speaker, another speed, another sound."""
+    def measure(p: Path) -> dict[str, tuple[float, str]]:
+        x, sr = read_wav(p)
+        return {"pitch": (f0_median(p), "Hz"), "length": (len(x) / sr, "s"), "brightness": (brightness(p), "Hz")}
+    here, there = measure(said), measure(kept)
+    return [f"{what} {here[what][0]:.4g} {unit}, kept {value:.4g} {unit}" for what, (value, unit) in there.items()
+            if abs(here[what][0] / value - 1) > NEAR[what]]
+
+
+def compare_with_kept() -> bool:
+    """Say the kept sentence on this machine. True when it sounds like the channel's voice, or when there is nothing to compare with."""
+    if not KEPT.is_file():
+        print(f"no kept recording to compare this voice with ({KEPT}): see references/channel.md")
+        return True
+    said = HOME / "said-here.wav"
+    HOME.mkdir(parents=True, exist_ok=True)
+    print("saying the kept sentence (about 2 minutes) ...", flush=True)
+    speak([{**{k: v for k, v in json.loads(KEPT.with_suffix(".json").read_text(encoding="utf-8")).items() if k in ("text", "seed", "gender")},
+            "out": str(said)}])
+    wrong = differences(said, KEPT)
+    print(f"the voice on this machine {'differs: ' + '; '.join(wrong) if wrong else 'sounds like the kept recording'}\n"
+          f"  said here: {said}\n  kept: {KEPT}\nLet the channel's owner listen to both once before a clip is made with it.")
+    return not wrong
+
+
 def make_word(word: str, sentence: str, out: Path, gender: str) -> None:
     """Say an English sentence in the channel's voice and cut one word out of it."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -151,7 +179,7 @@ def voice_main(argv: list[str]) -> int:
                                  "once set up), also used to listen back to any narration.")
     sub = ap.add_subparsers(dest="action")
     sub.add_parser("status", help="is it installed? (the default)")
-    sub.add_parser("setup", help="install it once per machine")
+    sub.add_parser("setup", help="install it once per machine, then say one sentence and compare it with the channel's kept recording")
     w = sub.add_parser("word", help="an English word the voice says badly in Thai: cut it from an English sentence, to listen to")
     w.add_argument("word")
     w.add_argument("sentence", help="an English sentence with the word near its end, and another short sentence after it")
@@ -161,6 +189,8 @@ def voice_main(argv: list[str]) -> int:
     try:
         if a.action == "setup":
             setup()
+            if not compare_with_kept():
+                return 1
         if a.action == "word":
             if not ready():
                 raise VoiceError("the local voice is not set up; run `cc voice setup`")
