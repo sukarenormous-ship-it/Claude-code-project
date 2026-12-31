@@ -34,6 +34,7 @@ class SignalBars(Board):
     def plan(self):
         c, p, P = self.ctx, self.p, self.portrait
         luck, verdict, extra = p.get("luck"), p.get("verdict"), p.get("extra")
+        self.luck, self.people = None, []
         extra_h = c.px((170 if P else 126) if extra.get("then") else 110) if extra else 0
         head, main, note = rows(self.area, [c.px(200 if P else 150), None, c.px(80 if P else 50)], c.px(22))
         title, count = rows(head, [None, c.px(56 if P else 46)], c.px(6))
@@ -46,8 +47,19 @@ class SignalBars(Board):
         else:
             chart, side = (cols(main, 0.52, c.px(70)) if luck or verdict or extra else (main, main))
             a, b, e = rows(side, [None, c.px(112) if verdict else 0, extra_h], gap)
-        # the two bars: a value above each (below it when negative), its name under the chart
-        vals = [float(b_["value"]) for b_ in p["bars"]]
+        self.plan_bars(chart)
+        if luck:
+            self.plan_luck(luck, a)
+        if verdict:
+            self.later("verdict", self.at(verdict.get("at"), self.dur * 0.7), self.pill("verdict.text", verdict["text"], b, self.tone(verdict.get("tone"), "warn"), "verdict"), how="stamp")
+        if extra:
+            inner = (e[0] + c.px(24), e[1] + c.px(8), e[2] - c.px(24), e[3] - c.px(8))
+            self.said("extra", extra, inner, SMALL, self.at(extra.get("at"), self.dur * 0.8), self.panel(e, self.tone(extra.get("tone"), "warn"), id="extra"))
+
+    def plan_bars(self, chart):
+        """The two bars on one scale: a value above each (below it when negative), its name under the chart."""
+        c, p = self.ctx, self.p
+        vals = [float(b["value"]) for b in p["bars"]]
         plot, names = rows(chart, [None, c.px(70)], c.px(10))
         lo, hi, room = min(0.0, *vals), max(0.0, *vals), c.px(112)
         self.top, bottom = plot[1] + room, plot[3] - (room if lo < 0 else 0)
@@ -61,44 +73,42 @@ class SignalBars(Board):
             self.spots.append((cx, w, col, vals[i], decimals, self.at(bar.get("at"), 0.4 + 1.2 * i)))
             self.fixed(self.words(f"bars[{i}].label", bar["label"], (half[0], names[1], half[2], names[3]), SMALL, self.col("text2"), "medium"))
         self.value_px = self.ctx.px(82)
-        ends = plot[0], plot[2]
+        self.ends = ends = plot[0], plot[2]
         self.fixed(lambda lay: ImageDraw.Draw(lay).line((ends[0], self.zero, ends[1], self.zero), fill=self.col("text") + (255,), width=c.px(6)) or [])
         self.level_at = self.at(p["level_at"]) if "level_at" in p else None
-        self.ends = ends
-        self.luck, self.people = None, []
-        if luck:
-            people = self.lively and P                  # lying down there is no room for five rows of them
-            words, track, marks = rows(a, [None, 5 * ((a[2] - a[0]) // ROW) if people else c.px(46), c.px(62)], c.px(26))
-            if not P:                                   # beside the bars there is height to spare: keep the three together
-                spare = max(0, (words[3] - words[1]) - c.px(170))
-                words = (words[0], words[1] + spare, words[2], words[3])
-            self.track, self.span = track, max(TRACK_MAX, min(100, luck["value"] * 1.25))
-            self.luck = (float(luck["value"]), float(luck["limit"]), self.at(luck.get("at"), self.dur * 0.45))
-            at, unit = self.luck[2], luck["unit"]
-            self.counting, self.marked = self.at(luck.get("value_at"), at + 0.4), self.at(luck.get("limit_at"), at)
-            tag = lambda v: (int(max(track[0], min(track[2] - c.px(300), self.tx(v) - c.px(150)))), marks[1])
-            col = self.tone("do" if self.luck[0] < self.luck[1] else "warn")
-            near = abs(self.tx(self.luck[0]) - self.tx(self.luck[1])) < c.px(300)
-            under = self.crowd(track) if people else \
-                lambda lay: ImageDraw.Draw(lay).rounded_rectangle(track, c.px(22), fill=self.col("grid") + (255,)) or []
-            self.later("luck", at, self.words("luck.text", luck["text"], words, MID), under)
-            if people:
-                self.later("mark", self.marked, self.pass_mark(track))
-            limit = (track[0], marks[1], tag(self.luck[1])[0] + c.px(300), marks[3])
-            value = (tag(self.luck[0])[0], marks[1], track[2], marks[3])
-            below = near and self.luck[0] < self.luck[1]
-            if below:                                   # close together on the track: each named on its own side
-                value, limit = cols(marks, 0.36, c.px(20))
-            elif near:
-                limit, value = cols(marks, 0.5, c.px(20))
-            self.later("limit", self.marked if "limit_at" in luck else at + 0.4, self.words("luck.limit", f"เกณฑ์: ไม่ถึง {luck['limit']:g} {unit}", limit, SMALL, self.tone("risk"), align="l"))
-            self.later("value", self.counting + LIGHTING, self.words("luck.value", f"{luck['value']:g} {unit}", value, SMALL, col, "extrabold", "r" if near and not below else "l"))
-            self.luck_col = col
-        if verdict:
-            self.later("verdict", self.at(verdict.get("at"), self.dur * 0.7), self.pill("verdict.text", verdict["text"], b, self.tone(verdict.get("tone"), "warn"), "verdict"), how="stamp")
-        if extra:
-            inner = (e[0] + c.px(24), e[1] + c.px(8), e[2] - c.px(24), e[3] - c.px(8))
-            self.said("extra", extra, inner, SMALL, self.at(extra.get("at"), self.dur * 0.8), self.panel(e, self.tone(extra.get("tone"), "warn"), id="extra"))
+
+    def plan_luck(self, luck, area):
+        """How often luck does as well: the 100 people, or a track of 100, with the pass mark and the count under it."""
+        c = self.ctx
+        people = self.lively and self.portrait          # lying down there is no room for five rows of them
+        words, track, marks = rows(area, [None, 5 * ((area[2] - area[0]) // ROW) if people else c.px(46), c.px(62)], c.px(26))
+        if not self.portrait:                           # beside the bars there is height to spare: keep the three together
+            spare = max(0, (words[3] - words[1]) - c.px(170))
+            words = (words[0], words[1] + spare, words[2], words[3])
+        self.track, self.span = track, max(TRACK_MAX, min(100, luck["value"] * 1.25))
+        self.luck = (float(luck["value"]), float(luck["limit"]), self.at(luck.get("at"), self.dur * 0.45))
+        at, unit = self.luck[2], luck["unit"]
+        self.counting, self.marked = self.at(luck.get("value_at"), at + 0.4), self.at(luck.get("limit_at"), at)
+        self.luck_col = self.tone("do" if self.luck[0] < self.luck[1] else "warn")
+        under = self.crowd(track) if people else \
+            lambda lay: ImageDraw.Draw(lay).rounded_rectangle(track, c.px(22), fill=self.col("grid") + (255,)) or []
+        self.later("luck", at, self.words("luck.text", luck["text"], words, MID), under)
+        if people:
+            self.later("mark", self.marked, self.pass_mark(track))
+        limit, value, side = self.luck_marks(marks)
+        self.later("limit", self.marked if "limit_at" in luck else at + 0.4, self.words("luck.limit", f"เกณฑ์: ไม่ถึง {luck['limit']:g} {unit}", limit, SMALL, self.tone("risk"), align="l"))
+        self.later("value", self.counting + LIGHTING, self.words("luck.value", f"{luck['value']:g} {unit}", value, SMALL, self.luck_col, "extrabold", side))
+
+    def luck_marks(self, marks):
+        """Where the pass mark and the count are named under the track, and which side the count starts from."""
+        c, (value, limit, _) = self.ctx, self.luck
+        if abs(self.tx(value) - self.tx(limit)) < c.px(300):            # close together on the track: each named on its own side
+            if value < limit:
+                left, right = cols(marks, 0.36, c.px(20))
+                return right, left, "l"
+            return (*cols(marks, 0.5, c.px(20)), "r")
+        x_of = lambda v: int(max(self.track[0], min(self.track[2] - c.px(300), self.tx(v) - c.px(150))))
+        return (self.track[0], marks[1], x_of(limit) + c.px(300), marks[3]), (x_of(value), marks[1], self.track[2], marks[3]), "l"
 
     def crowd(self, rect):
         """The 100 people standing in `rect`, grey."""

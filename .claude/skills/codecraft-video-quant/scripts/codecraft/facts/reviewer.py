@@ -9,7 +9,8 @@ from pathlib import Path
 
 from .. import scenes as templates
 from ..episode import timeline as T
-from . import evidence, glossary
+from ..files import write_json, write_text
+from . import glossary
 from .claims import GUIDE, Finding, load, sources, viewer_text, viewer_words
 from .numbers import squash
 
@@ -97,9 +98,9 @@ def brief(ep_dir: Path | str, only: list[str] | None = None) -> Path:
     lines = [*_script_and_sources(ep_dir, texts, asked, claims), BRIEF_TAIL % (code, ", ".join(f'"{i}"' for i in asked))]
     out = ep_dir / "build" / "facts" / ("brief.md" if not only else f"brief-{'-'.join(only)}.md")
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("\n".join(lines), encoding="utf-8")
+    write_text(out, "\n".join(lines))
     index = out.parent / "brief.json"
-    evidence.write_json(index, {"briefs": {**_briefs(index), code: {"file": out.name, "scenes": asked, "digests": now}}})
+    write_json(index, {"briefs": {**_briefs(index), code: {"file": out.name, "scenes": asked, "digests": now}}}, indent=1)
     return out
 
 
@@ -191,21 +192,17 @@ def saved_review(ep_dir: Path) -> dict | None:
         review = json.loads(path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, UnicodeDecodeError):
         raise bad from None
-    if not isinstance(review, dict) or not isinstance(review.get("scenes"), dict) or not isinstance(review.get("notes") or [], list):
+    if not isinstance(review, dict) or not isinstance(review.get("scenes"), dict) or not isinstance(review.get("notes") or [], list) \
+            or not all(map(_can_be_quoted, [*review["scenes"].values(), *(review.get("notes") or [])])):
         raise bad
-    for entry in [*review["scenes"].values(), *(review.get("notes") or [])]:
-        if not isinstance(entry, dict):
-            raise bad
-        for v in entry.get("verdicts") or []:
-            if not isinstance(v, dict) or v.get("verdict") not in VERDICTS or not v.get("why"):
-                raise bad
-        for o in entry.get("omissions") or []:
-            if not isinstance(o, dict) or not o.get("viewer_would_think") or not o.get("actually"):
-                raise bad
-        for w in entry.get("language") or []:
-            if not isinstance(w, dict) or not w.get("words") or not w.get("problem"):
-                raise bad
     return review
+
+
+def _can_be_quoted(entry) -> bool:
+    """Whether every row of one scene's stored review says what a row must say (it is kept under its scene, so it does not name it)."""
+    return isinstance(entry, dict) and all(
+        isinstance(row, dict) and all(row.get(k) for k in needs if k != "scene") and (kind != "verdicts" or row["verdict"] in VERDICTS)
+        for kind, (needs, _) in ROWS.items() for row in entry.get(kind) or [])
 
 
 def import_review(ep_dir: Path | str, text: str, by: str, independent: bool) -> list[str]:
@@ -224,7 +221,7 @@ def import_review(ep_dir: Path | str, text: str, by: str, independent: bool) -> 
     for sid in sorted(covered - set(asked), key=ids.index):
         if shown.get(sid) == now.get(sid):
             _add_note(review, {"scene": sid, "digest": now.get(sid), "by": by}, _about(answer, sid), at)
-    evidence.write_json(ep_dir / "facts-review.json", review)
+    write_json(ep_dir / "facts-review.json", review, indent=1)
     return changed
 
 

@@ -13,7 +13,8 @@ from pathlib import Path
 import numpy as np
 
 from ..episode import fingerprint, manifest, timeline as T
-from ..validate import validate
+from ..files import part_path, publish, write_json
+from ..validate import refused
 from ..voice.wav import read_wav
 from . import ffmpeg, render
 
@@ -274,9 +275,7 @@ def write_sources(ep_dir: Path | str) -> Path:
         rows.append({"kind": "bgm", "name": bgm["file"], **{k: bgm[k] for k in ("source", "license", "attribution")
                                                              if k in bgm}})
     out = ep_dir / "sources.json"
-    part = ffmpeg.part_path(out)
-    part.write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    ffmpeg.publish(part, out)
+    write_json(out, rows)
     return out
 
 
@@ -299,7 +298,7 @@ def mix(ep_dir: Path | str, video: Path) -> Path:
         return out
     vo = build_vo_track(ep_dir)
     track = vo + build_sfx_track(ep_dir) + build_bgm_track(ep_dir)
-    part = ffmpeg.part_path(out)
+    part = part_path(out)
     with tempfile.TemporaryDirectory(dir=ep_dir / "build") as tmp:
         master, report = _master(track, Path(tmp), voiced=active_rms_db(vo) > -60)
         ffmpeg.run_ffmpeg(["-y", "-i", str(video), "-i", str(master), "-map", "0:v:0", "-map", "1:a:0",
@@ -314,8 +313,8 @@ def mix(ep_dir: Path | str, video: Path) -> Path:
     if not report["bgm"] and report["hiss_db"] >= MAX_HISS_DB:
         raise SoundError(f"hiss above 6 kHz in the pauses is {report['hiss_db']} dBFS; it must be below "
                          f"{MAX_HISS_DB:g}. Clean the narration recording, then run `cc tts` again")
-    _report_path(out).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    ffmpeg.publish(part, out)
+    write_json(_report_path(out), report)
+    publish(part, out)
     return out
 
 
@@ -329,11 +328,8 @@ def mix_main(argv: list[str]) -> int:
     ap.add_argument("--json", action="store_true", help="print a short machine-readable result")
     a = ap.parse_args(argv)
     ep = Path(a.episode_dir)
-    started = fingerprint.compute(ep) if (ep / "timeline.json").is_file() else ""
-    if problems := validate(ep):
-        print(f"timeline has {len(problems)} problem(s); nothing mixed:")
-        for p in problems:
-            print(f"  {p}")
+    started = fingerprint.compute(ep)
+    if refused(ep, "nothing mixed"):
         return 1
     try:
         video = render.render_episode(ep, "smoke") if a.mode == "smoke" else manifest.current_output(ep, "full")

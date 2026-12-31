@@ -4,11 +4,13 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import textwrap
 from pathlib import Path
 
 from ..episode import fingerprint, script, timeline as T
 from ..episode.manifest import STEP_COMMAND, STEPS, read, timestamp, write
 from ..facts import decisions
+from ..files import Unreadable
 from ..validate import validate
 from . import draft, notebook, shelf
 
@@ -148,6 +150,16 @@ def init_main(argv: list[str]) -> int:
     return 0
 
 
+def _listed(ep: Path) -> list[str]:
+    """An episode in the channel's list: its next step and what it holds; of a closed one, only the start of why."""
+    try:
+        closed, has = read(ep).get("closed"), shelf.episode(ep)
+        stands = f"closed: {textwrap.shorten(closed['note'], 80, placeholder=' …')}" if closed else f"next: {next_step(ep)}"
+    except Unreadable as e:
+        stands, has = f"next: {e}", ""
+    return [f"  {ep}  -- {stands}"] + [f"      has: {has}"] * bool(has)
+
+
 def status_main(argv: list[str]) -> int:
     """cc status [episode_dir] [--times]: where an episode stands and what to run next."""
     ap = argparse.ArgumentParser(prog="cc status", description=status_main.__doc__)
@@ -159,9 +171,7 @@ def status_main(argv: list[str]) -> int:
         print("\n".join(notebook.report(Path("videos"), eps)))
         print("episodes under videos/:" if eps else "no episodes under videos/ yet; create one with `cc init videos/<epNN-slug>`")
         for ep in eps:
-            print(f"  {ep}  -- next: {next_step(ep)}")
-            if has := shelf.episode(ep):
-                print(f"      has: {has}")
+            print("\n".join(_listed(ep)))
         print("\n".join(shelf.channel(Path("videos"))))
         return 0
     ep = Path(a.episode_dir)

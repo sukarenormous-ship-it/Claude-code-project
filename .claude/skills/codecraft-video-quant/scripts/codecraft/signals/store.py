@@ -8,12 +8,12 @@ a market ends at the day it ended the first time, even when the feed has since g
 from __future__ import annotations
 
 import argparse
-import json
 import urllib.parse
 from pathlib import Path
 
 import numpy as np
 
+from ..files import read_json, write_json, write_text
 from ..paths import KEPT_PRICES, MARKETS
 from .prices import fetch, load_prices, Market, save_prices
 
@@ -57,12 +57,30 @@ def get(ep_dir: Path | str, symbol: str, until: str | None) -> tuple[Market, str
                 raise
             note = f"kept since {kept_to}; not refreshed: {e}"
         else:
-            f.parent.mkdir(parents=True, exist_ok=True)
-            (f.parent / ".gitignore").write_text("*\n", encoding="utf-8")
-            half = f.with_name("half-" + f.name)            # whole file or nothing
-            save_prices(half, {symbol: cut(m, kept_to)}, complete_to=kept_to)
-            half.replace(f)
+            write_text(f.parent / ".gitignore", "*\n")
+            save_prices(f, {symbol: cut(m, kept_to)}, complete_to=kept_to)
     return load_prices(f)[symbol], kept_to, note
+
+
+def _day_over(asked: str | None) -> str | None:
+    """The day given with --until, when it is one and every market has closed on it."""
+    try:
+        day = asked and str(np.datetime64(asked, "D"))
+    except ValueError:
+        raise ValueError(f"--until needs a day such as {last_finished_day()}, not {asked!r}") from None
+    if day and day > last_finished_day():
+        raise ValueError(f"{day} is not over in every market yet; the latest day to use is {last_finished_day()}")
+    return day
+
+
+def _describe(name: str, m, note: str, before: dict | None) -> None:
+    """One line about a market's prices, and a warning when this episode used other ones before."""
+    ranges, volume = m.usable_from("high"), m.usable_from("volume")
+    print(f"{name}: {len(m.close)} days, {m.day(0)} to {m.day(-1)}; {f'high and low from {ranges}' if ranges else 'no usable high and low'}; "
+          f"{f'volume from {volume}' if volume else 'no usable volume'} ({note})")
+    if before:
+        print(f"  this episode used {before['days']} days, {before['from']} to {before['to']}: its numbers may change. "
+              "Run its data script again and compare")
 
 
 def prices_main(argv: list[str]) -> int:
@@ -78,17 +96,17 @@ def prices_main(argv: list[str]) -> int:
         print(f"write each market as name=symbol; not: {', '.join(bad)}")
         return 2
     try:
-        until = a.until and str(np.datetime64(a.until, "D"))
-    except ValueError:
-        print(f"--until needs a day such as {last_finished_day()}, not {a.until!r}")
+        until = _day_over(a.until)
+    except ValueError as e:
+        print(e)
         return 2
-    if until and until > last_finished_day():
-        print(f"{until} is not over in every market yet; the latest day to use is {last_finished_day()}")
+    if not Path(a.episode_dir).is_dir():
+        print(f"there is no episode folder {a.episode_dir}. Create it with `cc init <episode_dir>`.")
         return 2
     data = Path(a.episode_dir) / "data"
-    record = json.loads((data / "prices.json").read_text(encoding="utf-8")) if (data / "prices.json").is_file() else {}
+    record = read_json(data / "prices.json") if (data / "prices.json").is_file() else {}
     had = record.get("markets", {})
-    symbols = dict(m.split("=", 1) for m in a.market) or {n: m["symbol"] for n, m in had.items()} or json.loads(CHANNEL.read_text(encoding="utf-8"))
+    symbols = dict(m.split("=", 1) for m in a.market) or {n: m["symbol"] for n, m in had.items()} or read_json(CHANNEL)
     until, moved = until or record.get("until"), bool(until) and until != record.get("until")
     got = {}
     for name, symbol in symbols.items():
@@ -104,15 +122,10 @@ def prices_main(argv: list[str]) -> int:
         return 1
     new = {name: {"symbol": symbols[name], "from": m.day(0), "to": m.day(-1), "days": len(m.close)} for name, m in markets.items()}
     for name, m in markets.items():
-        ranges, volume = m.usable_from("high"), m.usable_from("volume")
-        print(f"{name}: {len(m.close)} days, {m.day(0)} to {m.day(-1)}; {f'high and low from {ranges}' if ranges else 'no usable high and low'}; "
-              f"{f'volume from {volume}' if volume else 'no usable volume'} ({got[name][2]})")
-        if not moved and name in had and had[name] != new[name]:
-            print(f"  this episode used {had[name]['days']} days, {had[name]['from']} to {had[name]['to']}: its numbers may change. "
-                  "Run its data script again and compare")
+        _describe(name, m, got[name][2], None if moved or had.get(name) == new[name] else had.get(name))
     data.mkdir(parents=True, exist_ok=True)
     save_prices(data / "prices.npz", markets)
-    (data / "prices.json").write_text(json.dumps({"until": until, "markets": new}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    write_json(data / "prices.json", {"until": until, "markets": new}, indent=1)
     print(f"wrote {data / 'prices.npz'}, prices up to {until}. Keep it out of a public repository: the prices are Yahoo's, only the results are "
           "yours. Keep prices.json beside it in the repository: it is how a later run gets the same prices.")
     return 0

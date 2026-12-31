@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..episode import manifest
+from ..files import Unreadable
 
 NAME = "NOTEBOOK.md"
 SHOWN = ("ตอนนี้", "รอเจ้าของช่อง", "ทำต่อ")       # printed in full by `cc status`; every other part is only counted
@@ -35,7 +36,10 @@ def events(eps: list[Path]) -> list[tuple[datetime, str]]:
     """What the notebook should know about: an episode made, a step approved, an episode closed. Re-running a check is not one."""
     out = []
     for ep in eps:
-        m = manifest.read(ep)
+        try:
+            m = manifest.read(ep)
+        except Unreadable:          # its own line in the list says so
+            continue
         marks = [(m.get("created"), "made"), ((m.get("closed") or {}).get("at"), "closed")]
         marks += [(g.get("at"), f"step {n} approved") for n, g in m["approved_gates"].items()]
         out += [(datetime.fromisoformat(at).astimezone(timezone.utc).replace(second=0), f"{ep.name} {what}") for at, what in marks if at]

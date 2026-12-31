@@ -1,9 +1,12 @@
 import shutil
+import subprocess
+import sys
 
 import pytest
 from PIL import Image, ImageChops
 
-from codecraft.paths import FONTS_DIR
+from codecraft import scenes
+from codecraft.paths import FONTS_DIR, SCRIPTS_DIR
 from codecraft.workflow import preflight
 
 
@@ -58,6 +61,27 @@ def test_preflight_fails_when_a_picture_is_drawn_differently(tmp_path, monkeypat
 
 
 def test_a_machine_that_cannot_draw_says_so_instead_of_crashing(monkeypatch, capsys):
-    monkeypatch.setattr(preflight.scenes, "build_scene", lambda *a, **k: (_ for _ in ()).throw(OSError("cannot open resource")))
+    monkeypatch.setattr(scenes, "build_scene", lambda *a, **k: (_ for _ in ()).throw(OSError("cannot open resource")))
     assert preflight.main([]) == 1
     assert "FAIL the reference pictures can be drawn -- OSError: cannot open resource" in capsys.readouterr().out
+
+
+# ---- a machine that has neither Pillow nor numpy yet ----
+
+def without_libraries(*argv):
+    code = "import sys; sys.modules.update(numpy=None, PIL=None); import cc; sys.exit(cc.main(sys.argv[1:]))"
+    return subprocess.run([sys.executable, "-c", code, *argv], cwd=SCRIPTS_DIR, capture_output=True, text=True)
+
+
+def test_preflight_without_the_libraries_names_them_and_still_checks_the_rest():
+    r = without_libraries("preflight")
+    assert r.returncode == 1 and r.stderr == ""
+    assert "FAIL Pillow + numpy -- " in r.stdout and "pip install pillow numpy" in r.stdout
+    assert "ok   ffmpeg" in r.stdout and "ok   font Kanit-Bold.ttf" in r.stdout and "preflight: 1 check(s) failed" in r.stdout
+
+
+@pytest.mark.parametrize("command", [["status"], ["prices", "videos/ep"], ["render", "videos/ep"], ["voice"], ["scene-api"]], ids=lambda c: c[0])
+def test_any_other_command_without_the_libraries_says_what_to_install(command):
+    r = without_libraries(*command)
+    assert r.returncode == 2 and r.stderr == ""
+    assert "pip install pillow numpy" in r.stdout and "preflight" in r.stdout and len(r.stdout.splitlines()) == 1

@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from functools import cache
 from pathlib import Path
 
 from ..episode import shape, timeline as T
@@ -239,58 +240,64 @@ def _seo(ep_dir: Path, claims: list[dict], settled: dict):
 
 def check_evidence(ep_dir: Path | str, offline: bool = False, refetch: bool = False) -> list[Finding]:
     """Rerun each data script and open each source page (both remembered in build/facts/)."""
-    ep_dir, out = Path(ep_dir), []
+    ep_dir = Path(ep_dir)
     claims = [c for c in load(ep_dir).get("claims") or [] if isinstance(c.get("evidence"), dict) and c.get("scenes")]
+    return [*_check_scripts(ep_dir, claims), *_check_pages(ep_dir, claims, offline, refetch)]
+
+
+def _run_again(ep_dir: Path, script: str, must_write: tuple[str, ...]) -> dict:
+    try:
+        return {"diffs": evidence.rerun(ep_dir, script, must_write=must_write)}
+    except evidence.Unwritten as e:
+        return {"unwritten": str(e)}
+    except evidence.EvidenceError as e:
+        return {"failed": str(e)}
+
+
+def _check_scripts(ep_dir: Path, claims: list[dict]):
+    """Does each data script still give the numbers the episode shows?"""
     for script in sorted({c["evidence"]["script"] for c in claims if c.get("kind") == "computed" and c["evidence"].get("script")}):
         if not inside(ep_dir, script) or not (ep_dir / script).is_file() or (ep_dir / script).parent == ep_dir:
             continue                                    # check() already reported it
         users = [c for c in claims if c["evidence"].get("script") == script]
         needs = tuple(sorted({name for c in users for name in sources(c) if inside(ep_dir, name)}))
-        def again(script=script, needs=needs):
-            try:
-                return {"diffs": evidence.rerun(ep_dir, script, must_write=needs)}
-            except evidence.Unwritten as e:
-                return {"unwritten": str(e)}
-            except evidence.EvidenceError as e:
-                return {"failed": str(e)}
         key = f"rerun:{script}:{evidence.folder_digest((ep_dir / script).parent)}:{','.join(needs)}"
-        got = evidence.remembered(ep_dir, key, again, keep=lambda a: "failed" not in a)
+        got = evidence.remembered(ep_dir, key, lambda: _run_again(ep_dir, script, needs), keep=lambda a: "failed" not in a)
         got, scene = ({"diffs": got} if isinstance(got, list) else got), users[0]["scenes"][0]
         if got.get("failed"):
-            out.append(Finding("block", scene, f"rerun:{script}", f"{got['failed']}. Numbers nobody can reproduce are not checked",
-                               f"สคริปต์ {script} รันไม่สำเร็จ จึงยืนยันตัวเลขไม่ได้: {got['failed']}"))
+            yield _block(scene, f"rerun:{script}", f"{got['failed']}. Numbers nobody can reproduce are not checked",
+                         f"สคริปต์ {script} รันไม่สำเร็จ จึงยืนยันตัวเลขไม่ได้: {got['failed']}")
         if got.get("unwritten"):
-            out.append(Finding("block", scene, f"rerun:{script}", got["unwritten"],
-                               f"สคริปต์ {script} ไม่ได้เขียนไฟล์ที่ข้ออ้างใช้เป็นที่มาของตัวเลข: {', '.join(needs)}"))
+            yield _block(scene, f"rerun:{script}", got["unwritten"],
+                         f"สคริปต์ {script} ไม่ได้เขียนไฟล์ที่ข้ออ้างใช้เป็นที่มาของตัวเลข: {', '.join(needs)}")
         for diff in got.get("diffs") or []:
-            out.append(Finding("block", scene, f"rerun:{script}", f"{script} no longer gives the numbers in the "
-                               f"episode: {diff}. Fix the seed or the saved results, then check every number again",
-                               f"รัน {script} ซ้ำแล้วได้ตัวเลขไม่ตรงกับในตอน: {diff}"))
+            yield _block(scene, f"rerun:{script}", f"{script} no longer gives the numbers in the episode: {diff}. "
+                         "Fix the seed or the saved results, then check every number again",
+                         f"รัน {script} ซ้ำแล้วได้ตัวเลขไม่ตรงกับในตอน: {diff}")
+
+
+def _check_pages(ep_dir: Path, claims: list[dict], offline: bool, refetch: bool):
+    """Does each source page say what is quoted from it?"""
+    read = cache(evidence.read_page)                    # several claims quote one page: it is downloaded once
     for c in claims:
         ev = c["evidence"]
         if c.get("kind") != "sourced" or not re.match(r"https?://\S+$", str(ev.get("url", ""))) \
                 or len(squash(str(ev.get("passage", "")))) < MIN_PASSAGE:
             continue
-        cid, scene, state = c["id"], c["scenes"][0], page_state(ep_dir, c, offline, refetch)
+        cid, scene = c["id"], c["scenes"][0]
+        state = evidence.remembered(ep_dir, f"page:{ev['url']}:{hashlib.sha256(ev['passage'].encode()).hexdigest()[:16]}",
+                                    None if offline else lambda: evidence.find_passage(ev["url"], ev["passage"], read=read),
+                                    refetch and not offline, keep=lambda a: a in ("found", "absent"))
         if state == "absent":
-            out.append(Finding("block", scene, f"{cid}:passage", f"{ev['url']} does not contain the passage quoted for {cid}; "
-                               "quote the page exactly, or find a source that says it. A page that builds its text with "
-                               "JavaScript or shows a cookie wall hides it from the tool: then the user opens the page and "
-                               f"decides (`cc facts <episode_dir> accept {cid}:passage`)",
-                               f"หน้า {ev['url']} ไม่มีข้อความที่อ้างสำหรับ «{c['says']}»"))
+            yield _block(scene, f"{cid}:passage", f"{ev['url']} does not contain the passage quoted for {cid}; "
+                         "quote the page exactly, or find a source that says it. A page that builds its text with "
+                         "JavaScript or shows a cookie wall hides it from the tool: then the user opens the page and "
+                         f"decides (`cc facts <episode_dir> accept {cid}:passage`)",
+                         f"หน้า {ev['url']} ไม่มีข้อความที่อ้างสำหรับ «{c['says']}»")
         elif state != "found":
             why, thai = {None: ("pages were not opened (--offline)", "ยังไม่ได้เปิดหน้านี้ (รันแบบ --offline)"),
                          "missing": ("the site answers that this page does not exist (HTTP 404 or 410); the source may be invented",
                                      "ไม่พบหน้านี้ เว็บตอบว่าไม่มีหน้านี้อยู่ แหล่งอ้างอิงอาจไม่มีจริง")}.get(
                 state, ("the tool could not read the page (blocked, a PDF, or needs a browser)", "โปรแกรมเปิดหน้านี้ไม่ได้"))
-            out.append(Finding("judge", scene, cid, f"{UNCONFIRMED}: {why}: {ev['url']}",
-                               f"ยังไม่ได้ยืนยันแหล่งอ้างอิงของ «{c['says']}»: {thai}: {ev['url']}"))
-    return out
-
-
-def page_state(ep_dir: Path, claim: dict, offline: bool = False, refetch: bool = False) -> str | None:
-    """What is known about a sourced claim's page: found, absent, missing, unreachable, or None when never opened."""
-    ev = claim["evidence"]
-    key = f"page:{ev['url']}:{hashlib.sha256(ev['passage'].encode()).hexdigest()[:16]}"
-    return evidence.remembered(ep_dir, key, None if offline else lambda: evidence.find_passage(ev["url"], ev["passage"]),
-                               refetch and not offline, keep=lambda a: a in ("found", "absent"))
+            yield Finding("judge", scene, cid, f"{UNCONFIRMED}: {why}: {ev['url']}",
+                          f"ยังไม่ได้ยืนยันแหล่งอ้างอิงของ «{c['says']}»: {thai}: {ev['url']}")

@@ -1,7 +1,13 @@
-"""The channel's notebook in `cc status`, and episodes that are closed."""
+"""The channel's notebook in `cc status` and at the start of a session, and episodes that are closed."""
+import json
+import os
+import shutil
+import subprocess
+
 import pytest
 
 from codecraft.episode import manifest
+from codecraft.paths import SKILL_DIR
 from codecraft.workflow import notebook, steps
 from helpers import demo
 
@@ -120,6 +126,27 @@ def test_a_closed_episode_says_why_and_asks_for_nothing(channel, capsys):
     assert "Step 2" not in listed and "Step 2" not in one
 
 
+def test_a_closed_episode_takes_one_short_line_in_the_list(channel, capsys):
+    steps.gate_main([str(channel), "close", "--note", "แทนด้วยตอนใหม่ " + "เหตุผลยาว " * 30])
+    listed, one = said(capsys)[1], said(capsys, str(channel))[1]
+    line, = [line for line in listed.splitlines() if "ep00-demo" in line]
+    assert line.startswith("  videos/ep00-demo  -- closed: แทนด้วยตอนใหม่ เหตุผลยาว") and len(line) < 130
+    assert ("เหตุผลยาว " * 30).strip() in one and "reopen" in one
+
+
+def test_an_episode_that_cannot_be_read_does_not_hide_the_others(channel, capsys):
+    page(channel)
+    for name, file in (("ep01-timeline", "timeline.json"), ("ep02-manifest", "manifest.json"), ("ep03-prices", "data/prices.json")):
+        ep = shutil.copytree(channel, channel.parent / name)
+        (ep / file).parent.mkdir(exist_ok=True)
+        (ep / file).write_text('{"a": 1,\n<<<<<<< HEAD\n', encoding="utf-8")
+    code, out = said(capsys)
+    assert code == 0 and "ก้อน 2" in out and "scene templates" in out
+    for name, file in (("ep01-timeline", "timeline.json"), ("ep02-manifest", "manifest.json"), ("ep03-prices", "data/prices.json")):
+        assert f"  videos/{name}  -- next: videos/{name}/{file} is not valid JSON: line 2, column 1" in out
+    assert "  videos/ep00-demo  -- next: Step 2" in out
+
+
 def test_an_episode_without_any_record_can_be_closed(channel, capsys):
     (channel / "manifest.json").unlink()
     assert steps.gate_main([str(channel), "close", "--note", "ตอนเก่า"]) == 0
@@ -139,3 +166,18 @@ def test_an_approval_still_needs_its_step(channel, capsys):
     assert steps.gate_main([str(channel), "close", "2", "--note", "พัก"]) == 2
     assert steps.gate_main([str(channel), "close"]) == 2
     assert steps.gate_main([str(channel), "approve", "2"]) == 2
+
+
+CHANNEL = SKILL_DIR.parents[2]          # the repository, when the skill is in its .claude/skills
+
+
+@pytest.mark.skipif(not (CHANNEL / "videos" / notebook.NAME).is_file(), reason="the skill is on its own here, not in the channel's repository")
+def test_a_new_session_opens_with_the_notebook(tmp_path):
+    (hook,) = [h for start in json.loads((CHANNEL / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"] for h in start["hooks"]]
+
+    def opened_in(folder):
+        return subprocess.run(["sh", "-c", hook["command"]], cwd=tmp_path, env={**os.environ, "CLAUDE_PROJECT_DIR": str(folder)}, capture_output=True,
+                              text=True, timeout=hook["timeout"])
+    here, no_channel = opened_in(CHANNEL), opened_in(tmp_path)
+    assert here.returncode == 0 and here.stdout.startswith(f"notebook (videos/{notebook.NAME}") and "\nepisodes under videos/:\n" in here.stdout
+    assert no_channel.returncode == 0 and "cc.py" in no_channel.stdout and not no_channel.stderr          # said to the session, and it still starts

@@ -9,6 +9,7 @@ import urllib.parse
 import pytest
 
 from codecraft.facts import evidence, report, rules
+from codecraft.files import Unreadable
 from helpers import demo
 
 FILLER = "<p>" + "Background reading on model selection and validation. " * 20 + "</p>"
@@ -109,6 +110,14 @@ def test_rerun_reports_a_changed_csv_cell(tmp_path):
     assert "curve.csv" in diff and "equity" in diff and "103" in diff and "101.5" in diff
 
 
+def test_a_data_file_left_half_merged_is_named_and_not_called_a_changed_number(tmp_path, capsys):
+    ep = claims(scripted(tmp_path), "c4", evidence={"script": "data/gen.py"}, kind="computed")
+    (ep / "data" / "summary.json").write_text('{"cost": {},\n<<<<<<< HEAD\n')
+    with pytest.raises(Unreadable, match=r"data/summary\.json is not valid JSON: line 2, column 1"):
+        report.facts_main([str(ep), "--offline"])
+    assert "report for the user" not in capsys.readouterr().out                # the page there is from an earlier check
+
+
 def test_rerun_never_touches_the_episode(tmp_path):
     ep = scripted(tmp_path, writes="99", extra="Path(__file__).parent.joinpath('new.json').write_text('{}')")
     before = tree(ep / "data")
@@ -191,6 +200,14 @@ def test_pages_are_opened_once(tmp_path, web):
     assert web.hits == ["/ok"]
     rules.check_evidence(ep, refetch=True)
     assert web.hits == ["/ok", "/ok"]
+
+
+@pytest.mark.parametrize("page,states", [("/ok", ["absent"]), ("/forbidden", ["unreachable", "unreachable"])])
+def test_a_page_quoted_by_several_claims_is_opened_once_a_run(tmp_path, web, page, states):
+    """One page was downloaded six times in a row for six claims, and the site began to turn the tool away."""
+    ep = claims(sourced(tmp_path, web.url + page), "c3", kind="sourced", evidence={"url": web.url + page, "passage": FAKE})
+    found = rules.check_evidence(ep)
+    assert web.hits == [page] and len(found) == len(states)
 
 
 def test_a_page_that_could_not_be_opened_is_tried_again_next_run(tmp_path, web):

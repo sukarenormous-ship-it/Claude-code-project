@@ -18,6 +18,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from ..files import read_json, write_json
 from ..paths import SCRIPTS_DIR
 
 RERUN_SECONDS = 120
@@ -58,7 +59,7 @@ def _same(a, b) -> bool:
 def _differs(old: Path, new: Path) -> str | None:
     """The first difference between two data files, or None."""
     if old.suffix == ".json":
-        a, b = (dict(_flat(json.loads(p.read_text(encoding="utf-8")))) for p in (old, new))
+        a, b = (dict(_flat(read_json(p, shape=object))) for p in (old, new))
         for key in sorted(set(a) | set(b)):
             if key not in a or key not in b or not _same(a[key], b[key]):
                 return f"{key} is {a.get(key, 'missing')} in the episode, and {b.get(key, 'missing')} when the script runs again"
@@ -128,7 +129,7 @@ def _squash(text: str) -> str:
     return re.sub(r"\[\d+\]|[\s\u00ad\u200b-\u200d\u2060\ufeff]+", "", text).lower()
 
 
-def _fetch(url: str, timeout: float) -> tuple[str | None, str]:
+def read_page(url: str, timeout: float) -> tuple[str | None, str]:
     """(text, state): state is "ok", "cut" (the page is longer than the tool reads), "missing" or "unreachable"."""
     if not re.match(r"https?://", url):
         return None, "unreachable"
@@ -155,13 +156,13 @@ def _fetch(url: str, timeout: float) -> tuple[str | None, str]:
     return re.sub(r"(?s)<[^>]+>", " ", text), "cut" if len(raw) > MAX_PAGE else "ok"
 
 
-def find_passage(url: str, passage: str, timeout: float = PAGE_SECONDS) -> str:
+def find_passage(url: str, passage: str, timeout: float = PAGE_SECONDS, read=read_page) -> str:
     """"found"; "absent" (the page was read and does not say it); "missing" (the site says there is no such
     page); or "unreachable" (the tool could not read the page, or not all of it)."""
     want = _squash(passage)
     if len(want) < MIN_PASSAGE:
         raise ValueError(f"the passage must be at least {MIN_PASSAGE} characters to prove anything")
-    text, state = _fetch(url, timeout)
+    text, state = read(url, timeout)
     if text is None or len(have := _squash(text)) < MIN_PAGE:
         return state if state == "missing" else "unreachable"
     if want in have:
@@ -171,7 +172,7 @@ def find_passage(url: str, passage: str, timeout: float = PAGE_SECONDS) -> str:
 
 def keep_page(ep_dir: Path | str, url: str, timeout: float = PAGE_SECONDS) -> tuple[Path | None, str]:
     """The page's text in build/facts/pages/, one line for each of its paragraphs, to read and to copy a passage from."""
-    text, state = _fetch(url, timeout)
+    text, state = read_page(url, timeout)
     if text is None or len(_squash(text)) < MIN_PAGE:
         return None, state if state == "missing" else "unreachable"
     lines = (" ".join(x.split()) for x in html.unescape(text).splitlines())
@@ -180,14 +181,6 @@ def keep_page(ep_dir: Path | str, url: str, timeout: float = PAGE_SECONDS) -> tu
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(url + "\n" + "\n".join(x for x in lines if x) + "\n", encoding="utf-8")
     return path, state
-
-
-def write_json(path: Path, data) -> None:
-    """Whole file or nothing: an interrupted run must not leave half a file for the next one to choke on."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    tmp.replace(path)
 
 
 def remembered(ep_dir: Path | str, key: str, make, fresh: bool = False, keep=lambda answer: True):
@@ -207,5 +200,5 @@ def remembered(ep_dir: Path | str, key: str, make, fresh: bool = False, keep=lam
         if not keep(answer):
             return answer
         known[key] = answer
-        write_json(path, known)
+        write_json(path, known, indent=1)
     return known[key]

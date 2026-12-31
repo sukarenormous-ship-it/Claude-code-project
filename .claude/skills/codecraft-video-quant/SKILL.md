@@ -59,10 +59,10 @@ A 5-minute episode takes minutes per step (render ≈ 2.5, probe ≈ 1, subs ≈
 in the background, or with a long timeout. If one is cut off, run it again: finished scenes are kept.
 Do not edit the episode while a step runs; the step will refuse to record its result.
 
-**Start of every session, and after any context compaction:** run `cc status`. It prints the
-approved steps, finished commands, and the next command from `manifest.json`, and says when an edit
-made a step out of date. Trust it over
-memory. With no episode folder it opens with the channel's notebook and lists the episodes under `videos/` ([the notebook](#the-notebook)).
+**Start of every session, and after any context compaction:** run `cc status`, unless a hook has just printed it (the channel's repository has
+one). With no episode folder it opens with the channel's notebook and lists the episodes under `videos/` ([the notebook](#the-notebook)). For one
+episode it prints the approved steps, the finished commands and the next command, from `manifest.json`, and says when an edit made a step out of
+date. Trust it over memory.
 
 Helper commands, usable at any step:
 

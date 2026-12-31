@@ -10,6 +10,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from ..files import part_path, publish
 
 STRETCH, REAL_SHARE = 250, 0.9          # about a year of trading days, and how much of it must be real
 
@@ -43,7 +44,10 @@ KEYS = "tphlv"                          # how the file names each field of a Mar
 
 def save_prices(path: Path | str, markets: dict, **also) -> None:
     arrays = {f"{key}{i}": v for i, m in enumerate(markets.values()) for key, v in zip(KEYS, Market(*m)) if v is not None}
-    np.savez(path, names=np.array(list(markets)), **arrays, **also)
+    path = Path(path)
+    with open(part_path(path), "wb") as f:
+        np.savez(f, names=np.array(list(markets)), **arrays, **also)
+    publish(part_path(path), path)
 
 
 def load_prices(path: Path | str) -> dict[str, Market]:

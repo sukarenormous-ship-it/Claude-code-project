@@ -1,6 +1,11 @@
+import os
+import shutil
+
+import pytest
 from PIL import Image
 
 from codecraft.episode import fingerprint, manifest, timeline as T
+from codecraft.paths import CODE_DIR
 from codecraft.video import render, still
 from codecraft.workflow import steps
 from helpers import demo, edit, ffprobe, mini, scene, voiced_mini
@@ -129,6 +134,18 @@ def test_fingerprint_changes_with_timeline_data_and_custom_code(tmp_path):
     assert fingerprint.compute(ep) != f1
 
 
+@pytest.mark.parametrize("name,draws", [("scenes/title_hook.py", True), ("drawing/draw.py", True), ("episode/timeline.py", True), ("video/ffmpeg.py", True),
+                                        ("workflow/shelf.py", False), ("facts/rules.py", False), ("voice/trim.py", False), ("video/qc.py", False), ("validate.py", False)])
+def test_only_code_that_draws_makes_a_finished_scene_out_of_date(tmp_path, monkeypatch, name, draws):
+    """A better check or a new word in `cc status` used to cost a new render of every scene of every episode."""
+    ep, code = demo(tmp_path), shutil.copytree(CODE_DIR, tmp_path / "code", ignore=shutil.ignore_patterns("__pycache__"))
+    monkeypatch.setattr(fingerprint, "CODE_DIR", code)
+    scene_code, everything = fingerprint.visual_hash(ep), fingerprint.compute(ep)
+    (code / name).write_text((code / name).read_text(encoding="utf-8") + "\n# changed\n", encoding="utf-8")
+    assert (fingerprint.visual_hash(ep) != scene_code) is draws
+    assert fingerprint.compute(ep) != everything                       # the checks themselves are always run again
+
+
 def test_status_reports_stale_steps(tmp_path):
     ep = voiced_mini(tmp_path, seconds=0.8)
     steps.approve(ep, 2, "ok"); steps.approve(ep, 3, "ok")
@@ -142,6 +159,11 @@ def test_still_accepts_the_time_format_of_the_review_page(tmp_path, capsys):
     ep = mini(tmp_path)
     assert still.still_main([str(ep), "--at", "00:00.8"]) == 0
     assert "s01-t000800" in capsys.readouterr().out
+
+
+def test_a_worker_that_dies_stops_the_command_instead_of_waiting_for_it_forever():
+    with pytest.raises(render.RenderError, match="memory"):
+        render.in_parallel(os._exit, [1, 1])
 
 
 def test_two_renders_at_once_do_not_share_a_part_file(tmp_path, monkeypatch):

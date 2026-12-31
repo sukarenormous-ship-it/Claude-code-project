@@ -22,14 +22,14 @@ def broken(ready, name, *args):
     ep, good = ready
     out = good.with_name(f"broken-{name}" + (".mov" if name == "alac" else ".mp4"))
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(good), *args, str(out)], check=True)
-    return {p.field for p in qc.run(ep, out)}
+    return {p.field for p in qc.inspect(ep, out)["problems"]}
 
 
 FAST = ["-c:v", "libx264", "-preset", "ultrafast", "-c:a", "copy"]
 
 
 def test_passes_on_demo(ready):
-    assert qc.run(*ready) == []
+    assert qc.inspect(*ready)["problems"] == []
 
 
 def test_wrong_fps(ready):
@@ -68,13 +68,13 @@ def test_frozen_segment(tmp_path):
     out = tmp_path / "frozen.mp4"
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=0xF8FAFC:s=270x480:r=30:d=7.9", *FAST[:4],
                     str(out)], check=True)
-    hits = [p for p in qc.run(ep, out) if p.field == "freeze"]
+    hits = [p for p in qc.inspect(ep, out)["problems"] if p.field == "freeze"]
     assert hits and hits[0].scene_id == "s01"
 
 
 def test_dark_theme_is_not_mistaken_for_black(tmp_path):
     ep = mini(tmp_path, mutate=lambda tl: tl["episode"].update(theme="dark_blueprint"))
-    assert "black" not in {p.field for p in qc.run(ep, render.render_episode(ep, "smoke"))}
+    assert "black" not in {p.field for p in qc.inspect(ep, render.render_episode(ep, "smoke"))["problems"]}
 
 
 def test_says_when_nobody_listened_back(ready):

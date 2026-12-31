@@ -1,7 +1,6 @@
 """What is already there, read from the folders every time: in each episode, and for the whole channel."""
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 
@@ -11,6 +10,7 @@ from .. import scenes
 from ..episode import script
 from ..episode.fingerprint import VISUAL_DIRS
 from ..facts import glossary
+from ..files import read_json
 from ..paths import ART_DIR, KEPT_PRICES, MARKETS, VOICES_DIR
 
 
@@ -31,7 +31,7 @@ def episode(ep: Path) -> str:
         code = ", ".join(sorted(p.name for p in (ep / "data").glob("*.py")))
         has.append(f"data: {', '.join(results)}" + f" ({code})" * bool(code))
     if (ep / "data" / "prices.json").is_file():
-        record = json.loads((ep / "data" / "prices.json").read_text(encoding="utf-8"))
+        record = read_json(ep / "data" / "prices.json")
         has.append(f"prices: {_n(len(record['markets']), 'market')} to {record['until']}")
     own = _own_scenes(ep)
     has += [f"own scenes: {', '.join(own)}"] * bool(own)
@@ -69,7 +69,7 @@ def channel(videos: Path) -> list[str]:
              f"  pictures (`art:<name>`): {', '.join(sorted(p.stem for p in ART_DIR.glob('*.png')))}",
              f"  English words recorded for the voice: {', '.join(sorted(p.stem for p in VOICES_DIR.glob('*-words/*.wav')))}",
              f"  scene templates: {', '.join(scenes.TEMPLATES)}",
-             f"  markets of `cc prices`: {', '.join(json.loads(MARKETS.read_text(encoding='utf-8')))}",
+             f"  markets of `cc prices`: {', '.join(read_json(MARKETS))}",
              "  a test of a belief on real prices: references/test-a-belief.md"]
     kept = []
     for f in sorted((videos / KEPT_PRICES).glob("*.npz")):

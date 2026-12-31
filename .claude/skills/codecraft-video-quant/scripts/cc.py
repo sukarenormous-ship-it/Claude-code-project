@@ -10,6 +10,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+LIBRARIES = ("PIL", "numpy")        # all this toolkit needs beside Python itself and ffmpeg
+
 # command -> ("module:function", one-line help)
 COMMANDS = {
     "preflight": ("codecraft.workflow.preflight:main", "check this machine can render (no episode folder)"),
@@ -46,11 +48,20 @@ def main(argv: list[str]) -> int:
         return 2
     module, func = COMMANDS[name][0].split(":")
     from codecraft.episode.manifest import ChangedDuringRun
+    from codecraft.files import Unreadable
     try:
         return int(getattr(importlib.import_module(module), func)(rest) or 0)
     except ChangedDuringRun as e:
         print(e)
         return 1
+    except Unreadable as e:
+        print(e, file=sys.stderr)
+        return 2
+    except ModuleNotFoundError as e:
+        if e.name not in LIBRARIES:
+            raise
+        print(f"{name}: this Python has no {e.name}; `{sys.executable} -m pip install pillow numpy`, then `cc.py preflight`")
+        return 2
 
 
 if __name__ == "__main__":

@@ -7,11 +7,11 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import sys
 from pathlib import Path
 
 from ..drawing.core import Ctx
 from ..drawing.theme import FORMATS, THEMES
+from ..files import read_json, Unreadable, write_json
 from ..paths import VOICES_DIR
 
 # Silence before and after the voice inside each scene, in seconds. The lead-in
@@ -25,23 +25,25 @@ MARKER_RE = re.compile(r"\[#([A-Za-z0-9_]+)\]")
 _THAI_COMBINING = set(range(0x0E31, 0x0E32)) | set(range(0x0E34, 0x0E3B)) | set(range(0x0E47, 0x0E4F))
 
 
-def load(ep_dir: Path | str) -> dict:
+def read(ep_dir: Path | str):
+    """Whatever JSON is in timeline.json. For `cc validate`, which says what is wrong with it; everything else uses load()."""
     path = Path(ep_dir) / "timeline.json"
     if not path.is_file():
-        print(f"{path} not found. Create the episode with `cc init <episode_dir>`.", file=sys.stderr)
-        raise SystemExit(2)
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as e:
-        print(f"{path} is not valid JSON: line {e.lineno}, column {e.colno}: {e.msg}", file=sys.stderr)
-        raise SystemExit(2)
+        raise Unreadable(f"{path} not found. Create the episode with `cc init <episode_dir>`.")
+    return read_json(path, shape=object)
+
+
+def load(ep_dir: Path | str) -> dict:
+    """The timeline: an episode and its scenes, each with an id. A file without them ends the command, in the same words everywhere."""
+    tl = read(ep_dir)
+    scenes = tl.get("scenes") if isinstance(tl, dict) and isinstance(tl.get("episode"), dict) else None
+    if not isinstance(scenes, list) or not scenes or not all(isinstance(s, dict) and isinstance(s.get("id"), str) for s in scenes):
+        raise Unreadable(f"{Path(ep_dir) / 'timeline.json'} is not a timeline yet. `cc validate {ep_dir}` lists what is wrong in it.")
+    return tl
 
 
 def save(ep_dir: Path | str, tl: dict) -> None:
-    path = Path(ep_dir) / "timeline.json"
-    tmp = path.with_suffix(".json.part")
-    tmp.write_text(json.dumps(tl, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(path)
+    write_json(Path(ep_dir) / "timeline.json", tl)
 
 
 def markers(display_text: str) -> list[str]:
@@ -236,7 +238,7 @@ def make_ctx(tl: dict, ep_dir: Path | str, scale: float = 1.0) -> Ctx:
 def load_pronunciation(ep_dir: Path | str) -> dict:
     """The channel-wide map lives beside the episode folders."""
     path = Path(ep_dir).resolve().parent / "pronunciation_map.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    return read_json(path) if path.is_file() else {}
 
 
 def apply_pronunciation(text: str, mapping: dict) -> str:

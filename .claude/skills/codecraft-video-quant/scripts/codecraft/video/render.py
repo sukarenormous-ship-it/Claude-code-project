@@ -7,15 +7,18 @@ import json
 import multiprocessing
 import os
 import time
+from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 from .. import scenes
 from ..episode import fingerprint, manifest, timeline as T
 from ..episode.takes import file_digest
 from ..facts import decisions
+from ..files import part_path, publish
 from ..scenes.base import MASCOT
-from ..validate import validate
-from .ffmpeg import ENCODE, VF, frame_count, part_path, publish, RenderError, run_ffmpeg
+from ..validate import refused
+from .ffmpeg import ENCODE, VF, frame_count, RenderError, run_ffmpeg
 
 MAX_WORKERS = 4
 MODES = {
@@ -75,6 +78,19 @@ def render_scene(ep_dir: Path | str, scene_id: str, mode: str) -> Path:
     return out
 
 
+def in_parallel(work, jobs: list) -> list:
+    """[work(job) for job in jobs], one job a scene, shared out over the machine's cores."""
+    workers = min(MAX_WORKERS, os.cpu_count() or 1, len(jobs))
+    if workers < 2:
+        return [work(j) for j in jobs]
+    try:                                                    # multiprocessing.Pool would wait forever for a worker that was killed
+        with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn")) as pool:
+            return list(pool.map(work, jobs))
+    except BrokenProcessPool:
+        raise RenderError("a worker process was stopped before it finished, most often because the machine ran out of memory. "
+                          "Run the command again: scenes already rendered are kept") from None
+
+
 def _worker(job):
     ep_dir, scene_id, mode = job
     t0 = time.time()
@@ -90,12 +106,7 @@ def render_episode(ep_dir: Path | str, mode: str, only: list[str] | None = None,
     paths = {s["id"]: scene_path(ep_dir, s, ctx, mode) for s in specs}
     todo = [s["id"] for s in specs if frame_count(paths[s["id"]]) != n_frames(s, ctx.fps)]
     jobs = [(str(ep_dir), sid, mode) for sid in todo]
-    workers = min(MAX_WORKERS, os.cpu_count() or 1, len(jobs))
-    if workers > 1:
-        with multiprocessing.get_context("spawn").Pool(workers) as pool:
-            done = pool.map(_worker, jobs, chunksize=1)
-    else:
-        done = [_worker(j) for j in jobs]
+    done = in_parallel(_worker, jobs)
     total = sum(n_frames(s, ctx.fps) for s in specs)
     names = [paths[s["id"]].name for s in specs]
     tag = hashlib.sha256("\n".join(names).encode()).hexdigest()[:8]
@@ -140,12 +151,8 @@ def render_main(argv: list[str]) -> int:
         if why := decisions.refusal(ep, "full render"):
             print(why + "\n`cc render --mode smoke` still works for previews.")
             return 1
-    started = fingerprint.compute(ep) if (ep / "timeline.json").is_file() else ""
-    problems = validate(ep, require_audio=not a.no_audio)
-    if problems:
-        print(f"timeline has {len(problems)} problem(s); nothing rendered:")
-        for p in problems:
-            print(f"  {p}")
+    started = fingerprint.compute(ep)
+    if refused(ep, "nothing rendered", require_audio=not a.no_audio):
         return 1
     only = [s for s in a.scenes.split(",") if s] if a.scenes else None
     ids = [s["id"] for s in T.load(ep)["scenes"]]

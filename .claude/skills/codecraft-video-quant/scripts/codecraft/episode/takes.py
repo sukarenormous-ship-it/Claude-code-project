@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from ..drawing.theme import FORMATS
+from ..files import write_json
 from . import manifest, timeline as T
 
 
@@ -89,8 +90,7 @@ def record_take(ep_dir: Path, sid: str, key: str, wav_seconds: float, backend: s
 def remember_words(ep_dir: Path, sid: str, words: list) -> None:
     """Keep what was heard in the current WAV, so a marker added later can be timed without listening again."""
     wav = ep_dir / "audio_cache" / f"{sid}.wav"
-    wav.with_suffix(".heard.json").write_text(json.dumps({"wav": file_digest(wav), "words": words}, ensure_ascii=False) + "\n",
-                                              encoding="utf-8")
+    write_json(wav.with_suffix(".heard.json"), {"wav": file_digest(wav), "words": words}, indent=None)
 
 
 def loudness(ep_dir: Path | str, sid: str, fps: int) -> list[float]:

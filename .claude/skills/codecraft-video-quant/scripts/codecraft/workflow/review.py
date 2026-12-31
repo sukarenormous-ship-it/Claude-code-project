@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 from ..episode import fingerprint, manifest, timeline as T
+from ..files import write_text
 from ..video import ffmpeg
 
 TEMPLATE = Path(__file__).with_name("review.html")
@@ -40,9 +41,7 @@ def build(ep_dir: Path | str, video: Path) -> Path:
     for k, v in fields.items():
         page = page.replace(k, v)
     out = ep_dir / "build" / "review.html"
-    part = ffmpeg.part_path(out)
-    part.write_text(page, encoding="utf-8")
-    ffmpeg.publish(part, out)
+    write_text(out, page)
     return out
 
 

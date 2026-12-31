@@ -1,7 +1,10 @@
 import base64
 import io
 import json
+import shutil
+import subprocess
 import wave
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -140,6 +143,22 @@ def test_scenes_and_retakes_asked_for_together_are_both_done():
     assert narration._chosen("s01", "s03", ["s01", "s02", "s03"], "local") == (["s01", "s03"], ["s03"])
     assert narration._chosen(None, "s03", ["s01", "s03"], "local") == (["s03"], ["s03"])
     assert narration._chosen("s01", None, ["s01", "s03"], "local") == (["s01"], None)
+
+
+def test_silent_takes_stay_out_of_git_and_real_ones_go_in(tmp_path):
+    """Every scene's silence showed up as a new file to commit after a storyboard was drawn."""
+    ep = demo(tmp_path)
+    shutil.copy(Path(__file__).parents[5] / "videos" / ".gitignore", ep.parent / ".gitignore")
+    git = lambda *a: subprocess.run(["git", "-C", str(tmp_path), *a], capture_output=True, text=True, check=True).stdout
+    git("init", "-q")
+    offered = lambda: {Path(p).name for p in git("status", "--porcelain", "-uall").replace("?? ", "").split() if "audio_cache" in p}
+    narration.synthesize(ep)
+    assert (ep / "audio_cache" / "s01.wav").is_file() and offered() == set()
+    (ep / "vo_in").mkdir()
+    write_wav(ep / "vo_in" / "s02.wav", 2.0, freq=200.0)
+    edit(ep, set_voice(backend="file"))
+    narration.synthesize(ep, ["s02"])
+    assert offered() == {"s02.wav"}                                       # five are still silent
 
 
 def test_stub_backend_marks_manifest(tmp_path):

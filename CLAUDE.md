@@ -10,7 +10,8 @@ Reply to the owner in Thai. Code, JSON keys, commit messages and logs stay in En
 
 ## Video work: before anything else
 
-1. Run the status command above. It prints the channel's notebook (`videos/NOTEBOOK.md`: what is going on, what waits for the owner,
+1. Read what the status command above prints. A hook (`.claude/settings.json`) runs it when a session starts; run it yourself when its whole answer
+   is not in front of you. It prints the channel's notebook (`videos/NOTEBOOK.md`: what is going on, what waits for the owner,
    what comes next) and the next step of every episode. Trust it over memory, and over what an earlier chat seems to say.
 2. Do what the owner asks, or else what the notebook says is next. Before making anything new (a data script, a scene, a picture, a term),
    look for it: the episode folders, the skill's `assets/` and `references/`, `docs/superpowers/trials/`.

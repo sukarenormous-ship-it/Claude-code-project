@@ -16,7 +16,8 @@ from ..episode import timeline as T
 from ..episode.manifest import read
 from ..episode.takes import file_digest, heard_words, plan, record_take, remember_words, take_path
 from ..facts import decisions
-from ..validate import validate
+from ..files import write_text
+from ..validate import refused, validate
 from . import local, transcript, words
 from .gemini import buy_take
 from .wav import F0_RANGE, SR, f0_median, to_48k_mono, TTSError, write_wav
@@ -145,13 +146,9 @@ def _time_markers(ep_dir: Path, only: list[str] | None) -> None:
         T.save(ep_dir, tl)
 
 
-def synthesize(ep_dir: Path | str, only: list[str] | None = None, confirm_paid: bool = False,
-               retake: list[str] | None = None) -> list[str]:
-    """Bring audio_cache/ and the durations up to date. Returns the ids of the scenes that were regenerated."""
-    ep_dir = Path(ep_dir)
-    voice = T.load(ep_dir)["episode"]["voice"]
-    backend = voice["backend"]
-    jobs = plan(ep_dir, only, retake)
+def _check_ready(ep_dir: Path, voice: dict, jobs: list[dict], confirm_paid: bool) -> None:
+    """Raise when these jobs cannot be done as asked: a cost nobody agreed to, a voice not set up, a recording that would be lost."""
+    backend, cache = voice["backend"], ep_dir / "audio_cache"
     if any(j["paid"] for j in jobs):
         if not os.environ.get("GEMINI_API_KEY"):
             raise NeedsApproval("GEMINI_API_KEY is not set. Ask the user to add it in their environment settings; "
@@ -167,38 +164,63 @@ def synthesize(ep_dir: Path | str, only: list[str] | None = None, confirm_paid: 
     if backend == "local" and jobs and not local.ready():
         raise NeedsApproval("the local voice is not set up on this machine. Run `cc voice setup` once (free, about 9 GB to "
                             "download), or set voice.backend to \"file\" and put recordings in vo_in/.")
-    cache = ep_dir / "audio_cache"
-    cache.mkdir(parents=True, exist_ok=True)
     made_by = read(ep_dir).get("tts_backends", {})
     if backend == "stub" and (real := [j["id"] for j in jobs if made_by.get(j["id"], "stub") != "stub" and (cache / f"{j['id']}.wav").is_file()]):
         raise TTSError(f"{', '.join(real)} already {'has' if len(real) == 1 else 'have'} a real voice, and the silent `stub` voice would replace it with "
                        "silence. To look at pictures without sound: `cc probe --no-audio`, `cc render --mode smoke --no-audio`. To draft new words "
                        "in silence, first move those recordings out of audio_cache/ (the user decides what is deleted)")
+
+
+def _make_take(ep_dir: Path, job: dict, voice: dict, out: Path) -> str | None:
+    """One scene's sound, written to `out`, from every voice but the local one. Returns the digest of the user's own recording, if it is one."""
+    sid, backend = job["id"], voice["backend"]
+    if backend == "stub":
+        _stub(job["text"], out, float(voice.get("speed") or 1.0))
+        return None
+    if backend == "file":
+        src = ep_dir / "vo_in" / f"{sid}.wav"
+        if not src.is_file():
+            raise TTSError(f"[{sid}] vo_in/{sid}.wav is missing; record it and put it there")
+        to_48k_mono(src, out)
+    else:
+        take = take_path(ep_dir, job["key"])
+        if job["paid"]:
+            buy_take(sid, job["text"], voice, take)
+        shutil.copyfile(take, out)
+    _check_pitch(sid, out, voice["gender"])
+    return file_digest(src) if backend == "file" else None
+
+
+def _keep_silence_out_of_git(ep_dir: Path) -> None:
+    """A silent take is made again in a second; only a real recording is worth keeping in the repository."""
+    silent = [f"{sid}.wav" for sid, backend in read(ep_dir).get("tts_backends", {}).items() if backend == "stub"]
+    ignore = ep_dir / "audio_cache" / ".gitignore"
+    if silent:
+        write_text(ignore, "\n".join(["# the silent `stub` takes", *silent]) + "\n")
+    else:
+        ignore.unlink(missing_ok=True)
+
+
+def synthesize(ep_dir: Path | str, only: list[str] | None = None, confirm_paid: bool = False,
+               retake: list[str] | None = None) -> list[str]:
+    """Bring audio_cache/ and the durations up to date. Returns the ids of the scenes that were regenerated."""
+    ep_dir = Path(ep_dir)
+    voice = T.load(ep_dir)["episode"]["voice"]
+    backend, cache = voice["backend"], ep_dir / "audio_cache"
+    jobs = plan(ep_dir, only, retake)
+    _check_ready(ep_dir, voice, jobs, confirm_paid)
+    cache.mkdir(parents=True, exist_ok=True)
     done = _speak_local(ep_dir, jobs, voice, retake or []) if backend == "local" and jobs else []
     for j in jobs if backend != "local" else []:
-        sid, final, source = j["id"], cache / f"{j['id']}.wav", None
         with tempfile.TemporaryDirectory(dir=cache) as tmp:
             part = Path(tmp) / "take.wav"
-            if backend == "stub":
-                _stub(j["text"], part, float(voice.get("speed") or 1.0))
-            elif backend == "file":
-                src = ep_dir / "vo_in" / f"{sid}.wav"
-                if not src.is_file():
-                    raise TTSError(f"[{sid}] vo_in/{sid}.wav is missing; record it and put it there")
-                to_48k_mono(src, part)
-                source = file_digest(src)
-            else:
-                take = take_path(ep_dir, j["key"])
-                if j["paid"]:
-                    buy_take(sid, j["text"], voice, take)
-                shutil.copyfile(take, part)
-            if backend != "stub":
-                _check_pitch(sid, part, voice["gender"])
+            source = _make_take(ep_dir, j, voice, part)
             with wave.open(str(part)) as w:
                 seconds = w.getnframes() / w.getframerate()
-            os.replace(part, final)
-        record_take(ep_dir, sid, j["key"], seconds, backend, source)
-        done.append(sid)
+            os.replace(part, cache / f"{j['id']}.wav")
+        record_take(ep_dir, j["id"], j["key"], seconds, backend, source)
+        done.append(j["id"])
+    _keep_silence_out_of_git(ep_dir)
     _retime(ep_dir, only)
     if backend != "stub":
         _time_markers(ep_dir, only)
@@ -218,8 +240,7 @@ def tts_main(argv: list[str]) -> int:
     ap.add_argument("--json", action="store_true", help="print a short machine-readable result")
     a = ap.parse_args(argv)
     ep = Path(a.episode_dir)
-    if problems := validate(ep, require_audio=False, retiming=True):
-        print(f"timeline has {len(problems)} problem(s); no audio made:", *problems, sep="\n  ")
+    if refused(ep, "no audio made", require_audio=False, retiming=True):
         return 1
     tl = T.load(ep)
     backend, ids = tl["episode"]["voice"]["backend"], [s["id"] for s in tl["scenes"]]

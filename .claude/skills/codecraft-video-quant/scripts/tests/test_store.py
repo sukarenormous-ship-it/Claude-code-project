@@ -36,6 +36,7 @@ def videos(tmp_path):
 
 
 def get(ep, *args):
+    ep.mkdir(exist_ok=True)
     code = store.prices_main([str(ep), *args])
     f = ep / "data" / "prices.npz"
     return code, S.load_prices(f) if f.is_file() else None

@@ -209,7 +209,7 @@ def validate(ep_dir: Path | str, require_audio: bool = True, retiming: bool = Fa
     """Every problem in the timeline. retiming: narrated scenes are about to get new lengths, so do not
     judge their cue times against the old ones."""
     ep_dir = Path(ep_dir)
-    tl = T.load(ep_dir)
+    tl = T.read(ep_dir)
     if wrong_shape := shape.check(tl, {name: c.PROPS for name, c in scenes.TEMPLATES.items()}):
         return wrong_shape
     episode = tl["episode"]
@@ -258,6 +258,14 @@ def validate(ep_dir: Path | str, require_audio: bool = True, retiming: bool = Fa
     return out
 
 
+def refused(ep_dir: Path | str, not_done: str, **rules) -> bool:
+    """For a command that needs a timeline with nothing wrong in it: print what is wrong and what was not done because of it."""
+    problems = validate(ep_dir, **rules)
+    if problems:
+        print(f"timeline has {len(problems)} problem(s); {not_done}:", *problems, sep="\n  ")
+    return bool(problems)
+
+
 def validate_main(argv: list[str]) -> int:
     """cc validate <episode_dir> [--no-audio] [--json]"""
     ap = argparse.ArgumentParser(prog="cc validate", description="Check timeline.json against every rule.")
@@ -266,7 +274,7 @@ def validate_main(argv: list[str]) -> int:
     ap.add_argument("--json", action="store_true", help="print one JSON line with the result")
     a = ap.parse_args(argv)
     problems = validate(a.episode_dir, require_audio=not a.no_audio)
-    tl = T.load(a.episode_dir)
+    tl = T.read(a.episode_dir)
     try:
         total, count = T.total_duration(tl), len(tl["scenes"])
     except (AttributeError, KeyError, TypeError, ValueError):

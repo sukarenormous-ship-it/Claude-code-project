@@ -13,6 +13,7 @@ from pathlib import Path
 from .. import scenes
 from ..episode import fingerprint, manifest, timeline as T
 from ..facts import decisions
+from ..files import publish, read_json, write_json, write_text
 from ..video import ffmpeg, sound
 from . import shelf, steps
 
@@ -92,17 +93,17 @@ def run(ep_dir: Path | str) -> Path:
         _clean(ep_dir, files["full"], files["mix"], out / f"{base}-clean.mp4", tmp)
         first = scenes.build_scene(tl["scenes"][0], T.make_ctx(tl, ep_dir))
         first.frame(first.dur - 1 / first.ctx.fps).save(out / f"{base}-thumb.jpg", "JPEG", quality=92)
-        (out / f"{base}-seo.txt").write_text(seo_text(seo, tl["episode"].get("bgm")), encoding="utf-8")
+        write_text(out / f"{base}-seo.txt", seo_text(seo, tl["episode"].get("bgm")))
         log = {"version": base, "packed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                "fingerprint": fingerprint.compute(ep_dir), "duration": T.total_duration(tl),
                "approved_gates": m["approved_gates"], "steps": m["steps"], "tts_backend": m.get("tts_backend"),
                "subtitles": m.get("subtitles"),
-               "sources": json.loads((ep_dir / "sources.json").read_text(encoding="utf-8")),
+               "sources": read_json(ep_dir / "sources.json", shape=object),
                "facts": decisions.record(ep_dir),
                "files": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(out.iterdir())}}
-        (out / f"{base}-log.json").write_text(json.dumps(log, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        write_json(out / f"{base}-log.json", log)
         for p in sorted(out.iterdir()):
-            ffmpeg.publish(p, deliver / p.name)
+            publish(p, deliver / p.name)
     manifest.mark_step(ep_dir, "pack", started, output=f"deliver/{base}.mp4")
     return deliver
 

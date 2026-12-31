@@ -8,7 +8,7 @@ from codecraft import scenes
 from codecraft.drawing.core import Ctx
 from codecraft.drawing.theme import THEMES
 from codecraft.episode import fingerprint, manifest, timeline as T
-from codecraft.video import lint, probe, sheets
+from codecraft.video import lint, probe, render, sheets
 from codecraft.voice import wav
 from codecraft.workflow import steps
 from helpers import FIXTURE, demo, mini, scene, speechy, voiced_mini
@@ -236,6 +236,7 @@ def test_every_template_passes_in_landscape(sid):                # review I8
 
 def test_small_hero_is_reported_as_small(tmp_path, monkeypatch):
     ep = mini(tmp_path)
+    monkeypatch.setattr(render, "MAX_WORKERS", 1)                         # worker processes would not see the patch
     monkeypatch.setattr(probe, "hero_control", lambda sc, ctx: {
         "t": 1.0, "box": [0, 0, 10, 10], "area_pct": 0.4, "mad": 69.0, "changed_pct": 52.0, "pass": False})
     fails = [f for f in probe.run(ep)["failures"] if "hero" in f]
@@ -268,10 +269,18 @@ def test_a_talking_owl_does_not_hide_that_nothing_new_comes(tmp_path):
 
 def test_probe_reports_a_long_wait_beside_the_owl(tmp_path, monkeypatch):
     ep = mini(tmp_path, mutate=lambda tl: (tl["episode"].update(look="lively"), scene(tl, "s06")["props"].update(picture="art:owl-ok")))
+    monkeypatch.setattr(render, "MAX_WORKERS", 1)                         # worker processes would not see the patch
     monkeypatch.setattr(probe, "quiet", lambda sc: {"start": 1.0, "duration": 4.6} if sc.figures else None)
     result = probe.run(ep)
     (msg,) = [f for f in result["failures"] if "nothing new" in f]
     assert "[s06]" in msg and "4.6s" in msg and "1.0s" in msg and not result["pass"]
+
+
+def test_scenes_probed_side_by_side_are_judged_as_one_by_one(tmp_path, monkeypatch):
+    ep = mini(tmp_path, mutate=lambda tl: scene(tl, "s01").update(duration=9.0))           # a scene with something wrong in it
+    together = probe.run(ep)
+    monkeypatch.setattr(render, "MAX_WORKERS", 1)
+    assert probe.run(ep) == together and together["failures"]
 
 
 def test_edit_during_a_run_is_not_recorded(tmp_path, monkeypatch, capsys):      # review I7

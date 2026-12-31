@@ -1,4 +1,6 @@
-"""Check that this machine can render an episode. Exit 0 only when it can."""
+"""Check that this machine can render an episode. Exit 0 only when it can.
+
+It must run where Pillow and numpy are missing, to say so: whatever needs them is imported where it is used."""
 from __future__ import annotations
 
 import json
@@ -8,10 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .. import scenes
-from ..episode import timeline as T
 from ..paths import FONTS_DIR, SKILL_DIR
-from ..voice import local
 
 REQUIRED_FONTS = ("Kanit-Regular.ttf", "Kanit-Medium.ttf", "Kanit-Bold.ttf",
                   "Kanit-ExtraBold.ttf", "DejaVuSans-Bold.ttf")
@@ -24,6 +23,8 @@ FAR, MOST = 48, 0.001    # a pixel more than 48 levels away is off; over 0.1% of
 
 def drawn() -> dict:
     """Each reference scene as this machine draws it now: its last frame, when everything is on screen."""
+    from .. import scenes
+    from ..episode import timeline as T
     tl = json.loads((REFERENCE / "timeline.json").read_text(encoding="utf-8"))
     ctx = T.make_ctx(tl, REFERENCE, 1.0)
     built = [(spec["id"], scenes.build_scene(spec, ctx)) for spec in tl["scenes"]]
@@ -93,6 +94,10 @@ def main(argv: list[str]) -> int:
     for name, ok, detail in _checks():
         print(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f" -- {detail}"))
         failed += not ok
-    print(f"info voice: {'ready' if local.ready() else 'the local voice is not installed; `cc voice setup` (about 9 GB)'}")
+    try:
+        from ..voice import local
+        print(f"info voice: {'ready' if local.ready() else 'the local voice is not installed; `cc voice setup` (about 9 GB)'}")
+    except ImportError:         # no numpy: said above
+        pass
     print("preflight: " + ("PASS" if not failed else f"{failed} check(s) failed"))
     return 1 if failed else 0

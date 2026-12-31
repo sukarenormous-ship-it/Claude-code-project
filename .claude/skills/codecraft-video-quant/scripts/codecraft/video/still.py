@@ -6,8 +6,9 @@ from pathlib import Path
 
 from .. import scenes
 from ..episode import manifest, timeline as T
+from ..files import part_path, publish
 from . import ffmpeg
-from .ffmpeg import part_path, publish, RenderError
+from .ffmpeg import RenderError
 
 
 def still(ep_dir: Path | str, scene_id: str | None = None, t: float | None = None, at: float | None = None,

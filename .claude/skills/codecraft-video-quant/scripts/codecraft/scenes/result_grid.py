@@ -39,6 +39,15 @@ class ResultGrid(Board):
             self.recount = self.at(p["recount_at"]) if "recount_at" in p else told
             self.said("luck", luck, (box[0] + pad, box[1] + pad // 2, box[2] - pad, box[3] - pad // 2), MID, told if "recount_at" in p else told + 0.6,
                       self.panel(box, self.tone(luck.get("tone"), "warn"), id="luck"))
+        passed = self.plan_table(grid)
+        fill = p.get("fill") or {}
+        self.t0, self.t1 = self.at(fill.get("from"), 0.4), self.at(fill.get("to"), self.dur * 0.45)
+        if passed:
+            self.later("pass", self.at(p.get("pass_at"), self.t1 + 0.4), *passed, how="stamp")
+
+    def plan_table(self, grid):
+        """The names of the columns and the rows, and a place for every result. Returns the cells that passed."""
+        c, p, P = self.ctx, self.p, self.portrait
         head, body = rows(grid, [c.px(66 if P else 54), None], c.px(8))
         n, wide = len(p["columns"]), 0.38 if P else 0.34
         x_of = lambda k: grid[0] + round((grid[2] - grid[0]) * (wide + (1 - wide) * k / n))
@@ -61,10 +70,7 @@ class ResultGrid(Board):
                     self.cells.append(r)
                     if result:
                         passed.append(self.pass_cell(r, f"rows[{i}].results[{k}]"))
-        fill = p.get("fill") or {}
-        self.t0, self.t1 = self.at(fill.get("from"), 0.4), self.at(fill.get("to"), self.dur * 0.45)
-        if passed:
-            self.later("pass", self.at(p.get("pass_at"), self.t1 + 0.4), *passed, how="stamp")
+        return passed
 
     def pass_cell(self, r, prop):
         words = self.words(prop, self.p.get("pass_word", "ผ่าน"), r, SMALL, self.col("bg"), id=prop)

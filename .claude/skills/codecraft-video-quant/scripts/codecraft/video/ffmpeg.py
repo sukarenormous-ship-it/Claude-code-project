@@ -1,7 +1,6 @@
-"""Running ffmpeg: encode settings, frame counts, and files that appear only when complete."""
+"""Running ffmpeg: encode settings and frame counts."""
 from __future__ import annotations
 
-import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -50,13 +49,3 @@ def run_ffmpeg(args: list[str], feed=None) -> None:
         if code != 0:
             err.seek(0)
             raise RenderError(f"ffmpeg failed ({code}): {err.read().decode(errors='replace').strip()[-600:]}")
-
-
-def publish(part: Path, final: Path) -> None:
-    """Move a finished .part file into place."""
-    os.replace(part, final)
-
-
-def part_path(final: Path) -> Path:
-    """Where to build `final` before publish(): one name per process, so a leftover worker cannot spoil it."""
-    return final.with_name(f"{final.name}.{os.getpid()}.part")

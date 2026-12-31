@@ -17,6 +17,11 @@ def board_layout(ctx) -> dict:
     return {"tile": (360, 640) if portrait else (560, 315), "gap": 24, "label": 36, "per_row": 4 if portrait else 3, "per_sheet": 8 if portrait else 12}
 
 
+def tile(frame: Image.Image, layout: dict) -> Image.Image:
+    """A frame at the size a sheet shows it."""
+    return frame.resize(layout["tile"], Image.LANCZOS)
+
+
 def words(display_text: str, width: int) -> tuple[int, list[str]]:
     """(text size, lines) of a scene's narration, turned only where a subtitle may be."""
     said = re.sub(r" +\|", " ", T.strip_markers(display_text or ""))

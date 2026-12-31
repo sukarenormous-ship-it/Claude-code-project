@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..episode import manifest, timeline as T
+from ..files import write_json, write_text
 from . import decisions, evidence, glossary
 from .claims import GUIDE, exemptions, FactsError, Finding, load, sources, starter
 from .decisions import STATE, accepted, inputs_digest, last_check, reapproval, tie, unaccepted
@@ -21,7 +22,7 @@ def run(ep_dir: Path | str, offline: bool = False, refetch: bool = False) -> lis
     found = check(ep_dir)
     if not any(f.scene == "facts.json" for f in found):         # if the file itself is wrong, nothing else can be trusted
         found = found + check_evidence(ep_dir, offline, refetch) + check_review(ep_dir)
-    evidence.write_json(ep_dir.joinpath(*STATE), {"inputs": inputs_digest(ep_dir), "findings": [f.__dict__ for f in found]})
+    write_json(ep_dir.joinpath(*STATE), {"inputs": inputs_digest(ep_dir), "findings": [f.__dict__ for f in found]}, indent=1)
     found = found + reapproval(ep_dir)          # not stored: it is cleared by the user's yes, not by a new check
     report(ep_dir, found)
     return found
@@ -68,7 +69,7 @@ def report(ep_dir: Path | str, findings: list[Finding]) -> Path:
            "## ผ่านแล้ว", "", *(_passed(claims, findings, unopened) or ["ไม่มี"]), "",
            "## ใครตรวจ", "", *(_who(ep_dir) or ["ยังไม่มีผู้ตรวจ"])]
     path = ep_dir / "facts.md"
-    path.write_text("\n".join(out) + "\n", encoding="utf-8")
+    write_text(path, "\n".join(out) + "\n")
     return path
 
 
@@ -132,7 +133,7 @@ def _who(ep_dir: Path) -> list[str]:
 def _starter(ep_dir: Path) -> str:
     """Write the first facts.json and say what is left to do in it."""
     facts = starter(ep_dir)
-    (ep_dir / "facts.json").write_text(json.dumps(facts, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    write_json(ep_dir / "facts.json", facts, indent=1)
     brought = sum(bool(c["kind"]) for c in facts["claims"])
     return (f"wrote {ep_dir / 'facts.json'}: {len(facts['claims'])} claims to finish, one a scene, each with the scene's words and every "
             "number the viewer meets there" + (f" ({brought} with the source their numbers have on the sheet in script.md)" if brought else "")
@@ -209,9 +210,10 @@ def facts_main(argv: list[str]) -> int:
             accept(ep, a.target, a.note)
             print(f"accepted {a.target}. facts.md updated.")
             return 0
+        found = run(ep, a.offline, a.refetch)
         if not a.json:
             print(f"report for the user: {ep / 'facts.md'}")
-        return _print(ep, run(ep, a.offline, a.refetch), a.json)
+        return _print(ep, found, a.json)
     except (ReviewError, glossary.GlossaryError) as e:
         print(e)
         return 2

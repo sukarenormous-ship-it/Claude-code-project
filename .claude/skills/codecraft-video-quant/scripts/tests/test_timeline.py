@@ -1,6 +1,7 @@
 import pytest
 
 from codecraft.episode import subtitle_cues, timeline as T
+from codecraft.files import Unreadable
 from helpers import FIXTURE, scene
 
 
@@ -63,10 +64,9 @@ def test_tts_text_defaults_to_spoken_display_text_with_map_applied():
     assert T.tts_text_for(s2, {"Backtest": "แบ็คเทสต์"}) == "อ่าน แบ็คเทสต์"
 
 
-def test_load_missing_timeline_exits_2(tmp_path):
-    with pytest.raises(SystemExit) as e:
+def test_a_missing_timeline_says_how_to_make_one(tmp_path):
+    with pytest.raises(Unreadable, match="timeline.json not found. Create the episode with `cc init"):
         T.load(tmp_path)
-    assert e.value.code == 2
 
 
 def test_demo_has_six_templates():

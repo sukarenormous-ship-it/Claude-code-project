@@ -111,6 +111,7 @@ class Scene:
         m = ctx.px(72 if portrait else 110)
         self.area = (m, ctx.px(120 if portrait else 70), ctx.W - m, ctx.H - ctx.band - ctx.px(40))
         self._static: Image.Image | None = None
+        self._base: Image.Image | None = None
         self._static_boxes: list[Box] = []
         self._sprites: dict = {}
         self.figures: list = []
@@ -233,7 +234,12 @@ class Scene:
         return self._static_boxes + list(self.render(t, True)[1])
 
     def frame(self, t: float, hero: bool = True) -> Image.Image:
-        return draw.composite(self.static_layer(), self.render(t, hero)[0])
+        static, lay = self.static_layer(), self.render(t, hero)[0]
+        if lay is None:
+            return static
+        if self._base is None:                              # the page behind every frame, ready to be drawn on
+            self._base = static.convert("RGBA")
+        return Image.alpha_composite(self._base, lay).convert("RGB")
 
     def _pad(self, box, pad: int) -> tuple[int, int, int, int]:
         return (max(0, box[0] - pad), max(0, box[1] - pad),

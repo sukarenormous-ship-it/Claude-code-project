@@ -1,10 +1,10 @@
 """manifest.json: which commands have finished, and for which version of the episode."""
 from __future__ import annotations
 
-import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+from ..files import read_json, write_json
 from . import fingerprint
 
 STEPS = ("probe", "smoke", "full", "mix", "subs", "qc", "review", "pack")
@@ -18,17 +18,14 @@ def timestamp() -> str:
 
 def read(ep_dir: Path | str) -> dict:
     path = Path(ep_dir) / "manifest.json"
-    m = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    m = read_json(path) if path.is_file() else {}
     m.setdefault("approved_gates", {})
     m.setdefault("steps", {})
     return m
 
 
 def write(ep_dir: Path | str, m: dict) -> None:
-    path = Path(ep_dir) / "manifest.json"
-    tmp = path.with_suffix(".json.part")
-    tmp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(path)
+    write_json(Path(ep_dir) / "manifest.json", m)
 
 
 def update(ep_dir: Path | str, **fields) -> dict:

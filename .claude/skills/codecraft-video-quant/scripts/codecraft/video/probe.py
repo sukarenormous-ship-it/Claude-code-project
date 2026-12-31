@@ -13,11 +13,12 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageChops
 
 from .. import scenes
 from ..episode import fingerprint, manifest, timeline as T
-from ..validate import validate
+from ..files import part_path, publish, write_json
+from ..validate import refused
 from . import ffmpeg, lint, render, sheets
 
 CHANGED_THRESH = 12                 # a pixel "changed" if any channel moved more than this (0-255)
@@ -43,21 +44,28 @@ def _advice(template: str) -> str:
     return ADVICE.get(template, f"Add a step, reveal or annotation tied to the narration. {_SPLIT}")
 
 
-def _crop(img: Image.Image, roi) -> np.ndarray:
-    x0, y0, x1, y1 = (int(v) for v in roi)
-    return np.asarray(img.convert("RGB"), dtype=np.int16)[y0:y1, x0:x1]
+def _apart(a: Image.Image, b: Image.Image, roi=None) -> np.ndarray:
+    """How far apart two pictures are in every pixel and channel (0-255), inside roi."""
+    d = np.asarray(ImageChops.difference(a.convert("RGB"), b.convert("RGB")))
+    x0, y0, x1, y1 = (int(v) for v in roi or (0, 0, a.width, a.height))
+    return d[y0:y1, x0:x1]
+
+
+def _changed(apart: np.ndarray, thresh: int = CHANGED_THRESH) -> np.ndarray:
+    """The pixels where any channel changed by more than thresh."""
+    return (apart > thresh).any(axis=2)
 
 
 def roi_mad(a: Image.Image, b: Image.Image, roi) -> float:
     """Mean absolute pixel difference (0-255) inside roi."""
-    d = np.abs(_crop(a, roi) - _crop(b, roi))
+    d = _apart(a, b, roi)
     return float(d.mean()) if d.size else 0.0
 
 
-def changed_pct(a: Image.Image, b: Image.Image, roi, thresh: int = CHANGED_THRESH) -> float:
-    """Percentage of pixels inside roi where any channel changed by more than thresh."""
-    d = np.abs(_crop(a, roi) - _crop(b, roi))
-    return float((d.max(axis=2) > thresh).mean() * 100) if d.size else 0.0
+def changed_pct(a: Image.Image, b: Image.Image, roi) -> float:
+    """Percentage of pixels inside roi where any channel changed by more than CHANGED_THRESH."""
+    d = _apart(a, b, roi)
+    return float(_changed(d).mean() * 100) if d.size else 0.0
 
 
 def sample_times(sc) -> list[float]:
@@ -88,7 +96,7 @@ def hero_control(sc, ctx) -> dict:
     d = sc.dur - 1 / ctx.fps
     for t in (d * 0.25, d * 0.5, d * 0.75, d * 0.9, d):
         on, off = sc.frame(t), sc.frame(t, hero=False)
-        diff = np.abs(np.asarray(on, dtype=np.int16) - np.asarray(off, dtype=np.int16)).max(axis=2) > CHANGED_THRESH
+        diff = _changed(_apart(on, off))
         if not diff.any():
             continue
         ys, xs = np.flatnonzero(diff.any(axis=1)), np.flatnonzero(diff.any(axis=0))
@@ -129,8 +137,8 @@ def quiet(sc) -> dict | None:
         last, best, since = None, {"start": 0.0, "duration": 0.0}, 0.0
         for i in range(int(sc.dur / QUIET_STEP) + 1):
             t = i * QUIET_STEP
-            now = np.asarray(sc.frame(t), dtype=np.int16)
-            if last is None or np.abs(now - last).mean() / 255 > FREEZE_NOISE:
+            now = sc.frame(t)
+            if last is None or _apart(now, last).mean() / 255 > FREEZE_NOISE:
                 last, since = now, t
             if t - since > best["duration"]:
                 best = {"start": round(since, 1), "duration": round(t - since, 1)}
@@ -140,15 +148,53 @@ def quiet(sc) -> dict | None:
 
 
 def _save(img: Image.Image, path: Path, **kw) -> None:
-    part = ffmpeg.part_path(path)
+    part = part_path(path)
     img.save(part, "JPEG", **kw)
-    ffmpeg.publish(part, path)
+    publish(part, path)
 
 
-def _write_json(path: Path, data) -> None:
-    part = ffmpeg.part_path(path)
-    part.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    ffmpeg.publish(part, path)
+def _motion_failure(sid: str, template: str, m: dict) -> list[str]:
+    return [] if m["pass"] else [f"[{sid}] motion: ROI MAD {m['roi_mad']} (need {ROI_MAD_MIN:g}) and changed {m['changed_pct']}% "
+                                 f"(need {ROI_CHANGED_MIN:g}%); the scene barely changes. {_advice(template)}"]
+
+
+def _hero_failure(sid: str, h: dict | None) -> list[str]:
+    if h is None or h["pass"]:
+        return []
+    why = []
+    if h["area_pct"] < HERO_MIN_AREA * 100:
+        why.append(f"it covers {h['area_pct']}% of the frame (need {HERO_MIN_AREA * 100:g}%), so it is too small")
+    if h["mad"] < HERO_MAD_MIN or h["changed_pct"] < HERO_CHANGED_MIN:
+        why.append(f"with it off, MAD is {h['mad']} (need {HERO_MAD_MIN:g}) and {h['changed_pct']}% changes (need {HERO_CHANGED_MIN:g}%), so it is too faint")
+    return [f"[{sid}] hero: the scene's main element: {'; '.join(why)}"]
+
+
+def _quiet_failure(sid: str, template: str, still: dict | None) -> list[str]:
+    return [] if not still or still["duration"] <= QUIET_SECONDS else [
+        f"[{sid}] nothing new for {still['duration']}s from {still['start']}s into the scene (the moving mascot does not count): "
+        f"give something its own time inside that stretch. {_advice(template)}"]
+
+
+def look_at(job: tuple[Path, str]) -> dict:
+    """Everything the probe asks of one scene: what it measured, what is wrong, and small pictures of it for the sheets."""
+    ep_dir, sid = job
+    tl = T.load(ep_dir)
+    ctx = T.make_ctx(tl, ep_dir, 1.0)
+    spec = next(s for s in tl["scenes"] if s["id"] == sid)
+    sc, template = scenes.build_scene(spec, ctx), spec["template"]
+    times = sample_times(sc)
+    frames = [sc.frame(t) for t in times]
+    entry = {"id": sid, "template": template, "start": T.scene_starts(tl)[sid], "duration": sc.dur, "times": times,
+             "motion": motion(sc, ctx, frames), "hero": hero_control(sc, ctx) if sc.HAS_HERO else None}
+    failures = _motion_failure(sid, template, entry["motion"]) + _hero_failure(sid, entry["hero"]) + _quiet_failure(sid, template, quiet(sc))
+    lint_rows: dict = {}                                       # each problem once, at the first moment it is seen
+    for t in times:
+        for p in lint.check(sc.boxes(t), ctx, sid):
+            lint_rows.setdefault((p.field, p.message), {"scene": sid, "t": t, "rule": p.field, "message": p.message})
+    paper = Image.new("RGB", frames[2].size, ctx.theme["bg"])
+    return {"entry": entry, "lint": list(lint_rows.values()), "failures": failures + [f"[{sid}] lint {rule}: {message}" for rule, message in lint_rows],
+            "ink": float(_changed(_apart(frames[2], paper)).mean()),
+            "board": sheets.tile(frames[2], sheets.board_layout(ctx)), "tiles": [sheets.tile(f, sheets.sheet_layout(ctx)) for f in frames]}
 
 
 def run(ep_dir: Path | str) -> dict:
@@ -156,49 +202,10 @@ def run(ep_dir: Path | str) -> dict:
     ep_dir = Path(ep_dir)
     tl = T.load(ep_dir)
     ctx = T.make_ctx(tl, ep_dir, 1.0)
-    bg = np.asarray(Image.new("RGB", (1, 1), ctx.theme["bg"]), dtype=np.int16)[0, 0]
-    out_dir = ep_dir / "build" / "probe"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    rows, board, results, lint_rows, failures = [], [], [], [], []
-    peak = (-1.0, None, None)
-    starts = T.scene_starts(tl)
-    for spec in tl["scenes"]:
-        sc = scenes.build_scene(spec, ctx)
-        times = sample_times(sc)
-        frames = [sc.frame(t) for t in times]
-        rows.append((spec["id"], f"{spec['template']} {sc.dur:.1f}s", frames))
-        board.append((spec["id"], sc.dur, spec.get("display_text", ""), frames[2]))
-        entry = {"id": spec["id"], "template": spec["template"], "start": starts[spec["id"]],
-                 "duration": sc.dur, "times": times, "motion": motion(sc, ctx, frames), "hero": None}
-        if not entry["motion"]["pass"]:
-            m = entry["motion"]
-            failures.append(f"[{spec['id']}] motion: ROI MAD {m['roi_mad']} (need {ROI_MAD_MIN:g}) and changed "
-                            f"{m['changed_pct']}% (need {ROI_CHANGED_MIN:g}%); the scene barely changes. "
-                            f"{_advice(spec['template'])}")
-        if sc.HAS_HERO:
-            entry["hero"] = h = hero_control(sc, ctx)
-            if not h["pass"]:
-                why = []
-                if h["area_pct"] < HERO_MIN_AREA * 100:
-                    why.append(f"it covers {h['area_pct']}% of the frame (need {HERO_MIN_AREA * 100:g}%), so it is too small")
-                if h["mad"] < HERO_MAD_MIN or h["changed_pct"] < HERO_CHANGED_MIN:
-                    why.append(f"with it off, MAD is {h['mad']} (need {HERO_MAD_MIN:g}) and {h['changed_pct']}% changes "
-                               f"(need {HERO_CHANGED_MIN:g}%), so it is too faint")
-                failures.append(f"[{spec['id']}] hero: the scene's main element: {'; '.join(why)}")
-        if (still := quiet(sc)) and still["duration"] > QUIET_SECONDS:
-            failures.append(f"[{spec['id']}] nothing new for {still['duration']}s from {still['start']}s into the scene (the moving mascot does not count): "
-                            f"give something its own time inside that stretch. {_advice(spec['template'])}")
-        seen = set()
-        for t in times:
-            for p in lint.check(sc.boxes(t), ctx, spec["id"]):
-                if (p.field, p.message) not in seen:
-                    seen.add((p.field, p.message))
-                    lint_rows.append({"scene": spec["id"], "t": t, "rule": p.field, "message": p.message})
-                    failures.append(f"[{spec['id']}] lint {p.field}: {p.message}")
-        ink = float((np.abs(np.asarray(frames[2], dtype=np.int16) - bg).max(axis=2) > CHANGED_THRESH).mean())
-        if ink > peak[0]:
-            peak = (ink, frames[2], {"scene": spec["id"], "t": times[2]})
-        results.append(entry)
+    specs = tl["scenes"]
+    looks = render.in_parallel(look_at, [(ep_dir, s["id"]) for s in specs])
+    failures = [f for look in looks for f in look["failures"]]
+    lint_rows = [row for look in looks for row in look["lint"]]
 
     smoke = render.render_episode(ep_dir, "smoke")
     found = freezes(smoke)
@@ -208,19 +215,25 @@ def run(ep_dir: Path | str) -> dict:
         failures.append(f"[{f['scene']}] freeze: too little changes for {f['duration'] or FREEZE_SECONDS}s from "
                         f"{f['scene_t']}s into the scene ({f['start']}s in the episode). {_advice(spec['template'])}")
 
+    out_dir = ep_dir / "build" / "probe"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    board = [(s["id"], s["duration"], s.get("display_text", ""), look["board"]) for s, look in zip(specs, looks)]
+    rows = [(s["id"], f"{s['template']} {s['duration']:.1f}s", look["tiles"]) for s, look in zip(specs, looks)]
     names = {"storyboard": [], "contact_sheet": []}
     for kind, made in (("storyboard", sheets.storyboard(board, ctx)), ("contact_sheet", sheets.contact_sheets(rows, ctx))):
         for i, sheet in enumerate(made):
             names[kind].append(f"{kind}.jpg" if i == 0 else f"{kind}_{i + 1}.jpg")
             _save(sheet, out_dir / names[kind][-1], quality=88)
-    _save(peak[1], out_dir / "peak.jpg", quality=92)
-    _write_json(out_dir / "lint.json", lint_rows)
+    fullest = max(range(len(specs)), key=lambda i: looks[i]["ink"])
+    peak = {"scene": specs[fullest]["id"], "t": looks[fullest]["entry"]["times"][2]}
+    _save(scenes.build_scene(specs[fullest], ctx).frame(peak["t"]), out_dir / "peak.jpg", quality=92)
+    write_json(out_dir / "lint.json", lint_rows)
     result = {"fingerprint": fingerprint.compute(ep_dir), "pass": not failures, "failures": failures,
               "theme": tl["episode"]["theme"], "format": tl["episode"]["format"],
-              "duration": T.total_duration(tl), "scenes": results, "freezes": found,
-              "lint_problems": len(lint_rows), "storyboards": names["storyboard"], "contact_sheets": names["contact_sheet"], "peak": peak[2],
+              "duration": T.total_duration(tl), "scenes": [look["entry"] for look in looks], "freezes": found,
+              "lint_problems": len(lint_rows), "storyboards": names["storyboard"], "contact_sheets": names["contact_sheet"], "peak": peak,
               "smoke": str(smoke.relative_to(ep_dir))}
-    _write_json(out_dir / "probe.json", result)
+    write_json(out_dir / "probe.json", result)
     return result
 
 
@@ -234,12 +247,8 @@ def probe_main(argv: list[str]) -> int:
     ap.add_argument("--json", action="store_true", help="print a short machine-readable result")
     a = ap.parse_args(argv)
     ep = Path(a.episode_dir)
-    started = fingerprint.compute(ep) if (ep / "timeline.json").is_file() else ""
-    problems = validate(ep, require_audio=not a.no_audio)
-    if problems:
-        print(f"timeline has {len(problems)} problem(s); probe not run:")
-        for p in problems:
-            print(f"  {p}")
+    started = fingerprint.compute(ep)
+    if refused(ep, "probe not run", require_audio=not a.no_audio):
         return 1
     try:
         result = run(ep)

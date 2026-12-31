@@ -10,8 +10,9 @@ from ..drawing import text
 from ..drawing.theme import FORMATS, rgb, tone
 from ..episode import fingerprint, manifest, timeline as T
 from ..episode.subtitle_cues import FONT_PX, cues_for_scene, SubsError
+from ..files import part_path, publish, write_text
 from ..paths import FONTS_DIR
-from ..validate import validate
+from ..validate import refused
 from . import ffmpeg, render, sound
 from .still import video_still
 
@@ -90,10 +91,7 @@ def write_ass(ep_dir: Path | str) -> Path:
     tl = T.load(ep_dir)
     out = ep_dir / "build" / "subs.ass"
     body = build_ass(tl)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    part = ffmpeg.part_path(out)
-    part.write_text(body, encoding="utf-8")
-    ffmpeg.publish(part, out)
+    write_text(out, body)
     manifest.update(ep_dir, subtitles={"style": tl["episode"]["subtitle_style"],
                                        "timing_source": "character weight within each scene's narration"})
     return out
@@ -122,12 +120,12 @@ def burn(ep_dir: Path | str, video: Path) -> Path:
     if ffmpeg.frame_count(out) == frames:
         return out
     vf = f"ass={filter_arg(ass)}:shaping=complex:fontsdir={filter_arg(FONTS_DIR)},{ffmpeg.VF}"
-    part = ffmpeg.part_path(out)
+    part = part_path(out)
     ffmpeg.run_ffmpeg(["-y", "-i", str(video), "-vf", vf, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "libx264",
                         *render.MODES[mode]["x264"], *ffmpeg.ENCODE, "-c:a", "copy", "-f", "mp4", str(part)])
     if ffmpeg.frame_count(part) != frames:
         raise ffmpeg.RenderError(f"subtitled video has {ffmpeg.frame_count(part)} frames, expected {frames}")
-    ffmpeg.publish(part, out)
+    publish(part, out)
     return out
 
 
@@ -140,11 +138,8 @@ def subs_main(argv: list[str]) -> int:
     ap.add_argument("--json", action="store_true", help="print a short machine-readable result")
     a = ap.parse_args(argv)
     ep = Path(a.episode_dir)
-    started = fingerprint.compute(ep) if (ep / "timeline.json").is_file() else ""
-    if problems := validate(ep):
-        print(f"timeline has {len(problems)} problem(s); no subtitles made:")
-        for p in problems:
-            print(f"  {p}")
+    started = fingerprint.compute(ep)
+    if refused(ep, "no subtitles made"):
         return 1
     try:
         if a.mode == "smoke":
