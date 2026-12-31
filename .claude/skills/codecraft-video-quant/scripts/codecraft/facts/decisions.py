@@ -103,8 +103,8 @@ def blockers(ep_dir: Path | str) -> list[Finding]:
     """What stops step 3, a real voice, the full render and the delivery pack. Reads the last `cc facts` run."""
     ep_dir = Path(ep_dir)
     if not (ep_dir / "facts.json").is_file():
-        return [Finding("block", "episode", "no-facts", f"the script has had no content check: write facts.json ({GUIDE}), "
-                        "then run `cc facts <episode_dir>`")]
+        return [Finding("block", "episode", "no-facts", f"the script has had no content check: `cc facts <episode_dir>` writes the first "
+                        f"facts.json; finish it ({GUIDE}) and run it again")]
     state = last_check(ep_dir)
     if not state or state.get("inputs") != inputs_digest(ep_dir):
         why = "no content check has been run on this script" if not state else \
