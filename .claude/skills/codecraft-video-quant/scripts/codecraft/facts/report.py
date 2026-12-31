@@ -20,6 +20,8 @@ def run(ep_dir: Path | str, offline: bool = False, refetch: bool = False) -> lis
     """Every finding: the episode's own files, its evidence, then the reviewer. Stores the result and writes facts.md."""
     ep_dir = Path(ep_dir)
     found = check(ep_dir)
+    if why := evidence.prices_to_get(ep_dir):                   # its numbers are not wrong: they cannot be made here yet
+        raise FactsError(f"{why}. Nothing was checked and facts.md is as it was")
     if not any(f.scene == "facts.json" for f in found):         # if the file itself is wrong, nothing else can be trusted
         found = found + check_evidence(ep_dir, offline, refetch) + check_review(ep_dir)
     write_json(ep_dir.joinpath(*STATE), {"inputs": inputs_digest(ep_dir), "findings": [f.__dict__ for f in found]}, indent=1)

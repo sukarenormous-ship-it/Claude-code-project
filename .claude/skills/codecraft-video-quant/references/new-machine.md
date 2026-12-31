@@ -14,7 +14,7 @@ Then let the owner listen once to the sentence said on this machine. The numbers
 ## What does not travel
 
 - **Prices.** `prices.npz` is not in the repository; the results made from it (`data/*.json`) are. `cc prices <episode_dir>` downloads the
-  prices again and ends each market on the same last day as before. The source sometimes revises old prices: run the data script again,
+  prices again (seconds) and ends each market on the same last day as before; `cc facts` asks for it before it checks a number. The source sometimes revises old prices: run the data script again,
   and if `git diff` shows a changed result, tell the owner before going on.
 - **Clips and spoken takes.** Video files are not in the repository. A clip can be rendered again from its episode folder; a spoken scene
   is said again, and another machine may say it slightly differently, so finish a clip on the machine that spoke it.

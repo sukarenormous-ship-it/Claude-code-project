@@ -405,6 +405,20 @@ def test_an_episode_never_checked_is_blocked(tmp_path):
 
 
 @gate
+def test_on_a_machine_without_the_episodes_prices_the_check_waits_for_them(tmp_path, capsys):
+    """A fresh copy of the repository has the record of the prices and not the prices: the numbers are not wrong, they cannot be made yet."""
+    ep = ep_with(tmp_path)
+    (ep / "data" / "prices.json").write_text('{"until": "2026-12-30", "markets": {}}', encoding="utf-8")
+    (ep / "facts.md").write_text("as the last machine left it", encoding="utf-8")
+    assert checked(ep) == 2 and f"cc prices {ep}" in capsys.readouterr().out
+    assert (ep / "facts.md").read_text(encoding="utf-8") == "as the last machine left it"
+    (f,) = decisions.blockers(ep)
+    assert f.claim_id == "stale" and f"cc prices {ep}" in f.message
+    (ep / "data" / "prices.npz").write_bytes(b"")
+    assert checked(ep) == 0 and decisions.blockers(ep) == []
+
+
+@gate
 def test_an_edit_after_the_check_blocks_until_it_is_checked_again(tmp_path):
     ep = demo(tmp_path)
     checked(ep)

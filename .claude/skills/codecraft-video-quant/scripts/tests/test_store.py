@@ -192,6 +192,19 @@ def test_a_market_added_to_an_episode_ends_at_the_episodes_day(old_episode):
     assert (got["A"].day(-1), got["C"].day(-1)) == ("2026-12-22", "2026-12-23")
 
 
+def test_naming_one_market_adds_it_and_loses_none(old_episode, capsys):
+    ep, record = old_episode
+    got = get(ep, "C=Z")[1]
+    kept = json.loads((ep / "data" / "prices.json").read_text(encoding="utf-8"))["markets"]
+    assert list(got) == ["A", "B", "C"] and {k: kept[k] for k in "AB"} == record["markets"]
+    assert "A, B" in capsys.readouterr().out                                                    # and says they are still there
+
+
+def test_a_market_named_again_takes_the_new_symbol(old_episode):
+    assert get(old_episode[0], "A=W")[0] == 0
+    assert json.loads((old_episode[0] / "data" / "prices.json").read_text(encoding="utf-8"))["markets"]["A"]["symbol"] == "W"
+
+
 def test_moving_an_episode_moves_every_market(old_episode):
     got = get(old_episode[0], "--until", "2026-12-28")[1]
     assert (got["A"].day(-1), got["B"].day(-1)) == ("2026-12-28", "2026-12-28")

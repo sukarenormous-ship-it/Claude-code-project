@@ -107,7 +107,7 @@ def blockers(ep_dir: Path | str) -> list[Finding]:
                         f"facts.json; finish it ({GUIDE}) and run it again")]
     state = last_check(ep_dir)
     if not state or state.get("inputs") != inputs_digest(ep_dir):
-        why = "no content check has been run on this script" if not state else \
+        why = evidence.prices_to_get(ep_dir) or "no content check has been run on this script on this machine" if not state else \
             "the script, its claims, its data, its title text or its review changed since the last content check"
         return [Finding("block", "episode", "stale", f"{why}; run `cc facts <episode_dir>`")]
     return unaccepted(ep_dir, [Finding(**f) for f in state["findings"]]) + reapproval(ep_dir)

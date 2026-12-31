@@ -74,9 +74,9 @@ def _day_over(asked: str | None) -> str | None:
 
 
 def _asked_for(named: list[str], until: str | None, record: dict) -> tuple[dict[str, str], str | None, bool]:
-    """The markets to get (name on screen -> Yahoo symbol), their last day, and whether this run moves that day. Markets named now
-    come first, then the ones the episode already uses, then the channel's own list."""
-    symbols = dict(m.split("=", 1) for m in named) or {n: m["symbol"] for n, m in record.get("markets", {}).items()} or read_json(CHANNEL)
+    """The markets to get (name on screen -> Yahoo symbol), their last day, and whether this run moves that day: the ones the episode
+    already uses with those named now added, or the channel's own list when there are neither."""
+    symbols = {n: m["symbol"] for n, m in record.get("markets", {}).items()} | dict(m.split("=", 1) for m in named) or read_json(CHANNEL)
     return symbols, until or record.get("until"), bool(until) and until != record.get("until")
 
 
@@ -106,8 +106,8 @@ def prices_main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="cc prices", description="Write data/prices.npz for an episode: daily close, high, low and volume from Yahoo "
                                  "Finance, taken from the prices already kept where possible. Run again, it gives each market up to the same day as before.")
     ap.add_argument("episode_dir")
-    ap.add_argument("market", nargs="*", help='name on screen = Yahoo symbol, e.g. "S&P 500=^GSPC". With none: the ones this episode already uses, '
-                                              "or the channel's own list (references/markets.json)")
+    ap.add_argument("market", nargs="*", help='name on screen = Yahoo symbol, e.g. "S&P 500=^GSPC", added to the ones this episode already uses. '
+                                              "With none: those alone, or for a new episode the channel's own list (references/markets.json)")
     ap.add_argument("--until", help="last day to use, e.g. 2026-12-30: moves an episode to newer prices, and its numbers with them")
     a = ap.parse_args(argv)
     if bad := [m for m in a.market if "=" not in m]:
@@ -138,6 +138,9 @@ def prices_main(argv: list[str]) -> int:
     new = {name: {"symbol": symbols[name], "from": m.day(0), "to": m.day(-1), "days": len(m.close)} for name, m in markets.items()}
     for name, m in markets.items():
         _describe(name, m, got[name][2], None if moved or had.get(name) == new[name] else had.get(name))
+    named = {m.split("=", 1)[0] for m in a.market}
+    if named and (others := [n for n in had if n not in named]):
+        print(f"still here, as this episode already uses them: {', '.join(others)}. To drop one, delete it from {data / 'prices.json'} and run this again")
     data.mkdir(parents=True, exist_ok=True)
     save_prices(data / "prices.npz", markets)
     write_json(data / "prices.json", {"until": until, "markets": new}, indent=1)

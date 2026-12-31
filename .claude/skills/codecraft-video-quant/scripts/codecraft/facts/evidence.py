@@ -117,6 +117,14 @@ def rerun(ep_dir: Path | str, script: str, timeout: float = RERUN_SECONDS, must_
                     "name the script that writes them, or make this one write them")
 
 
+def prices_to_get(ep_dir: Path | str) -> str:
+    """What to do first when the episode's prices were left on the machine that fetched them; "" when nothing is missing."""
+    data = Path(ep_dir) / "data"
+    if not (data / "prices.json").is_file() or (data / "prices.npz").is_file():
+        return ""
+    return f"the prices this episode uses are not on this machine (the repository leaves them out): run `cc prices {ep_dir}` first, it gets the same days as before"
+
+
 def folder_digest(folder: Path) -> str:
     h = hashlib.sha256()
     for p in sorted(q for q in folder.rglob("*") if q.is_file() and "__pycache__" not in q.parts):

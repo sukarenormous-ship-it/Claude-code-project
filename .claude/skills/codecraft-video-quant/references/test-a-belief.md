@@ -6,7 +6,7 @@ the toolkit's code, and do not fetch prices or write the test yourself.
 ## The whole data script
 
 `cc prices <episode_dir>` writes `data/prices.npz` with the channel's eight markets ([markets.json](markets.json); for others, name them:
-`"SET50=^SET50.BK"`). Prices are kept between episodes, so only the first run on a machine downloads. Then one file in `data/`:
+`"SET50=^SET50.BK"`. In an episode that has prices already, a named market is added to them). Prices are kept between episodes, so only the first run on a machine downloads. Then one file in `data/`:
 
 ```python
 """Every number the episode states. Reads prices.npz, writes rsi_summary.json.
