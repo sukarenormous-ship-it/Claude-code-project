@@ -44,3 +44,11 @@ whether a listener followed the script, not whether it was the script the owner 
 [script-short.md](moving-average/script-short.md) puts those right: one cause (an average is slow) gives both the good and the bad, the shop runs through, about 145 s.
 Two new listeners read it on the way; the second could say how to use it, its good and its bad, and answered `อยากลอง`. Their stumbles are put right in the file;
 nobody has read those last lines fresh. Whether the owner wants it is not known yet, and the guide is not changed until they say so.
+
+The owner on the short version: `ผมว่าดีขึ้น แต่ moving average มีหลายแบบ ทั้ง simple, Exponential หรืออื่นๆ`. The first draft had the kinds in its sheet and only `EMA` in small text on screen;
+the short version had lost even that, and never said which kind it tested. Scene 10 now tells both, where the story asks for them (the line is slow, so there is a quicker kind).
+Counted twice: with a 200-day exponential line all 8 markets sell more often than with the simple one, and only 2 of 8 (Nasdaq 100, Nikkei 225) end with more money.
+A lesson for the outline: "the kinds it comes in" is part of what is told, or the outline says why not.
+
+The start-of-session hook prints the notebook to every agent, a "fresh" reader too: the last one said that it had seen the owner's words on this script before reading. Its
+stumbles stand; its liking for the tool is worth less. A reader's order should not be answered by an agent that has seen the notebook.
