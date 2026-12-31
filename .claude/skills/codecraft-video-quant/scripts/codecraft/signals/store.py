@@ -2,7 +2,8 @@
 
 A market is downloaded when it is not kept yet, when a new episode would start from prices over a month old, or when an episode asks for
 later days than are kept. The store is `.prices/` beside the episode folders and keeps itself out of git: the prices are Yahoo's.
-What goes into git is each episode's `data/prices.json` (which markets, and up to which day), so a later run gives the same numbers.
+What goes into git is each episode's `data/prices.json` (which markets, and each one's last day), so a later run gives the same numbers:
+a market ends at the day it ended the first time, even when the feed has since gained a bar the episode never saw.
 """
 from __future__ import annotations
 
@@ -67,7 +68,7 @@ def get(ep_dir: Path | str, symbol: str, until: str | None) -> tuple[Market, str
 def prices_main(argv: list[str]) -> int:
     """cc prices <episode_dir> ["S&P 500=^GSPC" "ทองคำ=GC=F" ...] [--until 2026-12-30]"""
     ap = argparse.ArgumentParser(prog="cc prices", description="Write data/prices.npz for an episode: daily close, high, low and volume from Yahoo "
-                                 "Finance, taken from the prices already kept where possible. Run again, it gives the same prices up to the same day.")
+                                 "Finance, taken from the prices already kept where possible. Run again, it gives each market up to the same day as before.")
     ap.add_argument("episode_dir")
     ap.add_argument("market", nargs="*", help='name on screen = Yahoo symbol, e.g. "S&P 500=^GSPC". With none: the ones this episode already uses, '
                                               "or the channel's own list (references/markets.json)")
@@ -97,7 +98,7 @@ def prices_main(argv: list[str]) -> int:
             print(f"could not get {name} ({symbol}): {e}; nothing was written")
             return 1
     until = until or min(kept_to for _, kept_to, _ in got.values())
-    markets = {name: cut(m, until) for name, (m, _, _) in got.items()}
+    markets = {name: cut(m, until if moved or name not in had else had[name]["to"]) for name, (m, _, _) in got.items()}
     if empty := [name for name, m in markets.items() if not len(m.close)]:
         print(f"no prices up to {until} for {', '.join(empty)}; nothing was written")
         return 1

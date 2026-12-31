@@ -165,3 +165,32 @@ def test_a_market_with_no_prices_that_early_writes_nothing(videos, yahoo, capsys
 
 def test_a_market_without_its_symbol_is_refused(videos, yahoo, capsys):
     assert get(videos / "ep01", "S&P 500") == (2, None) and "name=symbol" in capsys.readouterr().out and yahoo == []
+
+
+@pytest.fixture
+def old_episode(videos, yahoo):
+    """Made before prices were kept: A's last bar was a day earlier than B's, and by now the feed has that day for A too."""
+    data = videos / "ep01" / "data"
+    data.mkdir(parents=True)
+    first = str(TODAY - np.timedelta64(1499, "D"))
+    record = {"until": "2026-12-23", "markets": {"A": {"symbol": "X", "from": first, "to": "2026-12-22", "days": 1491},
+                                                 "B": {"symbol": "Y", "from": first, "to": "2026-12-23", "days": 1492}}}
+    (data / "prices.json").write_text(json.dumps(record), encoding="utf-8")
+    return videos / "ep01", record
+
+
+def test_each_market_of_an_episode_keeps_its_own_last_day(old_episode, capsys):
+    ep, record = old_episode
+    code, got = get(ep)
+    assert code == 0 and (got["A"].day(-1), got["B"].day(-1)) == ("2026-12-22", "2026-12-23")
+    assert json.loads((ep / "data" / "prices.json").read_text(encoding="utf-8")) == record and "may change" not in capsys.readouterr().out
+
+
+def test_a_market_added_to_an_episode_ends_at_the_episodes_day(old_episode):
+    got = get(old_episode[0], "A=X", "B=Y", "C=Z")[1]
+    assert (got["A"].day(-1), got["C"].day(-1)) == ("2026-12-22", "2026-12-23")
+
+
+def test_moving_an_episode_moves_every_market(old_episode):
+    got = get(old_episode[0], "--until", "2026-12-28")[1]
+    assert (got["A"].day(-1), got["B"].day(-1)) == ("2026-12-28", "2026-12-28")
