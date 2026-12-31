@@ -12,6 +12,7 @@ from codecraft.workflow import preflight
 
 def test_preflight_passes_here(capsys):
     assert preflight.main([]) == 0
+    assert "the local voice is not installed; `cc voice setup`" in capsys.readouterr().out          # tests have no voice (conftest.py)
 
 
 def test_bundled_fonts_present():

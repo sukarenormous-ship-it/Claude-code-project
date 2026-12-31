@@ -2,7 +2,7 @@
 # Run every test file, up to 4 files at a time. Exits 1 if any file fails.
 cd "$(dirname "$0")" || exit 2
 out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
-slow='sound|probe|render|qc|pack|subs'   # started first, so the run is not left waiting on one slow file
+slow='sound|probe|render|qc|pack|subs|same_pictures'   # started first, so the run is not left waiting on one slow file
 { ls tests/test_*.py | grep -E "$slow"; ls tests/test_*.py | grep -vE "$slow"; } | xargs -P 4 -I{} bash -c \
   'f=$(basename {} .py); python3 -m pytest {} -q -p no:cacheprovider >"'"$out"'/$f.log" 2>&1 || echo {} >>"'"$out"'/failed"'
 for l in "$out"/*.log; do printf '%-16s %s\n' "$(basename "$l" .log)" "$(tail -1 "$l")"; done

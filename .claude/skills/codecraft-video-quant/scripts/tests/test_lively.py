@@ -130,6 +130,21 @@ def test_the_owl_stands_on_its_foot_and_moves_with_the_voice(tmp_path):
     assert len({b.y1 for b in boxes}) == 1 and len({b.y0 for b in boxes[:20]}) > 3
     tall = lambda bs: max(b.y1 - b.y0 for b in bs)
     assert tall(boxes[:15]) > tall(boxes[40:])                                                  # speaking, then only breathing
+    for i in (0, 7, 60):                                                                        # and its box is where it is drawn
+        b, room = boxes[i], 20
+        drawn = sc.dynamic_layer(0.5 + i / FPS).crop((b.x0 - room, b.y0 - room, b.x1 + room, b.y1 + room)).getbbox()
+        assert np.abs(np.subtract(drawn, (room, room, room + b.x1 - b.x0, room + b.y1 - b.y0))).max() <= 12, (i, drawn)
+
+
+def test_the_owl_starts_when_the_voice_is_heard_not_when_its_file_starts(tmp_path):
+    sc = build("AskHook", replace(LIVELY, ep_dir=talking(tmp_path, np.concatenate([np.zeros(48000), speechy(1.0)]))), duration=3.0)
+    tall = lambda a, b: max(o.y1 - o.y0 for o in (owl_box(sc, a + i / FPS) for i in range(round((b - a) * FPS))))
+    assert tall(1.0 + T.LEAD_IN - 0.3, 1.0 + T.LEAD_IN) < tall(1.0 + T.LEAD_IN, 1.0 + T.LEAD_IN + 0.3)
+
+
+def test_the_words_wait_for_the_first_people_to_light_up():
+    sc = build("HundredPeople", lit={"value": 60, "text": "60 คน", "at": 2.5})
+    assert not any(b.id == "lit.text" for b in sc.boxes(2.6)) and any(b.id == "lit.text" for b in sc.boxes(3.2))
 
 
 def test_an_owl_with_no_voice_yet_breathes(tmp_path):

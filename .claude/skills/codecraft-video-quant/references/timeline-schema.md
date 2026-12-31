@@ -183,6 +183,7 @@ annotation; to compare two results, use two scenes.
 | `rule_title` | Optional words above the rule (default `Decision Rule`) |
 | `cta` | Call to action |
 | `question` | Comment prompt |
+| `rule_at`, `cta_at`, `question_at` | Optional: when each arrives. Give `rule_at` the `[#marker]` of the word that says the rule; left out, they come one after another |
 | `picture` | Optional. `"art:owl-ok"`, or a transparent PNG in the episode's `external/` folder. It never covers words |
 
 ### How long a scene can hold

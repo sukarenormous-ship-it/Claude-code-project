@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import textwrap
 from pathlib import Path
 
 from ..episode import fingerprint, script, timeline as T
@@ -54,7 +53,7 @@ def _lay_out(ep: Path) -> list[list[str]]:
     if not rows:
         raise Refused(f"step 2 approval refused: script.md has no table of scenes (its first row: `{script.HEAD}`), so there are no "
                       "words the user could have said yes to")
-    tl = T.load(ep)
+    tl = T.load(ep, empty=True)
     laid = script.layout(rows, [] if tl["scenes"] == STARTER["scenes"] else tl["scenes"])
     if laid != tl["scenes"]:
         T.save(ep, {**tl, "scenes": laid})
@@ -154,7 +153,8 @@ def _listed(ep: Path) -> list[str]:
     """An episode in the channel's list: its next step and what it holds; of a closed one, only the start of why."""
     try:
         closed, has = read(ep).get("closed"), shelf.episode(ep)
-        stands = f"closed: {textwrap.shorten(closed['note'], 80, placeholder=' …')}" if closed else f"next: {next_step(ep)}"
+        why = " ".join(closed["note"].split()) if closed else ""        # cut at a letter: Thai has few spaces to cut at
+        stands = f"closed: {why if len(why) <= 80 else why[:78] + ' …'}" if closed else f"next: {next_step(ep)}"
     except Unreadable as e:
         stands, has = f"next: {e}", ""
     return [f"  {ep}  -- {stands}"] + [f"      has: {has}"] * bool(has)

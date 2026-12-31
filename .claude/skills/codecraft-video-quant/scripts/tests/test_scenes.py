@@ -204,6 +204,40 @@ def test_scene_api_prints_contract(capsys):
     assert scenes.scene_api_main([]) == 0
     out = capsys.readouterr().out
     assert "def render(self, t" in out and "custom_scenes.py" in out
+    for name in ("later", "label", "pill", "figure", "fixed", "words", "moving"):          # what a scene that stands on Board places things with
+        assert f"{name}(" in out, name
+
+
+@pytest.mark.parametrize("look", ["calm", "lively"])
+@pytest.mark.parametrize("example,template,props", [("EXAMPLE", "custom:Pulse", {"title": "หัวข้อ", "label": "ป้าย"}),
+                                                    ("BOARD_EXAMPLE", "custom:Answer", {"title": "หัวข้อ", "answer": "คำตอบ", "at": "#now"})])
+def test_the_printed_examples_work_as_they_stand(tmp_path, look, example, template, props):
+    (tmp_path / "custom_scenes.py").write_text(getattr(scenes, example), encoding="utf-8")
+    tl = json.loads(json.dumps(TL))
+    tl["episode"]["look"] = look
+    sc = scenes.build_scene({"id": "s09", "template": template, "duration": 4.0, "display_text": "คำพูด [#now] ตรงนี้", "props": props}, T.make_ctx(tl, tmp_path, 0.5))
+    assert diff_bbox(sc.frame(0.0), sc.frame(3.9)) and sc.boxes(3.9)
+
+
+def test_a_scene_where_nothing_moves_is_its_page():
+    _, ctx = build("s01")
+    sc = scenes.Scene({"id": "s09", "duration": 2.0}, ctx)
+    assert diff_bbox(sc.frame(1.0), sc.background()) is None
+
+
+def test_a_place_left_of_or_above_a_point_scales_like_one_right_of_or_below_it():
+    _, ctx = build("s01", scale=0.5)
+    assert (ctx.px(40), ctx.px(-40), ctx.px(1), ctx.px(-1), ctx.px(0)) == (20, -20, 1, -1, 1)
+
+
+def test_the_parts_of_an_end_card_can_wait_for_their_words():
+    props = scene(TL, "s06")["props"]
+    first = lambda sc, part: next(i for i in range(int(sc.dur * 30)) if any(b.id == part for b in sc.boxes(i / 30))) / 30
+    own, _ = _build("EndCard", props, dur=8.0)
+    sc, _ = _build("EndCard", {**props, "rule_at": "#now", "question_at": 7.0}, dur=8.0, words="คำพูดที่ยาวกว่าเดิมอีกหน่อยหนึ่ง [#now] ตรงนี้")
+    said = T.marker_times(sc.spec)["now"]
+    assert first(sc, "rule") == pytest.approx(said, abs=0.07) and said > first(own, "rule") + 1
+    assert first(sc, "rule") < first(sc, "cta") < first(sc, "question") == pytest.approx(7.0, abs=0.07)
 
 
 def test_chart_annotation_waits_for_the_curve_to_reach_it():

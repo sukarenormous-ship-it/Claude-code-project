@@ -71,7 +71,8 @@ Write the failing test first, in `tests/`, then `bash scripts/run_tests.sh`. A c
 the steps after them out of date: that is meant. The scenes already rendered are drawn again only when the code that draws changed.
 
 After a change to the code that draws, `python3 scripts/same_pictures.py`: it draws every scene of the demo episode and of those under `videos/` with
-the last commit's code and with yours, names the ones that look different, and puts before and after side by side to look at.
+the last commit's code and with yours, names the ones that look different (and those neither can draw yet), and puts before and after
+side by side to look at.
 
 A function with more than about 20 branches is due for a split the next time it is edited. To find those, and code nothing uses,
 run the `graph-review` skill's `analyze_code.py` from this folder: `graph-review.json` here names what is started by name (`cc.py`, `getattr`),

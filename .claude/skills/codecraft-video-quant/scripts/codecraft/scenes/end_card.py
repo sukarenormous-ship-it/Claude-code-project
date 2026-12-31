@@ -5,13 +5,14 @@ from dataclasses import replace
 
 from ..drawing import draw, text
 from ..drawing.core import Box
-from ..episode.shape import TEXT
+from ..episode.shape import TEXT, TIME
 from .base import art_image, Scene
 
 
 class EndCard(Scene):
-    """Title on frame 0, then the rule, the CTA, and the comment question."""
-    PROPS = {"title_lines": [TEXT], "rule": TEXT, "cta": TEXT, "question": TEXT, "picture": TEXT, "rule_title": TEXT}
+    """Title on frame 0, then the rule, the CTA, and the comment question, each on its word or in its turn."""
+    PROPS = {"title_lines": [TEXT], "rule": TEXT, "cta": TEXT, "question": TEXT, "picture": TEXT, "rule_title": TEXT,
+             "rule_at": TIME, "cta_at": TIME, "question_at": TIME}
     ADDS = {"rule_title": "Decision Rule"}
     REQUIRED = ("title_lines", "rule", "cta", "question")
 
@@ -52,8 +53,9 @@ class EndCard(Scene):
         self.cta_y = y0 + int(h * cta_at)
         self.q_y = y1 - text.text_block_height(len(self.question[1]), self.question[0])
         # a long card spreads its parts out, and leaves the whole card up for the last 3 seconds
-        first, last = self.dur * 0.15, max(self.dur * 0.5, self.dur - 3.2)
-        self.times = (first, max(self.dur * 0.35, (first + last) / 2), last)
+        first = self.at(p.get("rule_at"), self.dur * 0.15)
+        last = self.at(p.get("question_at"), max(self.dur * 0.5, self.dur - 3.2))
+        self.times = (first, self.at(p.get("cta_at"), max(self.dur * 0.35, (first + last) / 2)), last)
 
     def draw_static(self, img):
         px, lines = self.title

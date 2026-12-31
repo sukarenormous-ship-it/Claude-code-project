@@ -161,6 +161,18 @@ def test_silent_takes_stay_out_of_git_and_real_ones_go_in(tmp_path):
     assert offered() == {"s02.wav"}                                       # five are still silent
 
 
+def test_a_run_that_stops_part_way_still_leaves_its_real_takes_to_be_kept(tmp_path):
+    ep = demo(tmp_path)
+    narration.synthesize(ep)
+    (ep / "vo_in").mkdir()
+    write_wav(ep / "vo_in" / "s01.wav", 2.0, freq=200.0)
+    edit(ep, set_voice(backend="file"))
+    with pytest.raises(wav.TTSError, match="s02"):                        # never recorded
+        narration.synthesize(ep, ["s01", "s02"])
+    ignored = (ep / "audio_cache" / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "s01.wav" not in ignored and "s02.wav" in ignored
+
+
 def test_stub_backend_marks_manifest(tmp_path):
     ep = demo(tmp_path)
     narration.synthesize(ep)

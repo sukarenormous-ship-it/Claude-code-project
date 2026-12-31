@@ -34,6 +34,14 @@ def test_the_yes_lays_out_the_scenes_of_a_new_episode(tmp_path, monkeypatch):
     assert tl["episode"] == before and all(set(s) <= {"id", "display_text", "template"} for s in tl["scenes"])
 
 
+def test_a_timeline_emptied_of_its_placeholders_is_laid_out_too(tmp_path, monkeypatch):
+    ep = new(tmp_path, monkeypatch)
+    tl = json.loads((ep / "timeline.json").read_text(encoding="utf-8"))
+    (ep / "timeline.json").write_text(json.dumps({**tl, "scenes": []}), encoding="utf-8")
+    steps.approve(ep, 2, "ผ่าน")
+    assert [s["id"] for s in T.load(ep)["scenes"]] == ["s01", "s02", "s03"] and "2" in manifest.read(ep)["approved_gates"]
+
+
 def test_scenes_already_written_are_not_overwritten_and_a_new_row_goes_in_its_place(tmp_path, monkeypatch):
     ep = new(tmp_path, monkeypatch)
     steps.approve(ep, 2, "ผ่าน")

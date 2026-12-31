@@ -1,6 +1,7 @@
 """The scenes every chart-signal episode reuses: hook with a picture, guess, bars, results table, what it does and does not mean."""
 import copy
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -65,6 +66,68 @@ def test_layout_is_clean_in_both_formats(name, fmt, theme):
     sc = build(name, ctx(fmt, theme))
     for t in (0.0, 1.2, 3.3, 5.8, 7.9):
         assert lint.check(sc.boxes(t), sc.ctx) == [], t
+
+
+UNSEEN = {"at", "title_at", "text_at", "question_at", "from", "to", "pass_at", "tone", "picture", "move"}
+
+
+def seen(value, path=()):
+    """The place of every word, number and yes-or-no of the props that the viewer is meant to see (of a long list, its two ends)."""
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if k not in UNSEEN:
+                yield from seen(v, (*path, k))
+    elif isinstance(value, list):
+        for i in {0, len(value) - 1}:
+            yield from seen(value[i], (*path, i))
+    else:
+        yield path
+
+
+def other(value):
+    return not value if isinstance(value, bool) else value + 2 if isinstance(value, (int, float)) else value.replace(value.split()[-1], "อื่น")
+
+
+def without_times(value):
+    """The props with every time left out that may be: only a second line (`then`), and the box it stands in, must have one."""
+    if isinstance(value, dict):
+        return {k: v if k == "then" else without_times(v) for k, v in value.items() if k != "fill" and (not k.endswith("at") or k == "at" and "then" in value)}
+    return [without_times(v) for v in value] if isinstance(value, list) else value
+
+
+@pytest.mark.parametrize("timed", [True, False], ids=["on their words", "in their turn"])
+@pytest.mark.parametrize("look", ["calm", "lively"])
+@pytest.mark.parametrize("name", PROPS)
+def test_all_that_the_timeline_says_is_on_the_screen_by_the_end(name, look, timed):
+    """Change one word or number at a time: the last frame must change with it, or a viewer would never have seen it."""
+    props, c = PROPS[name] if timed else without_times(PROPS[name]), replace(ctx(scale=0.25), look=look)
+    last = lambda p: np.asarray(scenes.build_scene({"id": "s01", "template": name, "duration": 8.0, "props": p}, c).frame(7.9))
+    whole = last(props)
+    for *way, key in seen(props):
+        changed = at = copy.deepcopy(props)
+        for k in way:
+            at = at[k]
+        at[key] = other(at[key])
+        assert not np.array_equal(last(changed), whole), (*way, key)
+
+
+@pytest.mark.parametrize("value,tone", [(4.9, "do"), (5, "warn"), (17, "warn")])
+def test_luck_is_green_only_when_it_is_rarer_than_the_pass_mark(value, tone):
+    assert build("SignalBars", luck={**PROPS["SignalBars"]["luck"], "value": value}).luck_col == theme.tone(THEMES["light_editorial"], tone)
+
+
+def test_a_frame_goes_around_as_many_of_the_people_as_the_pass_mark_says():
+    sc = build("SignalBars", replace(ctx(), look="lively"))
+    (x, y), cell = sc.people[0], sc.people[1][0] - sc.people[0][0]
+    side = lambda n: np.asarray(sc.frame(7.9).crop((x + n * cell - 3, y + cell // 3, x + n * cell + 3, y + cell // 2)), int)
+    red = lambda px: np.abs(px - theme.tone(THEMES["light_editorial"], "risk")).max(axis=2).min() < 40
+    assert [n for n in range(1, 11) if red(side(n))] == [5]
+
+
+@pytest.mark.parametrize("value", [17, 60, 100])
+def test_the_count_never_runs_off_its_track(value):
+    sc = build("SignalBars", luck={**PROPS["SignalBars"]["luck"], "value": value})
+    assert sc.track[0] < sc.tx(value) <= sc.track[2]
 
 
 @pytest.mark.parametrize("name", PROPS)

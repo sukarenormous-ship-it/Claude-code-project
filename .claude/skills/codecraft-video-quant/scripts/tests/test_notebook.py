@@ -134,6 +134,12 @@ def test_a_closed_episode_takes_one_short_line_in_the_list(channel, capsys):
     assert ("เหตุผลยาว " * 30).strip() in one and "reopen" in one
 
 
+def test_a_long_reason_without_a_space_still_shows_how_it_begins(channel, capsys):
+    steps.gate_main([str(channel), "close", "--note", "แทนด้วยตอนใหม่ที่ทำตั้งแต่ต้น" * 10])
+    line, = [line for line in said(capsys)[1].splitlines() if "ep00-demo" in line]
+    assert "closed: แทนด้วยตอนใหม่ที่ทำตั้งแต่ต้นแทนด้วย" in line and line.endswith(" …") and len(line) < 130
+
+
 def test_an_episode_that_cannot_be_read_does_not_hide_the_others(channel, capsys):
     page(channel)
     for name, file in (("ep01-timeline", "timeline.json"), ("ep02-manifest", "manifest.json"), ("ep03-prices", "data/prices.json")):

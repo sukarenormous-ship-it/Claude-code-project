@@ -11,6 +11,11 @@ class AskHook(Board):
     REQUIRED = ("question",)
     HERO = "question"
 
+    @classmethod
+    def problems(cls, props, ep_dir):
+        if len(props.get("lines") or []) > 3:
+            yield "props.lines", "at most 3 lines; tell the row in two scenes, or keep the ones the voice says"
+
     def plan(self):
         c, p = self.ctx, self.p
         says, pic, gap = p.get("lines") or [], p.get("picture"), c.px(20)

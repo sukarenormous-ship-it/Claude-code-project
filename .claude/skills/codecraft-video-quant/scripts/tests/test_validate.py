@@ -35,6 +35,8 @@ def _dup_marker(s):
 RULES = [
     # (rule, mutation, scene_id, field fragment, message fragment)
     ("duplicate_scene_id", lambda tl: scene(tl, "s02").update(id="s01"), "s01", "id", "more than once"),
+    ("four_lines_before_the_question", lambda tl: scene(tl, "s01").update(template="AskHook", props={"lines": [{"text": "ก"}] * 4, "question": "จริงไหม"}),
+     "s01", "props.lines", "3"),
     ("last_scene_not_endcard", lambda tl: tl["scenes"].pop(), "s05", "template", "EndCard"),
     ("unknown_template", mut("s01", lambda s: s.update(template="Titlehook")), "s01", "template", "TitleHook"),
     ("unknown_beat", mut("s01", lambda s: s.update(beat="intro")), "s01", "beat", "hook"),

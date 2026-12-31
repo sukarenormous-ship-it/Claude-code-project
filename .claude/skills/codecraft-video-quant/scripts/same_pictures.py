@@ -17,6 +17,7 @@ HERE = Path(__file__).resolve().parent
 LOOKS = ("calm", "lively")
 MOMENTS = (0.1, 0.35, 0.6, 0.98)        # shares of a scene: things arriving, half way, and all on screen
 UNTIMED = 8.0                           # seconds, for a scene the voice has not timed yet
+FAILED = "not drawn: "                  # how draw() says that it could not
 
 
 def draw(scripts: str, episode: str, save: dict) -> dict:
@@ -39,7 +40,7 @@ def draw(scripts: str, episode: str, save: dict) -> dict:
                         frame.reduce(3).save(f"{save[name]}{i}.png")
                 seen[name] = digest.hexdigest()
             except Exception as e:      # whatever one version cannot draw and the other can is a difference to report
-                seen[name] = f"not drawn: {type(e).__name__}: {e}"
+                seen[name] = f"{FAILED}{type(e).__name__}: {e}"
     return seen
 
 
@@ -88,25 +89,31 @@ def main(argv: list[str]) -> int:
         subprocess.run(["tar", "-x", "-C", tmp], input=old.stdout, check=True)
         versions = [Path(tmp) / skill / "scripts", HERE]
         jobs = [[pool.submit(drawn_by, scripts, ep) for scripts in versions] for ep in episodes]
-        changed = {}
+        changed, undrawn, total = {}, {}, 0
         for ep, (before, after) in zip(episodes, jobs):
             before, after = before.result(), after.result()
             template = {s["id"]: s.get("template") for s in json.loads((ep / "timeline.json").read_text(encoding="utf-8"))["scenes"]}
-            for name in after:
-                if after[name] != before.get(name):
-                    sid, look = name.split("|")
-                    why = [f"{when} {x[name]}" for when, x in (("before:", before), ("now:", after)) if x[name].startswith("not drawn")]
+            for name, now in after.items():
+                was, (sid, look) = before[name], name.split("|")
+                if was.startswith(FAILED) and now.startswith(FAILED):
+                    undrawn.setdefault(ep, []).append((sid, now.removeprefix(FAILED)))
+                    continue
+                total += 1
+                if was != now:
+                    why = [f"{when} {x}" for when, x in (("before:", was), ("now:", now)) if x.startswith(FAILED)]
                     print("  ".join([f"{ep.name} {sid} {template[sid]}, {look}", *why]))
                     changed.setdefault(ep, []).append(name)
-        total = sum(len(after.result()) for _, after in jobs)
+        for ep, failed in undrawn.items():
+            sids, why = (list(dict.fromkeys(x)) for x in zip(*failed))
+            print(f"not compared, neither version draws them: {ep.name} {', '.join(sids)} ({'; '.join(why[:3])})")
         if not changed:
-            print(f"all {total} scenes look the same as at {commit}")
-            return 0
+            print(f"{total} pictures look the same as at {commit} (each scene in both looks)" if total else "cannot compare: no scene could be drawn")
+            return 0 if total else 2
         out = a.out or Path(tempfile.mkdtemp(prefix="same-pictures-"))
         out.mkdir(parents=True, exist_ok=True)
         for made in [pool.submit(side_by_side, ep, names, versions, out, Path(tmp)) for ep, names in changed.items()]:
             made.result()
-    print(f"{sum(map(len, changed.values()))} of {total} scenes look different from {commit}. Before (left) and after (right): {out}")
+    print(f"{sum(map(len, changed.values()))} of {total} pictures look different from {commit}. Before (left) and after (right): {out}")
     return 1
 
 

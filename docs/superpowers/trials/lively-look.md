@@ -43,3 +43,27 @@ wrong, or silent about something you needed. Reply with one line.
 
 | Date | Skill | Time | Tokens | Result |
 |---|---|---|---|---|
+| 2026-12-31 | 2026-12-31.38 | 679 s, 56 tool calls | 328,000 | 7 scenes, 50.9 s. All nine as looked for, except one arrival (the end card's rule came 1.4 s before its word: the template had no way to wait). |
+
+What was seen, beside the list above:
+
+- Every arrival but that one is on a `[#marker]`; `cc probe` found no freeze and no stretch of 4 s with nothing new; the owl is in 3 of 7 scenes.
+- Written by hand: one class of 90 lines on `Board`, used by three scenes: the price above and MACD below it on the same days. No shared
+  template can do it (`ChartReveal` has one axis, and its lines are drawn together). The first run of this episode had needed the same picture and wrote 329 lines.
+  When a second episode needs a price with an indicator under it (the RSI clip may), that is the class to move into the skill.
+- Its last scene but two is full: eight labels are up at the end, five of them within the last 2.7 s. Not wrong, but a real voice should decide whether it can be read.
+
+What the guides or tools did not say, checked against the code, and what was done the same day:
+
+| Found | Done |
+|---|---|
+| `EndCard` could not wait for a word | `rule_at`, `cta_at`, `question_at` |
+| `cc scene-api` described `Scene` only, while the guide says to stand on `Board` | it prints Board's helpers and an example first; both examples are run by a test |
+| `ctx.px()` turned every negative number into 1, silently | it stays negative |
+| `AskHook` takes 3 lines by the guide, and 4 passed | `cc validate` refuses the fourth |
+| No guide named the second scene of a row | `s02b`, in step 3 of `SKILL.md` |
+| The sheets show three moments of a scene, and what floats between them is missed | the guide names `cc still --scene s03 --t 4.2` for the ones between |
+| The 4 s rule is for scenes with the owl; the others have a 3.5 s one | said in the guide |
+
+Left as they are: `ChartReveal` put a badge over its own legend (`cc probe` caught it, and the scene was replaced); red stands for both "sell" and
+"loss", which is how the owner's charts use it; `cc status` names the content check before the pictures, because a wrong number is cheaper to find first.

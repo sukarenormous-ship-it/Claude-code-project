@@ -41,5 +41,5 @@ class Ctx:
     look: str = "calm"   # or "lively": see drawing/lively.py
 
     def px(self, v: float) -> int:
-        """Scale a full-size pixel value to this render's size."""
-        return max(1, round(v * self.scale))
+        """Scale a full-size pixel value to this render's size. Nothing shrinks to less than one pixel; a negative one stays negative."""
+        return min(-1, round(v * self.scale)) if v < 0 else max(1, round(v * self.scale))

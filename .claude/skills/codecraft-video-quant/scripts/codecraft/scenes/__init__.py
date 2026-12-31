@@ -12,11 +12,14 @@ Contract (also what a custom scene must honour):
 from __future__ import annotations
 
 import importlib.util
+import inspect
+import re
 from pathlib import Path
 
 from ..drawing.core import Ctx
 from .base import Scene, SceneError
 from .ask_hook import AskHook
+from .board import Board
 from .can_say import CanSay
 from .chart_reveal import ChartReveal
 from .end_card import EndCard
@@ -83,9 +86,32 @@ class Pulse(Scene):
 '''
 
 
+BOARD_EXAMPLE = '''\
+# <episode_dir>/custom_scenes.py  -- "template": "custom:Answer"; `at` takes seconds or a "#marker"
+from codecraft.scenes.board import BIG, Board, MID, rows
+
+
+class Answer(Board):
+    HERO = "answer"                             # the block probe hides to see whether it carries the scene
+
+    def plan(self):
+        top, bottom = rows(self.area, [self.ctx.px(420), None], self.ctx.px(40))      # heights; one None takes what is left
+        self.fixed(self.words("title", self.p["title"], top, BIG))
+        self.later("answer", self.at(self.p.get("at"), 1.0), self.label("answer", self.p["answer"], bottom, MID, "accent"))
+'''
+
+
 def scene_api_main(argv: list[str]) -> int:
     """cc scene-api: print the contract a custom scene must follow, with an example."""
     print(__doc__)
+    print("Start from Board: blocks that arrive on their word and stay, in the look of the episode, with no movement to write.")
+    print("Paint what keeps changing (a line being drawn) in moving(). Its helpers, all in codecraft/scenes/board.py:\n")
+    for name, f in vars(Board).items():
+        if inspect.isfunction(f) and name not in ("layout", "draw_static", "render"):
+            print(f"    self.{name}" + re.sub(r"(: |-> )'([^']*)'", r"\1\2", str(inspect.signature(f))).replace("(self, ", "(").replace("(self)", "()"))
+            if f.__doc__:
+                print(f"        {' '.join(f.__doc__.split())}")
+    print(f"\n{BOARD_EXAMPLE}\n\nWhen Board does not suit it, stand on Scene:\n")
     print(Scene.__doc__)
     print("Size every pixel value with self.ctx.px(v) so smoke renders (half size) match full renders.\n")
     print(EXAMPLE)

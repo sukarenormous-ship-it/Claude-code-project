@@ -210,17 +210,19 @@ def synthesize(ep_dir: Path | str, only: list[str] | None = None, confirm_paid: 
     jobs = plan(ep_dir, only, retake)
     _check_ready(ep_dir, voice, jobs, confirm_paid)
     cache.mkdir(parents=True, exist_ok=True)
-    done = _speak_local(ep_dir, jobs, voice, retake or []) if backend == "local" and jobs else []
-    for j in jobs if backend != "local" else []:
-        with tempfile.TemporaryDirectory(dir=cache) as tmp:
-            part = Path(tmp) / "take.wav"
-            source = _make_take(ep_dir, j, voice, part)
-            with wave.open(str(part)) as w:
-                seconds = w.getnframes() / w.getframerate()
-            os.replace(part, cache / f"{j['id']}.wav")
-        record_take(ep_dir, j["id"], j["key"], seconds, backend, source)
-        done.append(j["id"])
-    _keep_silence_out_of_git(ep_dir)
+    try:
+        done = _speak_local(ep_dir, jobs, voice, retake or []) if backend == "local" and jobs else []
+        for j in jobs if backend != "local" else []:
+            with tempfile.TemporaryDirectory(dir=cache) as tmp:
+                part = Path(tmp) / "take.wav"
+                source = _make_take(ep_dir, j, voice, part)
+                with wave.open(str(part)) as w:
+                    seconds = w.getnframes() / w.getframerate()
+                os.replace(part, cache / f"{j['id']}.wav")
+            record_take(ep_dir, j["id"], j["key"], seconds, backend, source)
+            done.append(j["id"])
+    finally:                            # a run that stops part way has already replaced some silent takes with real ones
+        _keep_silence_out_of_git(ep_dir)
     _retime(ep_dir, only)
     if backend != "stub":
         _time_markers(ep_dir, only)

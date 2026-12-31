@@ -33,11 +33,12 @@ def read(ep_dir: Path | str):
     return read_json(path, shape=object)
 
 
-def load(ep_dir: Path | str) -> dict:
-    """The timeline: an episode and its scenes, each with an id. A file without them ends the command, in the same words everywhere."""
+def load(ep_dir: Path | str, empty: bool = False) -> dict:
+    """The timeline: an episode and its scenes, each with an id. A file without them ends the command, in the same words everywhere.
+    `empty`: no scene at all will do, for the caller that is about to put them in."""
     tl = read(ep_dir)
     scenes = tl.get("scenes") if isinstance(tl, dict) and isinstance(tl.get("episode"), dict) else None
-    if not isinstance(scenes, list) or not scenes or not all(isinstance(s, dict) and isinstance(s.get("id"), str) for s in scenes):
+    if not isinstance(scenes, list) or not (scenes or empty) or not all(isinstance(s, dict) and isinstance(s.get("id"), str) for s in scenes):
         raise Unreadable(f"{Path(ep_dir) / 'timeline.json'} is not a timeline yet. `cc validate {ep_dir}` lists what is wrong in it.")
     return tl
 

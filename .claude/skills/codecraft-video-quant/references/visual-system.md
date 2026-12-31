@@ -43,9 +43,11 @@ Allowed motions, each tied to a meaning:
 | sway | the owl moves with the loudness of the voice | the owl, wherever it stands; it is still while nobody speaks |
 
 - Each movement belongs to a word: give it the word's `[#marker]`. Nothing moves to fill time, and nothing loops.
-- Something new every 2 to 3 seconds, then still long enough to read. `cc probe` stops at a stretch of more than 4 s with nothing new, owl left out.
+- Something new every 2 to 3 seconds, then still long enough to read. `cc probe` stops at a stretch of more than 4 s with nothing new, owl left out;
+  a scene without the owl may not stand still for more than 3.5 s at all.
+- The sheets show a scene's first, middle and last moment. Look at the ones between, where things arrive, with `cc still --scene s03 --t 4.2`.
 - A bar, a curve, an axis or a counting number never goes past its value, not for one frame: only what is written beside it may pop.
-- A custom scene gets all of this by standing on `Board` (`scenes/board.py`): place things with `later`, `label`, `pill` and `figure`, and it works in both looks.
+- A custom scene gets all of this by standing on `Board`: `cc scene-api` prints its helpers and an example that works in both looks.
 
 ## Lighting
 
