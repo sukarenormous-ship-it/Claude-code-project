@@ -85,6 +85,7 @@ def daily_atm_spread():
 
 
 # ── z (cointegration) และ MI (copula) — วิธีเดียวกับ statarb-copula-practice ──
+# สำเนาเดียวกับ copula_figures.ll_gaussian (สคริปต์ใน tools/ ตั้งใจรันเดี่ยวได้) — แก้สูตรต้องแก้ทั้งสองที่
 def _ll_gaussian(rho, u, v):
     if abs(rho) >= 0.999:
         return -1e9

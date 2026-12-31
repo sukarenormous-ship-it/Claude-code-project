@@ -549,6 +549,10 @@ const App = (() => {
   }
 
   function renderTimeCurveChart(lesson) {
+    if (isTimeSpread(lesson)) {
+      renderTimeSpreadChart();
+      return;
+    }
     const p = state.params;
     const K = p.strike || 100;
     const premium = p.premium || 5;
@@ -584,12 +588,109 @@ const App = (() => {
   }
 
   // ============================================================
+  // Calendar / Diagonal Spread (บท 6.3, 6.4)
+  // Short Call ขา Near + Long Call ขา Far — ดู P&L ตั้งแต่วันเปิดจนขา Near หมดอายุ
+  // ============================================================
+
+  function isTimeSpread(lesson) {
+    return lesson.chartType === 'timeCurve' && lesson.defaultParams.daysNear !== undefined;
+  }
+
+  // บท 6.3 ใช้ strike เดียว (strike) · บท 6.4 ใช้ strike1 = ขา Near, strike2 = ขา Far
+  function timeSpreadSpec() {
+    const p = state.params;
+    const kNear = p.strike1 !== undefined ? p.strike1 : (p.strike || 100);
+    const kFar = p.strike2 !== undefined ? p.strike2 : (p.strike || 100);
+    const daysNear = p.daysNear || 30;
+    return {
+      kNear: kNear,
+      kFar: kFar,
+      daysNear: daysNear,
+      daysFar: Math.max(p.daysFar || 90, daysNear + 1),  // ขา Far ต้องหมดอายุหลังขา Near
+      farTooShort: (p.daysFar || 90) <= daysNear,
+      r: Greeks.DEFAULTS.r,
+      sigma: (p.sigma || 25) / 100,
+      S0: (kNear + kFar) / 2  // เปิดสถานะตอนราคาอยู่กลางระหว่างสอง strike
+    };
+  }
+
+  function timeSpreadRange(spec) {
+    return { min: Math.max(1, Math.min(spec.kNear, spec.kFar) * 0.6), max: Math.max(spec.kNear, spec.kFar) * 1.4 };
+  }
+
+  function timeSpreadElapsed(spec) {
+    const mid = Math.round(spec.daysNear / 2);
+    return mid > 0 && mid < spec.daysNear ? [0, mid, spec.daysNear] : [0, spec.daysNear];
+  }
+
+  function renderTimeSpreadChart() {
+    const spec = timeSpreadSpec();
+    const curves = Greeks.generateTimeSpreadCurves(spec, timeSpreadRange(spec), timeSpreadElapsed(spec));
+    const atNearExpiry = curves.pop();
+
+    curves.forEach(c => {
+      c.label = c.elapsed === 0
+        ? 'วันเปิดสถานะ (Near เหลือ ' + spec.daysNear + ' วัน)'
+        : 'ผ่านไป ' + c.elapsed + ' วัน';
+    });
+
+    ChartManager.createTimeCurveChart('payoffCanvas', curves, atNearExpiry, {
+      expiryLabel: 'วันหมดอายุขา Near (Far เหลือ ' + (spec.daysFar - spec.daysNear) + ' วัน)'
+    });
+  }
+
+  function timeSpreadSummary() {
+    const spec = timeSpreadSpec();
+    const netDebit = Greeks.timeSpreadNetDebit(spec);
+    const curve = Greeks.generateTimeSpreadCurves(spec, timeSpreadRange(spec), [spec.daysNear])[0];
+    const xs = curve.labels;
+    const ys = curve.data;
+
+    let iMax = 0;
+    let iMin = 0;
+    ys.forEach((y, i) => {
+      if (y > ys[iMax]) iMax = i;
+      if (y < ys[iMin]) iMin = i;
+    });
+
+    const breakevens = [];
+    for (let i = 1; i < ys.length; i++) {
+      if ((ys[i - 1] < 0) !== (ys[i] < 0)) {
+        const x = xs[i - 1] + (xs[i] - xs[i - 1]) * (0 - ys[i - 1]) / (ys[i] - ys[i - 1]);
+        breakevens.push(x.toFixed(2));
+      }
+    }
+
+    const item = (label, value, cls) =>
+      '<div class="summary-item"><span class="label">' + label + '</span><span class="value ' + cls + '">' + value + '</span></div>';
+    const signed = v => (v >= 0 ? '+' : '') + v.toFixed(2);
+
+    let html = '';
+    if (spec.farTooShort) {
+      html += item('หมายเหตุ', 'ขา Far ต้องหมดอายุหลังขา Near — คำนวณด้วย Far = ' + spec.daysFar + ' วัน', 'loss');
+    }
+    html += item('ราคาวันเปิดสถานะ (S₀)', spec.S0.toFixed(2), 'neutral');
+    html += netDebit >= 0
+      ? item('จ่ายสุทธิ (Net Debit)', netDebit.toFixed(2), 'neutral')
+      : item('รับสุทธิ (Net Credit)', (-netDebit).toFixed(2), 'neutral');
+    html += item('กำไรสูงสุด ณ วันหมดอายุขา Near', signed(ys[iMax]) + ' (S ≈ ' + xs[iMax].toFixed(2) + ')', ys[iMax] >= 0 ? 'profit' : 'loss');
+    html += item('ขาดทุนสูงสุด ณ วันหมดอายุขา Near (ในช่วงราคาที่แสดง)', signed(ys[iMin]), 'loss');
+    html += item('จุดคุ้มทุน ณ วันหมดอายุขา Near', breakevens.length > 0 ? breakevens.join(', ') : 'ไม่มี', 'neutral');
+    return html;
+  }
+
+  // ============================================================
   // Summary Panel
   // ============================================================
 
   function updateSummary(lesson) {
     const grid = document.getElementById('summaryGrid');
     if (!grid) return;
+
+    if (isTimeSpread(lesson)) {
+      grid.innerHTML = timeSpreadSummary();
+      return;
+    }
 
     let legs;
     if (lesson.chartType === 'sandbox') {

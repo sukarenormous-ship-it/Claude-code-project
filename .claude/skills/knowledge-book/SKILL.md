@@ -35,7 +35,7 @@ description: >-
 4. **ยึด Style Guide** (`references/style-guide.md`) — โดยเฉพาะ: รายการใช้ `<ul>` จริงห้าม `<br>` ปลอม, `.fm` เก็บเฉพาะสูตร, เว้นวรรครอบคำอังกฤษ
    - **กราฟ/ภาพประกอบ:** ทำเป็น inline SVG เสมอ (ห้าม chart library/canvas/รูป raster) ตาม `references/visual-guide.md` — area gradient, เส้นหลักมีเงา+ปลายมน, grid ถอยหลัง, callout ชี้จุดสำคัญ, สีตามความหมาย (เขียว=กำไร แดง=ขาดทุน ม่วง=จุดสำคัญ)
 5. **ปิดตอน** — สรุป ✓ + `.pq` cliffhanger เชื่อม Part ถัดไป + 📖อ่านต่อ + 📖ศัพท์ใหม่ในตอนนี้
-6. **รีวิว** ตาม `references/craft-standard.md` แล้วแก้ให้ครบ
+6. **รีวิว** ตาม `references/craft-standard.md` แล้วแก้ให้ครบ — ก่อนเรียกคณะผู้เชี่ยวชาญ ให้รัน skill `graph-review` (`python3 .claude/skills/graph-review/scripts/analyze.py --changed docs/<บท>.html` และรายงานทั้งคลัง) เพื่อจับอ้างอิงลอย ศัพท์ที่ใช้ก่อนบทที่นิยาม และศัพท์นิยามซ้ำแบบเครื่องตรวจได้
 7. **commit แยกต่อ Part** (`docs: <เล่ม> Part N — ร่างก่อนรีวิว` → `... ผ่านรีวิว N คน — แก้ครบ`) แล้ว push
 
 ## กฎที่พลาดไม่ได้ (สรุปจากบทเรียนจริง)

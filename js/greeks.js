@@ -6,7 +6,8 @@ const Greeks = (() => {
   // Normal Distribution helpers
   // ============================================================
 
-  // Cumulative normal distribution (Abramowitz & Stegun approximation)
+  // Cumulative normal distribution: N(x) = ½(1 + erf(x/√2))
+  // erf จากสูตร Abramowitz & Stegun 7.1.26 (คลาดเคลื่อน < 1.5e-7) — สูตรนี้เป็นของ erf จึงต้องแทน x/√2 ไม่ใช่ x
   function normalCDF(x) {
     if (x < -10) return 0;
     if (x > 10) return 1;
@@ -19,10 +20,10 @@ const Greeks = (() => {
     const p = 0.3275911;
 
     const sign = x < 0 ? -1 : 1;
-    x = Math.abs(x);
+    const z = Math.abs(x) / Math.SQRT2;
 
-    const t = 1.0 / (1.0 + p * x);
-    const y = 1.0 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-x * x / 2);
+    const t = 1.0 / (1.0 + p * z);
+    const y = 1.0 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-z * z);
 
     return 0.5 * (1.0 + sign * y);
   }
@@ -177,15 +178,44 @@ const Greeks = (() => {
   }
 
   // ============================================================
-  // Calendar Spread P&L
-  // At evaluation date: short leg expired (intrinsic payoff), long leg = theoretical price
+  // Calendar / Diagonal Spread (Call)
+  // Short Call ขา Near (strike kNear) + Long Call ขา Far (strike kFar)
+  // spec = { kNear, kFar, daysNear, daysFar, r, sigma, S0 } · S0 = ราคาวันเปิดสถานะ
   // ============================================================
 
-  function calendarSpreadPnL(S, K, T_long, r, sigma, premiumPaid) {
-    // Short leg has expired: payoff = 0 (already settled)
-    // Long leg still alive: value = theoretical price
-    const longValue = callPrice(S, K, T_long, r, sigma);
-    return longValue - premiumPaid;
+  // มูลค่า spread หลังเปิดสถานะไป elapsedDays วัน
+  // ขาที่หมดอายุแล้วเหลือแค่ intrinsic (callPrice คืน max(S-K, 0) เมื่อ T = 0) — ขา Short จึงติดลบเมื่อ S > kNear
+  function timeSpreadValue(S, spec, elapsedDays) {
+    const tNear = Math.max(spec.daysNear - elapsedDays, 0) / 365;
+    const tFar = Math.max(spec.daysFar - elapsedDays, 0) / 365;
+    return callPrice(S, spec.kFar, tFar, spec.r, spec.sigma) - callPrice(S, spec.kNear, tNear, spec.r, spec.sigma);
+  }
+
+  // เงินที่จ่ายตอนเปิดสถานะ (ติดลบ = ได้รับเงิน)
+  function timeSpreadNetDebit(spec) {
+    return timeSpreadValue(spec.S0, spec, 0);
+  }
+
+  // P&L = มูลค่า Far - มูลค่า Near - Net Debit
+  function calendarSpreadPnL(S, spec, elapsedDays, netDebit) {
+    if (netDebit === undefined) netDebit = timeSpreadNetDebit(spec);
+    return timeSpreadValue(S, spec, elapsedDays) - netDebit;
+  }
+
+  function generateTimeSpreadCurves(spec, priceRange, elapsedArray, numPoints) {
+    numPoints = numPoints || 200;
+    const netDebit = timeSpreadNetDebit(spec);
+    const step = (priceRange.max - priceRange.min) / (numPoints - 1);
+    return elapsedArray.map(elapsed => {
+      const labels = [];
+      const data = [];
+      for (let i = 0; i < numPoints; i++) {
+        const S = priceRange.min + step * i;
+        labels.push(Math.round(S * 100) / 100);
+        data.push(Math.round(calendarSpreadPnL(S, spec, elapsed, netDebit) * 100) / 100);
+      }
+      return { elapsed, labels, data };
+    });
   }
 
   // ============================================================
@@ -219,7 +249,10 @@ const Greeks = (() => {
     generatePnLCurve,
     generateGreekCurve,
     generateTimeCurves,
+    timeSpreadValue,
+    timeSpreadNetDebit,
     calendarSpreadPnL,
+    generateTimeSpreadCurves,
     DEFAULTS
   };
 })();
