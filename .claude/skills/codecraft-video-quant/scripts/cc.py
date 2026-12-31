@@ -18,7 +18,7 @@ COMMANDS = {
     "status": ("codecraft.workflow.steps:status_main", "where an episode stands and what to run next"),
     "gate": ("codecraft.workflow.steps:gate_main", "record the user's yes to step 2, 3 or 5"),
     "validate": ("codecraft.validate:validate_main", "check timeline.json against every rule"),
-    "prices": ("codecraft.signals.prices:prices_main", "download daily closes for a signal test into data/prices.npz"),
+    "prices": ("codecraft.signals.store:prices_main", "daily prices for a signal test, from those already kept when possible"),
     "tts": ("codecraft.voice.narration:tts_main", "make or import narration and set scene durations"),
     "voice": ("codecraft.voice.local:voice_main", "is the channel's local voice ready; `voice setup` installs it (no episode folder)"),
     "probe": ("codecraft.video.probe:probe_main", "check motion, layout and freezes before the full render"),

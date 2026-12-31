@@ -37,7 +37,7 @@ it belongs in the earlier one. Import a module, not another file's private name:
 | Rendering · motion and layout checks · sound · final check | `video/render.py` · `video/probe.py`, `video/lint.py` · `video/sound.py` · `video/qc.py` |
 | The six steps, `cc status`, `cc gate`, `cc init` | `workflow/steps.py` |
 | The review page · the delivery pack | `workflow/review.py`, `workflow/review.html` · `workflow/pack.py` |
-| Prices · indicators | `signals/prices.py` · `signals/indicators.py` |
+| One market from the feed, the price file · `cc prices`, the prices kept between episodes · indicators | `signals/prices.py` · `signals/store.py` · `signals/indicators.py` |
 | Is one signal luck? · many rules on many markets, other holding times, best setting | `signals/chance.py` · `signals/batch.py` |
 | Which function a command starts | `cc.py` |
 

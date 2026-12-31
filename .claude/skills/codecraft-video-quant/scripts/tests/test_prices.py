@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from codecraft import signals as S
-from codecraft.signals import prices
+from codecraft.signals import prices, store
 
 
 def market(days=1000, **change):
@@ -55,8 +55,8 @@ def test_fetch_keeps_highs_lows_and_volume(monkeypatch):
 
 
 def test_prices_says_from_when_each_part_can_be_used(monkeypatch, tmp_path, capsys):
-    monkeypatch.setattr(prices, "fetch", lambda symbol: market(volume=np.zeros(1000)))
-    assert prices.prices_main([str(tmp_path), "ดัชนี=X"]) == 0
+    monkeypatch.setattr(store, "fetch", lambda symbol: market(volume=np.zeros(1000)))
+    assert store.prices_main([str(tmp_path / "ep"), "ดัชนี=X"]) == 0
     out = capsys.readouterr().out
     assert "high and low from 1970-01-01" in out and "no usable volume" in out
-    assert S.load_prices(tmp_path / "data" / "prices.npz")["ดัชนี"].high is not None
+    assert S.load_prices(tmp_path / "ep" / "data" / "prices.npz")["ดัชนี"].high is not None

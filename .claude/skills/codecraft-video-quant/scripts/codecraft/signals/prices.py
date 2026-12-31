@@ -1,7 +1,6 @@
-"""Daily prices: download them, keep them in one file, and read them back."""
+"""Daily prices: one market from the feed, and the file that holds several. What is kept between episodes: store.py."""
 from __future__ import annotations
 
-import argparse
 import json
 import subprocess
 import time
@@ -42,9 +41,9 @@ class Market(NamedTuple):
 KEYS = "tphlv"                          # how the file names each field of a Market, in order
 
 
-def save_prices(path: Path | str, markets: dict) -> None:
+def save_prices(path: Path | str, markets: dict, **also) -> None:
     arrays = {f"{key}{i}": v for i, m in enumerate(markets.values()) for key, v in zip(KEYS, Market(*m)) if v is not None}
-    np.savez(path, names=np.array(list(markets)), **arrays)
+    np.savez(path, names=np.array(list(markets)), **arrays, **also)
 
 
 def load_prices(path: Path | str) -> dict[str, Market]:
@@ -71,31 +70,3 @@ def fetch(symbol: str) -> Market:
     good = np.isfinite(close) & (close > 0)
     high, low = (None if x is None else np.where(np.isfinite(x), x, close)[good] for x in (high, low))
     return Market(np.array(found["timestamp"])[good], close[good], high, low, None if volume is None else np.nan_to_num(volume)[good])
-
-
-def prices_main(argv: list[str]) -> int:
-    """cc prices <episode_dir> "S&P 500=^GSPC" "ทองคำ=GC=F" ..."""
-    ap = argparse.ArgumentParser(prog="cc prices", description="Download daily prices from Yahoo Finance into data/prices.npz: close, high, "
-                                 "low and volume.")
-    ap.add_argument("episode_dir")
-    ap.add_argument("market", nargs="+", help='name on screen = Yahoo symbol, e.g. "S&P 500=^GSPC"')
-    a = ap.parse_args(argv)
-    if bad := [m for m in a.market if "=" not in m]:
-        print(f"write each market as name=symbol; not: {', '.join(bad)}")
-        return 2
-    out, markets = Path(a.episode_dir) / "data" / "prices.npz", {}
-    for item in a.market:
-        name, symbol = item.split("=", 1)
-        try:
-            markets[name] = fetch(symbol)
-        except (ConnectionError, ValueError, KeyError, TypeError, IndexError) as e:
-            print(f"could not get {name} ({symbol}): {e}; nothing was written")
-            return 1
-        m = markets[name]
-        ranges, volume = m.usable_from("high"), m.usable_from("volume")
-        print(f"{name}: {len(m.close)} days, {m.day(0)} to {m.day(-1)}; {f'high and low from {ranges}' if ranges else 'no usable high and low'}; "
-              f"{f'volume from {volume}' if volume else 'no usable volume'}")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    save_prices(out, markets)
-    print(f"wrote {out}. Keep it out of a public repository: the prices are Yahoo's, only the results are yours.")
-    return 0
