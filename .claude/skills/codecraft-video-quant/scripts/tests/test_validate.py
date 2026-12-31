@@ -316,10 +316,10 @@ def test_an_episode_longer_than_its_format_aims_at_says_so(tmp_path, capsys):
     tl = json.loads((ep / "timeline.json").read_text(encoding="utf-8"))
     assert validate_main([str(ep), "--no-audio"]) == 0 and "over the" not in capsys.readouterr().out
     for s in tl["scenes"]:
-        s["duration"] = 20.0
+        s["duration"] = 30.0
     (ep / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False), encoding="utf-8")
     assert validate_main([str(ep), "--no-audio"]) == 0                      # the user may allow it, so it is said, not refused
-    assert "over the 90 s" in capsys.readouterr().out
+    assert "over the 170 s" in capsys.readouterr().out
 
 
 def test_status_does_not_restart_an_episode_whose_record_is_missing(tmp_path, capsys):

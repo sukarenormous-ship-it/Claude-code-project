@@ -2,7 +2,7 @@
   "episode": {
     "id": "ep05",
     "slug": "macd-short",
-    "title": "ชื่อตอน",
+    "title": "MACD ตัดขึ้นซื้อ ตัดลงขาย จริงไหม",
     "format": "T-Q1",
     "theme": "light_editorial",
     "subtitle_style": "A",
@@ -18,63 +18,1165 @@
   "scenes": [
     {
       "id": "s01",
-      "display_text": "MACD ตัดขึ้นให้ซื้อ ตัดลงให้ขาย เคยได้ยินใช่ไหมครับ แล้วถ้าทำตามนี้เป๊ะๆ มาตั้งแต่ปี 1970 เงิน 100 ดอลลาร์จะกลายเป็นเท่าไหร่ เดี๋ยวผมลองให้ดูครับ"
+      "beat": "hook",
+      "template": "AskHook",
+      "display_text": "MACD ตัดขึ้นให้ซื้อ |[#down]ตัดลงให้ขาย |[#heard]เคยได้ยินใช่ไหมครับ",
+      "props": {
+        "lines": [
+          {
+            "text": "MACD ตัดขึ้น = ซื้อ",
+            "tone": "do"
+          },
+          {
+            "text": "MACD ตัดลง = ขาย",
+            "tone": "risk",
+            "at": "#down"
+          }
+        ],
+        "question": "จริงไหม?",
+        "question_at": "#heard",
+        "picture": "art:owl-think"
+      },
+      "sfx": [
+        {
+          "at": "#down",
+          "name": "blip"
+        },
+        {
+          "at": "#heard",
+          "name": "pop"
+        }
+      ],
+      "duration": 4.5,
+      "tts_hash": "bb0e3d2d1b1c347bc1e56ff88d9ef45efae8469ed015bc21698dce154552f417"
+    },
+    {
+      "id": "s01b",
+      "beat": "hook",
+      "template": "AskHook",
+      "display_text": "แล้วถ้าทำตามนี้เป๊ะๆ |[#since]มาตั้งแต่ปี 1970 |[#money]เงิน 100 ดอลลาร์|[#become]จะกลายเป็นเท่าไหร่ |เดี๋ยวผมลองให้ดูครับ",
+      "props": {
+        "lines": [
+          {
+            "text": "ลองย้อนหลัง ตั้งแต่ปี 1970",
+            "tone": "accent",
+            "at": "#since"
+          },
+          {
+            "text": "เงิน 100 ดอลลาร์",
+            "at": "#money"
+          }
+        ],
+        "question": "→ เท่าไหร่?",
+        "question_at": "#become",
+        "picture": "art:hourglass"
+      },
+      "sfx": [
+        {
+          "at": "#money",
+          "name": "blip"
+        },
+        {
+          "at": "#become",
+          "name": "pop"
+        }
+      ],
+      "duration": 7.733333333333333,
+      "tts_hash": "1d61b43166cd2caaae10f65603c921507b1ab448e00431526c75e63d1b146dd2"
     },
     {
       "id": "s02",
-      "display_text": "รู้จัก MACD กันก่อนนะครับ คนที่คิดคือ Gerald Appel เขาเอาค่าเฉลี่ยราคา 12 วัน ลบด้วยค่าเฉลี่ย 26 วัน ได้ออกมาเป็นเส้น MACD ช่วงไหนราคาขึ้นแรง ค่าเฉลี่ย 12 วันจะวิ่งนำ เส้นนี้ก็จะวิ่งขึ้น"
+      "beat": "mechanism",
+      "template": "custom:PanelChart",
+      "display_text": "รู้จัก MACD กันก่อนนะครับ |คนที่คิดคือ [#who]Gerald Appel |เขาเอา[#fast]ค่าเฉลี่ยราคา 12 วัน |ลบด้วย[#slow]ค่าเฉลี่ย 26 วัน |ได้ออกมาเป็น[#line]เส้น MACD |ช่วงไหน[#rise]ราคาขึ้นแรง |[#lead]ค่าเฉลี่ย 12 วันจะวิ่งนำ |[#go]เส้นนี้ก็จะวิ่งขึ้น",
+      "props": {
+        "title": "MACD มาจากไหน",
+        "kicker": {
+          "text": "คิดโดย Gerald Appel ปลายยุค 1970",
+          "at": "#who"
+        },
+        "data": {
+          "file": "data/macd_window.csv",
+          "x": "date"
+        },
+        "panels": [
+          {
+            "name": "S&P 500",
+            "weight": 3,
+            "lines": [
+              {
+                "y": "close",
+                "text": "ราคา"
+              },
+              {
+                "y": "ema12",
+                "text": "เฉลี่ย 12 วัน",
+                "tone": "accent",
+                "at": "#fast"
+              },
+              {
+                "y": "ema26",
+                "text": "เฉลี่ย 26 วัน",
+                "tone": "warn",
+                "at": "#slow"
+              }
+            ]
+          },
+          {
+            "weight": 2,
+            "zero": true,
+            "lines": [
+              {
+                "y": "macd",
+                "text": "MACD",
+                "tone": "accent",
+                "at": "#line"
+              }
+            ]
+          }
+        ],
+        "spans": [
+          {
+            "x": [
+              "2026-04-02",
+              "2026-05-01"
+            ],
+            "text": "ราคาขึ้นแรง",
+            "tone": "do",
+            "at": "#rise",
+            "panel": 0,
+            "through": true
+          }
+        ],
+        "points": [
+          {
+            "x": "2026-05-01",
+            "on": "ema12",
+            "text": "12 วันวิ่งนำ",
+            "tone": "accent",
+            "at": "#lead",
+            "panel": 0,
+            "shift": [
+              90,
+              170
+            ]
+          },
+          {
+            "x": "2026-04-24",
+            "on": "macd",
+            "text": "MACD วิ่งขึ้น",
+            "tone": "accent",
+            "at": "#go",
+            "panel": 1,
+            "shift": [
+              150,
+              190
+            ]
+          }
+        ],
+        "note": {
+          "text": "MACD = ค่าเฉลี่ย 12 วัน − ค่าเฉลี่ย 26 วัน",
+          "tone": "accent",
+          "at": "#line"
+        },
+        "source_label": {
+          "source": "S&P 500 รายวัน (Yahoo Finance)",
+          "range": "มี.ค. – ก.ค. 2026",
+          "assumptions": "ค่าเฉลี่ยแบบ EMA: วันล่าสุดมีน้ำหนักมากกว่า"
+        }
+      },
+      "sfx": [
+        {
+          "at": "#line",
+          "name": "blip"
+        },
+        {
+          "at": "#go",
+          "name": "pop"
+        }
+      ],
+      "duration": 14.866666666666667,
+      "tts_hash": "bf48e5e0652286d00abf89e291598f833ac6f19b2a8f0b3cca7b060cb7ed9d1f"
     },
     {
       "id": "s03",
-      "display_text": "แล้วเขาเอาเส้น MACD มาเฉลี่ย 9 วันอีกที ไว้เป็นเส้นเทียบ เรียกว่า signal พอ MACD ตัดขึ้นเหนือ signal ก็แปลว่าแรงซื้อกำลังมา ให้ซื้อ ตัดลงก็คือเริ่มหมดแรง ให้ขาย"
+      "beat": "mechanism",
+      "template": "custom:PanelChart",
+      "display_text": "แล้วเขาเอาเส้น MACD |มา[#nine]เฉลี่ย 9 วันอีกที |ไว้เป็นเส้นเทียบ |เรียกว่า signal |พอ [#up]MACD ตัดขึ้น|เหนือ signal |ก็แปลว่า[#force]แรงซื้อกำลังมา |[#buy]ให้ซื้อ |[#down]ตัดลงก็คือเริ่มหมดแรง |[#sell]ให้ขาย",
+      "props": {
+        "title": "ตัดขึ้นซื้อ ตัดลงขาย",
+        "kicker": {
+          "text": "ตัวอย่างที่เลือกมา 2 รอบ จาก 578 รอบ"
+        },
+        "data": {
+          "file": "data/macd_window.csv",
+          "x": "date"
+        },
+        "panels": [
+          {
+            "name": "S&P 500",
+            "weight": 2,
+            "lines": [
+              {
+                "y": "close",
+                "text": "ราคา"
+              }
+            ]
+          },
+          {
+            "weight": 3,
+            "zero": true,
+            "lines": [
+              {
+                "y": "macd",
+                "text": "MACD",
+                "tone": "accent"
+              },
+              {
+                "y": "signal",
+                "text": "signal = MACD เฉลี่ย 9 วัน",
+                "tone": "warn",
+                "at": "#nine"
+              }
+            ]
+          }
+        ],
+        "marks": [
+          {
+            "x": "2026-04-02",
+            "text": "ตัดขึ้น",
+            "tone": "do",
+            "at": "#up",
+            "panel": 1
+          },
+          {
+            "x": "2026-04-06",
+            "text": "ซื้อ",
+            "tone": "do",
+            "at": "#buy",
+            "panel": 0,
+            "row": 1,
+            "through": false
+          },
+          {
+            "x": "2026-05-18",
+            "text": "ตัดลง",
+            "tone": "risk",
+            "at": "#down",
+            "panel": 1
+          },
+          {
+            "x": "2026-05-19",
+            "text": "ขาย",
+            "tone": "risk",
+            "at": "#sell",
+            "panel": 0,
+            "row": 1,
+            "through": false
+          }
+        ],
+        "spans": [
+          {
+            "x": [
+              "2026-04-06",
+              "2026-05-19"
+            ],
+            "text": "รอบนี้ +11.2%",
+            "tone": "do",
+            "at": "#sell",
+            "panel": 0
+          },
+          {
+            "x": [
+              "2026-07-07",
+              "2026-07-20"
+            ],
+            "text": "รอบนี้ −0.8%",
+            "tone": "risk",
+            "at": "end-0.9",
+            "panel": 0
+          }
+        ],
+        "source_label": {
+          "source": "S&P 500 รายวัน (Yahoo Finance)",
+          "range": "มี.ค. – ก.ค. 2026",
+          "assumptions": "ซื้อขายวันถัดจากวันที่ตัด ไม่รวมปันผลและ fee"
+        },
+        "points": [
+          {
+            "x": "2026-04-13",
+            "on": "macd",
+            "text": "แรงซื้อกำลังมา",
+            "tone": "do",
+            "at": "#force",
+            "panel": 1,
+            "shift": [
+              80,
+              130
+            ]
+          }
+        ]
+      },
+      "sfx": [
+        {
+          "at": "#up",
+          "name": "blip"
+        },
+        {
+          "at": "#down",
+          "name": "blip"
+        }
+      ],
+      "duration": 12.866666666666667,
+      "tts_hash": "079df09d87d4e72fdef3509d443b19b84253162153d2f68a7dc0626cd8a926c4"
     },
     {
       "id": "s04",
-      "display_text": "นอกจากดูเส้น ยังดูเป็นแท่งได้ด้วยนะครับ เรียกว่า histogram แท่งจะบอกว่า MACD กับ signal ห่างกันแค่ไหน แท่งพลิกจากลบเป็นบวกเมื่อไหร่ ก็คือวันที่เส้นตัดขึ้นพอดี ดูแบบไหนก็ได้สัญญาณเดียวกัน"
+      "beat": "mechanism",
+      "template": "custom:PanelChart",
+      "display_text": "นอกจากดูเส้น |ยัง[#bars]ดูเป็นแท่งได้ด้วยนะครับ |เรียกว่า [#hist]histogram |แท่งจะบอกว่า |[#gap]MACD กับ signal |ห่างกันแค่ไหน |แท่ง[#flip]พลิกจากลบ|เป็นบวกเมื่อไหร่ |ก็คือ[#same]วันที่เส้นตัดขึ้นพอดี |[#either]ดูแบบไหน|ก็ได้สัญญาณเดียวกัน",
+      "props": {
+        "title": "ดูเป็นแท่ง: histogram",
+        "kicker": {
+          "text": "Thomas Aspray เพิ่มแท่งนี้เข้ามาในปี 1986",
+          "at": "#hist"
+        },
+        "data": {
+          "file": "data/macd_window.csv",
+          "x": "date"
+        },
+        "panels": [
+          {
+            "name": "S&P 500",
+            "weight": 1,
+            "zero": true,
+            "lines": [
+              {
+                "y": "macd",
+                "text": "MACD",
+                "tone": "accent"
+              },
+              {
+                "y": "signal",
+                "text": "signal",
+                "tone": "warn"
+              }
+            ],
+            "gap": {
+              "of": [
+                "macd",
+                "signal"
+              ],
+              "at": "#gap"
+            }
+          },
+          {
+            "weight": 1,
+            "zero": true,
+            "bars": {
+              "y": "hist",
+              "text": "histogram = MACD − signal",
+              "at": "#bars"
+            }
+          }
+        ],
+        "points": [
+          {
+            "x": "2026-04-17",
+            "on": "hist",
+            "text": "ยิ่งห่าง แท่งยิ่งยาว",
+            "tone": "accent",
+            "at": "#gap",
+            "panel": 1,
+            "shift": [
+              290,
+              20
+            ]
+          }
+        ],
+        "marks": [
+          {
+            "x": "2026-04-02",
+            "text": "ตัดขึ้น",
+            "tone": "do",
+            "at": "#flip",
+            "panel": 0
+          },
+          {
+            "x": "2026-07-06",
+            "text": "ตัดขึ้น",
+            "tone": "do",
+            "at": "#either",
+            "panel": 0
+          }
+        ],
+        "note": {
+          "text": "แท่งพลิกเป็นบวก = วันที่เส้นตัดขึ้น",
+          "tone": "do",
+          "at": "#same",
+          "then": {
+            "text": "ตรงกัน 579 จาก 579 ครั้ง",
+            "at": "#either"
+          }
+        },
+        "source_label": {
+          "source": "S&P 500 รายวัน (Yahoo Finance) · ภาพ: มี.ค. – ก.ค. 2026\nจำนวนครั้ง",
+          "range": "ม.ค. 1970 – ธ.ค. 2026"
+        }
+      },
+      "sfx": [
+        {
+          "at": "#bars",
+          "name": "blip"
+        },
+        {
+          "at": "#flip",
+          "name": "pop"
+        }
+      ],
+      "duration": 14.866666666666667,
+      "tts_hash": "e44e826baf6cb648c082c552e90c6002d5ebbf402e76db67898633b38bd6d3f3"
     },
     {
       "id": "s05",
-      "display_text": "ทีนี้มาตั้งสมมติฐานกันครับ ถ้า MACD บอกจังหวะได้จริง วันที่มันให้ถือ หุ้นก็ต้องขึ้นดีกว่าวันทั่วไป ผมลองกับ S&P 500 ดัชนีหุ้นของอเมริกา รวมแล้วซื้อขายไป 578 รอบ"
+      "beat": "mechanism",
+      "template": "FlowDiagram",
+      "display_text": "ทีนี้มาตั้งสมมติฐานกันครับ |ถ้า MACD บอกจังหวะ|ได้จริง |[#day]วันที่มันให้ถือ |หุ้นก็ต้อง[#better]ขึ้นดีกว่า|วันทั่วไป |ผมลองกับ [#sp]S&P 500 |[#us]ดัชนีหุ้นของอเมริกา |รวมแล้ว[#n]ซื้อขายไป 578 รอบ",
+      "props": {
+        "layout": "column",
+        "nodes": [
+          {
+            "id": "if",
+            "label": "สมมติฐาน",
+            "sub": "MACD บอกจังหวะได้จริง"
+          },
+          {
+            "id": "day",
+            "label": "วันที่ MACD ให้ถือ",
+            "sub": "ต้องขึ้นดีกว่าวันทั่วไป"
+          },
+          {
+            "id": "sp",
+            "label": "ลองกับ S&P 500",
+            "sub": "ม.ค. 1970 – ธ.ค. 2026"
+          },
+          {
+            "id": "n",
+            "label": "578 รอบ",
+            "sub": "ซื้อขายวันถัดจากวันที่ตัด"
+          }
+        ],
+        "edges": [
+          [
+            "if",
+            "day"
+          ],
+          [
+            "day",
+            "sp"
+          ],
+          [
+            "sp",
+            "n"
+          ]
+        ],
+        "steps": [
+          {
+            "at": 0.2,
+            "activate": "if"
+          },
+          {
+            "at": "#day",
+            "activate": "day",
+            "packet": [
+              "if",
+              "day"
+            ]
+          },
+          {
+            "at": "#better",
+            "activate": "day",
+            "badge": {
+              "text": "จริงไหม?",
+              "tone": "warn"
+            }
+          },
+          {
+            "at": "#sp",
+            "activate": "sp",
+            "packet": [
+              "day",
+              "sp"
+            ]
+          },
+          {
+            "at": "#us",
+            "activate": "sp",
+            "badge": {
+              "text": "ดัชนีหุ้นของอเมริกา",
+              "tone": "accent"
+            }
+          },
+          {
+            "at": "#n",
+            "activate": "n",
+            "packet": [
+              "sp",
+              "n"
+            ]
+          }
+        ]
+      },
+      "sfx": [
+        {
+          "at": "#day",
+          "name": "blip"
+        },
+        {
+          "at": "#sp",
+          "name": "blip"
+        },
+        {
+          "at": "#n",
+          "name": "pop"
+        }
+      ],
+      "duration": 12.866666666666667,
+      "tts_hash": "340d761655e19c89dd69001fe20dce626c58682c830d78a4f5cfc568d1620ae4"
     },
     {
       "id": "s06",
-      "display_text": "เงิน 100 ดอลลาร์ กลายเป็น 231 ครับ ดูเหมือนกำไรดีใช่ไหม แต่ถ้าซื้อแล้วถือเฉยๆ จะได้ราวๆ 7,800"
+      "beat": "tradeoff",
+      "template": "SignalBars",
+      "display_text": "เงิน 100 ดอลลาร์ |[#a]กลายเป็น 231 ครับ |[#good]ดูเหมือนกำไรดีใช่ไหม |แต่ถ้าซื้อแล้วถือเฉยๆ |จะได้[#b]ราวๆ 7,800",
+      "props": {
+        "title": "เงิน 100 ดอลลาร์ กลายเป็น",
+        "count": "S&P 500 · ม.ค. 1970 – ธ.ค. 2026",
+        "unit": " ดอลลาร์",
+        "signed": false,
+        "bars": [
+          {
+            "label": "ทำตาม MACD",
+            "value": 231,
+            "tone": "accent",
+            "at": "#a"
+          },
+          {
+            "label": "ซื้อแล้วถือเฉยๆ",
+            "value": 7858,
+            "at": "#b"
+          }
+        ],
+        "source_label": {
+          "source": "S&P 500 รายวัน (Yahoo Finance)",
+          "range": "ม.ค. 1970 – ธ.ค. 2026",
+          "assumptions": "ไม่รวมปันผล ดอกเบี้ย และ fee"
+        },
+        "extra": {
+          "text": "ดูเหมือนกำไรดี?",
+          "tone": "warn",
+          "at": "#good",
+          "then": {
+            "text": "ถือเฉยๆ ได้มากกว่าเยอะ",
+            "at": "#b"
+          }
+        }
+      },
+      "sfx": [
+        {
+          "at": "#a",
+          "name": "blip"
+        },
+        {
+          "at": "#b",
+          "name": "pop"
+        }
+      ],
+      "duration": 7.733333333333333,
+      "tts_hash": "0432c94c7cc6c0fb6f46833b316014ddbfc6cdd0f9036595b57c5b535624bd71"
     },
     {
       "id": "s07",
-      "display_text": "แต่เทียบแบบนี้ก็ไม่แฟร์กับ MACD นะครับ เพราะมันถือหุ้นแค่ครึ่งเวลา ผมเลยสมมติคนขึ้นมา 100 คน ซื้อขาย 578 รอบเหมือนกัน ถือนานเท่ากัน แค่เข้าคนละวัน เพราะไม่ได้ดู MACD"
+      "beat": "mechanism",
+      "template": "HundredPeople",
+      "display_text": "แต่เทียบแบบนี้|ก็ไม่แฟร์กับ MACD นะครับ |[#half]เพราะมันถือหุ้น|แค่ครึ่งเวลา |ผมเลยสมมติคนขึ้นมา 100 คน |[#same]ซื้อขาย 578 รอบเหมือนกัน |ถือนานเท่ากัน |[#other]แค่เข้าคนละวัน |เพราะไม่ได้ดู MACD",
+      "props": {
+        "title": "เทียบกับ 100 คน ที่ไม่ได้ดู MACD",
+        "count": "MACD ถือหุ้นแค่ 51% ของเวลา",
+        "fill": {
+          "from": "#half",
+          "to": "#same"
+        },
+        "say": {
+          "text": "ซื้อขาย 578 รอบ ถือนานเท่ากัน",
+          "at": "#same",
+          "then": {
+            "text": "แค่เข้าคนละวัน",
+            "at": "#other"
+          }
+        },
+        "source_label": {
+          "source": "S&P 500 รายวัน (Yahoo Finance)",
+          "range": "ม.ค. 1970 – ธ.ค. 2026"
+        }
+      },
+      "sfx": [
+        {
+          "at": "#same",
+          "name": "blip"
+        },
+        {
+          "at": "#other",
+          "name": "pop"
+        }
+      ],
+      "duration": 13.266666666666667,
+      "tts_hash": "ef47bb320496219f03d8db6bb5be9f8180d02abf6c5a029e82ec78cf96ab3c97"
     },
     {
       "id": "s08",
-      "display_text": "ถ้า MACD ช่วยได้จริง คนที่ทำได้ดีเท่ามันก็ต้องมีน้อยมาก ผมตั้งเกณฑ์ไว้ก่อนเลยว่าต้องไม่ถึง 5 คน ลองทายดูครับ ว่าจะมีกี่คน"
+      "beat": "rule",
+      "template": "HundredPeople",
+      "display_text": "ถ้า MACD ช่วยได้จริง |คนที่ทำได้ดีเท่ามัน|[#few]ก็ต้องมีน้อยมาก |ผม[#rule]ตั้งเกณฑ์ไว้ก่อนเลยว่า|ต้องไม่ถึง 5 คน |[#guess]ลองทายดูครับ |ว่าจะมีกี่คน",
+      "props": {
+        "title": "มีกี่คน ทำได้ดีเท่า MACD?",
+        "fill": {
+          "from": 0.0,
+          "to": 0.3
+        },
+        "lit": {
+          "value": 4,
+          "text": "ถ้าช่วยได้จริง ต้องมีน้อยมาก",
+          "tone": "do",
+          "at": "#few"
+        },
+        "say": {
+          "text": "เกณฑ์: ต้องไม่ถึง 5 คน จาก 100",
+          "at": "#rule"
+        },
+        "verdict": {
+          "text": "ลองทายดู มีกี่คน?",
+          "tone": "warn",
+          "at": "#guess"
+        },
+        "source_label": {
+          "source": "ภาพเกณฑ์ ยังไม่ใช่ผล",
+          "range": "ตั้งไว้ก่อนเห็นผล"
+        }
+      },
+      "sfx": [
+        {
+          "at": "#few",
+          "name": "blip"
+        },
+        {
+          "at": "#guess",
+          "name": "pop"
+        }
+      ],
+      "duration": 9.866666666666667,
+      "tts_hash": "db207ea09d56b48384beabe39684073a2c571a0b01822c6e5306cdafa495bb24"
     },
     {
       "id": "s09",
-      "display_text": "เกือบหมดเลยครับ ราวๆ 99 คน ทำได้ดีเท่า MACD หรือดีกว่า แล้วนี่ยังไม่หักค่าธรรมเนียมด้วยนะ ถ้าเสียครั้งละ 0.1% จาก 231 จะเหลือแค่ 73"
+      "beat": "tradeoff",
+      "template": "HundredPeople",
+      "display_text": "[#lit]เกือบหมดเลยครับ |ราวๆ 99 คน |[#as]ทำได้ดีเท่า MACD |หรือดีกว่า |แล้วนี่[#fee]ยังไม่หัก|ค่าธรรมเนียมด้วยนะ |ถ้าเสียครั้งละ 0.1% |จาก 231 [#left]จะเหลือแค่ 73",
+      "props": {
+        "title": "99 จาก 100 คน",
+        "count": "เงิน 100 ดอลลาร์: คนกลางๆ ของกลุ่มได้ 885 · MACD ได้ 231",
+        "fill": {
+          "from": 0.0,
+          "to": 0.1
+        },
+        "lit": {
+          "value": 99,
+          "text": "ทำได้ดีเท่า MACD หรือดีกว่า",
+          "tone": "warn",
+          "at": "#lit"
+        },
+        "say": {
+          "text": "เสีย fee ครั้งละ 0.1% ทั้งซื้อและขาย",
+          "tone": "risk",
+          "at": "#fee",
+          "then": {
+            "text": "231 เหลือ 73",
+            "at": "#left"
+          }
+        },
+        "verdict": {
+          "text": "ไม่ผ่านเกณฑ์",
+          "tone": "risk",
+          "at": "#as"
+        },
+        "source_label": {
+          "source": "S&P 500 รายวัน (Yahoo Finance)",
+          "range": "ม.ค. 1970 – ธ.ค. 2026",
+          "assumptions": "ไม่รวมปันผลและดอกเบี้ย"
+        }
+      },
+      "sfx": [
+        {
+          "at": "#lit",
+          "name": "pop"
+        },
+        {
+          "at": "#left",
+          "name": "blip"
+        }
+      ],
+      "duration": 10.633333333333333,
+      "tts_hash": "0d3604d0474dfe5cfde3fe30c96cb248a03c0aee92c64a47ab1e8cd264d26e5f"
     },
     {
       "id": "s10",
-      "display_text": "ทำไมถึงแพ้ขนาดนี้ ผมยังตอบชัดๆ ไม่ได้นะครับ รู้แค่ว่า MACD คิดจากราคาที่ผ่านมาแล้ว ไม่ได้แปลว่าจะรู้ว่าพรุ่งนี้เป็นยังไง"
+      "beat": "tradeoff",
+      "template": "SignalBars",
+      "display_text": "ทำไม[#why]ถึงแพ้ขนาดนี้ |ผม[#no]ยังตอบชัดๆ ไม่ได้นะครับ |รู้แค่ว่า MACD คิด|จาก[#past]ราคาที่ผ่านมาแล้ว |ไม่ได้แปลว่าจะรู้ว่า|[#tom]พรุ่งนี้เป็นยังไง",
+      "props": {
+        "title": "ทำไมแพ้? ยังตอบชัดๆ ไม่ได้",
+        "count": "กำไร 41% ของ 578 รอบ",
+        "bars": [
+          {
+            "label": "รอบที่กำไร เฉลี่ย",
+            "value": 3.3,
+            "tone": "do",
+            "at": "#why"
+          },
+          {
+            "label": "รอบที่ขาดทุน เฉลี่ย",
+            "value": -2.0,
+            "tone": "risk",
+            "at": "#no"
+          }
+        ],
+        "extra": {
+          "text": "MACD คิดจากราคาที่ผ่านมาแล้ว",
+          "tone": "accent",
+          "at": "#past",
+          "then": {
+            "text": "ไม่ได้รู้ว่าพรุ่งนี้เป็นยังไง",
+            "at": "#tom"
+          }
+        },
+        "source_label": {
+          "source": "S&P 500 รายวัน (Yahoo Finance)",
+          "range": "ม.ค. 1970 – ธ.ค. 2026",
+          "assumptions": "ไม่รวมปันผลและ fee"
+        }
+      },
+      "sfx": [
+        {
+          "at": "#why",
+          "name": "blip"
+        },
+        {
+          "at": "#no",
+          "name": "blip"
+        },
+        {
+          "at": "#past",
+          "name": "pop"
+        }
+      ],
+      "duration": 9.8,
+      "tts_hash": "f856260f95476e11540349c27608f1902694fa98c267d68e9c4d41858a9a0fb5"
     },
     {
       "id": "s11",
-      "display_text": "บางคนไม่รอให้แท่งพลิกครับ พอแท่งลบเริ่มหดก็ซื้อก่อนเลย ผมลองแบบนี้ด้วย ดีขึ้นกว่าเดิม แต่ใน 100 คน ก็ยังมีราวๆ 42 คนที่ทำได้เท่ามันหรือดีกว่า ไม่ผ่านอยู่ดี"
+      "beat": "tradeoff",
+      "template": "custom:PanelChart",
+      "display_text": "บางคนไม่รอให้แท่งพลิกครับ |พอ[#shrink]แท่งลบเริ่มหด|ก็ซื้อก่อนเลย |[#tried]ผมลองแบบนี้ด้วย |[#more]ดีขึ้นกว่าเดิม",
+      "props": {
+        "title": "ซื้อก่อน ไม่รอแท่งพลิก",
+        "kicker": {
+          "text": "ตัวอย่างที่เลือกมา 1 รอบ จาก 479 รอบ"
+        },
+        "data": {
+          "file": "data/macd_window.csv",
+          "x": "date",
+          "days": [
+            "2026-04-28",
+            "2026-07-17"
+          ]
+        },
+        "panels": [
+          {
+            "name": "S&P 500",
+            "weight": 1,
+            "zero": true,
+            "bars": {
+              "y": "hist",
+              "text": "histogram"
+            }
+          }
+        ],
+        "marks": [
+          {
+            "x": "2026-05-22",
+            "text": "แท่งลบเริ่มหด: ซื้อ",
+            "tone": "do",
+            "at": "#shrink",
+            "panel": 0
+          },
+          {
+            "x": "2026-07-08",
+            "text": "แท่งบวกเริ่มหด: ขาย",
+            "tone": "risk",
+            "at": "#tried",
+            "panel": 0,
+            "row": 0
+          }
+        ],
+        "note": {
+          "text": "S&P 500: 100 ดอลลาร์ → 925 (แบบเส้นตัด 231)",
+          "tone": "do",
+          "at": "#more"
+        },
+        "source_label": {
+          "source": "S&P 500 รายวัน (Yahoo Finance) · ภาพ: เม.ย. – ก.ค. 2026\nเงิน 100 ดอลลาร์",
+          "range": "ม.ค. 1970 – ธ.ค. 2026",
+          "assumptions": "ไม่รวมปันผล ดอกเบี้ย และ fee"
+        }
+      },
+      "sfx": [
+        {
+          "at": "#shrink",
+          "name": "blip"
+        },
+        {
+          "at": "#more",
+          "name": "pop"
+        }
+      ],
+      "duration": 7.1,
+      "tts_hash": "133748e063c7f66b22f624d46a6a07ad384118b84996bb81c2b77bbad551e8c2"
+    },
+    {
+      "id": "s11b",
+      "beat": "tradeoff",
+      "template": "HundredPeople",
+      "display_text": "แต่ใน 100 คน |ก็ยังมี[#lit]ราวๆ 42 คน|ที่ทำได้เท่ามัน|หรือดีกว่า |[#no]ไม่ผ่านอยู่ดี",
+      "props": {
+        "title": "ซื้อตอนแท่งลบเริ่มหด",
+        "count": "ขายตอนแท่งบวกเริ่มหด · S&P 500",
+        "fill": {
+          "from": 0.0,
+          "to": 0.3
+        },
+        "lit": {
+          "value": 42,
+          "text": "ราวๆ 42 คน ทำได้เท่าหรือดีกว่า",
+          "tone": "warn",
+          "at": "#lit"
+        },
+        "say": {
+          "text": "ลองครบ 8 ตัว ผ่าน 0",
+          "tone": "risk",
+          "at": "#no"
+        },
+        "verdict": {
+          "text": "ไม่ผ่าน",
+          "tone": "risk",
+          "at": "#no"
+        },
+        "source_label": {
+          "source": "S&P 500 รายวัน (Yahoo Finance)",
+          "range": "ม.ค. 1970 – ธ.ค. 2026",
+          "assumptions": "เกณฑ์เดิม: ไม่ถึง 5 คน"
+        }
+      },
+      "sfx": [
+        {
+          "at": "#lit",
+          "name": "blip"
+        },
+        {
+          "at": "#no",
+          "name": "pop"
+        }
+      ],
+      "duration": 5.866666666666666,
+      "tts_hash": "0cdb71560fa84b06140df0d81f00b24536a366c1b787ed407b915fbe75baaee4"
     },
     {
       "id": "s12",
-      "display_text": "กลับมาที่แบบเส้นตัดกัน ผมลองกับอีก 7 ตัวด้วยครับ มีทั้งหุ้นไทย ทอง แล้วก็ Bitcoin ส่วนใหญ่ไม่ได้แพ้เยอะเท่า S&P 500 แต่ก็ผ่านแค่ Bitcoin ตัวเดียว"
+      "beat": "tradeoff",
+      "template": "ResultGrid",
+      "display_text": "กลับมาที่แบบเส้นตัดกัน |ผม[#try]ลองกับอีก 7 ตัวด้วยครับ |มีทั้งหุ้นไทย ทอง |แล้วก็ Bitcoin |[#most]ส่วนใหญ่ไม่ได้แพ้เยอะ|เท่า S&P 500 |แต่ก็ผ่านแค่ [#btc]Bitcoin ตัวเดียว",
+      "props": {
+        "title": "มีกี่คน ทำได้ดีเท่า MACD?",
+        "columns": [
+          {
+            "title": "ไม่ถึง 5 คน = ผ่าน"
+          }
+        ],
+        "rows": [
+          {
+            "name": "Bitcoin: 1 คน",
+            "sub": "ตั้งแต่ 2014",
+            "results": [
+              true
+            ]
+          },
+          {
+            "name": "AOT: 8 คน",
+            "sub": "ตั้งแต่ 2004",
+            "results": [
+              false
+            ]
+          },
+          {
+            "name": "TDEX: 17 คน",
+            "sub": "ตั้งแต่ 2008",
+            "results": [
+              false
+            ]
+          },
+          {
+            "name": "Nikkei: 20 คน",
+            "sub": "ตั้งแต่ 1970",
+            "results": [
+              false
+            ]
+          },
+          {
+            "name": "PTT: 43 คน",
+            "sub": "ตั้งแต่ 2001",
+            "results": [
+              false
+            ]
+          },
+          {
+            "name": "ทอง: 79 คน",
+            "sub": "ตั้งแต่ 2000",
+            "results": [
+              false
+            ]
+          },
+          {
+            "name": "Nasdaq: ~100 คน",
+            "sub": "ตั้งแต่ 1985",
+            "results": [
+              false
+            ]
+          }
+        ],
+        "fill": {
+          "from": "#try",
+          "to": "#most"
+        },
+        "pass_at": "#btc",
+        "source_label": {
+          "source": "จำนวนคนจาก 100 คน · ราคารายวัน (Yahoo Finance)",
+          "range": "ถึง ธ.ค. 2026",
+          "assumptions": "ไม่รวมปันผลและ fee"
+        },
+        "luck": {
+          "text": "เทียบกับ S&P 500: 99 คน",
+          "tone": "accent",
+          "at": "#most"
+        }
+      },
+      "sfx": [
+        {
+          "at": "#btc",
+          "name": "pop"
+        }
+      ],
+      "duration": 11.733333333333333,
+      "tts_hash": "17b454008f0fa90f68af5957b981777c0b35fa8b0698df3d173e547d55facc9d"
     },
     {
       "id": "s13",
-      "display_text": "แล้วถ้าปรับเลขล่ะ 12 26 9 ก็แค่ค่าที่เขาตั้งมาให้ ผมลอง 6 ชุด ดูว่าครึ่งแรกชุดไหนดีสุด แล้วเอาไปใช้กับครึ่งหลัง คราวนี้ไม่ผ่านเลยสักตัวครับ รวมทั้ง Bitcoin"
+      "beat": "tradeoff",
+      "template": "FlowDiagram",
+      "display_text": "แล้วถ้าปรับเลขล่ะ |12 26 9 |ก็แค่ค่าที่เขาตั้งมาให้ |ผม[#six]ลอง 6 ชุด |ดูว่า[#first]ครึ่งแรก|ชุดไหนดีสุด |แล้ว[#second]เอาไปใช้กับครึ่งหลัง |คราวนี้[#none]ไม่ผ่านเลย|สักตัวครับ |[#btc]รวมทั้ง Bitcoin",
+      "props": {
+        "layout": "column",
+        "nodes": [
+          {
+            "id": "set",
+            "label": "12 26 9",
+            "sub": "ค่าที่ตั้งมาให้"
+          },
+          {
+            "id": "six",
+            "label": "ลอง 6 ชุด",
+            "sub": "ทำแบบนี้กับทั้ง 8 ตัว"
+          },
+          {
+            "id": "first",
+            "label": "ครึ่งแรก",
+            "sub": "หาชุดที่ดีสุดของแต่ละตัว"
+          },
+          {
+            "id": "second",
+            "label": "ครึ่งหลัง",
+            "sub": "เอาชุดนั้นไปใช้"
+          },
+          {
+            "id": "end",
+            "label": "ผ่าน 0 จาก 8 ตัว",
+            "sub": "เกณฑ์เดิม · รายวัน ถึง ธ.ค. 2026"
+          }
+        ],
+        "edges": [
+          [
+            "set",
+            "six"
+          ],
+          [
+            "six",
+            "first"
+          ],
+          [
+            "first",
+            "second"
+          ],
+          [
+            "second",
+            "end"
+          ]
+        ],
+        "steps": [
+          {
+            "at": 0.2,
+            "activate": "set"
+          },
+          {
+            "at": "#six",
+            "activate": "six",
+            "packet": [
+              "set",
+              "six"
+            ]
+          },
+          {
+            "at": "#first",
+            "activate": "first",
+            "packet": [
+              "six",
+              "first"
+            ]
+          },
+          {
+            "at": "#second",
+            "activate": "second",
+            "packet": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "at": "#none",
+            "activate": "end",
+            "packet": [
+              "second",
+              "end"
+            ]
+          },
+          {
+            "at": "#btc",
+            "activate": "end",
+            "badge": {
+              "text": "Bitcoin ก็ไม่ผ่าน",
+              "tone": "risk"
+            }
+          }
+        ]
+      },
+      "sfx": [
+        {
+          "at": "#six",
+          "name": "blip"
+        },
+        {
+          "at": "#first",
+          "name": "blip"
+        },
+        {
+          "at": "#second",
+          "name": "blip"
+        },
+        {
+          "at": "#none",
+          "name": "pop"
+        }
+      ],
+      "duration": 12.5,
+      "tts_hash": "611da4b9f8b20f078df33a064280a907c69a1b2612b05ccb6457229c4ab36375"
     },
     {
       "id": "s14",
-      "display_text": "ใครใช้ MACD อยู่ ไม่ต้องตกใจนะครับ ยังใช้ดูได้ว่าที่ผ่านมาราคาขึ้นแรงหรือลงแรง แต่ถ้าดูแค่เส้นหรือแท่งอย่างเดียว ผมยังไม่เห็นว่ามันบอกจังหวะซื้อขายได้จริง"
+      "beat": "summary",
+      "template": "SplitCompare",
+      "display_text": "ใครใช้ MACD อยู่ |ไม่ต้องตกใจนะครับ |[#can]ยังใช้ดูได้ว่า|ที่ผ่านมา|[#strong]ราคาขึ้นแรงหรือลงแรง |แต่ถ้า[#only]ดูแค่เส้น|หรือแท่งอย่างเดียว |ผม[#not]ยังไม่เห็นว่า|มันบอกจังหวะ|ซื้อขายได้จริง",
+      "props": {
+        "left": {
+          "title": "ดูแรง: ได้",
+          "tone": "do",
+          "items": [
+            "ดูว่าที่ผ่านมา ราคาขึ้นแรงหรือลงแรง"
+          ]
+        },
+        "right": {
+          "title": "จับจังหวะซื้อขาย",
+          "tone": "warn",
+          "items": [
+            "ถ้าดูแค่เส้นหรือแท่งอย่างเดียว",
+            "ยังไม่เห็นหลักฐานว่าบอกได้จริง"
+          ]
+        },
+        "reveal": [
+          {
+            "at": "#can",
+            "side": "left",
+            "items_at": [
+              "#strong"
+            ]
+          },
+          {
+            "at": "#only",
+            "side": "right",
+            "items_at": [
+              "#only",
+              "#not"
+            ]
+          }
+        ]
+      },
+      "sfx": [
+        {
+          "at": "#can",
+          "name": "blip"
+        },
+        {
+          "at": "#not",
+          "name": "pop"
+        }
+      ],
+      "duration": 12.4,
+      "tts_hash": "601001cd9476c49a03201d4c8541ec626b42674daa9eaa04bbb7a63e7eda0d33"
     },
     {
       "id": "s15",
-      "display_text": "คราวหน้าใครโชว์กราฟให้ดู ว่า MACD ตัดขึ้นปุ๊บ ราคาพุ่งเลย ลองถามเขากลับดูครับ ว่าแล้วครั้งอื่นๆ ที่มันตัดล่ะ เป็นยังไงบ้าง"
+      "beat": "cta",
+      "template": "EndCard",
+      "display_text": "คราวหน้าใครโชว์กราฟให้ดู |ว่า MACD ตัดขึ้นปุ๊บ |ราคาพุ่งเลย |ลองถามเขากลับดูครับ |ว่าแล้วครั้งอื่นๆ |ที่มันตัดล่ะ |เป็นยังไงบ้าง",
+      "props": {
+        "title_lines": [
+          "MACD ตัดขึ้นซื้อ",
+          "ตัดลงขาย จริงไหม"
+        ],
+        "rule_title": "ลองถามเขากลับ",
+        "rule": "แล้วครั้งอื่นๆ ที่มันตัดล่ะ?",
+        "cta": "ติดตามตอนต่อไป",
+        "question": "คุณเคยซื้อตาม MACD แล้วเป็นยังไง?",
+        "picture": "art:owl-ok"
+      },
+      "duration": 9.966666666666667,
+      "tts_hash": "78d769ffc8564c2e836ed9710e3d19499ca5691aa7f27e6bdc47b765027ac2c1"
     }
   ]
 }

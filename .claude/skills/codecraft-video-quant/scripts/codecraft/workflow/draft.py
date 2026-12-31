@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ..drawing.theme import FORMATS
 from ..episode import script, timeline as T
 from ..facts import glossary
 from ..voice import transcript
-
-CEILING = {"T-Q1": 170}        # seconds: past three minutes a vertical video is no longer a Short
 
 
 def _n(count: int, word: str) -> str:
@@ -42,8 +41,8 @@ def report(ep: Path) -> list[str]:
     if not rows:
         return [f"script.md: no table of scenes yet (its first row: `{script.HEAD}`)"] + memory
     each = [transcript.seconds(r.say) + T.LEAD_IN + T.HOLD for r in rows]
-    total, ceiling = sum(each), CEILING.get(T.load(ep)["episode"].get("format"))
-    out = [f"script.md: {_n(len(rows), 'scene')}, about {total:.0f} s at the channel voice's pace" + f" (a Short stays under {ceiling} s)" * bool(ceiling),
+    total, ceiling = sum(each), FORMATS.get(T.load(ep)["episode"].get("format"), {}).get("aim_s")
+    out = [f"script.md: {_n(len(rows), 'scene')}, about {total:.0f} s at the channel voice's pace" + f" (aim: under {ceiling} s)" * bool(ceiling),
            "  " + " · ".join(f"{r.id} {s:.0f} s" for r, s in zip(rows, each))]
     if ceiling and total > ceiling:
         out.append(f"  ! about {total - ceiling:.0f} s over {ceiling} s: tell the user what could go and what it would cost, and let them choose "

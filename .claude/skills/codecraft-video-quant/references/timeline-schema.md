@@ -84,6 +84,9 @@ The last scene must use template `EndCard`.
 `cc validate` rejects a field name it does not know, a number or text of the wrong type, and any
 character the bundled fonts cannot draw (emoji included).
 
+In a custom scene's props the names `at`, `from`, `to`, `until` and any name ending in `_at` are times, at any depth: seconds, `"#marker"` or
+`"end-<s>"`. Give a calendar date another name (`first_day`, not `from`).
+
 Every text prop accepts `\n` for a forced line break, except the titles in `SplitCompare`. Templates size text to fit its box, so
 shorter copy renders larger. `tone` is one of `accent`, `do`, `warn`, `risk`
 ([visual-system.md](visual-system.md)).

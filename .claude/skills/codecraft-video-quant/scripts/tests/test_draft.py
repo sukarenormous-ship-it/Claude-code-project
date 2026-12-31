@@ -32,7 +32,7 @@ def test_a_number_counts_as_it_is_said_and_a_pause_mark_counts_for_nothing():
 def test_each_scene_and_the_whole_script_get_a_length(tmp_path):
     ep = write(demo(tmp_path), [("s01", "ก" * 138, "ภาพ"), ("s02", "ข" * 69, "ภาพ")])
     lines = draft.report(ep)
-    assert lines[0] == "script.md: 2 scenes, about 16 s at the channel voice's pace (a Short stays under 170 s)"   # 10 + 5 + 0.55 a scene
+    assert lines[0] == "script.md: 2 scenes, about 16 s at the channel voice's pace (aim: under 170 s)"   # 10 + 5 + 0.55 a scene
     assert lines[1] == "  s01 11 s · s02 6 s" and len(lines) == 2
 
 
@@ -44,9 +44,9 @@ def test_a_script_over_the_ceiling_says_by_how_much(tmp_path):
     assert not [line for line in draft.report(under) if "over 170" in line]
 
 
-def test_a_long_form_script_has_no_ceiling(tmp_path):
+def test_a_long_form_script_has_its_own_ceiling(tmp_path):
     ep = write(demo(tmp_path, lambda tl: tl["episode"].update(format="T-Q2")), [(i, "ก" * 138, "ภาพ") for i in range(1, 18)])
-    assert draft.report(ep)[0] == "script.md: 17 scenes, about 179 s at the channel voice's pace" and not [x for x in draft.report(ep) if "over" in x]
+    assert draft.report(ep)[0] == "script.md: 17 scenes, about 179 s at the channel voice's pace (aim: under 360 s)" and not [x for x in draft.report(ep) if "over" in x]
 
 
 def test_a_word_the_glossary_holds_is_not_warned_about(tmp_path):

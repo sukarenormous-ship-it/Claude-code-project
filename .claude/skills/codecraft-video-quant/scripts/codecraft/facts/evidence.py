@@ -85,6 +85,7 @@ def rerun(ep_dir: Path | str, script: str, timeout: float = RERUN_SECONDS, must_
     src = ep_dir / script
     rel = src.parent.relative_to(ep_dir)
     missing: list[str] = []
+    ran = False
     for cwd in (rel, Path(".")):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "episode"
@@ -98,9 +99,12 @@ def rerun(ep_dir: Path | str, script: str, timeout: float = RERUN_SECONDS, must_
             except subprocess.TimeoutExpired:
                 raise EvidenceError(f"{script} ran longer than {timeout:g} s; make it faster, or have it read saved results") from None
             missing = [name for name in must_write if not (root / name).is_file()]
+            if run.returncode and ran:
+                break                                   # it ran well from its own folder: what is wrong is that it does not write the file
             if run.returncode and not (missing and cwd == rel):
                 raise EvidenceError(f"{script} failed when run again: {' | '.join(run.stderr.strip().splitlines()[-3:])}")
             if missing:
+                ran = ran or not run.returncode
                 continue                                # perhaps it writes paths relative to the episode folder
             out = []
             for new in sorted(p for p in (root / rel).rglob("*") if p.suffix in (".json", ".csv")):

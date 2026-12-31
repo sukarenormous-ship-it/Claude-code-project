@@ -90,6 +90,13 @@ def test_rerun_with_the_same_numbers_is_clean(tmp_path):
     assert evidence.rerun(scripted(tmp_path, writes="12.4 + 1e-9"), "data/gen.py") == []
 
 
+def test_a_script_that_does_not_write_the_file_is_not_blamed_for_missing_prices(tmp_path):
+    ep = scripted(tmp_path, extra="open('prices.csv').read()")                                  # reads a file beside itself, so it only runs from its own folder
+    (ep / "data" / "prices.csv").write_text("1\n", encoding="utf-8")
+    with pytest.raises(evidence.Unwritten, match="does not write data/other.json"):
+        evidence.rerun(ep, "data/gen.py", must_write=("data/other.json",))
+
+
 def test_rerun_reports_changed_numbers(tmp_path):
     (diff,) = evidence.rerun(scripted(tmp_path, writes="13.9"), "data/gen.py")
     assert "summary.json" in diff and "cost.lost_pct" in diff and "12.4" in diff and "13.9" in diff
