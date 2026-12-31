@@ -69,6 +69,16 @@ def scenes(text: str) -> list[Row]:
     return rows
 
 
+def begun(text: str) -> str:
+    """How far the file is: `table` (scenes to say yes to, also a table laid out wrongly), `outline`, or `sheet`."""
+    try:
+        if scenes(text):
+            return "table"
+    except ScriptError:
+        return "table"
+    return "outline" if parts(text).get(OUTLINE, "").strip() else "sheet"
+
+
 def waiting(rows: list[Row]) -> str:
     """The scenes that still have a place left for a number, named in one line."""
     return ", ".join(r.id for r in rows if NO_NUMBER_YET in r.say + r.show)

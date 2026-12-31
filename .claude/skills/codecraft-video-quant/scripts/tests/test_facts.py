@@ -901,3 +901,18 @@ def test_a_new_episode_does_not_count_the_starter_file_as_its_scenes(tmp_path, m
     steps.status_main(["videos/ep01-new"])
     out = capsys.readouterr().out
     assert "scenes: none yet" in out and "7.0s" not in out
+    (tmp_path / "videos/ep01-new/script.md").write_text("# x\n\n## โครงเรื่อง\n- แก่น: ก\n", encoding="utf-8")          # the outline, no table yet
+    steps.status_main(["videos/ep01-new"])
+    out = capsys.readouterr().out
+    assert "scenes: none yet" in out and "next: Step 2: show the user the outline (`## โครงเรื่อง`)" in out
+    (tmp_path / "videos/ep01-new/script.md").write_text("# x\n\n## รู้อะไรบ้าง\n- ก [จำได้]\n\n## โครงเรื่อง\n", encoding="utf-8")   # only its heading
+    assert steps.next_step("videos/ep01-new").startswith("Step 1: finish script.md")
+    (tmp_path / "videos/ep01-new/script.md").write_text("| ฉาก | บนจอ | เสียงพูด |\n|---|---|---|\n| 1 | ก | ข |\n", encoding="utf-8")       # columns the wrong way round
+    assert steps.next_step("videos/ep01-new").startswith("Step 2: show script.md")
+
+
+def test_an_older_episode_with_scenes_and_no_script_still_counts_them(tmp_path, capsys):
+    ep = demo(tmp_path)
+    (ep / "script.md").unlink()
+    steps.status_main([str(ep)])
+    assert "scenes: 6 " in capsys.readouterr().out

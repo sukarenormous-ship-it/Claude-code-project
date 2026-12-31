@@ -117,4 +117,5 @@ round open on, or sold on, the last day. `cc status` no longer says `1 to fix` a
 what two scripts on new topics taught (one long move; the link between good and cost said aloud; a comparison differs in one thing; the last scene asks only for what was shown). Trial:
 `docs/superpowers/trials/six-moves.md` in the channel's repository.
 `.51`: made ready for upload as a skill of the owner's claude.ai account. The site takes 200 files and the skill had 203: `scripts/bundle.py` makes the ZIP without the tests. Held against Anthropic's own checklist for skills: long
-pages open with their contents, and a test follows every link. The approved script on linear regression is now in the skill, not only in the channel's repository.
+pages open with their contents, and a test follows every link. The approved script on linear regression is now in the skill, not only in the channel's repository. Two smaller models then tried the unpacked ZIP with the network closed: one stopped and wrote nothing, so there is now a way on without prices or pages (new-machine.md, "When the network is closed"), `[รอเลข]` marks a number still to come and
+holds back the yes of step 2, and `cc status` tells an outline from a finished script. The same model, tried again, wrote the sheet and the outline in six moves, and named what was still from memory.

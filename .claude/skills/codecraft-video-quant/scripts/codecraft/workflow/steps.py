@@ -77,6 +77,12 @@ def gate_ok(ep_dir: Path | str, gate: int) -> bool:
     return g is not None and (gate != 5 or g.get("fingerprint") == fingerprint.compute(ep_dir))
 
 
+def _script(ep: Path) -> str | None:
+    """How far script.md is (`script.begun`), or None when there is none."""
+    path = ep / "script.md"
+    return script.begun(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
 def next_step(ep_dir: Path | str) -> str:
     ep_dir = Path(ep_dir)
     m, tl = read(ep_dir), T.load(ep_dir)
@@ -87,9 +93,13 @@ def next_step(ep_dir: Path | str) -> str:
         return ("manifest.json is missing, so there is no record of what the user approved (a copy of the project can lose it). Do not start "
                 f"over: ask the user which steps they already said yes to, and record each with `cc gate {ep_dir} approve <2, 3 or 5> --note ...`")
     if "2" not in gates:
-        if not (ep_dir / "script.md").is_file():
-            return ("Step 1: start script.md with `## รู้อะไรบ้าง` (the whole topic, and what can be tested, tested). "
+        begun = _script(ep_dir)
+        if begun in (None, "sheet"):
+            return (f"Step 1: {'finish' if begun else 'start'} script.md with `## รู้อะไรบ้าง` (the whole topic, and what can be tested, tested). "
                     "Then Step 2: `## โครงเรื่อง` in the same file; show the outline to the user, and wait")
+        if begun == "outline":
+            return ("Step 2: show the user the outline (`## โครงเรื่อง`), and wait. After their yes to it, write the table of scenes in "
+                    "script.md and show them that; `approve 2` is for the words, not for the outline")
         return ("Step 2: show script.md to the user, and wait. "
                 f"After they say yes: `cc gate {ep_dir} approve 2 --note ...`")
     if open_ := decisions.blockers(ep_dir):
@@ -184,7 +194,7 @@ def status_main(argv: list[str]) -> int:
     e = tl["episode"]
     print(f"episode: {e.get('slug')}  format {e.get('format')}  theme {e.get('theme')}  "
           f"subtitles {e.get('subtitle_style')}  voice {e.get('voice', {}).get('backend')}")
-    print(f"scenes: {len(tl['scenes'])}  duration {T.total_duration(tl):.1f}s" if (ep / "script.md").is_file() or m["approved_gates"]
+    print(f"scenes: {len(tl['scenes'])}  duration {T.total_duration(tl):.1f}s" if tl["scenes"] != STARTER["scenes"]
           else "scenes: none yet (timeline.json is the starter file; the yes to the script fills it)")
     gates = ", ".join(f"{g} ({v['note']})" for g, v in sorted(m["approved_gates"].items(), key=lambda kv: int(kv[0])))
     print(f"approved steps: {gates or 'none'}")
