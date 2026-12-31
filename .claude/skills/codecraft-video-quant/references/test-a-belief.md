@@ -86,6 +86,29 @@ How the comparison works, for the script: the signal is known at a day's close, 
 signals is then slid to every other place in the history, which keeps signals that come in clusters together, and `p` is how many placings
 do as well. Nothing is random: a rerun gives the same answer. How to say it to a viewer: [narrative.md](narrative.md#testing-a-belief-the-channels-own-story).
 
+## When the rule says when to sell as well
+
+`หลุดขอบล่างซื้อ ถึงเส้นกลางขาย`, `อยู่เหนือเส้นถือ หลุดเส้นขาย`: a viewer asks how often it gains and what the money becomes.
+
+```python
+def low_to_middle(m):
+    middle, _, lower = S.bollinger(m.close, 20, 2)
+    return S.between(m.close < lower, m.close >= middle)                 # True on the days the rule says to own it
+
+out["money"] = S.rounds(prices, S.Rule(low_to_middle, "up"), first=19)   # first: the first day there is a line (n - 1)
+```
+
+One market of the result (TDEX, 2008 to 2026). It counts what happened; whether it is luck is still `test_all` of the same rule with `days=1`:
+
+| Key | Example | Means |
+|---|---|---|
+| `rounds`, `won`, `won_pct` | 74, 48, 64.9 | bought once and sold once; how many gained. `still_open`: a last round not sold yet, in the money below but not in this count |
+| `average_win_pct`, `average_loss_pct`, `average_pct` | 2.52, −6.13, −0.52 | how much a round that gained gave, one that lost took, and all of them |
+| `worst_pct`, `worst_from`, `worst_to` | −29.8, 2008-09-04, 2008-11-05 | the worst round: say on screen that it was picked because it is the worst |
+| `days_a_round`, `in_market_pct` | 16.4, 26.3 | trading days a round lasts; how much of the time the money is in the market |
+| `rule_100_becomes`, `hold_100_becomes` | 57, 182 | 100 followed by the rule, and 100 held over the same days (`from`, `to`, `years`). Say both: the second is what gives the first its meaning |
+| `rule_deepest_fall_pct`, `hold_deepest_fall_pct` | −52.3, −58.3 | the deepest fall from the highest the money had been |
+
 ## When one thing is said to move with another
 
 `หุ้นอเมริกาขึ้น หุ้นไทยก็ขึ้นตาม` has no day to buy on: it is a line, not a signal. Give both as changes in %, one pair a day.

@@ -182,7 +182,10 @@ def status_main(argv: list[str]) -> int:
     print(f"scenes: {len(tl['scenes'])}  duration {T.total_duration(tl):.1f}s")
     gates = ", ".join(f"{g} ({v['note']})" for g, v in sorted(m["approved_gates"].items(), key=lambda kv: int(kv[0])))
     print(f"approved steps: {gates or 'none'}")
-    print(f"content check: {f'{len(open_)} to fix (`cc facts {ep}`)' if (open_ := decisions.blockers(ep)) else 'clear'}")
+    if "2" not in m["approved_gates"] and not (ep / "facts.json").is_file():
+        print("content check: comes at step 3, after the script's yes")
+    else:
+        print(f"content check: {f'{len(open_)} to fix (`cc facts {ep}`)' if (open_ := decisions.blockers(ep)) else 'clear'}")
     print(f"steps done: {', '.join(n for n in STEPS if n in m['steps']) or 'none'}")
     if (ep / "script.md").is_file() and "2" not in m["approved_gates"]:
         print("\n".join(draft.report(ep)))

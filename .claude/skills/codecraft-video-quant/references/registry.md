@@ -107,3 +107,7 @@ channel's repository.
 `perfect`. Before it, the guide asked that a tool be tested and only allowed its good and its cost to be told; it did not ask that the viewer be able to use it.
 Same day, `.48`: widened to every topic at the user's word (`อยากให้เขียนเรื่องอื่นๆ ได้ไอเดียแบบ RSI, linear regression และ MA`): [the six moves](narrative.md#the-idea-every-script-shares), first in the guide and
 first in the outline. The approved script on probability, written before, makes the same six.
+
+2026-12-31, `.49`: `S.rounds`, what a rule with an exit does to the money (how often it gains, how much a round, what 100 becomes beside just holding). The second
+episode that needed it: moving average and the Bollinger Bands trial had each written their own. The same numbers as both on 8 markets; the one place they differ is a
+round open on, or sold on, the last day. `cc status` no longer says `1 to fix` about a content check that comes a step later.

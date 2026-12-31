@@ -337,8 +337,19 @@ def test_status_does_not_restart_an_episode_whose_record_is_missing(tmp_path, ca
 def test_status_says_when_the_content_check_is_open(tmp_path, capsys):
     ep = demo(tmp_path)
     (ep / "facts.json").unlink()
+    manifest.write(ep, {"approved_gates": {"2": {"note": "ok"}}, "steps": {}})        # the script has its yes: the check is owed now
     steps.status_main([str(ep)])
     assert "content check: 1 to fix" in capsys.readouterr().out
+
+
+@pytest.mark.facts_gate
+def test_a_script_not_yet_approved_is_not_told_it_failed_a_check_that_comes_later(tmp_path, capsys):
+    ep = demo(tmp_path)
+    (ep / "facts.json").unlink()
+    manifest.write(ep, {"approved_gates": {}, "steps": {}})
+    steps.status_main([str(ep)])
+    out = capsys.readouterr().out
+    assert "content check: comes at step 3" in out and "to fix" not in out
 
 
 def test_old_heard_times_do_not_stop_reworded_narration(tmp_path):
