@@ -177,6 +177,22 @@ def test_people_never_show_another_verdict_than_the_number(value, lit):
     assert sc.lit(8.0) == lit
 
 
+@pytest.mark.parametrize("look", ["lively", "calm"])
+def test_the_count_and_the_pass_mark_can_each_wait_for_their_own_words(look):
+    luck = {"text": "ไม่ดู RSI 100 คน", "value": 17, "limit": 5, "unit": "คน", "at": 2.0, "value_at": 3.5, "limit_at": 6.0}
+    sc = build("SignalBars", replace(LIVELY, look=look), luck=luck)
+    ids = lambda t: {b.id for b in sc.boxes(t)}
+    assert "luck.text" in ids(3.0) and not {"luck.value", "luck.limit"} & ids(3.4)
+    assert "luck.value" in ids(5.5) and "luck.limit" not in ids(5.9) and "luck.limit" in ids(6.6)
+    red = lambda t: (np.abs(np.asarray(sc.frame(t)).astype(int) - sc.tone("risk")).max(axis=2) < 12).sum()
+    assert red(5.9) == red(3.0) < red(7.5)                                                      # the mark itself waits too
+    if look == "lively":
+        assert sc.lit(3.4) == 0 and sc.lit(5.5) == 17
+    else:
+        x0, y0, _, y1 = sc.track
+        assert sc.dynamic_layer(5.5).getpixel((round(sc.tx(5)), (y0 + y1) // 2))[3] == 255         # no hole where the mark will be
+
+
 def test_a_bar_never_passes_its_value():
     sc = build("SignalBars")
     full = sc.bar_rect(0, 8.0)

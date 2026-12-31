@@ -18,7 +18,7 @@ class SignalBars(Board):
     """After the signal against ordinary days, on one scale; then how often luck does as well, and the verdict."""
     PROPS = {"title": TEXT, "count": TEXT, "unit": TEXT, "signed": FLAG, "level_at": TIME, "source_label": LABEL,
              "bars": [{"label!": TEXT, "value!": NUMBER, "tone": TEXT, "at": TIME}],
-             "luck": {"text!": TEXT, "value!": NUMBER, "limit!": NUMBER, "unit!": TEXT, "at": TIME}, "verdict": CALLOUT, "extra": CALLOUT}
+             "luck": {"text!": TEXT, "value!": NUMBER, "limit!": NUMBER, "unit!": TEXT, "at": TIME, "value_at": TIME, "limit_at": TIME}, "verdict": CALLOUT, "extra": CALLOUT}
     REQUIRED = ("title", "bars", "source_label")
 
     @classmethod
@@ -74,13 +74,16 @@ class SignalBars(Board):
                 words = (words[0], words[1] + spare, words[2], words[3])
             self.track, self.span = track, max(TRACK_MAX, min(100, luck["value"] * 1.25))
             self.luck = (float(luck["value"]), float(luck["limit"]), self.at(luck.get("at"), self.dur * 0.45))
-            unit = luck["unit"]
+            at, unit = self.luck[2], luck["unit"]
+            self.counting, self.marked = self.at(luck.get("value_at"), at + 0.4), self.at(luck.get("limit_at"), at)
             tag = lambda v: (int(max(track[0], min(track[2] - c.px(300), self.tx(v) - c.px(150)))), marks[1])
             col = self.tone("do" if self.luck[0] < self.luck[1] else "warn")
             near = abs(self.tx(self.luck[0]) - self.tx(self.luck[1])) < c.px(300)
             under = self.crowd(track) if people else \
                 lambda lay: ImageDraw.Draw(lay).rounded_rectangle(track, c.px(22), fill=self.col("grid") + (255,)) or []
-            self.later("luck", self.luck[2], self.words("luck.text", luck["text"], words, MID), under)
+            self.later("luck", at, self.words("luck.text", luck["text"], words, MID), under)
+            if people:
+                self.later("mark", self.marked, self.pass_mark(track))
             limit = (track[0], marks[1], tag(self.luck[1])[0] + c.px(300), marks[3])
             value = (tag(self.luck[0])[0], marks[1], track[2], marks[3])
             below = near and self.luck[0] < self.luck[1]
@@ -88,8 +91,8 @@ class SignalBars(Board):
                 value, limit = cols(marks, 0.36, c.px(20))
             elif near:
                 limit, value = cols(marks, 0.5, c.px(20))
-            self.later("limit", self.luck[2] + 0.4, self.words("luck.limit", f"เกณฑ์: ไม่ถึง {luck['limit']:g} {unit}", limit, SMALL, self.tone("risk"), align="l"))
-            self.later("value", self.luck[2] + 1.8, self.words("luck.value", f"{luck['value']:g} {unit}", value, SMALL, col, "extrabold", "r" if near and not below else "l"))
+            self.later("limit", self.marked if "limit_at" in luck else at + 0.4, self.words("luck.limit", f"เกณฑ์: ไม่ถึง {luck['limit']:g} {unit}", limit, SMALL, self.tone("risk"), align="l"))
+            self.later("value", self.counting + LIGHTING, self.words("luck.value", f"{luck['value']:g} {unit}", value, SMALL, col, "extrabold", "r" if near and not below else "l"))
             self.luck_col = col
         if verdict:
             self.later("verdict", self.at(verdict.get("at"), self.dur * 0.7), self.pill("verdict.text", verdict["text"], b, self.tone(verdict.get("tone"), "warn"), "verdict"), how="stamp")
@@ -98,14 +101,22 @@ class SignalBars(Board):
             self.said("extra", extra, inner, SMALL, self.at(extra.get("at"), self.dur * 0.8), self.panel(e, self.tone(extra.get("tone"), "warn"), id="extra"))
 
     def crowd(self, rect):
-        """The 100 people standing in `rect`, grey, and the first ones up to the pass mark in a frame."""
-        c, cell = self.ctx, (rect[2] - rect[0]) // ROW
+        """The 100 people standing in `rect`, grey."""
+        cell = (rect[2] - rect[0]) // ROW
         self.people = [(rect[0] + i % ROW * cell, rect[1] + i // ROW * cell) for i in range(100)]
         self.lit_person, grey = draw.person(cell, self.tone("do" if self.luck[0] < self.luck[1] else "warn")), draw.person(cell, self.col("text2"))
 
         def paint(lay):
             for xy in self.people:
                 lay.alpha_composite(grey, xy)
+            return []
+        return paint
+
+    def pass_mark(self, rect):
+        """A frame around the first of them, as many as the pass mark says."""
+        c, cell = self.ctx, (rect[2] - rect[0]) // ROW
+
+        def paint(lay):
             for y in range(rect[1], rect[3], cell):                     # the mark may run over several rows
                 n = min(ROW, int(self.luck[1]) - (y - rect[1]) // cell * ROW)
                 if n > 0:
@@ -115,8 +126,8 @@ class SignalBars(Board):
 
     def lit(self, t: float) -> int:
         """How many of the people are lit at time t; never more than did as well (4.9 of them is not yet 5)."""
-        value, _, at = self.luck
-        return min(int(value), int(value * max(0.0, t - at - 0.4) / LIGHTING))
+        value = self.luck[0]
+        return min(int(value), int(value * max(0.0, t - self.counting) / LIGHTING))
 
     def tx(self, v: float) -> float:
         """Where v out of 100 sits on the luck track."""
@@ -154,11 +165,11 @@ class SignalBars(Board):
             for xy in self.people[:self.lit(t)]:
                 lay.alpha_composite(self.lit_person, xy)
         elif self.luck and t > self.luck[2]:
-            c, d, (value, limit, at) = self.ctx, ImageDraw.Draw(lay), self.luck
+            c, d, (value, limit, _) = self.ctx, ImageDraw.Draw(lay), self.luck
             x0, y0, x1, y1 = self.track
-            fill = self.tx(value * ease_out((t - at - 0.4) / 1.4)) if t > at + 0.4 else x0
+            fill = self.tx(value * ease_out((t - self.counting) / LIGHTING)) if t > self.counting else x0
             if fill - x0 > c.px(44):
                 d.rounded_rectangle((x0, y0, fill, y1), c.px(22), fill=self.luck_col + (255,))
-            alpha = round(255 * ramp(t, at, None, c.fps))
-            d.line((self.tx(limit), y0 - c.px(22), self.tx(limit), y1 + c.px(16)), fill=self.tone("risk") + (alpha,), width=c.px(8))
+            if alpha := round(255 * ramp(t, self.marked, None, c.fps)):
+                d.line((self.tx(limit), y0 - c.px(22), self.tx(limit), y1 + c.px(16)), fill=self.tone("risk") + (alpha,), width=c.px(8))
         return lay, boxes
