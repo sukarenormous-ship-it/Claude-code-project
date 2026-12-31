@@ -147,7 +147,7 @@ rest. The first is the only record of what the user approved; without the second
 | `build/` | Scene MP4s, probes, contact sheets, `review.html` (regenerable) |
 | `deliver/` | Versioned final pack |
 
-`videos/pronunciation_map.json` is shared by the whole channel.
+`videos/pronunciation_map.json` is shared by the whole channel; it is made when the first word needs it ([audio.md](references/audio.md)), and there is none yet.
 
 ## Engine routing
 

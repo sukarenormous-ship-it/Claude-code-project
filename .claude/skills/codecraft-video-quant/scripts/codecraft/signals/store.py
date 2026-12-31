@@ -14,16 +14,16 @@ from pathlib import Path
 
 import numpy as np
 
-from ..paths import SKILL_DIR
+from ..paths import KEPT_PRICES, MARKETS
 from .prices import fetch, load_prices, Market, save_prices
 
-CHANNEL = SKILL_DIR / "references" / "markets.json"         # name on screen -> Yahoo symbol: what `cc prices` takes when no market is named
+CHANNEL = MARKETS
 FRESH_DAYS = 30
 FEED_ERRORS = (ConnectionError, ValueError, KeyError, TypeError, IndexError)
 
 
 def folder(ep_dir: Path | str) -> Path:
-    return Path(ep_dir).resolve().parent / ".prices"
+    return Path(ep_dir).resolve().parent / KEPT_PRICES
 
 
 def today() -> np.datetime64:

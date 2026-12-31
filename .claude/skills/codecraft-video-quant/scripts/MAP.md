@@ -21,6 +21,7 @@ it belongs in the earlier one. Import a module, not another file's private name:
 | One scene template: its props, its checks, its drawing | `scenes/<template>.py` |
 | What every scene shares · what the belief-testing scenes share | `scenes/base.py` · `scenes/board.py` |
 | `#marker` times, silence before and after the voice, scene lengths | `episode/timeline.py` |
+| How `script.md` is read: its title, its `## ` parts, the table of scenes | `episode/script.py` |
 | How narration is cut into subtitles · how they look and are burned in | `episode/subtitle_cues.py` · `video/subs.py` |
 | When a step counts as out of date | `episode/fingerprint.py`, `episode/manifest.py` |
 | Types and keys allowed in `timeline.json`, outside `props` · every other rule of `cc validate` | `episode/shape.py` · `validate.py` |
@@ -36,6 +37,7 @@ it belongs in the earlier one. Import a module, not another file's private name:
 | The storyboard and the contact sheet | `video/sheets.py` |
 | Rendering · motion and layout checks · sound · final check | `video/render.py` · `video/probe.py`, `video/lint.py` · `video/sound.py` · `video/qc.py` |
 | The six steps, `cc status`, `cc gate` (approve, close, reopen), `cc init` | `workflow/steps.py` |
+| What `cc status` and `cc init` say is already there: in each episode, and for the whole channel | `workflow/shelf.py` |
 | What `cc status` reads from the channel's notebook, and when it calls it old | `workflow/notebook.py` |
 | The review page · the delivery pack | `workflow/review.py`, `workflow/review.html` · `workflow/pack.py` |
 | One market from the feed, the price file · `cc prices`, the prices kept between episodes · indicators | `signals/prices.py` · `signals/store.py` · `signals/indicators.py` |

@@ -10,7 +10,7 @@ from ..episode import fingerprint, timeline as T
 from ..episode.manifest import STEP_COMMAND, STEPS, read, timestamp, write
 from ..facts import decisions
 from ..validate import validate
-from . import notebook
+from . import notebook, shelf
 
 STOP_GATES = (2, 3, 5)     # the steps the user approves: the script, the storyboard, the finished clip
 
@@ -125,6 +125,7 @@ def init_main(argv: list[str]) -> int:
     T.save(ep, tl)
     write(ep, {"episode": name, "created": timestamp(), "approved_gates": {}, "steps": {}})
     print(f"created {ep}/ (timeline.json, manifest.json). next: {next_step(ep)}")
+    print("\n".join(shelf.report(ep.parent, skip=ep)))
     return 0
 
 
@@ -135,11 +136,14 @@ def status_main(argv: list[str]) -> int:
     ap.add_argument("--times", action="store_true", help="also list when each scene starts and each #marker falls")
     a = ap.parse_args(argv)
     if not a.episode_dir:
-        eps = sorted(p.parent for p in Path("videos").glob("*/timeline.json"))
+        eps = shelf.episodes(Path("videos"))
         print("\n".join(notebook.report(Path("videos"), eps)))
         print("episodes under videos/:" if eps else "no episodes under videos/ yet; create one with `cc init videos/<epNN-slug>`")
         for ep in eps:
             print(f"  {ep}  -- next: {next_step(ep)}")
+            if has := shelf.episode(ep):
+                print(f"      has: {has}")
+        print("\n".join(shelf.channel(Path("videos"))))
         return 0
     ep = Path(a.episode_dir)
     m, tl = read(ep), T.load(ep)
