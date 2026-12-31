@@ -86,7 +86,37 @@ How the comparison works, for the script: the signal is known at a day's close, 
 signals is then slid to every other place in the history, which keeps signals that come in clusters together, and `p` is how many placings
 do as well. Nothing is random: a rerun gives the same answer. How to say it to a viewer: [narrative.md](narrative.md#testing-a-belief).
 
+## When one thing is said to move with another
+
+`หุ้นอเมริกาขึ้น หุ้นไทยก็ขึ้นตาม` has no day to buy on: it is a line, not a signal. Give both as changes in %, one pair a day.
+
+```python
+at, night, left_out = S.last_night(prices["TDEX"], prices["S&P 500"])        # the one New York session between two Thai days
+close = prices["TDEX"].close
+out = S.follows(night, 100 * (close[at] / close[at - 1] - 1))
+```
+
+`last_night` leaves out the days with no session before them, or several, and counts them (`left_out`). For two markets that trade at the same hours,
+pair their changes by date yourself. `follows` returns:
+
+| Key | Example | Means |
+|---|---|---|
+| `days` | 4002 | pairs counted |
+| `slope` | 0.237 | the first one up 1%: the other up 0.24% on average  (`start_pct`: what the other did on average when the first one stood still) |
+| `r2_pct` | 6.53 | how much of the other's ups and downs the line accounts for, of 100 |
+| `others_as_steep_of_100` | 0 | the first one put beside the wrong day, every way there is (`others` of them): how many of 100 give a line as steep (`p`, the same as a share). `passed`: fewer than 5 |
+| `steepest_other` | 0.054 | the steepest of those wrong lines |
+| `first_half_slope`, `second_half_slope` | 0.29, 0.196 | is it still so? `first_half_line_on_second_r2_pct`: how well the first half's line did on days it had not seen; below 0 is worse than guessing the average |
+| `rose_after_up_pct`, `rose_after_down_pct`, `rose_any_day_pct` | 55.8, 38.7, 48.1 | how often the other rose when the first one had risen, had fallen, and on any day |
+| `after_up_pct`, `after_down_pct`, `any_day_pct` | 0.218, −0.196, 0.032 | its average change then |
+
+A line that is there is not yet money: ask when in the day the move happens, and what is left once a viewer could have bought (ep10). `S.line(x, y)` is
+the plain line (`slope`, `start`, `r2_pct`, `left`: how far each point is from it), for a worked example in round numbers.
+
 ## Mistakes that were made, so they are not made again
+
+- **Prices compared with prices.** Two coins tossed 2,500 times and added up lie close to one line (R squared 50% or more) in about 15 of 100 pairs, though
+  neither has to do with the other; the S&P 500 and gold give 80% as prices and 0% as daily changes. Compare changes.
 
 - **`tune` reported as a test of 80 and 20.** `tune` picks a level for each market; a fixed other level is `test_all` with that level, as `wider` above.
 - **The first value of a line counted as a crossing** (151 signals where there are 150). Use `crosses_above` and `crosses_below`: they need the day before.

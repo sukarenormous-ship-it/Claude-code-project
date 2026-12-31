@@ -85,6 +85,7 @@ what is only quoted is where a script goes wrong with confidence.
 | Slot | Fill in |
 |---|---|
 | `แก่น` | `ดูจบแล้ว คนดูจะบอกเพื่อนได้ว่า …`: one sentence |
+| `กี่คลิป` | the one question this clip answers, and what happens to the rest: `คลิปเดียวจบ`, or the clips it is split into ([One clip, or several?](#one-clip-or-several)) |
 | `คนดู` | who, and what they already know. Unless the user says otherwise: someone with a trading app who has never studied this topic |
 | `บันได` | the ideas in the order they are told, one line a rung. A rung uses only the rungs before it and what `คนดู` already knows. The first rung is something from daily life, or something they have seen on their own screen. A new term is written at the rung that explains it. A calculation gets a rung for each step: a number the viewer cannot work out from what they have been shown is a jump |
 | `เอา / เก็บ / ไม่เอา` | every line under `ทำจากอะไร` and `คนใช้ยังไง`: in this video, kept for the long one, or left out and why. Leaving out a part the viewer sees on their own screen needs a reason they would accept, said in the video or its description |
@@ -96,7 +97,7 @@ the name people in the field use, at that same rung. A viewer left with the idea
 The user sees the outline before any scene is written. The message that shows it reads in about two minutes and holds four things, in
 this order:
 
-1. `แก่น` and `คนดู`.
+1. `แก่น`, `กี่คลิป` and `คนดู`.
 2. `บันได`, one line a rung, saying what the viewer learns at it.
 3. The sheet as names only: one line naming everything under `ทำจากอะไร` and one for `คนใช้ยังไง`, each name tagged เอา, เก็บ or ไม่เอา;
    then each line still marked `[จำได้]`, and what is under `ยังไม่รู้`. The full sheet stays in `script.md`: give its path.
@@ -104,6 +105,44 @@ this order:
 
 They may know the field better than any page: what they add goes on the sheet as `[เจ้าของช่อง]`. Write scenes after their yes, and note
 it under the outline (`โครง: "<their words>" <date>`). The yes that `cc gate approve 2` records is still the one to the words.
+
+### One clip, or several?
+
+The user's words (2026-12-31): what one Short cannot finish becomes several episodes, planned by you; what one Short can finish is better as
+one; the same holds for long videos.
+
+| | Short | Long |
+|---|---|---|
+| Both | concise, easy to follow, to the point: one question, asked first and answered last | the same |
+| Holds | the rungs without which the answer does not make sense | the Short made whole: the rungs marked `เก็บ` too |
+| Ceiling | 170 s | 6 minutes |
+
+**One clip is the aim; split only what does not fit.** Cut what is said twice, then take the first row that is true:
+
+| The ladder | Then |
+|---|---|
+| It fits | One clip, also when its answer has a `แต่` in it |
+| Too long, and `แก่น` holds two answers, each to a question a viewer would ask on its own (`หุ้นไทยขึ้นตามไหม`, `งั้นซื้อตอนเปิดทันไหม`). Buy and sell of one belief are one question | Two clips, cut between the two answers |
+| Too long with one answer, and the long part is an idea the viewer cannot do without | Two clips: the idea, then what it is used for |
+| Too long with one answer, and there is simply more to say | One clip. The rest goes to `เก็บ` |
+
+Not sure whether a rung is needed? Take it out and give the script to the fresh reader. If they still say `แก่น` back, it was not.
+
+**Each clip is whole.** Shorts are met one at a time and in any order, so each one asks its question, answers it, and says again in one sentence
+whatever it takes from an earlier clip. `ดูตอนที่แล้วก่อนนะครับ` is not allowed; a last line that asks the next clip's question is good. Number only
+the clips that lean on each other: a topic that merely belongs to the same family is a clip of its own, with its own name.
+
+**Plan no further than you have looked.** Before a later clip is promised, try its belief on real prices once, quickly, when prices can test it: the
+result decides what that clip can say. Write the scripts of the first two, let the user see them, and go on from what they and the viewers say.
+
+**The Short comes first, the long video after it, from the same sheet and the same data** (a request that names no length gets the Short). The long one
+keeps the Short's question and answer and puts the `เก็บ` rungs back where they belong in the ladder: where the thing comes from, how it is
+worked out, how the test was set up and why, the objections, the limits. For a series it is the clips' ladders joined into one. It is not the
+Short with longer sentences, nor the Short with the cut parts glued on at the end. When nothing under `เก็บ` would change what the viewer
+understands, say so before making one. Over 6 minutes, the same table decides.
+
+A plan of several clips is one page, `videos/series-<topic>.md`: for each clip its question, its `แก่น`, what it leans on, what the first look at
+the data gave, and where it stands. The user sees it with the first outline; each clip still has its own outline, script and approvals.
 
 ## Testing a belief: the channel's own story
 
@@ -179,7 +218,7 @@ as plainly as one that fails. When the data does not support the angle you start
 | Ending | three questions, then the comment question | one question spoken; the comment question on the end card |
 
 The guess is the heart of the Short: ask it just before the answer, and make both answers believable.
-What does not fit becomes another Short.
+What does not fit is kept for the long video or becomes a clip of its own ([One clip, or several?](#one-clip-or-several)).
 
 ### Fill-in template
 
@@ -216,11 +255,15 @@ is your job:
 
 ## Length
 
-A complete story comes before the target time. When a script needs a little more to make sense (a condition,
-the other side, the reason a viewer would ask for), do not cut it to hit the number: propose the extra time to
-the user, saying how many seconds and what they buy, and show the shorter version's gap. The user decides.
-The user's rule (2026-12-30): a complete piece comes before the number of seconds. When something must go, drop a whole idea; never squeeze the
-words, because dropped `ถ้า`, `ก็`, `มัน` is what makes a script sound read out. Cut repetition first. A belief with two sides, told kindly, takes over two minutes (the RSI Short in the
+A complete story comes before the target time (the user's rule, 2026-12-30). Over the ceiling, go in this order:
+
+1. Cut what is said twice.
+2. Decide whether it is two clips, or one with less in it ([One clip, or several?](#one-clip-or-several)).
+3. What goes, goes as a whole idea, to `เก็บ`. Never squeeze the words: dropped `ถ้า`, `ก็`, `มัน` is what makes a script sound read out.
+4. When what is left still needs a little more to make sense (a condition, the other side, the reason a viewer would ask for), propose the extra
+   time to the user, saying how many seconds and what they buy. The user decides.
+
+A belief with two sides, told kindly, takes over two minutes (the RSI Short in the
 example does); 45 to 70 s is for a topic with one idea. YouTube takes a vertical video of up to 3 minutes as a Short, so stay under 170 s. When the
 user has set a hard limit, keep to it and tell them what was left out.
 

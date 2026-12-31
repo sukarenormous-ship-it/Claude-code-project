@@ -285,8 +285,8 @@ def validate_main(argv: list[str]) -> int:
           f"({count} scenes, {f'{total:.1f}s' if total else 'no durations yet'})")
     aim = FORMATS.get((tl.get("episode") or {}).get("format"), {}).get("aim_s") if total else None
     if aim and total > aim:
-        print(f"NOTE  {total:.0f} s is over the {aim} s this format aims at: cut repetition, or tell the user what the extra time "
-              "buys and let them decide (references/narrative.md, Length)")
+        print(f"NOTE  {total:.0f} s is over the {aim} s this format aims at: cut what is said twice, then see whether it is two clips or one with less in it "
+              '(references/narrative.md, "One clip, or several?"); if neither, tell the user what the extra time buys and let them decide')
     if a.json:
         print(json.dumps({"ok": not problems, "problems": [p.__dict__ for p in problems]}, ensure_ascii=False))
     return 1 if problems else 0

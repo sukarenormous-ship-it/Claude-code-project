@@ -38,7 +38,7 @@ def test_each_scene_and_the_whole_script_get_a_length(tmp_path):
 
 def test_a_script_over_the_ceiling_says_by_how_much(tmp_path):
     over = write(demo(tmp_path), [(i, "ก" * 138, "ภาพ") for i in range(1, 18)])           # 17 scenes of 10.55 s: 179.35 s
-    assert "  ! about 9 s over 170 s: tell the user what could go and what it would cost, and let them choose (references/narrative.md, \"Length\")" in draft.report(over)
+    assert "  ! about 9 s over 170 s: cut what is said twice, then see whether it is two clips or one with less in it (references/narrative.md, \"One clip, or several?\")" in draft.report(over)
     (over / "script.md").unlink()
     under = write(over, [(i, "ก" * 138, "ภาพ") for i in range(1, 17)])                    # 16 scenes: 168.8 s
     assert not [line for line in draft.report(under) if "over 170" in line]

@@ -45,6 +45,6 @@ def report(ep: Path) -> list[str]:
     out = [f"script.md: {_n(len(rows), 'scene')}, about {total:.0f} s at the channel voice's pace" + f" (aim: under {ceiling} s)" * bool(ceiling),
            "  " + " · ".join(f"{r.id} {s:.0f} s" for r, s in zip(rows, each))]
     if ceiling and total > ceiling:
-        out.append(f"  ! about {total - ceiling:.0f} s over {ceiling} s: tell the user what could go and what it would cost, and let them choose "
-                   '(references/narrative.md, "Length")')
+        out.append(f"  ! about {total - ceiling:.0f} s over {ceiling} s: cut what is said twice, then see whether it is two clips or one with less in it "
+                   '(references/narrative.md, "One clip, or several?")')
     return out + _words(Path(ep), rows) + memory

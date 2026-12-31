@@ -50,6 +50,7 @@ used in its own file only. `tests/test_map.py` reads the line above and holds th
 | The review page · the delivery pack · what an episode made that the skill does not have | `workflow/review.py`, `workflow/review.html` · `workflow/pack.py` · `workflow/shelf.py` (`new`) |
 | One market from the feed, the price file · `cc prices`, the prices kept between episodes · indicators | `signals/prices.py` · `signals/store.py` · `signals/indicators.py` |
 | Is one signal luck? · many rules on many markets, other holding times, best setting | `signals/chance.py` · `signals/batch.py` |
+| The line that says how far one thing moves with another, and whether it is luck | `signals/lines.py` |
 | What a writer is told about all of `signals` (keep it true when a function or a key changes; a test runs its example) | `references/test-a-belief.md` |
 | Which function a command starts, and what is said when a file cannot be read or a library is not installed | `cc.py` |
 | The channel's pictures: the code that drew them, the owl's source pictures and character sheet | `assets/art/make/` (not part of the toolkit: run by hand, see its `README.md`) |
