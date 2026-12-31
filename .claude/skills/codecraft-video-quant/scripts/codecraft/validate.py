@@ -12,6 +12,7 @@ from pathlib import Path
 from . import scenes
 from .drawing import text
 from .drawing.core import Problem
+from .drawing.lively import LOOKS
 from .drawing.theme import FORMATS, THEMES, TONES
 from .episode import script, shape, timeline as T
 from .episode.manifest import read
@@ -86,6 +87,8 @@ def _check_episode(ep: dict) -> list[Problem]:
         bad("format", ep.get("format"), FORMATS)
     if ep.get("theme") not in THEMES:
         bad("theme", ep.get("theme"), THEMES)
+    if ep.get("look") not in (None, *LOOKS):
+        bad("look", ep["look"], LOOKS)
     if ep.get("subtitle_style") not in ("A", "B"):
         bad("subtitle_style", ep.get("subtitle_style"), ("A", "B"))
     if "subtitle_highlight" in ep and ep["subtitle_highlight"] not in ("accent", "warn"):

@@ -11,7 +11,9 @@ from pathlib import Path
 
 from .. import scenes
 from ..episode import fingerprint, manifest, timeline as T
+from ..episode.takes import file_digest
 from ..facts import decisions
+from ..scenes.board import MASCOT
 from ..validate import validate
 from .ffmpeg import ENCODE, VF, frame_count, part_path, publish, RenderError, run_ffmpeg
 
@@ -29,7 +31,10 @@ def n_frames(spec: dict, fps: int) -> int:
 def scene_hash(spec: dict, ctx, mode: str = "full") -> str:
     """8 hex chars that change whenever this scene's pixels could change."""
     visual = {k: v for k, v in spec.items() if k not in fingerprint.AUDIO_ONLY_KEYS}
-    payload = json.dumps({"spec": visual, "size": [ctx.W, ctx.H, ctx.fps, ctx.band, ctx.scale],
+    if ctx.look == "lively" and f'"{MASCOT}' in json.dumps(visual):       # the mascot moves with this very recording
+        wav = Path(ctx.ep_dir) / "audio_cache" / f"{spec['id']}.wav"
+        visual["voice"] = file_digest(wav) if wav.is_file() else None
+    payload = json.dumps({"look": ctx.look, "spec": visual, "size": [ctx.W, ctx.H, ctx.fps, ctx.band, ctx.scale],
                           "theme": ctx.theme, "mode": [mode, MODES[mode]["x264"], VF, ENCODE]},
                          sort_keys=True, ensure_ascii=False)
     return hashlib.sha256((fingerprint.visual_hash(ctx.ep_dir) + payload).encode()).hexdigest()[:8]

@@ -228,7 +228,7 @@ def make_ctx(tl: dict, ep_dir: Path | str, scale: float = 1.0) -> Ctx:
     # even dimensions: yuv420p needs them
     W, H = (int(f["W"] * scale) // 2 * 2, int(f["H"] * scale) // 2 * 2)
     return Ctx(W=W, H=H, fps=f["fps"], theme=THEMES[tl["episode"]["theme"]],
-               band=round(f["band"] * scale), scale=scale, ep_dir=Path(ep_dir))
+               band=round(f["band"] * scale), scale=scale, ep_dir=Path(ep_dir), look=tl["episode"].get("look") or "calm")
 
 
 # ---- narration text and its cache key (shared by `cc tts` and `cc validate`) ----

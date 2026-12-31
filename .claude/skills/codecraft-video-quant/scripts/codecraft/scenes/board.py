@@ -5,14 +5,16 @@ from __future__ import annotations
 
 from PIL import ImageDraw
 
-from ..drawing import draw, text
+from ..drawing import draw, lively, text
 from ..drawing.core import Box
-from ..drawing.theme import ramp, tone
+from ..drawing.theme import tone
+from ..episode import takes, timeline as T
 from ..episode.shape import TEXT, TIME
 from .base import art_image, Scene, source_label_text
 
 BIG, MID, SMALL = (210, 190, 170, 150, 132, 116, 100, 88, 76, 66, 58, 50, 44), (92, 84, 76, 68, 60, 54, 48, 42, 38, 34), (52, 48, 44, 40, 36, 32, 28)
 NOTE = (30, 27, 24)
+MASCOT = "art:owl-"
 THEN = {"text!": TEXT, "at!": TIME}                                    # a second line, when the voice gets there
 CALLOUT = {"text!": TEXT, "tone": TEXT, "at": TIME, "then": THEN}
 
@@ -42,7 +44,7 @@ class Board(Scene):
 
     def layout(self):
         self.portrait = self.ctx.H > self.ctx.W
-        self.parts, self.blocks = [], []
+        self.parts, self.blocks, self.figures, self.tilts = [], [], [], {}
         self.plan()
 
     def plan(self):
@@ -51,8 +53,9 @@ class Board(Scene):
     def fixed(self, *painters):
         self.parts += painters
 
-    def later(self, key: str, at: float, *painters):
-        self.blocks.append((key, at, painters))
+    def later(self, key: str, at: float, *painters, how: str = "pop"):
+        """A block that appears at `at` and stays; `how` it arrives in the lively look: pop, stamp or drop."""
+        self.blocks.append((key, at, painters, how))
 
     def tone(self, name: str | None, default: str = "accent"):
         return tone(self.ctx.theme, name or default)
@@ -82,8 +85,56 @@ class Board(Scene):
             return [Box("picture", "shape", x, y, x + pic.width, y + pic.height)]
         return paint
 
+    def figure(self, name: str, rect):
+        """The scene's picture, there from the first frame. In the lively look it is a sticker, and the mascot moves with the voice."""
+        if not self.lively:
+            return self.fixed(self.picture(name, rect))
+        pic = art_image(self, "picture", name, rect[2] - rect[0], rect[3] - rect[1])
+        img, pad = lively.sticker(pic, self.ctx)
+        loud = takes.loudness(self.ctx.ep_dir, self.id, self.ctx.fps) if name.startswith(MASCOT) else None
+        self.figures.append((img, pad, (rect[0] + rect[2] - pic.width) // 2, rect[3] - pic.height, loud))
+
+    def _figures(self, lay, t: float) -> list[Box]:
+        boxes = []
+        for img, pad, x, y, loud in self.figures:
+            w = h = 1.0
+            if loud is not None:
+                i = round((t - T.LEAD_IN) * self.ctx.fps)
+                w, h = lively.sway(t, loud[i] if 0 <= i < len(loud) else 0.0)
+            foot = y + img.height - 2 * pad                      # the outline and the shadow go below it
+            new, nx, _ = lively.sized(img, x - pad, y - pad, w, h, foot=True)
+            ny = foot + round(pad * h) - new.height
+            lively.put(lay, new, nx, ny)
+            boxes.append(Box("picture", "shape", nx + round(pad * w), ny + round(pad * h), nx + new.width - round(pad * w), foot))
+        return boxes
+
+    def label(self, prop: str, s, rect, sizes, colour_name: str | None, wish: float = 2.0):
+        """Words with a meaning: in their colour, and in the lively look on a tilted label of that colour."""
+        if not (self.lively and colour_name):
+            return self.words(prop, s, rect, sizes, self.tone(colour_name), "extrabold")
+        return self.tagged(prop, s, rect, sizes, self.tone(colour_name), wish, prop)
+
+    def tagged(self, prop: str, s, rect, sizes, colour, wish: float, id: str):
+        """A tilted label as large as `rect` allows. Where it is too low for any tilt, the label stands straight."""
+        c, (w, h) = self.ctx, (rect[2] - rect[0], rect[3] - rect[1])
+        room = w - c.px(2 * lively.PAD_X + 40), h - 2 * c.px(lively.PAD_Y)
+        for size in sizes:
+            try:
+                px, lines = text.fit(str(s), *room, [c.px(size)], "bold")
+            except text.TextOverflow:
+                continue
+            if (tilt := lively.tilt_that_fits(*lively.label_size(lines, px, c), h, wish)) == wish:
+                break
+        else:
+            px, lines = self.fit(prop, str(s), *room, sizes)
+            tilt = lively.tilt_that_fits(*lively.label_size(lines, px, c), h, wish)
+        self.tilts[id] = tilt
+        return lambda lay: [lively.tag(lay, ((rect[0] + rect[2]) // 2, (rect[1] + rect[3]) // 2), lines, px, colour, c, tilt, id)]
+
     def pill(self, prop: str, s, rect, colour, id: str):
-        """Words on a solid rounded bar as wide as they need."""
+        """Words on a solid rounded bar as wide as they need; in the lively look, a label."""
+        if self.lively:
+            return self.tagged(prop, s, rect, MID + (30, 28), colour, -1.5, id)
         px, lines = self.fit(prop, str(s), rect[2] - rect[0] - self.ctx.px(80), rect[3] - rect[1], MID + (30, 28))
         w = max(text.measure(l, px)[0] for l in lines) + self.ctx.px(80)
         cx, h = (rect[0] + rect[2]) // 2, rect[3] - rect[1]
@@ -117,9 +168,9 @@ class Board(Scene):
 
     def render(self, t, hero=True):
         lay = draw.layer(self.ctx)
-        boxes = self.moving(lay, t, hero)
-        for key, at, painters in self.blocks:
+        boxes = self._figures(lay, t) + self.moving(lay, t, hero)
+        for n, (key, at, painters, how) in enumerate(self.blocks):
             if hero or key != self.HERO:
                 paint = lambda l, ps=painters: [b for p in ps for b in p(l)]
-                boxes += self.place(lay, self.sprite(key, paint), ramp(t, at, None, self.ctx.fps), rise=True)
+                boxes += self.arrive(lay, self.sprite((key, n), paint), t, at, how)
         return lay, boxes

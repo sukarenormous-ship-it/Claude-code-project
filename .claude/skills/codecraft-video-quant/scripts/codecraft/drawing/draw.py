@@ -89,6 +89,16 @@ def arrow(lay: Image.Image, p0, p1, colour, ctx: Ctx, width: int = 5) -> None:
     d.polygon([tip, left, right], fill=tuple(colour) + (255,))
 
 
+def person(size: int, colour) -> Image.Image:
+    """Head and shoulders in a square of `size`; drawn large and shrunk so the round edges are smooth."""
+    n = size * 4
+    big = Image.new("RGBA", (n, n), colour + (0,))
+    d = ImageDraw.Draw(big)
+    d.ellipse((n * 0.34, n * 0.10, n * 0.66, n * 0.42), fill=colour + (255,))
+    d.rounded_rectangle((n * 0.20, n * 0.48, n * 0.80, n * 0.90), n * 0.17, fill=colour + (255,))
+    return big.resize((size, size), Image.LANCZOS)
+
+
 def dot(lay: Image.Image, xy, r: int, colour) -> None:
     ImageDraw.Draw(lay).ellipse((xy[0] - r, xy[1] - r, xy[0] + r, xy[1] + r), fill=tuple(colour) + (255,))
 

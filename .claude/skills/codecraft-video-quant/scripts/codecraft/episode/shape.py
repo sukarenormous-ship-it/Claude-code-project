@@ -18,7 +18,7 @@ def _is(value, kind) -> bool:
 # A spec is a kind, [spec] for a list, {key: spec} for an object ("key!" = required), or a tuple of alternatives.
 SCENE = {"id!": TEXT, "beat": TEXT, "template": TEXT, "display_text": TEXT, "tts_text": TEXT, "duration": NUMBER,
          "tts_hash": TEXT, "heard_at": MAP, "props": MAP, "sfx": [{"at!": TIME, "name!": TEXT}]}
-EPISODE = {"id": TEXT, "slug": TEXT, "title": TEXT, "format": TEXT, "theme": TEXT, "subtitle_style": TEXT,
+EPISODE = {"id": TEXT, "slug": TEXT, "title": TEXT, "format": TEXT, "theme": TEXT, "look": TEXT, "subtitle_style": TEXT,
            "subtitle_highlight": TEXT, "bgm": {"file": TEXT, "license": TEXT, "source": TEXT, "attribution": TEXT},
            "voice": {"backend": TEXT, "model": TEXT, "name": TEXT, "speed": NUMBER, "gender": TEXT, "style": TEXT}}
 

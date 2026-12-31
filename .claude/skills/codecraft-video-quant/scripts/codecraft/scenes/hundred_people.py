@@ -3,8 +3,7 @@ from __future__ import annotations
 
 import random
 
-from PIL import Image, ImageDraw
-
+from ..drawing import draw
 from ..drawing.theme import ramp
 from ..episode.shape import NUMBER, TEXT, TIME
 from .base import LABEL, label_problems
@@ -54,26 +53,17 @@ class HundredPeople(Board):
         self.people = [(x0 + i % SIDE * self.cell, y0 + i // SIDE * self.cell) for i in range(SIDE * SIDE)]
         fill = p.get("fill") or {}
         self.t0, self.t1 = self.at(fill.get("from"), 0.2), self.at(fill.get("to"), 1.6)
-        self.grey, self.lit_at = self.person(self.col("text2")), None
+        self.grey, self.lit_at = draw.person(self.cell, self.col("text2")), None
         if lit:
             colour = self.tone(lit.get("tone"), "warn")
-            self.lit_at, self.coloured = self.at(lit.get("at"), self.dur * 0.4), self.person(colour)
+            self.lit_at, self.coloured = self.at(lit.get("at"), self.dur * 0.4), draw.person(self.cell, colour)
             self.later("lit", self.lit_at + 0.3, self.words("lit.text", lit["text"], a, MID, colour, "extrabold"))
         if say:
             self.said("say", say, (b[0] + c.px(24), b[1] + c.px(8), b[2] - c.px(24), b[3] - c.px(8)), MID, self.at(say.get("at"), self.dur * 0.6),
                       self.panel(b, self.tone(say.get("tone")), id="say"))
         if verdict:
             self.later("verdict", self.at(verdict.get("at"), self.dur * 0.75),
-                       self.pill("verdict.text", verdict["text"], e, self.tone(verdict.get("tone"), "warn"), "verdict"))
-
-    def person(self, colour) -> Image.Image:
-        """Head and shoulders, one cell big; drawn large and shrunk so the round edges are smooth."""
-        n = self.cell * 4
-        big = Image.new("RGBA", (n, n), colour + (0,))
-        d = ImageDraw.Draw(big)
-        d.ellipse((n * 0.34, n * 0.10, n * 0.66, n * 0.42), fill=colour + (255,))
-        d.rounded_rectangle((n * 0.20, n * 0.48, n * 0.80, n * 0.90), n * 0.17, fill=colour + (255,))
-        return big.resize((self.cell, self.cell), Image.LANCZOS)
+                       self.pill("verdict.text", verdict["text"], e, self.tone(verdict.get("tone"), "warn"), "verdict"), how="stamp")
 
     def lit(self, t: float) -> set[int]:
         """The people lit at time t."""

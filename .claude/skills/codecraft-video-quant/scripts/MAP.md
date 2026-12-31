@@ -17,6 +17,7 @@ it belongs in the earlier one. Import a module, not another file's private name:
 |---|---|
 | Colours, frame formats, easing | `drawing/theme.py` |
 | How Thai text is measured, broken and drawn | `drawing/text.py` |
+| The lively look: pop, stamp, drop, the mascot's sway, labels, stickers | `drawing/lively.py`; used by `Scene.arrive` in `scenes/base.py` and by `scenes/board.py` |
 | Charts · boxes and arrows | `drawing/chart_kit.py` · `drawing/diagram_kit.py` |
 | One scene template: its props, its checks, its drawing | `scenes/<template>.py` |
 | What every scene shares · what the belief-testing scenes share | `scenes/base.py` · `scenes/board.py` |

@@ -331,13 +331,13 @@ def test_every_prop_is_in_the_guide():
     assert {name: gone for name, c in scenes.TEMPLATES.items() if (gone := sorted({*keys(c.PROPS)} - guide))} == {}
 
 
-@pytest.mark.parametrize("signed, shown", [(None, "+25 ครั้ง"), (True, "+25 ครั้ง"), (False, "25 ครั้ง")])
-def test_a_count_is_shown_without_a_plus_sign(monkeypatch, signed, shown):
+@pytest.mark.parametrize("value, signed, shown", [(25, None, "+25 ครั้ง"), (25, True, "+25 ครั้ง"), (25, False, "25 ครั้ง"), (7858, False, "7,858 ครั้ง")])
+def test_a_count_is_shown_without_a_plus_sign_and_thousands_with_a_comma(monkeypatch, value, signed, shown):
     from codecraft.drawing import text
     drawn, draw_text = [], text.draw_text
     monkeypatch.setattr(text, "draw_text", lambda lay, xy, s, *a, **k: (drawn.append(s), draw_text(lay, xy, s, *a, **k))[1])
     change = {} if signed is None else {"signed": signed}
-    build("SignalBars", unit=" ครั้ง", bars=[{"label": "golden cross", "value": 25, "at": 0.1}, {"label": "วันไหนก็ได้", "value": 21, "at": 0.1}], **change).render(8.0)
+    build("SignalBars", unit=" ครั้ง", bars=[{"label": "golden cross", "value": value, "at": 0.1}, {"label": "วันไหนก็ได้", "value": 21, "at": 0.1}], **change).render(8.0)
     assert shown in drawn
 
 

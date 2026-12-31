@@ -38,6 +38,7 @@ class Ctx:
     band: int            # reserved bottom pixels (already scaled)
     scale: float = 1.0   # 0.5 in smoke mode
     ep_dir: Path = Path(".")
+    look: str = "calm"   # or "lively": see drawing/lively.py
 
     def px(self, v: float) -> int:
         """Scale a full-size pixel value to this render's size."""

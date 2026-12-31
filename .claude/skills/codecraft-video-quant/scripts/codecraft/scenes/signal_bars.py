@@ -3,12 +3,14 @@ from __future__ import annotations
 
 from PIL import ImageDraw
 
-from ..drawing import text
+from ..drawing import draw, text
 from ..drawing.theme import ease_out, ramp
 from ..episode.shape import FLAG, NUMBER, TEXT, TIME
 from .base import LABEL, label_problems
 from .board import CALLOUT, MID, SMALL, Board, cols, rows
 
+ROW = 20                # upright, the lively look shows the 100 people themselves, in rows of 20
+LIGHTING = 1.4          # seconds from the first one lit to the last
 TRACK_MAX = 25          # the "out of 100 other periods" track shows at least this much
 
 
@@ -39,7 +41,7 @@ class SignalBars(Board):
                    self.words("count", p.get("count", ""), count, SMALL, self.col("text2"), "medium"), self.note(note))
         gap = c.px(28)
         if P:
-            sizes = [c.px(290) if luck else 0, c.px(120) if verdict else 0, extra_h]
+            sizes = [c.px(450 if self.lively else 290) if luck else 0, c.px(120) if verdict else 0, extra_h]
             chart, a, b, e = rows(main, [None, *sizes], gap)
         else:
             chart, side = (cols(main, 0.52, c.px(70)) if luck or verdict or extra else (main, main))
@@ -63,9 +65,10 @@ class SignalBars(Board):
         self.fixed(lambda lay: ImageDraw.Draw(lay).line((ends[0], self.zero, ends[1], self.zero), fill=self.col("text") + (255,), width=c.px(6)) or [])
         self.level_at = self.at(p["level_at"]) if "level_at" in p else None
         self.ends = ends
-        self.luck = None
+        self.luck, self.people = None, []
         if luck:
-            words, track, marks = rows(a, [None, c.px(46), c.px(62)], c.px(26))
+            people = self.lively and P                  # lying down there is no room for five rows of them
+            words, track, marks = rows(a, [None, 5 * ((a[2] - a[0]) // ROW) if people else c.px(46), c.px(62)], c.px(26))
             if not P:                                   # beside the bars there is height to spare: keep the three together
                 spare = max(0, (words[3] - words[1]) - c.px(170))
                 words = (words[0], words[1] + spare, words[2], words[3])
@@ -75,8 +78,9 @@ class SignalBars(Board):
             tag = lambda v: (int(max(track[0], min(track[2] - c.px(300), self.tx(v) - c.px(150)))), marks[1])
             col = self.tone("do" if self.luck[0] < self.luck[1] else "warn")
             near = abs(self.tx(self.luck[0]) - self.tx(self.luck[1])) < c.px(300)
-            self.later("luck", self.luck[2], self.words("luck.text", luck["text"], words, MID),
-                       lambda lay: ImageDraw.Draw(lay).rounded_rectangle(track, c.px(22), fill=self.col("grid") + (255,)) or [])
+            under = self.crowd(track) if people else \
+                lambda lay: ImageDraw.Draw(lay).rounded_rectangle(track, c.px(22), fill=self.col("grid") + (255,)) or []
+            self.later("luck", self.luck[2], self.words("luck.text", luck["text"], words, MID), under)
             limit = (track[0], marks[1], tag(self.luck[1])[0] + c.px(300), marks[3])
             value = (tag(self.luck[0])[0], marks[1], track[2], marks[3])
             below = near and self.luck[0] < self.luck[1]
@@ -88,10 +92,31 @@ class SignalBars(Board):
             self.later("value", self.luck[2] + 1.8, self.words("luck.value", f"{luck['value']:g} {unit}", value, SMALL, col, "extrabold", "r" if near and not below else "l"))
             self.luck_col = col
         if verdict:
-            self.later("verdict", self.at(verdict.get("at"), self.dur * 0.7), self.pill("verdict.text", verdict["text"], b, self.tone(verdict.get("tone"), "warn"), "verdict"))
+            self.later("verdict", self.at(verdict.get("at"), self.dur * 0.7), self.pill("verdict.text", verdict["text"], b, self.tone(verdict.get("tone"), "warn"), "verdict"), how="stamp")
         if extra:
             inner = (e[0] + c.px(24), e[1] + c.px(8), e[2] - c.px(24), e[3] - c.px(8))
             self.said("extra", extra, inner, SMALL, self.at(extra.get("at"), self.dur * 0.8), self.panel(e, self.tone(extra.get("tone"), "warn"), id="extra"))
+
+    def crowd(self, rect):
+        """The 100 people standing in `rect`, grey, and the first ones up to the pass mark in a frame."""
+        c, cell = self.ctx, (rect[2] - rect[0]) // ROW
+        self.people = [(rect[0] + i % ROW * cell, rect[1] + i // ROW * cell) for i in range(100)]
+        self.lit_person, grey = draw.person(cell, self.tone("do" if self.luck[0] < self.luck[1] else "warn")), draw.person(cell, self.col("text2"))
+
+        def paint(lay):
+            for xy in self.people:
+                lay.alpha_composite(grey, xy)
+            for y in range(rect[1], rect[3], cell):                     # the mark may run over several rows
+                n = min(ROW, int(self.luck[1]) - (y - rect[1]) // cell * ROW)
+                if n > 0:
+                    ImageDraw.Draw(lay).rounded_rectangle((rect[0], y, rect[0] + n * cell, y + cell), c.px(10), outline=self.tone("risk") + (255,), width=c.px(5))
+            return []
+        return paint
+
+    def lit(self, t: float) -> int:
+        """How many of the people are lit at time t; never more than did as well (4.9 of them is not yet 5)."""
+        value, _, at = self.luck
+        return min(int(value), int(value * max(0.0, t - at - 0.4) / LIGHTING))
 
     def tx(self, v: float) -> float:
         """Where v out of 100 sits on the luck track."""
@@ -116,7 +141,7 @@ class SignalBars(Board):
             d.rectangle(r, fill=col + (255,))
             g = ease_out((t - at) / 1.1)
             y = r[1] - round(self.value_px * 1.42) if v >= 0 else r[3] + c.px(4)
-            boxes.append(text.draw_text(lay, (cx, y), f"{v * g:{sign}.{decimals}f}{self.p.get('unit', '%')}", self.value_px,
+            boxes.append(text.draw_text(lay, (cx, y), f"{v * g:{sign},.{decimals}f}{self.p.get('unit', '%')}", self.value_px,
                                         self.col("text") + (255,), "extrabold", anchor="ma", box_id=f"value{i}"))
         if self.level_at is not None and (a := ramp(t, self.level_at, None, c.fps)) > 0:
             y = round(self.zero - self.spots[1][3] * self.unit_px)          # the level of ordinary days, across both bars
@@ -125,7 +150,10 @@ class SignalBars(Board):
 
     def render(self, t, hero=True):
         lay, boxes = super().render(t, hero)
-        if self.luck and t > self.luck[2]:
+        if self.people:
+            for xy in self.people[:self.lit(t)]:
+                lay.alpha_composite(self.lit_person, xy)
+        elif self.luck and t > self.luck[2]:
             c, d, (value, limit, at) = self.ctx, ImageDraw.Draw(lay), self.luck
             x0, y0, x1, y1 = self.track
             fill = self.tx(value * ease_out((t - at - 0.4) / 1.4)) if t > at + 0.4 else x0

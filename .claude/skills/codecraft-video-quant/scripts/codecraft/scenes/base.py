@@ -7,9 +7,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from ..drawing import draw, text
+from ..drawing import draw, lively, text
 from ..drawing.core import Box, Ctx
-from ..drawing.theme import ILLUSTRATIVE, rgb
+from ..drawing.theme import ILLUSTRATIVE, ramp, rgb
 from ..episode import timeline as T
 from ..episode.fingerprint import VISUAL_DIRS
 from ..episode.shape import TEXT
@@ -17,6 +17,7 @@ from ..paths import ART_DIR
 
 LABEL = (TEXT, {"source": TEXT, "range": TEXT, "assumptions": TEXT})      # the shape of every source_label
 RISE = 18             # px an element rises while it fades in
+FALL = 170            # px a card falls in the lively look
 
 
 class SceneError(Exception):
@@ -150,6 +151,22 @@ class Scene:
         src_y = max(0, -y)
         lay.alpha_composite(draw.fade(sp.img, alpha), (sp.x, max(0, y)), (0, src_y))
         return _shift(sp.boxes, dy)
+
+    @property
+    def lively(self) -> bool:
+        return self.ctx.look == "lively"
+
+    def arrive(self, lay: Image.Image, sp: Sprite, t: float, at: float, how: str = "pop") -> list[Box]:
+        """A sprite from its cue on: it lifts into place in the calm look, and does `how` (pop, stamp, drop) in the lively one."""
+        if not self.lively:
+            return self.place(lay, sp, ramp(t, at, None, self.ctx.fps), rise=True)
+        amount, alpha = getattr(lively, how)(t, at, self.ctx.fps)
+        if alpha <= 0.02:
+            return []
+        fall, size = (round(amount * self.ctx.px(FALL)), 1.0) if how == "drop" else (0, amount)
+        img, x, y = lively.sized(sp.img, sp.x, sp.y, size, size)
+        lively.put(lay, draw.fade(img, alpha), x, y - fall)
+        return _shift(sp.boxes, -fall)
 
     def background(self) -> Image.Image:
         ctx = self.ctx

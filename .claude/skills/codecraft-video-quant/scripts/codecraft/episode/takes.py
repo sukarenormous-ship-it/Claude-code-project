@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import wave
 from pathlib import Path
+
+import numpy as np
 
 from ..drawing.theme import FORMATS
 from . import manifest, timeline as T
@@ -88,6 +91,21 @@ def remember_words(ep_dir: Path, sid: str, words: list) -> None:
     wav = ep_dir / "audio_cache" / f"{sid}.wav"
     wav.with_suffix(".heard.json").write_text(json.dumps({"wav": file_digest(wav), "words": words}, ensure_ascii=False) + "\n",
                                               encoding="utf-8")
+
+
+def loudness(ep_dir: Path | str, sid: str, fps: int) -> list[float]:
+    """How loud the scene's voice is in each frame, 0..1, following syllables; [] while there is no recording."""
+    try:
+        with wave.open(str(Path(ep_dir) / "audio_cache" / f"{sid}.wav"), "rb") as w:
+            step = w.getframerate() * w.getnchannels() // fps
+            x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float64)
+    except (OSError, EOFError, wave.Error):
+        return []
+    n = len(x) // step
+    if not n or not (rms := np.sqrt((x[:n * step].reshape(n, step) ** 2).mean(axis=1))).any():
+        return [0.0] * n
+    smooth = np.convolve(np.minimum(1.0, rms / np.percentile(rms[rms > 0], 95)), np.ones(3) / 3, mode="same")
+    return [round(float(v), 4) for v in smooth / smooth.max()]
 
 
 def heard_words(ep_dir: Path | str, sid: str) -> list | None:

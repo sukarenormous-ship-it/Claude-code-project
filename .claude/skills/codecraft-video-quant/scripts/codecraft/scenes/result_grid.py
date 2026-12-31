@@ -3,10 +3,10 @@ from __future__ import annotations
 
 from PIL import ImageDraw
 
-from ..drawing import draw, text
+from ..drawing import draw, lively, text
 from ..drawing.theme import ramp
 from ..episode.shape import FLAG, TEXT, TIME
-from .base import LABEL, label_problems
+from .base import FALL, LABEL, label_problems
 from .board import CALLOUT, MID, SMALL, Board, cols, rows
 
 
@@ -64,7 +64,7 @@ class ResultGrid(Board):
         fill = p.get("fill") or {}
         self.t0, self.t1 = self.at(fill.get("from"), 0.4), self.at(fill.get("to"), self.dur * 0.45)
         if passed:
-            self.later("pass", self.at(p.get("pass_at"), self.t1 + 0.4), *passed)
+            self.later("pass", self.at(p.get("pass_at"), self.t1 + 0.4), *passed, how="stamp")
 
     def pass_cell(self, r, prop):
         words = self.words(prop, self.p.get("pass_word", "ผ่าน"), r, SMALL, self.col("bg"), id=prop)
@@ -75,9 +75,13 @@ class ResultGrid(Board):
         c, d, n = self.ctx, ImageDraw.Draw(lay), len(self.cells)
         base, dash = draw.tint(self.col("grid"), self.col("text2"), 0.18), self.col("text2")
         for i, r in enumerate(self.cells):
-            a = ramp(t, self.t0 + (self.t1 - self.t0) * i / n, None, c.fps)
+            at = self.t0 + (self.t1 - self.t0) * i / n
+            a = ramp(t, at, None, c.fps)
             if a <= 0:
                 continue
+            if self.lively:                             # it falls into its place in the table
+                fall, a = lively.drop(t, at, c.fps)
+                r = (r[0], r[1] - round(fall * c.px(FALL)), r[2], r[3] - round(fall * c.px(FALL)))
             k, cx, cy = round(255 * a), (r[0] + r[2]) // 2, (r[1] + r[3]) // 2
             d.rounded_rectangle(r, c.px(18), fill=base + (k,))
             d.line((cx - c.px(20), cy, cx + c.px(20), cy), fill=dash + (k,), width=c.px(6))
