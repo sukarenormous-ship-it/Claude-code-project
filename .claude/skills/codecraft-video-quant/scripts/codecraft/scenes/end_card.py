@@ -5,7 +5,6 @@ from dataclasses import replace
 
 from ..drawing import draw, text
 from ..drawing.core import Box
-from ..drawing.theme import ramp
 from ..episode.shape import TEXT
 from .base import art_image, Scene
 
@@ -35,7 +34,11 @@ class EndCard(Scene):
                 w = int(w * 0.68)
                 x1 = x0 + w
             pic = art_image(self, "picture", p["picture"], room[2] - room[0], room[3] - room[1])
-            self.picture = (pic, (room[0] + room[2] - pic.width) // 2, room[3] - pic.height)
+            x, y = (room[0] + room[2] - pic.width) // 2, room[3] - pic.height
+            if self.lively:
+                self.sticker(p["picture"], pic, x, y)
+            else:
+                self.picture = (pic, x, y)
         self.cx = (x0 + x1) // 2
         self.title = self.fit("title_lines", "\n".join(p.get("title_lines", [])), w, int(h * (0.23 if top < 0.3 else 0.28)),
                               (112, 98, 86, 74, 62), "extrabold")
@@ -64,8 +67,8 @@ class EndCard(Scene):
 
     def render(self, t, hero=True):
         ctx = self.ctx
-        lay, boxes = draw.layer(ctx), []
-        accent = self.col("accent")
+        lay = draw.layer(ctx)
+        boxes, accent = self.draw_figures(lay, t), self.col("accent")
         def rule(l):
             r = self.rule_rect
             b = draw.card(l, r, ctx, border=accent, border_w=6, fill=draw.tint(self.col("card"), accent, 0.12))
@@ -85,9 +88,9 @@ class EndCard(Scene):
             return [text.draw_text(l, (self.cx, self.q_y), "\n".join(lines), px, self.col("text2") + (255,),
                                    "medium", anchor="ma", box_id="question")]
         if hero:
-            boxes += self.place(lay, self.sprite("rule", rule), ramp(t, self.times[0], None, ctx.fps), rise=True)
-        boxes += self.place(lay, self.sprite("cta", cta), ramp(t, self.times[1], None, ctx.fps), rise=True)
-        boxes += self.place(lay, self.sprite("question", question), ramp(t, self.times[2], None, ctx.fps), rise=True)
+            boxes += self.arrive(lay, self.sprite("rule", rule), t, self.times[0])
+        boxes += self.arrive(lay, self.sprite("cta", cta), t, self.times[1])
+        boxes += self.arrive(lay, self.sprite("question", question), t, self.times[2])
         return lay, boxes
 
     def roi(self):

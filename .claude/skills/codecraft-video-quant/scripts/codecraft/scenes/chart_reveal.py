@@ -181,15 +181,20 @@ class ChartReveal(Scene):
                 draw.dot(lay, tip, ctx.px(11), self.colour)
         for i, a in enumerate(self.p.get("annotations") or []):
             reached = self.t0 + (self.t1 - self.t0) * float(a.get("x", 0.5))     # when the curve gets there
-            vis = ramp(t, max(self.at(a.get("at"), 0.0), 0.0 if self.bars else reached), None, ctx.fps)
+            when = max(self.at(a.get("at"), 0.0), 0.0 if self.bars else reached)
             pt, cx, top = self.notes[i]
-            def paint(l, a=a, pt=pt, cx=cx, top=top, i=i):
+            def pin(l, a=a, pt=pt, top=top):
                 colour = tone(ctx.theme, a.get("tone", "accent"))
                 ImageDraw.Draw(l).line((pt[0], top + ctx.px(34), pt[0], pt[1]), fill=colour + (255,), width=ctx.px(3))
                 draw.dot(l, pt, ctx.px(9), colour)
-                return [draw.badge(l, (cx, top), a["text"], ctx, a.get("tone", "accent"), anchor="m",
-                                   box_id=f"annotation{i}")]
-            boxes += self.place(lay, self.sprite(("ann", i), paint), vis)
+                return []
+            def badge(l, a=a, cx=cx, top=top, i=i):
+                return [draw.badge(l, (cx, top), a["text"], ctx, a.get("tone", "accent"), anchor="m", box_id=f"annotation{i}")]
+            if self.lively:                                                         # the words pop; their point is data and stays where it is
+                self.place(lay, self.sprite(("pin", i), pin), ramp(t, when, None, ctx.fps))
+                boxes += self.arrive(lay, self.sprite(("badge", i), badge), t, when)
+            else:
+                boxes += self.place(lay, self.sprite(("ann", i), lambda l: pin(l) + badge(l)), ramp(t, when, None, ctx.fps))
         return lay, boxes
 
     def roi(self):

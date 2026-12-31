@@ -36,7 +36,7 @@ page, trust the validator's message.
 |---|---|
 | `format` | `T-Q1` (1080×1920) or `T-Q2` (1920×1080). Both 30 fps |
 | `theme` | `light_editorial` (default) or `dark_blueprint` |
-| `look?` | `calm` (when left out) or `lively`: things pop in, a verdict is stamped, the owl moves with the voice. On trial: use `lively` only when the user asks for it |
+| `look?` | `lively`, which `cc init` sets: things pop in on their word, a verdict is stamped, the owl moves with the voice ([motion](visual-system.md#motion-vocabulary)). Left out it is `calm`, the look of the clips made before |
 | `subtitle_style` | `A` (active-word pop) or `B` (clean bar) |
 | `subtitle_highlight` | Style A only: `accent` or `warn` |
 | `voice.backend` | `local`, `file`, `gemini`, or `stub`: see [audio.md](audio.md) |

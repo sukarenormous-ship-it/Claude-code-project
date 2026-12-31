@@ -8,7 +8,7 @@ from PIL import ImageDraw
 
 from ..drawing import chart_kit, draw, text
 from ..drawing.core import Box
-from ..drawing.theme import ILLUSTRATIVE, ease_out, ramp, tone
+from ..drawing.theme import ILLUSTRATIVE, ease_out, tone
 from ..episode.shape import TEXT
 from .base import Scene, SceneError
 
@@ -81,7 +81,7 @@ class TitleHook(Scene):
                 return [(line[:k], False), (piece, True), (line[k + len(piece):], False)]
         return [(line, False)]
 
-    def _draw_line(self, target, i: int, only_emphasis: bool = False) -> tuple[Box, Box | None]:
+    def _draw_line(self, target, i: int, only_emphasis: bool = False, emph=None) -> tuple[Box, Box | None]:
         """Draw headline line i centred; returns (line box, box of its emphasised words)."""
         line = self.lines[i]
         total = text.measure(line, self.px, "extrabold")[0]
@@ -92,7 +92,7 @@ class TitleHook(Scene):
             if not seg:
                 continue
             if is_emph or not only_emphasis:
-                colour = self.emph if is_emph else self.col("text")
+                colour = (emph or self.emph) if is_emph else self.col("text")
                 b = text.draw_text(target, (x, y), seg, self.px, colour + ((255,) if rgba else ()), "extrabold",
                                    box_id=f"headline{i}")
                 emph_box = b if is_emph else emph_box
@@ -100,6 +100,13 @@ class TitleHook(Scene):
                                                         x1=max(whole.x1, b.x1), y1=max(whole.y1, b.y1))
             x += text.measure(seg, self.px, "extrabold")[0]
         return whole, emph_box
+
+    def _tag(self, lay, i: int, b: Box) -> list[Box]:
+        """The key words of line i, in the page's colour on a solid label of their own."""
+        side, pad = self.ctx.px(28), self.ctx.px(20)
+        ImageDraw.Draw(lay).rounded_rectangle((b.x0 - side, b.y0 - pad, b.x1 + side, b.y1 + pad), self.ctx.px(16), fill=self.emph + (255,))
+        self._draw_line(lay, i, True, self.col("bg"))
+        return []
 
     def draw_static(self, img):
         boxes = []
@@ -123,7 +130,9 @@ class TitleHook(Scene):
         lay, boxes = draw.layer(ctx), []
         if hero:
             pad = ctx.px(16)
-            for i, b in self.marks:                    # the highlighter sweeps in behind the key words
+            for i, b in self.marks if self.lively else ():      # the key words become a label
+                boxes += self.arrive(lay, self.sprite(("tag", i), lambda l, i=i, b=b: self._tag(l, i, b)), t, self._sweep_t(i))
+            for i, b in self.marks if not self.lively else ():  # the highlighter sweeps in behind the key words
                 u = ease_out((t - self._sweep_t(i)) / 0.5)
                 if u > 0:
                     band = draw.layer(ctx)
@@ -135,7 +144,7 @@ class TitleHook(Scene):
                         self.place(lay, self.sprite(("emph", i), lambda l, i=i: [self._draw_line(l, i, True)[1]]))
             for i in self.late:
                 sp = self.sprite(("line", i), lambda l, i=i: [self._draw_line(l, i)[0]])
-                boxes += self.place(lay, sp, ramp(t, self._line_t(i), None, ctx.fps), rise=True)
+                boxes += self.arrive(lay, sp, t, self._line_t(i))
             if self.opening == "broken_chart":
                 x, y = self.series
                 u = min(1.0, max(0.0, (t - 0.2) / max(0.1, self.dur * 0.6)))

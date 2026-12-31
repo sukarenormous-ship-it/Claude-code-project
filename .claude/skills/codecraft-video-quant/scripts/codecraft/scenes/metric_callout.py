@@ -89,7 +89,9 @@ class MetricCallout(Scene):
             if self.unit:
                 text.draw_text(num, (self.num_right + self.gap, top + round(self.px * 0.52)), self.unit,
                                self.unit_px, self.colour + (255,), "bold", box_id="unit")
-            if a > 0.02:
+            if self.lively and not self.p.get("count_up"):                          # a counter never jumps: for a moment it would look like another number
+                boxes += self.arrive(lay, self.sprite("value", lambda l: l.alpha_composite(num) or [b]), t, self.t0)
+            elif a > 0.02:
                 lay.alpha_composite(draw.fade(num, a))
                 boxes.append(b)
         if self.p.get("caption"):
@@ -98,7 +100,7 @@ class MetricCallout(Scene):
                 px, lines = self.fit("caption", str(self.p["caption"]), x1 - x0, ctx.px(220), (60, 52, 46, 40))
                 return [text.draw_text(l, ((x0 + x1) // 2, self.cy + round(self.px * 0.75)), "\n".join(lines), px,
                                        self.col("text") + (255,), "bold", anchor="ma", box_id="caption")]
-            boxes += self.place(lay, self.sprite("caption", paint), ramp(t, self.caption_t, None, ctx.fps), rise=True)
+            boxes += self.arrive(lay, self.sprite("caption", paint), t, self.caption_t)
         return lay, boxes
 
     def roi(self):

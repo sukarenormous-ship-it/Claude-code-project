@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from ..drawing import diagram_kit, draw, text
-from ..drawing.theme import ramp, tone
+from ..drawing.theme import tone
 from ..episode.shape import TEXT, TIME
 from .base import Scene, SceneError
 
@@ -121,8 +121,7 @@ class SplitCompare(Scene):
         for side in ("left", "right"):
             st = self.side_t[side]
             if hero:                                # the column lights up when the narration reaches it
-                self.place(lay, self._card(side, lit=True), ramp(t, st, None, self.ctx.fps))
+                self.arrive(lay, self._card(side, lit=True), t, st, rise=False)
                 for i in range(len(self.plan[side][1])):
-                    boxes += self.place(lay, self._item(side, i),
-                                        ramp(t, self.item_t[side][i], None, self.ctx.fps), rise=True)
+                    boxes += self.arrive(lay, self._item(side, i), t, self.item_t[side][i])
         return lay, boxes

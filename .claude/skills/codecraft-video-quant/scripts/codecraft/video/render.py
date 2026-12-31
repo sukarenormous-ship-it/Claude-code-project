@@ -13,7 +13,7 @@ from .. import scenes
 from ..episode import fingerprint, manifest, timeline as T
 from ..episode.takes import file_digest
 from ..facts import decisions
-from ..scenes.board import MASCOT
+from ..scenes.base import MASCOT
 from ..validate import validate
 from .ffmpeg import ENCODE, VF, frame_count, part_path, publish, RenderError, run_ffmpeg
 

@@ -9,8 +9,9 @@ from codecraft.drawing.core import Ctx
 from codecraft.drawing.theme import THEMES
 from codecraft.episode import fingerprint, manifest, timeline as T
 from codecraft.video import lint, probe, sheets
+from codecraft.voice import wav
 from codecraft.workflow import steps
-from helpers import FIXTURE, demo, mini, scene, voiced_mini
+from helpers import FIXTURE, demo, mini, scene, speechy, voiced_mini
 
 TL = T.load(FIXTURE)
 IDS = [s["id"] for s in TL["scenes"]]
@@ -246,6 +247,31 @@ def test_freeze_advice_fits_the_template(tmp_path, monkeypatch):
     monkeypatch.setattr(probe, "freezes", lambda v: [{"start": 0.0, "duration": 4.0}])
     (msg,) = [f for f in probe.run(ep)["failures"] if "freeze" in f]
     assert "TitleHook" in msg and "add a step" not in msg and "another scene" in msg
+
+
+def owl_talking(tmp_path, question_at, look="lively"):
+    """An opening of 9 s where the owl moves with the voice all the way through; the question comes at `question_at`."""
+    ep = mini(tmp_path, wav_seconds=8.0, mutate=lambda tl: tl["episode"].update(look=look))
+    wav.write_wav(ep / "audio_cache" / "s01.wav", speechy(8.0))
+    tl = T.load(ep)
+    spec = {"id": "s01", "template": "AskHook", "duration": 9.0, "props": {
+        "lines": [{"text": "RSI เกิน 70 ให้ขาย", "tone": "risk", "at": 0.3}], "question": "จริงไหม?", "question_at": question_at, "picture": "art:owl-think"}}
+    return scenes.build_scene(spec, T.make_ctx(tl, ep, 0.5))
+
+
+def test_a_talking_owl_does_not_hide_that_nothing_new_comes(tmp_path):
+    slow = probe.quiet(owl_talking(tmp_path / "a", 7.5))
+    assert slow["duration"] > probe.QUIET_SECONDS and 0.3 <= slow["start"] <= 1.5
+    assert probe.quiet(owl_talking(tmp_path / "b", 4.0))["duration"] < 5.1                      # 4.0 to 9.0: only the end is long
+    assert probe.quiet(owl_talking(tmp_path / "c", 4.0, "calm")) is None                        # a picture that never moves is left to the freeze check
+
+
+def test_probe_reports_a_long_wait_beside_the_owl(tmp_path, monkeypatch):
+    ep = mini(tmp_path, mutate=lambda tl: (tl["episode"].update(look="lively"), scene(tl, "s06")["props"].update(picture="art:owl-ok")))
+    monkeypatch.setattr(probe, "quiet", lambda sc: {"start": 1.0, "duration": 4.6} if sc.figures else None)
+    result = probe.run(ep)
+    (msg,) = [f for f in result["failures"] if "nothing new" in f]
+    assert "[s06]" in msg and "4.6s" in msg and "1.0s" in msg and not result["pass"]
 
 
 def test_edit_during_a_run_is_not_recorded(tmp_path, monkeypatch, capsys):      # review I7

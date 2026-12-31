@@ -349,3 +349,13 @@ def test_end_card_without_a_picture_is_unchanged():
 def test_end_card_missing_picture_names_the_file(tmp_path):
     with pytest.raises(scenes.SceneError, match="external/none.png"):
         build("s06", mutate=lambda s: s["props"].update(picture="external/none.png"), ep_dir=tmp_path)
+
+
+def test_a_box_told_in_two_steps_is_let_go_when_the_next_box_is_told():
+    """A second step on the same box (a badge, say) kept it lit to the end of the scene."""
+    def twice(spec):
+        a, b = (n["id"] for n in spec["props"]["nodes"][:2])
+        spec["props"]["steps"] = [{"at": 0.3, "activate": a}, {"at": 1.5, "activate": a, "badge": {"text": "x"}}, {"at": 3.0, "activate": b}]
+    sc, _ = build("s02", mutate=twice)
+    a, b = (n["id"] for n in sc.p["nodes"][:2])
+    assert sc._level(a, 1.0) == sc._level(a, 2.9) == 1.0 and sc._level(a, 4.0) == 0.0 and sc._level(b, 4.0) == 1.0

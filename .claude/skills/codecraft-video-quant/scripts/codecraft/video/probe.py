@@ -26,6 +26,7 @@ FULL_MAD_MIN = 5.0                               # dark theme: full frame, or th
 HERO_MAD_MIN, HERO_CHANGED_MIN = 10.0, 25.0      # both required, inside the hero element's box
 HERO_MIN_AREA = 0.02                             # ...and that box must cover at least 2% of the frame
 FREEZE_NOISE, FREEZE_SECONDS = 0.001, 3.5
+QUIET_SECONDS, QUIET_STEP = 4.0, 0.2             # the same question, asked with the mascot left out
 _SPLIT = "Or move part of the narration into another scene."
 ADVICE = {                          # what can be done depends on what the template can animate
     "TitleHook": "A TitleHook holds about 6 s: shorten its narration, or move part of it into another scene.",
@@ -116,6 +117,28 @@ def freezes(video: Path) -> list[dict]:
     return out
 
 
+def quiet(sc) -> dict | None:
+    """The longest stretch with nothing new beside a mascot that moves with the voice; None for a scene without one.
+
+    Its swaying keeps `freezes` from seeing that the page itself has stopped, so it is left out of the picture here.
+    """
+    if not sc.figures:
+        return None
+    kept, sc.figures = sc.figures, []
+    try:
+        last, best, since = None, {"start": 0.0, "duration": 0.0}, 0.0
+        for i in range(int(sc.dur / QUIET_STEP) + 1):
+            t = i * QUIET_STEP
+            now = np.asarray(sc.frame(t), dtype=np.int16)
+            if last is None or np.abs(now - last).mean() / 255 > FREEZE_NOISE:
+                last, since = now, t
+            if t - since > best["duration"]:
+                best = {"start": round(since, 1), "duration": round(t - since, 1)}
+    finally:
+        sc.figures = kept
+    return best
+
+
 def _save(img: Image.Image, path: Path, **kw) -> None:
     part = ffmpeg.part_path(path)
     img.save(part, "JPEG", **kw)
@@ -162,6 +185,9 @@ def run(ep_dir: Path | str) -> dict:
                     why.append(f"with it off, MAD is {h['mad']} (need {HERO_MAD_MIN:g}) and {h['changed_pct']}% changes "
                                f"(need {HERO_CHANGED_MIN:g}%), so it is too faint")
                 failures.append(f"[{spec['id']}] hero: the scene's main element: {'; '.join(why)}")
+        if (still := quiet(sc)) and still["duration"] > QUIET_SECONDS:
+            failures.append(f"[{spec['id']}] nothing new for {still['duration']}s from {still['start']}s into the scene (the moving mascot does not count): "
+                            f"give something its own time inside that stretch. {_advice(spec['template'])}")
         seen = set()
         for t in times:
             for p in lint.check(sc.boxes(t), ctx, spec["id"]):

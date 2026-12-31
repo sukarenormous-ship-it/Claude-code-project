@@ -138,7 +138,7 @@ window and says it was picked. If other settings you tried gave a different resu
 
 **Saying a p value.** What is counted: the same number of trades with the same gaps between them, moved together to
 other days (`others` in the result, 14,344 for the S&P 500), and how often their AVERAGE is as good. Say it as people who do not use
-the signal, set up once (`ผมเลยสมมติคนขึ้นมา 100 คน ซื้อขายกี่ครั้งก็เท่ากัน แค่เลือกวันโดยไม่ดู RSI`), then counted: `แต่อย่าเพิ่งดีใจนะ เพราะ 100 คนที่ไม่ดู
+the signal, set up once (`ผมเลยสมมติคนขึ้นมา 100 คน ซื้อขายจำนวนครั้งเท่ากับ RSI แค่เลือกวันโดยไม่ดู RSI`), then counted: `แต่อย่าเพิ่งดีใจนะ เพราะ 100 คนที่ไม่ดู
 RSI เมื่อกี้ ก็มีราวๆ 17 คนที่ทำได้ดีเท่านี้ ผมตั้งไว้ว่าต้องไม่ถึง 5 ก็เลยยังไม่ผ่าน`. Counts, because a second % beside a return sounds like a profit. Not these:
 - `ช่วงอื่นทุก 100 ช่วง ก็มี 17 ช่วงที่ได้ดีเท่านี้`: heard as single 20-day periods, and of those about half do this well, not 17 in 100.
 - `RSI ทุก 100 คน`: the ear joins `RSI` and the number. Put the number before the name: `ใน 100 คนที่ไม่ดู RSI`.
@@ -316,7 +316,7 @@ A told line has these; a line without them was written, not told:
 |---|---|---|
 | Answer first, then the number | ขายไปก็ไม่ได้ช่วยอะไร ผ่านไป 20 วัน ราคายังขึ้นต่อเฉลี่ย 0.78% | ข้าม 70 แล้ว อีก 20 วันเฉลี่ยบวก 0.78% ช่วงทั่วไปบวก 0.71% |
 | The small words are there (`มัน`, `ก็`, `ถ้า`, `พอ`, `แล้ว`, `เลย`) | ซึ่งปกติผ่านไป 20 วัน มันก็ขึ้นเฉลี่ย 0.71% อยู่แล้ว | ช่วงทั่วไปบวก 0.71% |
-| At most three new things in one breath | ผมเลยสมมติคนขึ้นมา 100 คน / ซื้อขายกี่ครั้งก็เท่ากัน / แค่เลือกวันโดยไม่ดู RSI | แล้วเทียบกับคนสมมติ 100 คนที่ไม่ดู RSI ซื้อขายบ่อยเท่ากัน แค่คนละวัน ถ้ามีไม่ถึง 5 คน... |
+| At most three new things in one breath | ผมเลยสมมติคนขึ้นมา 100 คน / ซื้อขายจำนวนครั้งเท่ากับ RSI / แค่เลือกวันโดยไม่ดู RSI | แล้วเทียบกับคนสมมติ 100 คนที่ไม่ดู RSI ซื้อขายบ่อยเท่ากัน แค่คนละวัน ถ้ามีไม่ถึง 5 คน... |
 | Words people use | ปกติ, ฟลุก, รอบ, ขึ้นเฉลี่ย, หลุด 30 | ช่วงทั่วไป, บังเอิญผ่าน, แบบ, เฉลี่ยบวก, คนสมมติ |
 | Somebody is spoken to, every scene or two | อย่าเพิ่งดีใจนะ / จำเรื่องโยนเหรียญได้ไหมครับ | nothing but statements |
 

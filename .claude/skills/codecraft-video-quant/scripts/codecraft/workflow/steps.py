@@ -109,7 +109,7 @@ def next_step(ep_dir: Path | str) -> str:
 
 
 STARTER = {
-    "episode": {"id": "", "slug": "", "title": "ชื่อตอน", "format": "T-Q1", "theme": "light_editorial",
+    "episode": {"id": "", "slug": "", "title": "ชื่อตอน", "format": "T-Q1", "theme": "light_editorial", "look": "lively",
                 "subtitle_style": "A", "subtitle_highlight": "accent",
                 "voice": {"backend": "stub", "model": "", "name": "", "speed": 1.0, "gender": "male"}},
     "scenes": [

@@ -43,6 +43,12 @@ def drop(t: float, at: float, fps: int) -> tuple[float, float]:
     return 1 - (f / 7) ** 2, min(1.0, f / 3)
 
 
+def hop(t: float, at: float, fps: int) -> float:
+    """How far off the ground somebody is, as a share of their height: up and down again in 8 frames."""
+    f = _frames(t, at, fps)
+    return 0.3 * math.sin(math.pi * f / 8) if 0 < f < 8 else 0.0
+
+
 def sway(t: float, loud: float) -> tuple[float, float]:
     """(width, height) of the mascot: it breathes, and stretches with the voice (0..1). Its area stays the same."""
     h = 1 + BREATH * math.sin(2 * math.pi * t / 3.2) + STRETCH * loud

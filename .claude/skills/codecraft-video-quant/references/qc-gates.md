@@ -30,6 +30,7 @@ the episode) or `--at 01:12.4`, as review notes give them.
 | Full-frame motion | `MAD ≥ 5`, or the ROI rule above | theme `dark_blueprint` |
 | Hero vs control (hero element toggled off, same time and seed) | ROI `MAD ≥ 10` **and** `changed ≥ 25%` | every scene with a hero element; measured inside the box it changes, which must cover ≥ 2% of the frame |
 | Freezes | `freezedetect n=0.001 d=3.5` reports `0` | the smoke render `cc probe` makes |
+| Nothing new beside a moving owl | at most 4 s | the lively look, scenes with the owl: measured with the owl left out |
 
 MAD is the mean absolute pixel difference (0–255) between a scene's start, mid, and end
 frames. The ROI is the zone each template reports for its diagram or chart. Every template

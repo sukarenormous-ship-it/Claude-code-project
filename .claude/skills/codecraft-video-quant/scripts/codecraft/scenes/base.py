@@ -10,12 +10,13 @@ from PIL import Image
 from ..drawing import draw, lively, text
 from ..drawing.core import Box, Ctx
 from ..drawing.theme import ILLUSTRATIVE, ramp, rgb
-from ..episode import timeline as T
+from ..episode import takes, timeline as T
 from ..episode.fingerprint import VISUAL_DIRS
 from ..episode.shape import TEXT
 from ..paths import ART_DIR
 
 LABEL = (TEXT, {"source": TEXT, "range": TEXT, "assumptions": TEXT})      # the shape of every source_label
+MASCOT = "art:owl-"
 RISE = 18             # px an element rises while it fades in
 FALL = 170            # px a card falls in the lively look
 
@@ -112,6 +113,7 @@ class Scene:
         self._static: Image.Image | None = None
         self._static_boxes: list[Box] = []
         self._sprites: dict = {}
+        self.figures: list = []
         self.layout()
 
     # ---- helpers for subclasses ----
@@ -156,17 +158,40 @@ class Scene:
     def lively(self) -> bool:
         return self.ctx.look == "lively"
 
-    def arrive(self, lay: Image.Image, sp: Sprite, t: float, at: float, how: str = "pop") -> list[Box]:
-        """A sprite from its cue on: it lifts into place in the calm look, and does `how` (pop, stamp, drop) in the lively one."""
+    def arrive(self, lay: Image.Image, sp: Sprite, t: float, at: float, how: str = "pop", until: float | None = None, rise: bool = True) -> list[Box]:
+        """A sprite from its cue on: it fades in in the calm look (lifting into place, unless `rise` is off), and does `how` (pop, stamp, drop)
+        in the lively one. With `until` it is gone again by then."""
+        shown = ramp(t, at, until, self.ctx.fps)
         if not self.lively:
-            return self.place(lay, sp, ramp(t, at, None, self.ctx.fps), rise=True)
+            return self.place(lay, sp, shown, rise=rise)
         amount, alpha = getattr(lively, how)(t, at, self.ctx.fps)
+        alpha = min(alpha, shown) if until is not None else alpha
         if alpha <= 0.02:
             return []
         fall, size = (round(amount * self.ctx.px(FALL)), 1.0) if how == "drop" else (0, amount)
         img, x, y = lively.sized(sp.img, sp.x, sp.y, size, size)
         lively.put(lay, draw.fade(img, alpha), x, y - fall)
         return _shift(sp.boxes, -fall)
+
+    def sticker(self, name: str, pic: Image.Image, x: int, y: int) -> None:
+        """A picture of the lively look, its corner at x, y: outlined, and when it is the mascot it moves with the voice."""
+        img, pad = lively.sticker(pic, self.ctx)
+        loud = takes.loudness(self.ctx.ep_dir, self.id, self.ctx.fps) if name.startswith(MASCOT) else None
+        self.figures.append((img, pad, x, y, loud))
+
+    def draw_figures(self, lay: Image.Image, t: float) -> list[Box]:
+        boxes = []
+        for img, pad, x, y, loud in self.figures:
+            w = h = 1.0
+            if loud is not None:
+                i = round((t - T.LEAD_IN) * self.ctx.fps)
+                w, h = lively.sway(t, loud[i] if 0 <= i < len(loud) else 0.0)
+            foot = y + img.height - 2 * pad                      # the outline and the shadow go below it
+            new, nx, _ = lively.sized(img, x - pad, y - pad, w, h, foot=True)
+            ny = foot + round(pad * h) - new.height
+            lively.put(lay, new, nx, ny)
+            boxes.append(Box("picture", "shape", nx + round(pad * w), ny + round(pad * h), nx + new.width - round(pad * w), foot))
+        return boxes
 
     def background(self) -> Image.Image:
         ctx = self.ctx

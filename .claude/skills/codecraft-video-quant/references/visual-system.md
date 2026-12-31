@@ -1,7 +1,7 @@
 # Visual system: palette, motion, lighting, end card
 
 Read at step 3, when choosing a theme, writing scene props or a custom scene, and for the end card.
-The toolkit already applies everything here to the six templates; these rules matter when
+The toolkit already applies everything here to the templates; these rules matter when
 you choose props, colours (`tone`), or write `custom_scenes.py`.
 
 ## Colour palettes
@@ -29,9 +29,23 @@ Allowed motions, each tied to a meaning:
 | Active node highlight | "This is the step being explained now" |
 | Count-up on a metric | The size of a number is the point |
 
-- Active node: `100%` alpha with accent border. Inactive nodes dim to `40–55%`.
-- Enter and exit with `ramp`: 6 frames in, 4 frames out, `ease_out`.
-- No gratuitous bounce or glitch.
+- Active node: `100%` alpha with accent border. A node not told yet is dimmed to `40–55%`.
+
+`episode.look` decides how things arrive. `cc init` sets `lively`, the channel's look. An episode with no `look` is `calm` (everything fades in within
+6 frames): leave it so when the clip was already made that way.
+
+| In the lively look | Moves like this | Use it for |
+|---|---|---|
+| pop | grows a little past its size, rests after 8 frames | words, boxes, cards, badges: what the voice has just reached |
+| stamp | lands from above the page in 6 frames | a verdict, or a pass in a table; at most one in a scene |
+| drop | falls into its place in 7 frames | the cards of a table, one by one |
+| label | a tilted, solid label in the colour of its meaning | the few words the scene is about |
+| sway | the owl moves with the loudness of the voice | the owl, wherever it stands; it is still while nobody speaks |
+
+- Each movement belongs to a word: give it the word's `[#marker]`. Nothing moves to fill time, and nothing loops.
+- Something new every 2 to 3 seconds, then still long enough to read. `cc probe` stops at a stretch of more than 4 s with nothing new, owl left out.
+- A bar, a curve, an axis or a counting number never goes past its value, not for one frame: only what is written beside it may pop.
+- A custom scene gets all of this by standing on `Board` (`scenes/board.py`): place things with `later`, `label`, `pill` and `figure`, and it works in both looks.
 
 ## Lighting
 

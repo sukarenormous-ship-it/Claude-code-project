@@ -6,6 +6,7 @@ from ..drawing.theme import ramp
 from ..episode.shape import TEXT, TIME
 from .base import Scene, SceneError, Sprite
 
+SETTLE = 8              # frames a box needs to come to rest in the lively look
 PACKET_TRAVEL = 0.6   # seconds a packet takes to cross an edge; it arrives as the node lights
 
 
@@ -78,12 +79,23 @@ class FlowDiagram(Scene):
         best = 0.0
         for i, s in enumerate(self.steps):
             if s.get("activate") == nid:
-                nxt = self.steps[i + 1]["_t"] if i + 1 < len(self.steps) else None
-                if nxt is not None and self.steps[i + 1].get("activate") == nid:
-                    nxt = None
+                nxt = next((n["_t"] for n in self.steps[i + 1:] if n.get("activate") != nid), None)
                 end = None if nxt is None else nxt + 4 / self.ctx.fps
                 best = max(best, ramp(t, s["_t"], end, self.ctx.fps))
         return best
+
+    def _lively_node(self, lay, nid: str, t: float, level: float) -> list:
+        """The box pops when the voice gets to it, and once told it stays as easy to read as the rest of the page."""
+        starts = [s["_t"] for i, s in enumerate(self.steps) if s.get("activate") == nid and s["_t"] <= t
+                  and (i == 0 or self.steps[i - 1].get("activate") != nid)]
+        settled = bool(starts) and t >= starts[0] + SETTLE / self.ctx.fps
+        off = self._node_sprite(nid, False)
+        self.place(lay, off, 1.0 if settled else diagram_kit.INACTIVE_ALPHA)
+        if level > 0 and t < starts[-1] + SETTLE / self.ctx.fps:
+            self.arrive(lay, self._node_sprite(nid, True), t, starts[-1])
+        else:
+            self.place(lay, self._node_sprite(nid, True), level)
+        return list(off.boxes)
 
     def draw_static(self, img):
         lay = draw.layer(self.ctx)
@@ -101,6 +113,9 @@ class FlowDiagram(Scene):
         for nid in self.nodes:
             a = self._level(nid, t) if hero else 0.0
             off = self._node_sprite(nid, False)
+            if self.lively:
+                boxes += self._lively_node(lay, nid, t, a)
+                continue
             if a < 1.0:
                 self.place(lay, off, diagram_kit.INACTIVE_ALPHA + (1 - diagram_kit.INACTIVE_ALPHA) * a)
             if a > 0.0:
@@ -126,7 +141,7 @@ class FlowDiagram(Scene):
             sp = self.sprite(("badge", i), lambda l, b=b, r=r, i=i: [draw.badge(
                 l, (r[2] - ctx.px(16), r[1] - ctx.px(34)), b["text"], ctx, b.get("tone", "accent"),
                 anchor="r", box_id=f"badge{i}")])
-            boxes += self.place(lay, sp, ramp(t, s["_t"], until, ctx.fps))
+            boxes += self.arrive(lay, sp, t, s["_t"], until=until, rise=False)
         return lay, boxes
 
     def roi(self):

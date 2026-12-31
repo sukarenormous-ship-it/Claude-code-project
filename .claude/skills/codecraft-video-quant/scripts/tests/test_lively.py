@@ -8,10 +8,11 @@ import pytest
 from codecraft import scenes
 from codecraft.drawing import lively
 from codecraft.episode import takes, timeline as T
+from codecraft.scenes.hundred_people import LIGHTING, ORDER
 from codecraft.validate import validate
 from codecraft.video import lint, render
 from codecraft.voice import wav
-from helpers import demo, mini, speechy
+from helpers import FIXTURE, demo, mini, speechy
 from test_signal_scenes import PROPS, ctx
 
 LIVELY = replace(ctx(), look="lively")
@@ -205,3 +206,121 @@ def test_the_cards_of_a_table_fall_in_one_by_one_and_only_a_pass_is_stamped():
     seen = lambda r, t: np.asarray(sc.dynamic_layer(t).crop(r).getchannel("A")).mean() > 200
     assert seen(first, 1.0) and not seen(last, 1.0) and seen(last, 3.4)
     assert [how for key, _, _, how in sc.blocks if key == "pass"] == ["stamp"]
+
+
+# ---- the older templates in the lively look ----
+
+DEMO = T.load(FIXTURE)
+OLDER = {s["template"]: s for s in DEMO["scenes"]}
+
+
+def older(name, look="lively", fmt="T-Q1", ep_dir=FIXTURE, duration=None, **change):
+    spec = copy.deepcopy(OLDER[name])
+    spec["props"].update(change)
+    spec["duration"] = duration or spec["duration"]
+    if fmt == "T-Q2" and name == "FlowDiagram":
+        spec["props"]["layout"] = "row"
+    return scenes.build_scene(spec, replace(ctx(fmt), look=look, ep_dir=ep_dir))
+
+
+def ink(sc, t, rect):
+    """How much is painted inside `rect` by what moves, 0 to 1."""
+    return np.asarray(sc.dynamic_layer(t).crop(rect).getchannel("A")).mean() / 255
+
+
+@pytest.mark.parametrize("fmt", ["T-Q1", "T-Q2"])
+@pytest.mark.parametrize("name", list(OLDER))
+def test_an_older_template_says_the_same_and_fits_in_both_looks(name, fmt):
+    calm, moving = older(name, "calm", fmt), older(name, "lively", fmt)
+    end = calm.dur - 1 / FPS
+    words = lambda sc: sorted(b.id for b in sc.boxes(end) if b.kind == "text")
+    assert words(calm) == words(moving)
+    assert not [p for k in (0.05, 0.3, 0.5, 0.7, 0.99) for p in lint.check(moving.boxes(calm.dur * k), moving.ctx)]
+
+
+def arrives(sc, at, rect):
+    """The sizes of what is painted around `rect` in the frames after `at`, as shares of its size at rest."""
+    r = (max(0, rect[0] - 60), max(0, rect[1] - 60), rect[2] + 60, rect[3] + 60)
+    before = np.asarray(sc.frame(at - 1 / FPS).crop(r)).astype(int)
+    seen = [(np.abs(np.asarray(sc.frame(at + i / FPS).crop(r)).astype(int) - before).max(axis=2) > 12).sum() for i in range(1, 14)]
+    return [n / seen[-1] for n in seen]
+
+
+def test_the_box_of_a_flow_pops_when_the_voice_gets_there_and_stays_readable_after():
+    sc, calm = older("FlowDiagram"), older("FlowDiagram", "calm")
+    first, second, last = sc.steps[0], sc.steps[1], sc.steps[-1]
+    rect = sc.rects[second["activate"]]
+    assert max(arrives(sc, second["_t"], rect)) > 1.02 >= max(arrives(calm, second["_t"], rect)[2:])
+    done, waiting = sc.rects[first["activate"]], sc.rects[last["activate"]]
+    t = second["_t"] + 1.0
+    if t < last["_t"]:
+        assert ink(sc, t, waiting) < 0.6                                                        # what has not been told is still dim
+    middle = lambda r: (r[0] + 20, r[1] + 20, r[2] - 20, r[3] - 20)
+    assert ink(sc, t, middle(done)) == 1.0 > ink(calm, t, middle(done))                         # what has been told is not
+
+
+def test_a_number_that_counts_does_not_jump_and_its_caption_pops():
+    sc = older("MetricCallout")
+    counted = [sc.shown_value(i / FPS) for i in range(round(sc.dur * FPS))]
+    assert sc.p["count_up"] and max(counted) == sc.value and counted == sorted(counted)
+    assert all(np.array_equal(np.asarray(sc.frame(t).crop((0, 0, sc.ctx.W, sc.cy))), np.asarray(older("MetricCallout", "calm").frame(t).crop((0, 0, sc.ctx.W, sc.cy))))
+               for t in (0.4, 0.8, sc.count_end + 0.1))
+    caption = next(b for b in sc.boxes(sc.dur - 0.1) if b.id == "caption")
+    assert max(arrives(sc, sc.caption_t, (caption.x0, caption.y0, caption.x1, caption.y1))) > 1.02
+
+
+def test_a_number_that_does_not_count_pops_in_on_its_word():
+    sc = older("MetricCallout", count_up=False, at=1.0)
+    box = next(b for b in sc.boxes(3.0) if b.id == "value")
+    assert max(arrives(sc, 1.0, (box.x0, box.y0, box.x1, box.y1))) > 1.02
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_a_side_of_a_comparison_pops_when_it_is_told(side):
+    sc = older("SplitCompare")
+    assert max(arrives(sc, sc.side_t[side], sc.rects[side])) > 1.02
+
+
+def test_the_words_that_matter_in_a_title_become_a_label():
+    sc, calm = older("TitleHook"), older("TitleHook", "calm")
+    i, b = sc.marks[0]
+    solid = lambda s: (np.abs(np.asarray(s.frame(s.dur - 0.1).crop((b.x0, b.y0, b.x1, b.y1))).astype(int) - s.emph).max(axis=2) < 12).mean()
+    assert solid(sc) > 0.5 > solid(calm)
+
+
+def test_a_note_on_a_chart_pops_but_its_point_stays_on_the_curve():
+    sc = older("ChartReveal")
+    (x, y), *_ = sc.notes[0]
+    note = sc.p["annotations"][0]
+    at = max(sc.at(note.get("at"), 0.0), sc.t0 + (sc.t1 - sc.t0) * note["x"])
+    dot = lambda t: np.asarray(sc.dynamic_layer(t).crop((x - 4, y - 4, x + 4, y + 4)))
+    assert all(np.array_equal(dot(at + i / FPS), dot(sc.dur - 0.1)) for i in range(6, 12))      # it has faded in by then; the words are still settling
+    badge = next(b for b in sc.boxes(sc.dur - 0.1) if b.id == "annotation0")
+    assert badge.y1 <= y or badge.y0 >= y
+    above = (badge.x0 - 30, badge.y0 - 30, badge.x1 + 30, badge.y1 + 30)
+    painted = [np.asarray(sc.dynamic_layer(at + i / FPS).crop(above).getchannel("A")).astype(int).sum() for i in range(1, 9)]
+    assert max(painted) > painted[-1] * 1.01                                                    # at rest after 8 frames; later the curve grows behind it
+
+
+def test_the_owl_of_the_end_card_is_a_sticker_that_moves_with_the_voice(tmp_path):
+    ep = talking(tmp_path, speechy(3.0))
+    sc = older("EndCard", ep_dir=ep, picture="art:owl-ok", duration=4.0)
+    boxes = [owl_box(sc, 0.6 + i / FPS) for i in range(40)]
+    assert len({b.y1 for b in boxes}) == 1 and len({b.y0 for b in boxes}) > 3
+    still = older("EndCard", "calm", ep_dir=ep, picture="art:owl-ok", duration=4.0)
+    assert len({(b.x0, b.y0) for b in (owl_box(still, t / 5) for t in range(3, 15))}) == 1
+
+
+def test_a_person_hops_when_lit_and_stands_again():
+    sc = build("HundredPeople", lit={"value": 60, "text": "60 คน", "at": 2.5})
+    k = next(k for k, i in enumerate(ORDER[:60]) if i < 10)                                     # somebody in the back row: nobody stands behind
+    x, y = sc.people[ORDER[k]]
+    at = sc.lit_at + LIGHTING * k / 60
+    top = lambda t: np.asarray(sc.dynamic_layer(t).crop((x, y - sc.cell // 2, x + sc.cell, y + sc.cell)).getchannel("A")).any(axis=1).argmax()
+    assert min(top(at + f / FPS) for f in range(1, 8)) < top(7.9) == top(at + 10 / FPS) == top(at - 2 / FPS)
+
+
+def test_a_new_episode_is_lively(tmp_path, capsys):
+    from codecraft.workflow import steps
+    assert steps.init_main([str(tmp_path / "videos" / "ep99-new")]) == 0
+    assert T.load(tmp_path / "videos" / "ep99-new")["episode"]["look"] == "lively"
