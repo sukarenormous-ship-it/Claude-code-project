@@ -12,6 +12,8 @@ Written before the results were seen:
   chart       the same line through the last 100 closes of TDEX (across: the day, 1 to 100; up: the price)
   ahead       the line of the last 100 closes carried on 20 trading days, on every day of the 8 usual markets: how far it misses the price that
               came, on average, beside the plainest guess there is, that the price stays where it is
+              why: is the miss where the line starts (its end is not at today's price) or where it points? The same slope started from today's
+              price, and how far today's price is from the line's end (added after a reader asked why the line loses; decided before looking)
 """
 import json
 
@@ -34,10 +36,13 @@ def ahead(close):
     x = np.arange(DAYS) - (DAYS - 1) / 2
     weight = 1 / DAYS + x * (x[-1] + AHEAD) / np.sum(x ** 2)
     line = np.convolve(close, weight[::-1], "valid")[:-AHEAD]
+    slope = np.convolve(close, (x / np.sum(x ** 2))[::-1], "valid")[:-AHEAD]
     today, came = close[DAYS - 1:-AHEAD], close[DAYS - 1 + AHEAD:]
     by_line, by_today = 100 * np.abs(line / came - 1), 100 * np.abs(today / came - 1)
     return {"days": len(came), "line_misses_pct": round(float(by_line.mean()), 2), "same_price_misses_pct": round(float(by_today.mean()), 2),
-            "line_nearer_of_100": round(100 * float(np.mean(by_line < by_today)), 1)}
+            "line_nearer_of_100": round(100 * float(np.mean(by_line < by_today)), 1),
+            "slope_from_today_misses_pct": round(float(np.mean(100 * np.abs((today + AHEAD * slope) / came - 1))), 2),
+            "today_off_the_line_pct": round(float(np.mean(100 * np.abs(today / (line - AHEAD * slope) - 1))), 2)}
 
 
 def no_sign(slope, up=0.0):

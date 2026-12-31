@@ -94,17 +94,21 @@ The belief story and the five-beat pattern below arrange the rungs; they do not 
 belief (a concept, what a word means) is mostly ladder: start from what the viewer knows, show the idea working once, then give it
 the name people in the field use, at that same rung. A viewer left with the idea but not its name cannot look it up or recognise it elsewhere.
 
-**When the topic is a tool, show what it is worked out from, so that it can be seen.** The user's words (2026-12-31), on a script that said what
-the line of linear regression is for and hardly how it comes about: explain the principle, the way the RSI script says simply what RSI is worked
-out from; that one was easy to follow and `เห็นภาพ`. Its way of telling, in this order:
+**When the topic is a tool: the principle inside the story.** The user's yardstick (2026-12-31) is the RSI Short: easy to follow and `เห็นภาพ`.
+Beside it, the first script on linear regression had the story and lost the principle (the squaring stood on the screen as an unexplained `14`), and
+the second had the principle and lost the story. A script on a tool has both:
 
-1. One sentence on what the tool looks at, before any step: `มันดูราคาช่วง 14 วันที่ผ่านมา ว่าฝั่งขึ้นหรือฝั่งลงแรงกว่ากัน`, `หาเส้นที่อยู่ใกล้ทุกจุดที่สุด`.
-2. The calculation once, in numbers small enough to check in one's head, one step a scene: `ขึ้นรวม 8 บาท ลงรวม 2 บาท RSI ก็คือ 80`.
-3. A picture for each step that is the step itself and moves as it is told: the needle climbs past 70; each miss opens into a square, the line turns
-   and the squares shrink. A step you cannot picture is one you have not understood yet.
-4. The reason for each step, before the viewer asks for it: `บวกกันตรงๆ ไม่ได้ เพราะมันหักล้างกันหมด`.
+1. **The story around it is the belief's**: what the viewer has seen people do with the tool, and does it hold → the tool → the guess → the answer →
+   what can be said. `เคยเห็นคนลากเส้นแล้วลากต่อไปข้างหน้าไหมครับ แล้วเชื่อได้แค่ไหน`.
+2. **How much of the calculation**: as much as the viewer needs to tell a friend how it comes about. A reading on a scale needs one sentence and the
+   needle (RSI: `ว่าฝั่งขึ้นหรือฝั่งลงแรงกว่ากัน`). A procedure (a line, a channel, an average of averages) needs its steps, one a scene, in numbers small
+   enough to check in one's head, and the step that makes it what it is never goes to `เก็บ`.
+3. **Each step is a picture that moves and comes with its reason**, before the viewer asks: `บวกกันตรงๆ ไม่ได้ เพราะมันหักล้างกันหมด`; each miss opens into
+   a square, the line turns and the squares shrink; `ยิ่งทายห่าง ก็ยิ่งโดนลงโทษหนัก`. A number on the screen that the voice does not account for is explained or removed.
+4. **What it is good at and what to watch for** (the user agreed, 2026-12-31): two of each at most in a Short, each inside the scene that shows it, never a
+   scene that lists them. The full list is for the long video.
 
-When this does not fit beside the test of the tool, it is a clip of its own and comes first.
+When the steps and the test do not fit in one Short, the principle is a clip of its own, comes first, and keeps a small test of its own to ask and answer.
 
 The user sees the outline before any scene is written. The message that shows it reads in about two minutes and holds four things, in
 this order:
@@ -219,7 +223,7 @@ as plainly as one that fails. When the data does not support the angle you start
 |---|---|---|
 | Spine | belief → origin → how people use it → the turn → test → objection → conclusion | belief → why people believe it → **the viewer guesses** → answer → "what about others?" → conclusion → question |
 | Ways of using it | all the common ones | one |
-| Origin and formula | told, with a small worked example in round numbers (`ขึ้นรวม 8 บาท ลงรวม 2 บาท RSI ก็คือ 80`) | one sentence on what it looks at |
+| Origin and formula | told, with a small worked example in round numbers (`ขึ้นรวม 8 บาท ลงรวม 2 บาท RSI ก็คือ 80`) | one sentence on what it looks at when it is a reading on a scale; its steps when it is a procedure ([the principle inside the story](#know-the-whole-topic-then-choose)) |
 | The method of the test | a picture from daily life, then how the test was set up and why | the picture from daily life only (`100 คนที่ไม่ดู RSI`) |
 | The belief's own numbers (`70` and `30`) | where they come from, that they are settings and not a law, other settings people use, and what those gave | one sentence: they are numbers someone chose to start with, and what the next common choice gave (`80 กับ 20 ก็ลองแล้ว`) |
 | Names of methods | only one the viewer could look up and use (`out-of-sample`), with what it means | none |
@@ -404,14 +408,15 @@ these scripts, and no program catches it.
 Asking for natural Thai while writing does not remove translated Thai; reading the draft again as a separate task does. So before the
 user sees a script (a translated article too):
 
-1. Give the Thai lines alone, numbered, to an agent with a fresh context: no English, no sources, nothing about what you meant. Its
-   whole prompt is:
+1. Give each scene's spoken words with what is on the screen (`เสียง:`, `จอ:`), numbered, to an agent with a fresh context: no sources, nothing about
+   what you meant. Words alone hide a screen that shows a number nobody explains. Its whole prompt is:
 
    > คุณเป็นคนไทยที่กำลังฟังคลิปนี้ครั้งแรก ไม่ใช่ผู้เชี่ยวชาญ ไม่ต้องเปิดไฟล์หรือค้นอะไร อ่านทีละบรรทัดตามลำดับ รอบเดียว แล้วตอบเป็นตาราง
    > ทุกบรรทัด: (ก) เข้าใจว่าบรรทัดนี้บอกอะไร พูดด้วยคำของตัวเอง ถ้าไม่เข้าใจให้บอกว่าตรงไหน (ข) ท่อนไหนที่คนไทยไม่พูดแบบนี้เวลาคุยกัน
    > ยกท่อนนั้นมา และบอกว่าคุณจะพูดว่าอะไร ถ้าไม่มีให้เขียนว่า "ไม่มี" อย่าหาเรื่องแก้เพื่อให้มีคำตอบ
    > ท้ายตารางตอบสั้นๆ: คนพูดฟังเป็นคนแบบไหน และมีตรงไหนที่ฟังเหมือนอ่านให้ฟัง ดูถูกคนฟัง หรือเยิ่นเย้อบ้าง
    > แล้วตอบอีกสามข้อ: (1) ฟังจบแล้ว คลิปนี้บอกอะไรคุณ ตอบหนึ่งประโยค (2) คำไหนโผล่มาก่อนที่จะมีใครอธิบาย (3) ตรงไหนที่รู้สึกว่าข้ามขั้น คือต้องรู้อะไรบางอย่างที่คลิปยังไม่ได้บอก
+   > (4) เลขหรือคำบนจอตัวไหนที่เสียงไม่ได้อธิบาย (5) ถ้าคลิปพูดถึงเครื่องมือ เล่าให้เพื่อนฟังทีละขั้นว่ามันคิดมาจากอะไร ขั้นไหนบอกไม่ได้ให้บอก
 
    For an article, `ฟังคลิป` becomes `อ่านบทความ` and `พูดแบบนี้เวลาคุยกัน` becomes `เขียนแบบนี้`.
 2. Compare (ก) with what the line is meant to say. A line understood wrongly comes first, however smooth it is. Compare the reader's one
