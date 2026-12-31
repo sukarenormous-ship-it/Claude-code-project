@@ -55,7 +55,8 @@ user sees both before a scene is written. A filled-in pair: [example-rsi.md](exa
 ### `## รู้อะไรบ้าง`: everything known
 
 Start it at step 1, before choosing what to test. It holds the whole topic, not the part the video will use: one line a fact, under
-these headings. A heading with nothing under it says why.
+these headings. A heading with nothing under it says why. A topic an earlier episode covered starts from that episode's sheet: copy it,
+open again what this video will lean on, and add what is new.
 
 | Heading | Holds |
 |---|---|
@@ -89,12 +90,20 @@ what is only quoted is where a script goes wrong with confidence.
 | `เอา / เก็บ / ไม่เอา` | every line under `ทำจากอะไร` and `คนใช้ยังไง`: in this video, kept for the long one, or left out and why. Leaving out a part the viewer sees on their own screen needs a reason they would accept, said in the video or its description |
 
 The belief story and the five-beat pattern below arrange the rungs; they do not replace them. A topic that is an idea rather than a
-belief (a concept, what a word means) is mostly ladder: start from what the viewer knows, show the idea working once, and only then
-give it its name.
+belief (a concept, what a word means) is mostly ladder: start from what the viewer knows, show the idea working once, then give it
+the name people in the field use, at that same rung. A viewer left with the idea but not its name cannot look it up or recognise it elsewhere.
 
-Show the user the outline first, with the sheet under it, and ask what is missing or wrong: they may know the field better than any page,
-and what they add goes on the sheet as `[เจ้าของช่อง]`. Write scenes after their yes, and note it under the outline
-(`โครง: "<their words>" <date>`). The yes that `cc gate approve 2` records is still the one to the words.
+The user sees the outline before any scene is written. The message that shows it reads in about two minutes and holds four things, in
+this order:
+
+1. `แก่น` and `คนดู`.
+2. `บันได`, one line a rung, saying what the viewer learns at it.
+3. The sheet as names only: one line naming everything under `ทำจากอะไร` and one for `คนใช้ยังไง`, each name tagged เอา, เก็บ or ไม่เอา;
+   then each line still marked `[จำได้]`, and what is under `ยังไม่รู้`. The full sheet stays in `script.md`: give its path.
+4. The questions: what is missing or wrong, and whatever else only they can decide.
+
+They may know the field better than any page: what they add goes on the sheet as `[เจ้าของช่อง]`. Write scenes after their yes, and note
+it under the outline (`โครง: "<their words>" <date>`). The yes that `cc gate approve 2` records is still the one to the words.
 
 ## Testing a belief: the channel's own story
 

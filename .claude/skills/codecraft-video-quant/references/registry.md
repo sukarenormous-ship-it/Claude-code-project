@@ -74,3 +74,25 @@ After rewording 5 scenes for those notes, a second reviewer of the changed scene
 smaller notes and no `wrong`: the list of notes does not converge, only the stops do.
 Not measured: a reviewer from another vendor, a 5-minute script, a claim that is wrong in a way the
 whole model family believes.
+
+## Outline before script: first reading (2026-12-31)
+
+Two scripts had gone wrong, both written from memory late in a long session: one on MACD left out the histogram, which every viewer has
+on their screen, and a first draft on probability for trading had no core a newcomer could follow. Since then `script.md` starts with
+`รู้อะไรบ้าง` and `โครงเรื่อง`. One fresh agent a row, one run each, same model family as the writer: a first reading, not a rate.
+
+| Run | Stopped at | What it showed |
+|---|---|---|
+| Before the change, Bollinger Bands | a 14-scene draft | The parts and what was cut were listed. The unit's name and one of the maker's warnings were on screen only, and the user saw nothing before the scenes |
+| After, MACD | the outline | Every part on the viewer's screen is in, kept or left out with a reason. The idea is shown on a daily-life case before the tool's name |
+| After, Bollinger Bands | the outline | The unit is shown working before its name. Its own simulation found something no page said, and that became a rung |
+| After, probability for trading | the outline | One core sentence, and the sum worked a step a line. The idea's field name was left out of the video: the naming rule was added for this |
+
+A fresh agent under the old skill did not drop a part: the misses came from writing out of memory, which the `[จำได้]` mark now stops.
+What the change added is the stop before any scene, knowledge the writer worked out itself, and an account of every part.
+
+Cost: about 300,000 tokens a run to reach the first stop, before or after. The first outline messages ran 20,000 to 29,000 characters.
+The four-part message was added for this: three re-runs on a smaller model came to 3,100 to 3,300 characters each, and the one on
+probability gave the idea its field name at the rung that shows it.
+
+Not measured: whether a yes to the outline holds through the script, a 5-minute video, a topic with few pages to open.
