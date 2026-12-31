@@ -14,7 +14,7 @@ from .. import scenes
 from ..episode import fingerprint, manifest, timeline as T
 from ..facts import decisions
 from ..video import ffmpeg, sound
-from . import steps
+from . import shelf, steps
 
 
 class PackRefused(Exception):
@@ -121,10 +121,10 @@ def pack_main(argv: list[str]) -> int:
         print(f"pack refused: {e}")
         return 1
     video = ep / manifest.read(ep)["steps"]["pack"]["output"]
-    names = sorted(str(p) for p in deliver.glob(video.stem + "*"))
+    names, made = sorted(str(p) for p in deliver.glob(video.stem + "*")), shelf.new(ep)
     if a.json:
-        print(json.dumps({"files": names}))
+        print(json.dumps({"files": names, "new": made}, ensure_ascii=False))
     else:
-        print("\n".join(names))
+        print("\n".join(names + made))
         print("Hand these to the user and stop. Publishing is the user's action.")
     return 0

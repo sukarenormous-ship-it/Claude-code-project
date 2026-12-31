@@ -41,7 +41,7 @@ it belongs in the earlier one. Import a module, not another file's private name:
 | What `cc status` and `cc init` say is already there: in each episode, and for the whole channel | `workflow/shelf.py` |
 | What `cc status <episode_dir>` says of a script with no yes yet: length, words not settled, lines from memory | `workflow/draft.py` |
 | What `cc status` reads from the channel's notebook, and when it calls it old | `workflow/notebook.py` |
-| The review page · the delivery pack | `workflow/review.py`, `workflow/review.html` · `workflow/pack.py` |
+| The review page · the delivery pack · what an episode made that the skill does not have | `workflow/review.py`, `workflow/review.html` · `workflow/pack.py` · `workflow/shelf.py` (`new`) |
 | One market from the feed, the price file · `cc prices`, the prices kept between episodes · indicators | `signals/prices.py` · `signals/store.py` · `signals/indicators.py` |
 | Is one signal luck? · many rules on many markets, other holding times, best setting | `signals/chance.py` · `signals/batch.py` |
 | What a writer is told about all of `signals` (keep it true when a function or a key changes; a test runs its example) | `references/test-a-belief.md` |
@@ -55,7 +55,9 @@ it belongs in the earlier one. Import a module, not another file's private name:
 - **An indicator:** one function in `signals/indicators.py`, exported in `signals/__init__.py`. Test it against a value worked out another
   way, and that tomorrow's price never changes today's value.
 - **A content check:** one function in `facts/rules.py`, called from `check`. First ask whether a sentence in `references/` would do.
-- **Anything one episode needs once** stays in that episode's folder.
+- **Anything one episode needs once** stays in that episode's folder. `cc pack` lists it (`workflow/shelf.py`, `new`). The second episode
+  that needs it moves it up: the code into the folder above that names its kind, with a test, a line in the guide that describes it,
+  and a dated line in `references/registry.md`; the first episode then uses the shared one.
 
 ## Before you finish
 

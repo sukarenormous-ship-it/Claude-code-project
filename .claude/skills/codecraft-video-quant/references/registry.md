@@ -29,6 +29,7 @@ by its test suite and a full run, storyboard to delivery, of the 34-second demo 
 | Limiter, then 2-pass `loudnorm` in linear mode: -16 LUFS, true peak under -2 dBTP after AAC | 2026-12-30 |
 | A 5.4-minute, 45-scene `T-Q2` episode, probe to review page (test-tone voice) | 2026-12-30 |
 | Scene reuse by content hash; interrupted renders are detected and redone | 2026-12-30 |
+| The seven own scenes of the first RSI Short (`videos/ep03-rsi-short/custom_scenes.py`) are all shared templates: `Board` → `scenes/board.py`, `Hook` → `AskHook`, `Gauge` → `LevelGauge`, `Guess` → `GuessCards`, `Bars` → `SignalBars`, `Grid` → `ResultGrid`, `CanSay` → `CanSay`. A new clip uses the templates, never that file | 2026-12-31 |
 
 ## Banned
 

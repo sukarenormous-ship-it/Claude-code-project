@@ -9,6 +9,8 @@ import numpy as np
 
 from .. import scenes
 from ..episode import script
+from ..episode.fingerprint import VISUAL_DIRS
+from ..facts import glossary
 from ..paths import ART_DIR, KEPT_PRICES, MARKETS, VOICES_DIR
 
 
@@ -31,12 +33,34 @@ def episode(ep: Path) -> str:
     if (ep / "data" / "prices.json").is_file():
         record = json.loads((ep / "data" / "prices.json").read_text(encoding="utf-8"))
         has.append(f"prices: {_n(len(record['markets']), 'market')} to {record['until']}")
-    if (ep / "custom_scenes.py").is_file():
-        own = re.findall(r"^class ([A-Z]\w*)\(", (ep / "custom_scenes.py").read_text(encoding="utf-8"), re.M)
-        has += [f"own scenes: {', '.join(own)}"] * bool(own)
+    own = _own_scenes(ep)
+    has += [f"own scenes: {', '.join(own)}"] * bool(own)
     if voiced := len(list((ep / "audio_cache").glob("s*.wav"))):
         has.append(f"voice kept: {_n(voiced, 'scene')}")
     return " · ".join(has)
+
+
+def _own_scenes(ep: Path) -> list[str]:
+    path = ep / "custom_scenes.py"
+    return re.findall(r"^class ([A-Z]\w*)\(", path.read_text(encoding="utf-8"), re.M) if path.is_file() else []
+
+
+def new(ep: Path) -> list[str]:
+    """What this episode made that the skill does not have, for the hand-over; nothing when it made nothing."""
+    pictures = sorted(p.relative_to(ep).as_posix() for d in VISUAL_DIRS for p in (ep / d).rglob("*")
+                      if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp") and not (ART_DIR / f"{p.stem}.png").is_file())
+    mine, shipped = glossary.read(glossary.project_file(ep)), glossary.read(glossary.CHANNEL)
+    settled = {t["use"].lower() for t in shipped["terms"]} | {n.lower() for n in shipped["names"]}
+    kinds = [("own scenes", [c for c in _own_scenes(ep) if c not in scenes.TEMPLATES], "scripts/codecraft/scenes/, references/timeline-schema.md"),
+             ("pictures", pictures, "assets/art/"),
+             ("data scripts that count on their own, without `codecraft.signals`",
+              sorted(p.name for p in (ep / "data").glob("*.py") if not re.search(r"^(?:from|import) codecraft\b", p.read_text(encoding="utf-8"), re.M)),
+              "scripts/codecraft/signals/, references/test-a-belief.md"),
+             ("words settled for this project only", [w for w in [t["use"] for t in mine["terms"]] + mine["names"] if w.lower() not in settled],
+              "references/glossary.json, with the user's yes")]
+    lines = [f"  {what}: {', '.join(items)}  (moved up: {where})" for what, items, where in kinds if items]
+    return ["new in this episode (the first use stays in the episode; when a second episode needs one, move it into the skill with a test and a "
+            "dated line in references/registry.md). Tell the user what is new:"] * bool(lines) + lines
 
 
 def channel(videos: Path) -> list[str]:

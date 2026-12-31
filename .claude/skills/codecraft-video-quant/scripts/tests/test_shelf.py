@@ -4,6 +4,7 @@ import json
 import numpy as np
 
 from codecraft import scenes
+from codecraft.facts import glossary
 from codecraft.paths import ART_DIR, VOICES_DIR
 from codecraft.signals import store
 from codecraft.workflow import shelf, steps
@@ -80,3 +81,25 @@ def test_a_new_episode_is_told_what_is_already_there(tmp_path, capsys, monkeypat
     steps.init_main(["videos/ep09-new"])
     out = capsys.readouterr().out
     assert "the channel has" in out and 'videos/ep00-demo: "MACD ตัดขึ้นซื้อ' in out and "ep09-new:" not in out
+
+
+def test_an_episode_with_nothing_of_its_own_has_nothing_new(tmp_path):
+    assert shelf.new(demo(tmp_path)) == []
+
+
+def test_what_an_episode_made_is_new_and_what_the_skill_already_has_is_not(tmp_path):
+    ep = demo(tmp_path)
+    (ep / "custom_scenes.py").write_text("class _Base:\n    pass\n\n\nclass CanSay(_Base):\n    pass\n\n\nclass MacdLines(_Base):\n    pass\n", encoding="utf-8")
+    (ep / "external").mkdir()
+    for name in ("owl-think.png", "ladder.png", "notes.txt"):
+        (ep / "external" / name).write_bytes(b"x")
+    (ep / "data" / "gen_macd.py").write_text('"""Only the rule."""\nfrom codecraft import signals as S\n', encoding="utf-8")
+    (ep / "data" / "count_mondays.py").write_text('"""Written without codecraft.signals."""\nimport json\n', encoding="utf-8")
+    settled = glossary.read(glossary.CHANNEL)["terms"][0]["use"]
+    (ep.parent / "glossary.json").write_text(json.dumps({"terms": [{"use": "Zeta Line"}, {"use": settled}], "names": ["Ada Example"]}), encoding="utf-8")
+    head, *lines = shelf.new(ep)
+    assert head.startswith("new in this episode") and "second episode" in head and "references/registry.md" in head
+    assert lines == ["  own scenes: MacdLines  (moved up: scripts/codecraft/scenes/, references/timeline-schema.md)",
+                     "  pictures: external/ladder.png  (moved up: assets/art/)",
+                     "  data scripts that count on their own, without `codecraft.signals`: count_mondays.py  (moved up: scripts/codecraft/signals/, references/test-a-belief.md)",
+                     "  words settled for this project only: Zeta Line, Ada Example  (moved up: references/glossary.json, with the user's yes)"]

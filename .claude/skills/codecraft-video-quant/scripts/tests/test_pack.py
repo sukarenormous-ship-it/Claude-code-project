@@ -155,6 +155,17 @@ def test_pack_main(ep, capsys):
     assert pack.pack_main([str(ep)]) == 1
 
 
+def test_pack_says_what_the_episode_made_before_it_says_stop(ep, capsys, monkeypatch):
+    pack.pack_main([str(ep)])
+    assert "new in this episode" not in capsys.readouterr().out             # the demo made nothing of its own
+    monkeypatch.setattr(pack.shelf, "new", lambda ep_dir: ["new in this episode: ...", "  own scenes: Wave"])
+    assert pack.pack_main([str(ep)]) == 0
+    out = capsys.readouterr().out
+    assert out.index("-seo.txt") < out.index("new in this episode") < out.index("  own scenes: Wave") < out.index("Hand these to the user")
+    assert pack.pack_main([str(ep), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out.strip().splitlines()[-1])["new"] == ["new in this episode: ...", "  own scenes: Wave"]
+
+
 def test_tags_must_be_a_list(ep):
     (ep / "seo.json").write_text(json.dumps({**SEO, "tags": "#quant"}))
     refused(ep, "tags", "list")

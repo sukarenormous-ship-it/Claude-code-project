@@ -8,7 +8,7 @@ description: >-
   สคริปต์วิดีโอ, พากย์เสียง / TTS, ซับไตเติล, or to revise, re-render, QC, or package an
   episode; or mentions Codecraft, timeline.json, or an episode folder under videos/.
 metadata:
-  version: 2026-12-31.34
+  version: 2026-12-31.35
   base: codecraft-video (2026-12-17)
 ---
 
@@ -87,7 +87,7 @@ Six steps. The user looks at the steps marked **✅** (twice at step 2: the outl
 | 3. Storyboard **✅** | The yes of step 2 put every row of the script in `timeline.json` as a scene: its id, its words, and its template when the table names one. Give each scene its beat, template, props and `[#markers]` (a row may be told in two scenes); voice `stub` (silent). `cc validate --no-audio`, `cc shaping`, `cc tts`, `cc probe`. `cc facts` (its first run writes a starting `facts.json` from the scenes and the sheet: finish it, run again); an independent reviewer checks every scene once (`brief`, `import`), then only the scenes you changed once more. Show the user `build/probe/storyboard.jpg` (each scene once, its words below; more than 8 scenes: `storyboard_2.jpg` too), `facts.md` with your advice on each `ให้คุณตัดสิน` item, anything reworded since step 2, and ask which voice to use | `cc facts` and `cc probe` exit 0; the user approves pictures, content check and voice | [timeline-schema.md](references/timeline-schema.md), [visual-system.md](references/visual-system.md), [fact-check.md](references/fact-check.md) |
 | 4. Voice | Set `episode.voice`. Speak the hardest scenes first: `cc tts --scenes <ids>` for one with a year, one with a decimal or a percent, and each one with an English term this voice has not said in a clip before. Send those to the user and ask them to listen. After their yes, `cc tts` for the rest: it speaks, listens back, and times every `[#marker]` and subtitle break from the real voice | exit 0; every `CHECK` line listened to or read, and retaken when wrong; the user has heard the hardest scenes | [audio.md](references/audio.md) |
 | 5. Clip **✅** | `cc probe`, `cc render --mode full`, `cc mix`, `cc subs`, `cc qc`, `cc review`. Look at real frames for Thai marks and at the last second of the end card. Give the user the video and `build/review.html`; ask them to watch once with sound | `cc qc` exits 0; the user has no more notes | [qc-gates.md](references/qc-gates.md), [subtitles-thai.md](references/subtitles-thai.md) |
-| 6. Hand over | `seo.json`, `cc facts` (title and description too), `cc pack`; a dated line in [registry.md](references/registry.md) for anything proved or banned | `deliver/` is written. Stop: the user publishes. This skill never uploads | [qc-gates.md](references/qc-gates.md) |
+| 6. Hand over | `seo.json`, `cc facts` (title and description too), `cc pack`: it ends with what this episode made that the skill does not have (own scenes, pictures, data scripts that count on their own, words). The first use stays in the episode; when a second episode needs one, move it into the skill with a test and a dated line in [registry.md](references/registry.md). Tell the user what is new, and add a dated line for anything proved or banned | `deliver/` is written. Stop: the user publishes. This skill never uploads | [qc-gates.md](references/qc-gates.md) |
 
 Record each yes with `cc gate <episode_dir> approve <2, 3 or 5> --note "<their words>"`.
 
