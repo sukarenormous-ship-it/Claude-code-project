@@ -73,4 +73,6 @@ the steps after them out of date: that is meant. The scenes already rendered are
 After a change to the code that draws, `python3 scripts/same_pictures.py`: it draws every scene of the demo episode and of those under `videos/` with
 the last commit's code and with yours, names the ones that look different, and puts before and after side by side to look at.
 
-A function with more than about 20 branches is due for a split the next time it is edited.
+A function with more than about 20 branches is due for a split the next time it is edited. To find those, and code nothing uses,
+run the `graph-review` skill's `analyze_code.py` from this folder: `graph-review.json` here names what is started by name (`cc.py`, `getattr`),
+which a run from the top of the repository takes for unused.

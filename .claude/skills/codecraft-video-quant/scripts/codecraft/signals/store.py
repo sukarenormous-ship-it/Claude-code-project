@@ -73,6 +73,24 @@ def _day_over(asked: str | None) -> str | None:
     return day
 
 
+def _asked_for(named: list[str], until: str | None, record: dict) -> tuple[dict[str, str], str | None, bool]:
+    """The markets to get (name on screen -> Yahoo symbol), their last day, and whether this run moves that day. Markets named now
+    come first, then the ones the episode already uses, then the channel's own list."""
+    symbols = dict(m.split("=", 1) for m in named) or {n: m["symbol"] for n, m in record.get("markets", {}).items()} or read_json(CHANNEL)
+    return symbols, until or record.get("until"), bool(until) and until != record.get("until")
+
+
+def _get_all(ep_dir: Path | str, symbols: dict[str, str], until: str | None) -> dict[str, tuple[Market, str, str]]:
+    """What get() gives for each market. One that cannot be had stops the run, so an episode never holds only some of its markets."""
+    got = {}
+    for name, symbol in symbols.items():
+        try:
+            got[name] = get(ep_dir, symbol, until)
+        except FEED_ERRORS as e:
+            raise ConnectionError(f"could not get {name} ({symbol}): {e}; nothing was written") from None
+    return got
+
+
 def _describe(name: str, m, note: str, before: dict | None) -> None:
     """One line about a market's prices, and a warning when this episode used other ones before."""
     ranges, volume = m.usable_from("high"), m.usable_from("volume")
@@ -106,15 +124,12 @@ def prices_main(argv: list[str]) -> int:
     data = Path(a.episode_dir) / "data"
     record = read_json(data / "prices.json") if (data / "prices.json").is_file() else {}
     had = record.get("markets", {})
-    symbols = dict(m.split("=", 1) for m in a.market) or {n: m["symbol"] for n, m in had.items()} or read_json(CHANNEL)
-    until, moved = until or record.get("until"), bool(until) and until != record.get("until")
-    got = {}
-    for name, symbol in symbols.items():
-        try:
-            got[name] = get(a.episode_dir, symbol, until)
-        except FEED_ERRORS as e:
-            print(f"could not get {name} ({symbol}): {e}; nothing was written")
-            return 1
+    symbols, until, moved = _asked_for(a.market, until, record)
+    try:
+        got = _get_all(a.episode_dir, symbols, until)
+    except ConnectionError as e:
+        print(e)
+        return 1
     until = until or min(kept_to for _, kept_to, _ in got.values())
     markets = {name: cut(m, until if moved or name not in had else had[name]["to"]) for name, (m, _, _) in got.items()}
     if empty := [name for name, m in markets.items() if not len(m.close)]:

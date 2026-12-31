@@ -19,3 +19,4 @@ How to run one:
 | [outline-before-script.md](outline-before-script.md) | Whether the writer stops at the outline and accounts for every part of the topic |
 | [memory.md](memory.md) | Whether a fresh agent knows where the channel stands, from the repository alone |
 | [storyboard.md](storyboard.md) | Step 3 from an approved script, and how much has to be written by hand |
+| [lively-look.md](lively-look.md) | Whether someone who has read only the guides makes pictures that move the way the owner chose |
