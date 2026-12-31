@@ -6,13 +6,13 @@ from PIL import ImageDraw
 from ..drawing import draw
 from ..drawing.theme import ramp
 from ..episode.shape import NUMBER, TEXT, TIME
-from .board import CALLOUT, MID, SMALL, Board, rows
+from .board import LINE, MID, SMALL, Board, rows
 
 
 class LevelGauge(Board):
     """A 0-100 indicator (RSI, Stochastic, MFI): the pointer climbs past the high level, falls below the low one, turns back."""
     LEVEL = {"level!": NUMBER, "name!": TEXT, "sub": TEXT, "tone": TEXT, "at": TIME}
-    PROPS = {"title": TEXT, "high": LEVEL, "low": LEVEL, "belief": CALLOUT}
+    PROPS = {"title": TEXT, "high": LEVEL, "low": LEVEL, "belief": LINE}
     REQUIRED = ("title", "high", "low")
     HERO = "high"
 

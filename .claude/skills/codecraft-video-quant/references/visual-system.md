@@ -40,9 +40,9 @@ Allowed motions, each tied to a meaning:
 | stamp | lands from above the page in 6 frames | a verdict, or a pass in a table; at most one in a scene |
 | drop | falls into its place in 7 frames | the cards of a table, one by one |
 | label | a solid label in the colour of its meaning: it comes in tilted, swings to level in 9 frames, and rests straight | the few words the scene is about |
-| sway | the owl moves with the loudness of the voice | the owl, wherever it stands; it is still while nobody speaks |
+| sway | the owl moves with the loudness of the voice | the owl, wherever it stands but in the `rule` of `GuessCards`; while nobody speaks it only breathes |
 
-- Each movement belongs to a word: give it the word's `[#marker]`. Nothing moves to fill time, and nothing loops.
+- Each movement belongs to a word: give it the word's `[#marker]`. Nothing moves to fill time, and nothing you add loops.
 - Something new every 2 to 3 seconds, then still long enough to read. `cc probe` stops at a stretch of more than 4 s with nothing new, owl left out;
   a scene without the owl may not stand still for more than 3.5 s at all.
 - The sheets show a scene's first, middle and last moment. Look at the ones between, where things arrive, with `cc still --scene s03 --t 4.2`.
@@ -52,7 +52,7 @@ Allowed motions, each tied to a meaning:
 ## Lighting
 
 - Light Editorial: high-key and clean. Dark Blueprint: soft radial vignette.
-- Accent glow only on the active node or the curve tip: `blur 10–14 px`, `alpha 60–90`.
+- Accent glow only on the packet that travels or the curve tip: `blur 10–14 px`, `alpha 60–90`.
 - **Banned:** split lighting, looping or breathing screen glow, neon / disco.
 
 ## Pictures of real people and things

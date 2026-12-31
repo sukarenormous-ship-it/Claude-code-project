@@ -8,7 +8,7 @@ Nothing here is run by `cc`.
 | `draw.py` | `box`, `coin`, `dice`, `hourglass`, `magnifier`, `scales`, `shield`, `warning` | `python3 draw.py <folder>` |
 | `slips.py` | `slips` | `python3 slips.py <folder>` |
 | `cut_owl.py` | `owl-explain`, `owl-ok`, `owl-think`, `owl-warn`, from the pictures in `owl/` | `python3 cut_owl.py <folder>` |
-| `owl/*.jpg` | The channel owner's own pictures of the mascot, one per pose, as received (about 440 px tall) | |
+| `owl/*.jpg` | The channel owner's own pictures of the mascot, one per pose, as received (the owl in them about 440 px tall) | |
 | `owl/Quant_Owl_Mascot_Prompts.md` | The owner's character sheet: what must never change about the owl, and the words to ask for a new pose | |
 
 Each script writes into the folder it is given, never into `assets/art/`. On the machine these were made on, all 13 come out

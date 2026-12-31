@@ -7,7 +7,7 @@ from ..drawing import draw, text
 from ..drawing.theme import ease_out, ramp
 from ..episode.shape import FLAG, NUMBER, TEXT, TIME
 from .base import LABEL, label_problems
-from .board import CALLOUT, MID, SMALL, Board, cols, rows
+from .board import CALLOUT, LINE, MID, SMALL, Board, cols, rows
 
 ROW = 20                # upright, the lively look shows the 100 people themselves, in rows of 20
 LIGHTING = 1.4          # seconds from the first one lit to the last
@@ -18,7 +18,7 @@ class SignalBars(Board):
     """After the signal against ordinary days, on one scale; then how often luck does as well, and the verdict."""
     PROPS = {"title": TEXT, "count": TEXT, "unit": TEXT, "signed": FLAG, "level_at": TIME, "source_label": LABEL,
              "bars": [{"label!": TEXT, "value!": NUMBER, "tone": TEXT, "at": TIME}],
-             "luck": {"text!": TEXT, "value!": NUMBER, "limit!": NUMBER, "unit!": TEXT, "at": TIME, "value_at": TIME, "limit_at": TIME}, "verdict": CALLOUT, "extra": CALLOUT}
+             "luck": {"text!": TEXT, "value!": NUMBER, "limit!": NUMBER, "unit!": TEXT, "at": TIME, "value_at": TIME, "limit_at": TIME}, "verdict": LINE, "extra": CALLOUT}
     REQUIRED = ("title", "bars", "source_label")
 
     @classmethod

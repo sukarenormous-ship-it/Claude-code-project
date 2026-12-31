@@ -44,7 +44,7 @@ length from its script. Scene length follows the voice, never the reverse, so `c
   puff of air after a last d, b or g is as loud as the vowel, the ear hears t, p or k (`oversold` was heard as "oversolt"); bring
   that puff down by about 14 dB and keep 30 ms of it.
 - A deliverable render is refused while a marker has no heard time. Only drafts (`--no-audio`) and `stub` may estimate.
-  When one cannot be found (less than 90% of the script was heard), retake the scene, or set that `heard_at` by hand (a time that was heard replaces it).
+  When one cannot be found (the words right after it were not heard), retake the scene, or set that `heard_at` by hand (a time that was heard replaces it).
 
 | Backend (`episode.voice.backend`) | Use | Cost |
 |---|---|---|
@@ -82,7 +82,7 @@ The voice name, `model`, and `speed` are the ones agreed with the user at step 3
 
 ## SFX and BGM
 
-- SFX: clean UI / tech sounds (`soft click`, `tick`, `pop`, `data blip`), **12–15 dB below
+- SFX: clean UI / tech sounds (`click`, `tick`, `pop`, `blip`: these four names), **12–15 dB below
   the VO**. Place them on the motion they belong to.
 - BGM: optional. Ambient electronic or lo-fi, 20 dB below the VO, dipping 6 dB more during scenes
   with beat `rule`. The

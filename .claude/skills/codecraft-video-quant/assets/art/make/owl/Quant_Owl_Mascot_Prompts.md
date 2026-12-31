@@ -1,13 +1,13 @@
 ---
 name: quant-owl-mascot-prompts
-description: Character bible and ready-to-use image generation prompts for the Quant Explainer Owl Mascot (Light Editorial Clean 2D Vector style), aligned with codecraft-video-quant-skill.md.
-version: 2026-12-30
+description: Character bible and ready-to-use image generation prompts for the Quant Explainer Owl Mascot (Light Editorial Clean 2D Vector style), aligned with the codecraft-video-quant skill.
+version: 2026-12-31
 theme: Light Editorial (#F8FAFC)
 ---
 
 # Quant Owl Mascot — Character Bible & Prompt Pack
 
-Use this file to keep the channel mascot 100% consistent across videos, character sheets, thumbnails, and end cards. Always attach the locked reference image (`watermarked_img_967960107746794301.jpg` or your saved master PNG) when generating new poses.
+Use this file to keep the channel mascot 100% consistent across videos, character sheets, thumbnails, and end cards. Always attach the locked reference image (your saved master picture, or one of the four kept in this folder: `think.jpg`, `explain.jpg`, `warn.jpg`, `ok.jpg`) when generating new poses.
 
 ## 1. Character Lock Spec (Never Drift)
 - **Species & Proportions:** Cute, smart stylized cartoon owl; rounded head with neat ear tufts, large expressive eyes, warm taupe-gray (`#B8A99A`) and soft cream (`#F4EDE4`) plumage, small golden-ochre beak and feet.
@@ -74,18 +74,27 @@ Keep the exact same cartoon owl mascot, outfit, glasses, sky-blue chart pin, and
 
 ---
 
-## 5. Integration with `codecraft-video-quant-skill.md`
-Save the extracted transparent PNGs under `assets/mascot/` and reference them per scene in `timeline.json`:
+## 5. How the skill uses the owl
+
+A pose of section 4 is a picture of the skill once it is cut out and kept in `assets/art/`. A scene names it, and the template sets its size and place:
+
+| Pose (section 4) | Source picture here | Name in a scene |
+|---|---|---|
+| A. `owl_hook_skeptical` | `think.jpg` | `art:owl-think` |
+| B. `owl_explain_stylus` | `explain.jpg` | `art:owl-explain` |
+| C. `owl_warn_risk` | `warn.jpg` | `art:owl-warn` |
+| D. `owl_rule_confident` | `ok.jpg` | `art:owl-ok` |
+| E. `owl_cta_coffee` | not made yet | none |
+
+In `timeline.json`, as the `picture` of `AskHook` or `EndCard`, or of the `rule` of `GuessCards`:
 
 ```json
-{
-  "scene_id": "s02_overfitting_warn",
-  "template": "ChartReveal",
-  "mascot": {
-    "sprite": "assets/mascot/owl_warn_risk.png",
-    "anchor": "bottom_right",
-    "scale": 0.34,
-    "enter_ramp_frames": 6
-  }
-}
+{"id": "s01", "beat": "hook", "template": "AskHook",
+ "props": {"lines": [{"text": "RSI เกิน 70 ให้ขาย"}], "question": "จริงไหม?", "picture": "art:owl-think"}}
 ```
+
+The owl is never put over a chart, a number or the subtitles, and there is at most one in a scene (the rules: `references/channel.md`, "The owl").
+
+**A new pose**, in the channel's repository: save the owner's picture (pure white background, full body, the taller the better: in the four here the owl is about 440 px tall) as
+`owl/<pose>.jpg`, run `python3 assets/art/make/cut_owl.py <a folder>` from the skill's folder, look at `owl-<pose>.png` on a light and a dark background, copy it to `assets/art/`, and
+add its line to `references/visual-system.md` and `references/channel.md`. From then on it is `art:owl-<pose>`.

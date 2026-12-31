@@ -7,7 +7,7 @@ from ..drawing import draw, lively
 from ..drawing.theme import ramp
 from ..episode.shape import NUMBER, TEXT, TIME
 from .base import LABEL, label_problems
-from .board import CALLOUT, MID, SMALL, Board, cols, rows
+from .board import CALLOUT, LINE, MID, SMALL, Board, cols, rows
 
 SIDE = 10                       # the crowd stands 10 by 10
 ORDER = random.Random(7).sample(range(SIDE * SIDE), SIDE * SIDE)        # who lights up first: scattered, and the same in every frame
@@ -16,7 +16,7 @@ LIGHTING = 1.4                  # seconds from the first one lit to the last
 
 class HundredPeople(Board):
     """A hundred people walk in; as many as the result says light up; then the pass mark and the verdict."""
-    PROPS = {"title": TEXT, "count": TEXT, "fill": {"from": TIME, "to": TIME}, "say": CALLOUT, "verdict": CALLOUT, "source_label": LABEL,
+    PROPS = {"title": TEXT, "count": TEXT, "fill": {"from": TIME, "to": TIME}, "say": CALLOUT, "verdict": LINE, "source_label": LABEL,
              "lit": {"value!": NUMBER, "text!": TEXT, "tone": TEXT, "at": TIME}}
     REQUIRED = ("title",)
     HERO = "people"

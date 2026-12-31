@@ -20,7 +20,7 @@ used in its own file only. `tests/test_map.py` reads the line above and holds th
 | Colours, frame formats, easing | `drawing/theme.py` |
 | What passes between the parts: `Ctx`, `Box`, `Problem` · cards, arrows, glow, laying one picture on another | `drawing/core.py` · `drawing/draw.py` |
 | How Thai text is measured, broken and drawn | `drawing/text.py` |
-| The lively look: pop, stamp, drop, hop, the mascot's sway, labels, stickers | `drawing/lively.py`; used by `Scene.arrive`, `sticker` and `draw_figures` in `scenes/base.py` (every template goes through them) and by `scenes/board.py` |
+| The lively look: pop, stamp, drop, hop, the mascot's sway, labels, stickers | `drawing/lively.py`; used by `Scene.arrive`, `sticker` and `draw_figures` in `scenes/base.py` (every template goes through them), by `scenes/board.py`, and for a movement of their own by `result_grid.py` and `hundred_people.py` |
 | Charts · boxes and arrows | `drawing/chart_kit.py` · `drawing/diagram_kit.py` |
 | One scene template: its props, its checks, its drawing | `scenes/<template>.py` |
 | What every scene shares · what the belief-testing scenes share | `scenes/base.py` · `scenes/board.py` |
@@ -60,7 +60,7 @@ used in its own file only. `tests/test_map.py` reads the line above and holds th
 ## To add something
 
 - **A scene template:** one new file in `scenes/` with a class that has `PROPS`, `REQUIRED`, `problems` and the drawing, and its name in
-  `TEMPLATES` (`scenes/__init__.py`). Nothing else lists templates. Then its props in `references/timeline-schema.md`.
+  `TEMPLATES` (`scenes/__init__.py`). No other list has to know it. Then its props in `references/timeline-schema.md`.
 - **An indicator:** one function in `signals/indicators.py`, exported in `signals/__init__.py`. Test it against a value worked out another
   way, and that tomorrow's price never changes today's value.
 - **A content check:** one function in `facts/rules.py`, called from `check`. First ask whether a sentence in `references/` would do.

@@ -384,14 +384,35 @@ def test_a_prop_that_would_do_nothing_is_refused(tmp_path):
     assert [p.field for p in validate(ep)] == ["props.cannot.tone"]
 
 
-def test_every_prop_is_in_the_guide():
-    """A prop that only the source mentions is found by nobody: a first-time user had to read can_say.py for `text_at`."""
+@pytest.mark.parametrize("template, prop", [("SignalBars", "verdict"), ("HundredPeople", "verdict"), ("LevelGauge", "belief")])
+def test_a_second_line_nobody_would_draw_is_refused(tmp_path, template, prop):
+    ep = in_episode(tmp_path, template, lambda p: p.update({prop: {"text": "ยังไม่พอ", "then": {"text": "อีกบรรทัด", "at": 0.5}}}))
+    assert f"props.{prop}.then" in [p.field for p in validate(ep)]
+
+
+GUIDE = (Path(__file__).parents[2] / "references" / "timeline-schema.md").read_text(encoding="utf-8")
+
+
+def told(name):
+    """What the guide says of one template: its row in a table, or its own section."""
+    row = re.search(rf"^\| `{name}` \|.*$", GUIDE, re.M)
+    return row[0] if row else re.split(r"^##+ ", GUIDE.split(f"### `{name}`", 1)[1], maxsplit=1, flags=re.M)[0]
+
+
+@pytest.mark.parametrize("name", [n for n in scenes.TEMPLATES if n != "External"])
+def test_every_prop_is_where_the_guide_tells_of_its_template(name):
+    """A prop that only the source mentions is found by nobody: a first-time user had to read can_say.py for `text_at`.
+    Looking for the name anywhere on the page hid five more: another template's row had the same word."""
     def keys(shape):
         for k, v in shape.items() if isinstance(shape, dict) else [(None, v) for v in shape] if isinstance(shape, (list, tuple)) else ():
             yield from [k.rstrip("!")] if k else []
             yield from keys(v)
-    guide = set(re.findall(r"\w+", (Path(__file__).parents[2] / "references" / "timeline-schema.md").read_text(encoding="utf-8")))
-    assert {name: gone for name, c in scenes.TEMPLATES.items() if (gone := sorted({*keys(c.PROPS)} - guide))} == {}
+    here, props = told(name), scenes.TEMPLATES[name].PROPS
+    once = GUIDE.split("\n## Chart data and source labels", 1)[1] if "data" in props else ""        # told there for every chart
+    assert sorted({*keys({k: v for k, v in props.items() if k != "source_label"})} - set(re.findall(r"\w+", here + once))) == []
+    if here.startswith("|"):                                # in the tables a `?` says that it may be left out
+        may_go = {k for k in props if re.search(rf"`{k}\?`", here)}
+        assert may_go == set(props) - set(scenes.TEMPLATES[name].REQUIRED)
 
 
 @pytest.mark.parametrize("value, signed, shown", [(25, None, "+25 ครั้ง"), (25, True, "+25 ครั้ง"), (25, False, "25 ครั้ง"), (7858, False, "7,858 ครั้ง")])

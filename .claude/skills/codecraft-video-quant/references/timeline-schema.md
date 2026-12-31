@@ -81,7 +81,7 @@ character the bundled fonts cannot draw (emoji included).
 In a custom scene's props the names `at`, `from`, `to`, `until` and any name ending in `_at` are times, at any depth: seconds, `"#marker"` or
 `"end-<s>"`. Give a calendar date another name (`first_day`, not `from`).
 
-Every text prop accepts `\n` for a forced line break, except the titles in `SplitCompare`. Templates size text to fit its box, so
+Every text prop accepts `\n` for a forced line break, except the titles in `SplitCompare`, badges and annotations: these are one line. Templates size text to fit its box, so
 shorter copy renders larger. `tone` is one of `accent`, `do`, `warn`, `risk`
 ([visual-system.md](visual-system.md)).
 
@@ -93,12 +93,12 @@ own time, `"then": {"text": "ไม่ถึง 5 คน", "at": "#rule"}`: a bo
 
 | Template | Shows | Props (`?` = optional) |
 |---|---|---|
-| `AskHook` | The belief, the question, a picture | `lines`: 1-3 of `{text, tone?, at?}` (at most 2 with a picture in 9:16) · `question` · `question_at?` · `picture?` |
-| `LevelGauge` | A 0-100 indicator; the pointer goes past the high level, then below the low one | `title` · `high`, `low`: `{level, name, sub?, at?}` · `belief?`: `{text, at?}` |
-| `GuessCards` | Two sides to choose between, then the pass mark | `title` · `cards`: exactly 2 of `{title, sub?, tone?, move: "up"/"down", at?}` · `rule`: `{title, text, picture?, at?, title_at?, then?}` · `source_label` |
-| `SignalBars` | After the signal against an ordinary day, and the verdict | `title` · `count?` · `bars`: 2 of `{label, value, tone?, at?}` · `unit?` (after each value, `%` when left out) · `signed?` (`false` for a count: `25 ครั้ง`, not `+25 ครั้ง`) · `level_at?` (draws the gap) · `luck?`: `{text, value, limit, unit, at?, value_at?, limit_at?}` (`unit`: what the numbers count, `คนใน 100`; `value_at` and `limit_at`: when the voice says how many did as well, and the pass mark) · `verdict`, `extra?`: `{text, tone?, at?, then?}` · `source_label` |
-| `HundredPeople` | The 100 people who went by luck, and how many did as well | `title` · `count?` (small line under the title) · `fill?`: `{from, to}` (they walk in) · `lit?`: `{value, text, tone?, at?}` (`value` people light up; then `source_label` is required) · `say?`, `verdict?`: `{text, tone?, at?, then?}` · `source_label?` |
-| `ResultGrid` | Every market and side tried, passes standing out | `title` · `columns`: `{title, tone?}` · `rows`: `{name, sub?, results: [true, false]}` · `fill?`: `{from, to}` · `pass_at?` · `recount_at?` (counts the tries again) · `pass_word?` (default `ผ่าน`) · `luck?`: `{text, at?, then?}` · `source_label` |
+| `AskHook` | The belief, the question, a picture | `lines?`: up to 3 of `{text, tone?, at?}` (at most 2 with a picture in 9:16) · `question` · `question_at?` · `picture?` |
+| `LevelGauge` | A 0-100 indicator; the pointer goes past the high level, then below the low one | `title` · `high`, `low`: `{level, name, sub?, tone?, at?}` · `belief?`: `{text, tone?, at?}` |
+| `GuessCards` | Two sides to choose between, then the pass mark | `title` · `title_at?` (the question comes, and the cards take turns) · `cards`: exactly 2 of `{title, sub?, tone?, move?: "up"/"down", at?}` (`move` draws the price path) · `rule?`: `{title, text, picture?, at?, title_at?, then?}` · `source_label?` |
+| `SignalBars` | After the signal against an ordinary day, and the verdict | `title` · `count?` · `bars`: 2 of `{label, value, tone?, at?}` · `unit?` (after each value, `%` when left out) · `signed?` (`false` for a count: `25 ครั้ง`, not `+25 ครั้ง`) · `level_at?` (draws the gap) · `luck?`: `{text, value, limit, unit, at?, value_at?, limit_at?}` (`unit`: what the numbers count, `คนใน 100`; `value_at` and `limit_at`: when the voice says how many did as well, and the pass mark) · `verdict?`: `{text, tone?, at?}` · `extra?`: `{text, tone?, at?, then?}` · `source_label` |
+| `HundredPeople` | The 100 people who went by luck, and how many did as well | `title` · `count?` (small line under the title) · `fill?`: `{from, to}` (they walk in) · `lit?`: `{value, text, tone?, at?}` (`value` people light up; then `source_label` is required) · `say?`: `{text, tone?, at?, then?}` · `verdict?`: `{text, tone?, at?}` · `source_label?` |
+| `ResultGrid` | Every market and side tried, passes standing out | `title` · `columns`: `{title, tone?}` · `rows`: `{name, sub?, results: [true, false]}` · `fill?`: `{from, to}` · `pass_at?` · `recount_at?` (counts the tries again; only with `luck`) · `pass_word?` (default `ผ่าน`) · `luck?`: `{text, tone?, at?, then?}` · `source_label` |
 | `CanSay` | What the result does not say, and what it does | `cannot`, `can`: `{title, text, at?, text_at?}` (`text_at`: the text comes on its own word); `can` also takes `tone` |
 
 ```json
@@ -123,12 +123,12 @@ own time, `"then": {"text": "ไม่ถึง 5 คน", "at": "#rule"}`: a bo
 
 | Prop | Meaning |
 |---|---|
-| `layout` | `row`, `column`, or `grid` |
+| `layout` | `row`, `column`, or `grid`; left out, `column` in 9:16 and `row` in 16:9 |
 | `nodes` | `[{"id": "data", "label": "Data", "sub": "ราคา + volume"}]` |
 | `edges` | `[["data", "signal"], ...]` |
 | `steps` | `[{"at": "#signal", "activate": "signal", "packet": ["data", "signal"], "badge": {"text": "...", "tone": "warn"}}]` |
 
-Each step must `activate` one node (the others dim). `packet` and `badge` are optional. A
+Each step must `activate` one node (those not told yet are dim; in the `calm` look, all the others). `packet` and `badge` are optional. A
 badge stays on its node until the scene ends, or until `"until": <time>` inside the badge.
 
 ### `ChartReveal`
@@ -142,7 +142,7 @@ annotation; to compare two results, use two scenes.
 | `title` | Chart title |
 | `data` | See "Chart data and source labels" |
 | `source_label` | **Required**, see below |
-| `series_tone` | Tone of the series (default `accent`) |
+| `series_tone` | Tone of the series (default `accent`; `risk` for a `drawdown`) |
 | `lines` | Optional, `equity` only: indicator columns of the same file on the same axis, `[{"y": "ma50", "label": "MA 50", "tone": "warn"}]`. A legend names them; list the price column too when the viewer must tell it from the lines |
 | `reveal` | `{"from": 0.3, "to": "end-1.0"}`: the draw-on window |
 | `annotations` | `[{"at": "#drop", "x": 0.62, "text": "Drawdown −18%", "tone": "risk"}]`; `x` is 0–1 along the series. It points at the price, or at an indicator with `"on": "ma50"` (where two averages cross, the price is elsewhere). It appears at `at`, or when the curve reaches `x` if that is later. The badge finds a free spot beside its point |
@@ -165,7 +165,7 @@ annotation; to compare two results, use two scenes.
 | `tone` | Tone of the number |
 | `count_up` | `true` to animate from 0 |
 | `at` | When the number appears (or starts counting). Default 0.3 s; use a marker when the number is spoken later |
-| `source_label` | **Required** for any return, risk, or performance number |
+| `source_label` | **Required**, whatever the number |
 
 ### `EndCard`
 

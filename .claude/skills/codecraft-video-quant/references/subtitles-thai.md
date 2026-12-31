@@ -40,7 +40,7 @@ After `cc subs`, check the same marks on real frames from the video.
 
 ## Cue rules
 
-- Shorts: `≤ 4` words per cue. A number goes with the word beside it and is not counted (`25 จาก 28 ครั้ง` is one line).
+- Shorts: `≤ 4` words per cue. A number goes with the word beside it and is not counted (`25 จาก 28 ครั้ง` is one line); with a sign after it (`17%`) it counts.
 - Width limit: `≤ 790 px` on 9:16, `≤ 1200 px` on 16:9. `cc subs` measures every cue with the
   real font and fails on overflow.
 - Write technical terms in English in `display_text`, as [glossary.json](glossary.json) spells them,

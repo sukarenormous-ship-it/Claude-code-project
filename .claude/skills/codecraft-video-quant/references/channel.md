@@ -9,7 +9,7 @@ here and nowhere else: when two places disagree, that file is right.
 | What | Value now | Kept in | Change it |
 |---|---|---|---|
 | Narrator | A kind teacher with a researcher's habits, says `ผม`, never calls the maker a quant | [narrative.md](narrative.md#who-is-speaking) | owner |
-| Speaking voice | The man in `assets/voices/male.wav`, chosen by the owner by ear; `voice.backend` `local`, `speed` 1.0 | `assets/voices/`, `cc init` | owner |
+| Speaking voice | The man in `assets/voices/male.wav`, chosen by the owner by ear; `voice.backend` `local` (set at step 4; `cc init` starts silent), `speed` 1.0 | `assets/voices/` | owner |
 | How the accepted voice sounds | One sentence the owner heard and accepted | `assets/reference/voice.wav`, `voice.json` | owner |
 | English words the voice says badly | A recording per word, each accepted by ear | `assets/voices/male-words/` | owner, word by word |
 | Voice model | Two models at fixed revisions, fixed package versions | `MODELS`, `PACKAGES` in `scripts/codecraft/voice/local.py` | owner: another version can be another voice |
@@ -47,7 +47,7 @@ here and nowhere else: when two places disagree, that file is right.
 Change these to your own before the first clip; the rest of the skill does not know whose channel it is:
 
 1. This card, and [Who is speaking](narrative.md#who-is-speaking).
-2. `assets/art/`: your mascot and pictures. The owl is this channel's own character: do not publish with it.
+2. `assets/art/`: your mascot and pictures. Keep the names `owl-*.png` for the mascot: they are what makes it move with the voice. The owl is this channel's own character: do not publish with it.
 3. `assets/voices/male.wav` and `male.json`: a voice you may use (a described voice made by the model, or your own; never a copy of
    someone else's). Empty `male-words/`.
 4. `assets/reference/`: draw the three pictures again and keep a sentence of your own voice (its `README.md` says how).

@@ -2,7 +2,7 @@
 import re
 
 import pytest
-from codecraft.paths import SKILL_DIR
+from codecraft.paths import ART_DIR, SKILL_DIR
 
 PAGES = [SKILL_DIR / "SKILL.md", SKILL_DIR / "scripts" / "MAP.md", *sorted((SKILL_DIR / "references").glob("*.md"))]
 
@@ -38,3 +38,12 @@ def test_every_link_leads_somewhere(page):
 def test_every_page_is_named_in_skill_md():
     text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
     assert [p.name for p in PAGES[1:] if p.name not in text] == []
+
+
+def test_every_picture_a_page_names_is_kept_and_every_kept_one_is_named():
+    kept = {p.stem for p in ART_DIR.glob("*.png")}
+    for page in SKILL_DIR.rglob("*.md"):
+        named = set(re.findall(r"\bart:([a-z-]*[a-z])\b(?!-)", page.read_text(encoding="utf-8")))
+        assert named <= kept, f"{page.name} names {sorted(named - kept)}: not in assets/art"
+    told = (SKILL_DIR / "references" / "visual-system.md").read_text(encoding="utf-8")
+    assert not [p for p in sorted(kept) if f"`{p}`" not in told]

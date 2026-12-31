@@ -9,7 +9,8 @@ Not for a ratio, a cost or a portfolio (`Sharpe ratio เกิน 2 คือ�
 ## The whole data script
 
 `cc prices <episode_dir>` writes `data/prices.npz` with the channel's eight markets ([markets.json](markets.json); for others, name them:
-`"SET50=^SET50.BK"`. In an episode that has prices already, a named market is added to them). Prices are kept between episodes, so only the first run on a machine downloads. Then one file in `data/`:
+`"SET50=^SET50.BK"`. In an episode that has prices already, a named market is added to them). Prices are kept between episodes: a market is downloaded only when this machine does not have it, or has it more than 30 days
+old when a new episode asks. An episode stays on its first last day; `--until 2026-12-30` moves it to another, and its numbers with it: run the data script again. Then one file in `data/`:
 
 ```python
 """Every number the episode states. Reads prices.npz, writes rsi_summary.json.
@@ -132,7 +133,7 @@ pair their changes by date yourself. `follows` returns:
 | `days` | 4002 | pairs counted |
 | `slope` | 0.237 | the first one up 1%: the other up 0.24% on average  (`start_pct`: what the other did on average when the first one stood still) |
 | `r2_pct` | 6.53 | how much of the other's ups and downs the line accounts for, of 100 |
-| `others_as_steep_of_100` | 0 | the first one put beside the wrong day, every way there is (`others` of them): how many of 100 give a line as steep (`p`, the same as a share). `passed`: fewer than 5 |
+| `others_as_steep_of_100` | 0 | the first one put beside the wrong day, every way that is off by 20 days or more (`others` of them): how many of 100 give a line as steep (`p`, the same as a share). `passed`: fewer than 5 |
 | `steepest_other` | 0.054 | the steepest of those wrong lines |
 | `first_half_slope`, `second_half_slope` | 0.29, 0.196 | is it still so? `first_half_line_on_second_r2_pct`: how well the first half's line did on days it had not seen; below 0 is worse than guessing the average |
 | `rose_after_up_pct`, `rose_after_down_pct`, `rose_any_day_pct` | 55.8, 38.7, 48.1 | how often the other rose when the first one had risen, had fallen, and on any day |

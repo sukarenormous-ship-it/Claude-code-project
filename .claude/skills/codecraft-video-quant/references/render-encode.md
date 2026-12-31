@@ -21,11 +21,12 @@ face regions are unchanged by any overlay. Bring it in through template `Externa
 ```
 -c:v libx264 -preset fast -crf 17 -profile:v high -g 60
 -vf scale=out_color_matrix=bt709,format=yuv420p
+-colorspace bt709 -color_primaries bt709 -color_trc bt709
 -movflags +faststart
 ```
 
 - `-g 60` is a 2-second GOP at 30 fps.
-- No silent overwrite. Every file is written as `.part` and renamed when complete, and named by
+- No silent overwrite. Every video is written as `.part` and renamed when complete, and named by
   content hash (`build/scenes/full/s03-<hash8>.mp4`), so a changed scene gets a new name and an
   unchanged scene is reused. A manual ffmpeg command uses `-n`.
 - Audio: **AAC 256k**. Verify with `ffprobe`. Never ship ALAC.

@@ -13,7 +13,7 @@ Read at step 3 (`cc probe`), step 5 (`cc probe`, `cc qc`, `cc review`) and step 
 | Output | What to do with it |
 |---|---|
 | `storyboard.jpg` | Show the user at step 3. Each scene once, at its last moment, with its length and its words. A longer episode has more sheets (`storyboard_2.jpg`, `storyboard_3.jpg`): show them all |
-| `contact_sheet.jpg` | View once. Start / mid / end frame of every scene on one image |
+| `contact_sheet.jpg` | View once. Start / mid / end frame of every scene, 9 scenes to a sheet (10 in a long video; then `contact_sheet_2.jpg` and so on) |
 | `peak.jpg` | View at phone width. It must read in a ~3-second glance |
 | `lint.json` | Text off-frame, overlapping text, content inside the subtitle band, text smaller than 2.2% of the frame's short side |
 | `probe.json` | Motion scores per scene, and the fingerprint |
@@ -47,23 +47,23 @@ the scene in two. Never add decoration.
 **Two-tier smoke test:** `cc render --mode smoke` renders at half size (`540×960` for `T-Q1`,
 `960×540` for `T-Q2`) to check layout, pacing, and legibility before the full-size render.
 
-**Fingerprint lock:** `probe.json` stores a hash of the toolkit code, fonts, theme,
-`timeline.json`, `custom_scenes.py`, and chart data. `cc render --mode full` refuses to run when the current hash
+**Fingerprint lock:** `probe.json` stores a hash of the toolkit code, fonts, pictures, `timeline.json`, `custom_scenes.py`,
+and the episode's `data/`, `external/`, `audio_cache/` and `bgm/`. `cc render --mode full` refuses to run when the current hash
 differs. Re-run `cc probe` after any change.
 
 ## Final QC
 
 `cc qc` checks, and exits non-zero on any failure:
 
-- duration and fps match the timeline; video is H.264 High, `yuv420p`, `bt709`
-- audio is AAC (never ALAC); loudness and true peak within target ([audio.md](audio.md))
+- frame size, duration and fps match the timeline; video is H.264 High, `yuv420p`, `bt709`
+- audio is AAC (never ALAC) at 48 kHz; loudness, true peak and, without music, the hiss in the pauses within target ([audio.md](audio.md))
 - `freezedetect` and `blackdetect` report nothing unexpected
 - every chart scene carries its source label
 - no subtitle cue overflows or collides
 - words heard as something else in the takes `cc tts` listened to are listed again as a notice
 
 Not checked by `cc qc`: compare every number shown in a chart or metric against its source
-data yourself before you show the clip; the user listens on headphones for pitch and hiss.
+data yourself before you show the clip; the user listens on headphones.
 
 ## Review loop (step 5)
 
@@ -75,7 +75,7 @@ other scenes does not stop `cc tts --scenes <id>` or a preview, only the full re
 also draw differently with today's toolkit, so compare the untouched scenes of `build/probe/storyboard.jpg` with the clip the user has seen.
 
 For each note:
-1. `cc still --at <timestamp>` and look at the frame before changing anything. If the note
+1. `cc still --at <timestamp>` (with `--video`, the frame with its subtitles) and look at it before changing anything. If the note
    could mean either the scene text or the subtitle, ask the user which.
 2. Edit only that scene's entry in `timeline.json`. If words or numbers the viewer meets changed:
    update `facts.json`, `cc facts brief --scenes <id>`, a reviewer, `cc facts import`
