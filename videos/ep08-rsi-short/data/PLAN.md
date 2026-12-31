@@ -8,3 +8,9 @@ Belief: "RSI เกิน 70 ให้ขาย ต่ำกว่า 30 ให�
 - Main market: S&P 500. Others: Nasdaq 100, SET, Nikkei 225, gold, Bitcoin. 6 markets x 2 sides = 12 planned tests.
 - Tried afterwards, and to be reported as such: other holding times (5, 10, 40, 60 days) and each market's own best level.
 - Changed before any result: Yahoo holds 1 day of the SET index (^SET.BK), so the Thai market is TDEX (TDEX.BK, the SET50 fund) instead. Still 6 markets, 12 planned tests.
+
+# Changed after the first results (2026-12-31)
+
+The six-market results had been seen when these were made, so they are told as changes, not as part of the plan above.
+- Markets: the channel's eight (`cc prices`, prices to 2026-12-30), at the owner's word. PTT and AOT are new; the other six are the same. 8 markets x 2 sides = 16 tests. The rule, the 20 days and the pass mark did not change.
+- Tried afterwards, at the owner's word: 80 and 20 in place of 70 and 30, the same 20 days, all eight markets (16 tests). Told as tried afterwards.
