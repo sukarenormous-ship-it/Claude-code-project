@@ -35,11 +35,13 @@ it belongs in the earlier one. Import a module, not another file's private name:
 | `cc tts` | `voice/narration.py`; takes on disk: `episode/takes.py` |
 | The storyboard and the contact sheet | `video/sheets.py` |
 | Rendering · motion and layout checks · sound · final check | `video/render.py` · `video/probe.py`, `video/lint.py` · `video/sound.py` · `video/qc.py` |
-| The six steps, `cc status`, `cc gate`, `cc init` | `workflow/steps.py` |
+| The six steps, `cc status`, `cc gate` (approve, close, reopen), `cc init` | `workflow/steps.py` |
+| What `cc status` reads from the channel's notebook, and when it calls it old | `workflow/notebook.py` |
 | The review page · the delivery pack | `workflow/review.py`, `workflow/review.html` · `workflow/pack.py` |
 | One market from the feed, the price file · `cc prices`, the prices kept between episodes · indicators | `signals/prices.py` · `signals/store.py` · `signals/indicators.py` |
 | Is one signal luck? · many rules on many markets, other holding times, best setting | `signals/chance.py` · `signals/batch.py` |
 | Which function a command starts | `cc.py` |
+| The channel's pictures: the code that drew them, the owl's source pictures and character sheet | `assets/art/make/` (not part of the toolkit: run by hand, see its `README.md`) |
 
 ## To add something
 

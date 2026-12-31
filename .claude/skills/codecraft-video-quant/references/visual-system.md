@@ -54,7 +54,7 @@ A person, a book, a product or a place the script names:
 
 ## The channel's own pictures
 
-In `assets/art/`, drawn for this channel, used as `"picture": "art:<name>"`. `owl-think`, `owl-ok`, `owl-explain`, `owl-warn` are the
+In `assets/art/`, drawn for this channel, used as `"picture": "art:<name>"`. The code that drew them and the owl's source pictures are in `assets/art/make/`. `owl-think`, `owl-ok`, `owl-explain`, `owl-warn` are the
 mascot. The rest: `box`, `coin`, `dice`, `hourglass`, `magnifier`, `scales`, `shield`, `slips` (a box of paper slips, some up and some down: drawing by luck), `warning`.
 
 1. At most three scenes of a Short carry a picture; most scenes need none.

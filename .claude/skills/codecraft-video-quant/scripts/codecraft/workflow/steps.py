@@ -1,4 +1,4 @@
-"""The six steps: where an episode stands, what comes next, and the user's three approvals."""
+"""The six steps: where an episode stands, what comes next, the user's three approvals, and episodes that are closed."""
 from __future__ import annotations
 
 import argparse
@@ -10,6 +10,7 @@ from ..episode import fingerprint, timeline as T
 from ..episode.manifest import STEP_COMMAND, STEPS, read, timestamp, write
 from ..facts import decisions
 from ..validate import validate
+from . import notebook
 
 STOP_GATES = (2, 3, 5)     # the steps the user approves: the script, the storyboard, the finished clip
 
@@ -39,6 +40,15 @@ def approve(ep_dir: Path | str, gate: int, note: str) -> None:
     write(ep_dir, m)
 
 
+def close(ep_dir: Path | str, note: str | None) -> None:
+    """Mark an episode as not to be worked on (replaced, kept for reference), or with no note, open it again."""
+    m = read(ep_dir)
+    m.pop("closed", None)
+    if note is not None:
+        m["closed"] = {"note": note, "at": timestamp()}
+    write(ep_dir, m)
+
+
 def gate_ok(ep_dir: Path | str, gate: int) -> bool:
     """Is this step approved, and for step 5, approved for the current version?"""
     g = read(ep_dir)["approved_gates"].get(str(gate))
@@ -49,6 +59,8 @@ def next_step(ep_dir: Path | str) -> str:
     ep_dir = Path(ep_dir)
     m, tl = read(ep_dir), T.load(ep_dir)
     gates = m["approved_gates"]
+    if "closed" in m:
+        return f"closed: {m['closed']['note']} (to work on it again: `cc gate {ep_dir} reopen`)"
     if not (ep_dir / "manifest.json").is_file():
         return ("manifest.json is missing, so there is no record of what the user approved (a copy of the project can lose it). Do not start "
                 f"over: ask the user which steps they already said yes to, and record each with `cc gate {ep_dir} approve <2, 3 or 5> --note ...`")
@@ -124,6 +136,7 @@ def status_main(argv: list[str]) -> int:
     a = ap.parse_args(argv)
     if not a.episode_dir:
         eps = sorted(p.parent for p in Path("videos").glob("*/timeline.json"))
+        print("\n".join(notebook.report(Path("videos"), eps)))
         print("episodes under videos/:" if eps else "no episodes under videos/ yet; create one with `cc init videos/<epNN-slug>`")
         for ep in eps:
             print(f"  {ep}  -- next: {next_step(ep)}")
@@ -149,13 +162,21 @@ def status_main(argv: list[str]) -> int:
 
 
 def gate_main(argv: list[str]) -> int:
-    """cc gate <episode_dir> approve <step> --note "<what the user approved>" """
-    ap = argparse.ArgumentParser(prog="cc gate", description="Record the user's yes to step 2 (script), 3 (storyboard) or 5 (finished clip).")
+    """cc gate <episode_dir> approve <step> --note "<what the user approved>"  |  close --note "<why>"  |  reopen"""
+    ap = argparse.ArgumentParser(prog="cc gate", description="Record the user's yes to step 2 (script), 3 (storyboard) or 5 (finished clip); "
+                                 "or close an episode that will not be worked on, and open it again.")
     ap.add_argument("episode_dir")
-    ap.add_argument("action", choices=("approve",))
-    ap.add_argument("gate", type=int)
-    ap.add_argument("--note", required=True, help="what the user approved, in their words")
+    ap.add_argument("action", choices=("approve", "close", "reopen"))
+    ap.add_argument("gate", type=int, nargs="?", help="the step, for `approve`")
+    ap.add_argument("--note", help="what the user approved, or why the episode is closed, in their words")
     a = ap.parse_args(argv)
+    if (a.action == "approve") != (a.gate is not None) or (a.note is None) != (a.action == "reopen"):
+        print("use: cc gate <episode_dir> approve <2, 3 or 5> --note ...  |  cc gate <episode_dir> close --note ...  |  cc gate <episode_dir> reopen")
+        return 2
+    if a.action != "approve":
+        close(a.episode_dir, a.note)
+        print(f"{'closed' if a.action == 'close' else 'open again'}. next: {next_step(a.episode_dir)}")
+        return 0
     try:
         approve(a.episode_dir, a.gate, a.note)
     except ValueError as e:

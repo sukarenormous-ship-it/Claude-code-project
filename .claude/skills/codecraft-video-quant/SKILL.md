@@ -8,7 +8,7 @@ description: >-
   สคริปต์วิดีโอ, พากย์เสียง / TTS, ซับไตเติล, or to revise, re-render, QC, or package an
   episode; or mentions Codecraft, timeline.json, or an episode folder under videos/.
 metadata:
-  version: 2026-12-31.29
+  version: 2026-12-31.30
   base: codecraft-video (2026-12-17)
 ---
 
@@ -60,13 +60,14 @@ Do not edit the episode while a step runs; the step will refuse to record its re
 **Start of every session, and after any context compaction:** run `cc status`. It prints the
 approved steps, finished commands, and the next command from `manifest.json`, and says when an edit
 made a step out of date. Trust it over
-memory. With no episode folder it lists the episodes under `videos/`.
+memory. With no episode folder it opens with the channel's notebook and lists the episodes under `videos/` ([the notebook](#the-notebook)).
 
 Helper commands, usable at any step:
 
 | Command | Use |
 |---|---|
 | `cc gate <episode_dir> approve <n> --note "<what they approved>"` | Record the user's yes to step 2, 3 or 5 |
+| `cc gate <episode_dir> close --note "<why>"`, `cc gate <episode_dir> reopen` | An episode the user will not go on with (replaced, kept for reference): `cc status` stops asking for its next step · work on it again |
 | `cc facts`, `cc facts brief [--scenes <ids>]`, `cc facts import <answer> --by "<who>" --independent` | Check claims and numbers, write the reviewer's work order, store the review ([fact-check.md](references/fact-check.md)) |
 | `cc status <episode_dir> --times` | List when each scene starts and each `#marker` falls |
 | `cc still --at <time>` or `--scene <id> --t <scene_seconds>` | Render one frame to look at; `<time>` is seconds or `MM:SS.s`. Add `--video` to take the frame from the current subtitled video instead |
@@ -111,6 +112,20 @@ it needs no review and no new yes.
 
 After **any** edit to `timeline.json`, data, or `custom_scenes.py`: `cc facts` if words or numbers
 the viewer meets changed, `cc tts` if spoken words changed, then `cc probe` (it runs `cc validate` first), then carry on from the step you were at.
+
+## The notebook
+
+`videos/NOTEBOOK.md` is the channel's memory between sessions and between machines: what is going on, what waits for the user, what comes
+next, what is parked, and what the user decided that no guide holds yet. It is one page, in Thai. `cc status` prints its first three parts and says
+when it is older than the last approval, or too long.
+
+Write in it at three moments, in the same turn, and set its `ปรับล่าสุด` line to the time:
+
+1. **The user decides something**: their words, dated, under `ตัดสินแล้ว`; a rule that holds for every clip goes into the guide it belongs to instead.
+2. **A question to the user is left open at the end of a turn**: under `รอเจ้าของช่อง`, worded so that they can answer it without the chat. Take it out when answered.
+3. **A piece of work is finished, parked or dropped**: move its line.
+
+Before making anything new (a data script, a scene, a picture, a term), look at what is there: the notebook, the episode folders, `assets/`, and `cc status`.
 
 ## Episode folder
 
