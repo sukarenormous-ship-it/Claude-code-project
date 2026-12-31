@@ -147,6 +147,14 @@ def test_numbers_and_verdicts_reach_the_content_check():
     assert "props.cards[0].move" not in dict(claims.viewer_text({"props": PROPS["GuessCards"]}))
 
 
+@pytest.mark.parametrize("value,first,second", [(0, "luck.value", "luck.limit"), (8, "luck.limit", "luck.value")])
+def test_a_result_near_the_pass_mark_is_named_on_its_own_side_of_it(value, first, second):
+    """0 of 100 was written at the far right of the track, which then read as a scale running from 5 down to 0."""
+    luck = {**PROPS["SignalBars"]["luck"], "value": value, "unit": "คนใน 100"}
+    at = {b.id: b for b in build("SignalBars", luck=luck).boxes(7.9)}
+    assert at[first].x1 <= at[second].x0
+
+
 def test_shared_pictures_are_part_of_the_fingerprint(tmp_path, monkeypatch):
     before = fingerprint.code_hash()
     (tmp_path / "owl.png").write_bytes(b"x")

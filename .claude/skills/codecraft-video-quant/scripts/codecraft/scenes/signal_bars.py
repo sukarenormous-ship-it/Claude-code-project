@@ -79,10 +79,13 @@ class SignalBars(Board):
                        lambda lay: ImageDraw.Draw(lay).rounded_rectangle(track, c.px(22), fill=self.col("grid") + (255,)) or [])
             limit = (track[0], marks[1], tag(self.luck[1])[0] + c.px(300), marks[3])
             value = (tag(self.luck[0])[0], marks[1], track[2], marks[3])
-            if near:                                    # close together on the track: limit on the left, value on the right
+            below = near and self.luck[0] < self.luck[1]
+            if below:                                   # close together on the track: each named on its own side
+                value, limit = cols(marks, 0.36, c.px(20))
+            elif near:
                 limit, value = cols(marks, 0.5, c.px(20))
             self.later("limit", self.luck[2] + 0.4, self.words("luck.limit", f"เกณฑ์: ไม่ถึง {luck['limit']:g} {unit}", limit, SMALL, self.tone("risk"), align="l"))
-            self.later("value", self.luck[2] + 1.8, self.words("luck.value", f"{luck['value']:g} {unit}", value, SMALL, col, "extrabold", "l" if not near else "r"))
+            self.later("value", self.luck[2] + 1.8, self.words("luck.value", f"{luck['value']:g} {unit}", value, SMALL, col, "extrabold", "r" if near and not below else "l"))
             self.luck_col = col
         if verdict:
             self.later("verdict", self.at(verdict.get("at"), self.dur * 0.7), self.pill("verdict.text", verdict["text"], b, self.tone(verdict.get("tone"), "warn"), "verdict"))
