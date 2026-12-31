@@ -23,19 +23,27 @@ makes the story harder to follow, the story wins; only what is true never gives 
 
 **Write the six in the voice's own words before the outline.** They stand first under `โครงเรื่อง`. One that will not come means the topic is not understood yet: go back to `รู้อะไรบ้าง`.
 Moves 3 to 5 take the order the topic needs (the good of the moving average comes before the guess, because it makes both answers believable). For an idea or a word, move 3 is what
-someone decides differently once they know it, and the number of move 4 comes from a worked case or a simulation.
+someone decides differently once they know it, and the number of move 4 comes from a worked case or a simulation. For a belief, move 3 also gives the reason people have for it
+(`ลงแรงผิดปกติ คนเลยคิดว่าเดี๋ยวก็ต้องเด้งกลับ`), or "unusual" to "buy" is a jump.
+
+**One move is long, the others short.** The long one is where this topic is hard: how the line is made (linear regression, 77 s), the test (RSI, 91 s), the cost (moving average, 42 s). Opening
+10 to 13 s, the last two scenes 20 to 25 s. A first draft that gives every move its full due comes out near 230 s.
 
 What makes the moves hold together:
 
 1. **One question, one answer that does not turn round.** Test everything; tell what moves the answer. A second measure, other markets, other settings and the 100 people go on the
-   screen or to `เก็บ`. The 100 people are told when a number looks good and luck could do as well (RSI below 30); otherwise one line on the sheet says why not.
+   screen or to `เก็บ`. The 100 people are told when a number looks good and luck could do as well (RSI below 30); otherwise one line on the sheet says why not. The market that leads the story may be chosen after the results, as the one that shows the cause
+   best; then the clip also says how the others went (`บางตัวเงินเพิ่ม บางตัวเงินหาย แต่ไม่มีตัวไหนได้มากกว่าถือเฉยๆ`).
 2. **One cause for the good and the cost.** Finish `เพราะมัน… มันเลยดีตรง… แต่เสียตรง…` from move 2. Two lists with no common cause are heard as `บรรยายน้ำท่วมทุ่ง`. The cost is the
    price of the good, not a verdict: the viewer should still want to try it. When the test finds no good (RSI), that is the answer.
+   The voice says the link in one breath: `ขอบมันปรับตามราคาให้เอง พอราคาไหลลงจริงๆ ขอบก็เลื่อนตามลงไปด้วย`. Praised in one scene and blamed in another with nothing between, the same thing is heard as a contradiction.
 3. **One example from daily life, kept.** Numbers small enough to check in one's head, used again where a later scene needs them (60 cups against 46 is why the line is slow). Up is good in
    it when up is good on the chart: a shop's sales, not minutes stuck in traffic.
 4. **Each step is a picture that moves and comes with its reason**, before the viewer asks: `บวกกันตรงๆ ไม่ได้ เพราะมันหักล้างกันหมด`. A number on the screen that the voice does not
-   account for is explained or removed.
+   account for is explained or removed. The number that gives another its meaning is said, not only shown (57 baht, and 182 for just holding); the period, the count and `ไม่รวม fee` may stay in the small print.
 5. **The plain words are said aloud**: `คิดจากอะไร`, `เอาไปใช้ยังไง`, `ข้อดีคือ`, `ข้อเสียคือ`. Two good points and two costs at most in a Short, each in the scene that shows it.
+6. **The last scene asks only for what the clip has shown.** After a fall that did not bounce, `ถ้ารอบนี้ไม่เด้ง เราจะทำยังไง` can be answered. `ยอมเสียแค่ไหน`, in a clip that never spoke of a way out, opens a new topic, and so does
+   `หยุดดูก่อน` without saying at what.
 
 The three whole scripts: moving average, scene by scene with the job of each, in [example-tool.md](example-tool.md); RSI in [example-rsi.md](example-rsi.md); linear regression in the channel's
 `videos/ep09-linear-regression/script.md`.
@@ -136,6 +144,7 @@ the name people in the field use, at that same rung. A viewer left with the idea
   it is never goes to `เก็บ`.
 - **The kinds it comes in.** The kind this clip worked out is named, and so are the others viewers have on their screens (Simple, Exponential), in one scene, where the story asks for them: it is slow,
   so there is a quicker one. Which kind is better is another clip.
+  When the variants are only settings (20 days and 2 times), one line on the screen says that they can be changed and what that did to the result.
 
 When the steps and the test do not fit in one Short, the principle is a clip of its own, comes first, and keeps a small test of its own to ask and answer.
 
@@ -363,7 +372,7 @@ missing, and show them that list with the script:
 
 1. The script follows `โครงเรื่อง`, which the user agreed to, and all [six moves](#the-idea-every-script-shares) are heard in it: each scene is a rung in the ladder's order, every term and every step of a calculation comes before it is used, and nothing rests on a `[จำได้]` line. One question is asked first and answered last; the angle is the one the data gave.
 2. Every number is in `data/*.json` or on a quoted page, written in digits (the toolkit writes them out for the voice), with its period and its condition in the same scene.
-3. Before any result: what is measured, on what, since when, compared with what, and the pass mark.
+3. Before any result: what is measured, on what, since when, and compared with what; where the verdict hangs on luck, the pass mark too.
 4. Each result stands beside its comparison and the number of cases it rests on, spoken or on screen. `ไม่ผ่าน` also says which it is: it did not help, or it helped no more than luck did.
 5. Luck is worked out: how many of 100 do as well, how many things were tried, how many luck alone would pass. It is told where the verdict hangs on it; otherwise this line says why it is not.
 6. The conclusion is no wider than the test, and rests only on what the voice has said; a result that goes against it is answered beside it, not left a scene earlier; both sides are told; what was left out or not tested is said in a scene.
@@ -437,8 +446,8 @@ these scripts, and no program catches it.
 Asking for natural Thai while writing does not remove translated Thai; reading the draft again as a separate task does. So before the
 user sees a script (a translated article too):
 
-1. Give each scene's spoken words with what is on the screen (`เสียง:`, `จอ:`), numbered, to an agent with a fresh context: no sources, nothing about
-   what you meant. Words alone hide a screen that shows a number nobody explains. Its whole prompt is:
+1. Give each scene's spoken words with what is on the screen (`เสียง:`, `จอ:`), numbered, to an agent with a fresh context (no such agent at hand: tell the user the reading is still owed; do not start a run that is paid
+   for on its own): no sources, nothing about what you meant. Words alone hide a screen that shows a number nobody explains. Its whole prompt is:
 
    > คุณเป็นคนไทยที่กำลังฟังคลิปนี้ครั้งแรก ไม่ใช่ผู้เชี่ยวชาญ ไม่ต้องเปิดไฟล์หรือค้นอะไร อ่านทีละบรรทัดตามลำดับ รอบเดียว แล้วตอบเป็นตาราง
    > ทุกบรรทัด: (ก) เข้าใจว่าบรรทัดนี้บอกอะไร พูดด้วยคำของตัวเอง ถ้าไม่เข้าใจให้บอกว่าตรงไหน (ข) ท่อนไหนที่คนไทยไม่พูดแบบนี้เวลาคุยกัน

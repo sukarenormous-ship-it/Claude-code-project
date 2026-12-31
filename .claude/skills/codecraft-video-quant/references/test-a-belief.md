@@ -15,7 +15,7 @@ Fixed before looking at any result (2026-12-31):
   belief      RSI(14) closes above 70: sell. Closes below 30: buy.
   test        the 20 trading days after each signal, against an ordinary 20 days of the same market
   pass mark   of 100 people who trade as often on other dates, fewer than 5 do as well
-  markets     the channel's eight; the S&P 500 is told first
+  markets     the channel's eight, all of them reported; which one leads the story is chosen by what it shows
 Tried afterwards, and told as such: 80 and 20, other holding times, each market's own best level.
 Price only: no dividends, fee or slippage.
 """
