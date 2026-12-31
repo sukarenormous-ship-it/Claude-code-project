@@ -10,7 +10,7 @@ Read at step 1 (topic) and step 2 (script).
 
 | ID | Format | Runtime and grid | Structure |
 |---|---|---|---|
-| `T-Q1` | Short explainer | 45–70 s for one idea, over two minutes for a tested belief with two sides ([Length](#length)) · `1080×1920 @ 30 fps` | Contrarian Hook (3 s) → Flow + Case → Gain vs Trade-off → `DO / DON'T` → CTA. A belief that is tested has [its own story](#testing-a-belief-the-channels-own-story) instead |
+| `T-Q1` | Short explainer | 45–70 s for one idea, over two minutes for a tested belief with two sides ([Length](#length)) · `1080×1920 @ 30 fps` | Contrarian Hook (3 s) → Flow + Case → Gain vs Trade-off → `DO / DON'T` → CTA. A tool has [its core content](#know-the-whole-topic-then-choose) instead, a belief that is tested [its own story](#testing-a-belief-the-channels-own-story) |
 | `T-Q2` | Long deep-dive | 2.5–6 min · `1920×1080 @ 30 fps` | Hook (15–20 s) → **3 Acts** (each: Hook → Mechanism / Chart → Trade-off → Rule) → Summary + End Card |
 
 ## Who is speaking
@@ -88,25 +88,39 @@ what is only quoted is where a script goes wrong with confidence.
 | `กี่คลิป` | the one question this clip answers, and what happens to the rest: `คลิปเดียวจบ`, or the clips it is split into ([One clip, or several?](#one-clip-or-several)) |
 | `คนดู` | who, and what they already know. Unless the user says otherwise: someone with a trading app who has never studied this topic |
 | `บันได` | the ideas in the order they are told, one line a rung. A rung uses only the rungs before it and what `คนดู` already knows. The first rung is something from daily life, or something they have seen on their own screen. A new term is written at the rung that explains it. A calculation gets a rung for each step: a number the viewer cannot work out from what they have been shown is a jump |
+| `ใช้ยังไง · ข้อดี · ข้อเสีย` | a tool only: each as the sentence the voice will say, then the one cause both come from ([the core content](#know-the-whole-topic-then-choose)) |
 | `เอา / เก็บ / ไม่เอา` | every line under `ทำจากอะไร` and `คนใช้ยังไง`: in this video, kept for the long one, or left out and why. Leaving out a part the viewer sees on their own screen needs a reason they would accept, said in the video or its description |
 
 The belief story and the five-beat pattern below arrange the rungs; they do not replace them. A topic that is an idea rather than a
 belief (a concept, what a word means) is mostly ladder: start from what the viewer knows, show the idea working once, then give it
 the name people in the field use, at that same rung. A viewer left with the idea but not its name cannot look it up or recognise it elsewhere.
 
-**When the topic is a tool: the principle inside the story.** The user's yardstick (2026-12-31) is the RSI Short: easy to follow and `เห็นภาพ`.
-Beside it, the first script on linear regression had the story and lost the principle (the squaring stood on the screen as an unexplained `14`), and
-the second had the principle and lost the story. A script on a tool has both:
+**When the topic is a tool: the core content.** The user on the moving average Short (2026-12-31): `perfect เลย`, and `ทีมเราควรเขียนได้แบบนี้ เพราะถ้ามองดีๆ มันคือ core
+content และสอดคล้องไปกับ RSI และ linear regression`. The whole script, scene by scene, with those two beside it: [example-tool.md](example-tool.md). After a Short on a tool the
+viewer can answer five questions, and the voice asks or names each one in these plain words:
 
-1. **The story around it is the belief's**: what the viewer has seen people do with the tool, and does it hold → the tool → the guess → the answer →
-   what can be said. `เคยเห็นคนลากเส้นแล้วลากต่อไปข้างหน้าไหมครับ แล้วเชื่อได้แค่ไหน`.
-2. **How much of the calculation**: as much as the viewer needs to tell a friend how it comes about. A reading on a scale needs one sentence and the
-   needle (RSI: `ว่าฝั่งขึ้นหรือฝั่งลงแรงกว่ากัน`). A procedure (a line, a channel, an average of averages) needs its steps, one a scene, in numbers small
-   enough to check in one's head, and the step that makes it what it is never goes to `เก็บ`.
-3. **Each step is a picture that moves and comes with its reason**, before the viewer asks: `บวกกันตรงๆ ไม่ได้ เพราะมันหักล้างกันหมด`; each miss opens into
+| The viewer can say | The voice says | How it is told |
+|---|---|---|
+| What it is worked out from | `คิดจากอะไร` | one example from daily life, in numbers small enough to check in one's head, used again wherever a later scene needs it. Up is good in it when up is good on the chart: a shop's sales, not minutes stuck in traffic |
+| How to use it tomorrow | `เอาไปใช้ยังไง` | first in the example (`เอาวันนี้ไปเทียบกับค่าเฉลี่ย`), then on the chart: what to look at, when to act, when to come back |
+| What it is good at | `ข้อดีคือ` | on real prices, beside doing nothing |
+| What it costs | `ข้อเสียคือ` | after the guess, and out of the working they have just seen: `ค่าเฉลี่ยมันช้า` |
+| How far to trust it | | one picture that holds the good and the cost together (`เหมือนจ่ายค่าประกัน`), where it helped less, how to check it on their own stock, and a question about themselves |
+
+1. **One cause gives both the good and the bad.** Finish this from the working before writing a scene: `เพราะมัน… มันเลยดีตรง… แต่เสียตรง…`. Moving average: it is an average, so it is slow: a
+   long fall leaves time to get out, a choppy market fools it. Linear regression: far misses count much more, so one line fits best, and one odd day bends it. The good
+   and the bad with no common cause are two lists, and the listener hears `บรรยายน้ำท่วมทุ่ง`: go back to `ทำจากอะไร`.
+2. **One question, and an answer that does not turn round.** Test everything; tell what moves the answer. A second measure, other markets, other settings and the 100 people go on the
+   screen or to `เก็บ`. The 100 people are told when a number looks good and luck could do as well (RSI below 30); when the result passes easily, or nothing is claimed for it, one line on the sheet says so.
+3. **The cost is told as the price of the good, not as a verdict on the tool.** Two of each at most in a Short. When the test finds no good (RSI), that is the answer, and the story is
+   [the belief's](#testing-a-belief-the-channels-own-story).
+4. **The kinds it comes in.** The kind this clip worked out is named, and so are the others viewers have on their screens (Simple, Exponential), in one scene, where the story asks for them: it is slow,
+   so there is a quicker one. Which kind is better is another clip.
+5. **How much of the calculation**: as much as the viewer needs to tell a friend how it comes about. A reading on a scale needs one sentence and the
+   needle (RSI: `ว่าฝั่งขึ้นหรือฝั่งลงแรงกว่ากัน`). A procedure (a line, a channel, an average of averages) needs its steps, one a scene, and the step that makes it what
+   it is never goes to `เก็บ`.
+6. **Each step is a picture that moves and comes with its reason**, before the viewer asks: `บวกกันตรงๆ ไม่ได้ เพราะมันหักล้างกันหมด`; each miss opens into
    a square, the line turns and the squares shrink; `ยิ่งทายห่าง ก็ยิ่งโดนลงโทษหนัก`. A number on the screen that the voice does not account for is explained or removed.
-4. **What it is good at and what to watch for** (the user agreed, 2026-12-31): two of each at most in a Short, each inside the scene that shows it, never a
-   scene that lists them. The full list is for the long video.
 
 When the steps and the test do not fit in one Short, the principle is a clip of its own, comes first, and keeps a small test of its own to ask and answer.
 
@@ -162,8 +176,8 @@ the data gave, and where it stands. The user sees it with the first outline; eac
 
 ## Testing a belief: the channel's own story
 
-Use this whenever the topic is something people already believe or trade on (an indicator, a famous
-number, a saying). Full scripts in both lengths: [example-rsi.md](example-rsi.md). For a topic with
+Use this whenever the topic is something people already believe or trade on (a famous number, a rule, a
+saying). For a tool, [the core content](#know-the-whole-topic-then-choose) says what is told, and this section how its test is told. Full scripts in both lengths: [example-rsi.md](example-rsi.md). For a topic with
 nothing to test (how a system works, what a term means), use the five-beat pattern below. A term people trust (`Sharpe ratio เกิน 2 คือดี`) is
 both: explain it in one scene, then test the belief about it. For a belief,
 this story replaces the preset's structure: no `DO / DON'T` scene is needed.
@@ -223,7 +237,7 @@ as plainly as one that fails. When the data does not support the angle you start
 |---|---|---|
 | Spine | belief → origin → how people use it → the turn → test → objection → conclusion | belief → why people believe it → **the viewer guesses** → answer → "what about others?" → conclusion → question |
 | Ways of using it | all the common ones | one |
-| Origin and formula | told, with a small worked example in round numbers (`ขึ้นรวม 8 บาท ลงรวม 2 บาท RSI ก็คือ 80`) | one sentence on what it looks at when it is a reading on a scale; its steps when it is a procedure ([the principle inside the story](#know-the-whole-topic-then-choose)) |
+| Origin and formula | told, with a small worked example in round numbers (`ขึ้นรวม 8 บาท ลงรวม 2 บาท RSI ก็คือ 80`) | one sentence on what it looks at when it is a reading on a scale; its steps when it is a procedure ([the core content](#know-the-whole-topic-then-choose)) |
 | The method of the test | a picture from daily life, then how the test was set up and why | the picture from daily life only (`100 คนที่ไม่ดู RSI`) |
 | The belief's own numbers (`70` and `30`) | where they come from, that they are settings and not a law, other settings people use, and what those gave | one sentence: they are numbers someone chose to start with, and what the next common choice gave (`80 กับ 20 ก็ลองแล้ว`) |
 | Names of methods | only one the viewer could look up and use (`out-of-sample`), with what it means | none |
@@ -245,7 +259,7 @@ Short:
 | 1. Belief | what people say, in their words; the question; an offer to go and look together |
 | 2. Why believed | the parts marked `เอา` in the outline, each in one breath (what it looks at, what high and low mean), why the belief makes sense. Grant that it does |
 | 3. The test | the data, since when, what is watched, for how long |
-| 3a. Luck | why one good number is not enough, with something from daily life (many people tossing coins); then the 100 people and the pass mark |
+| 3a. Luck | when the verdict hangs on it: why one good number is not enough, with something from daily life (many people tossing coins); then the 100 people and the pass mark |
 | 3b. Guess | its own short scene, after a pause: two answers, both believable |
 | 4. Answer, side one | the verdict first in plain words, then the number, then the same thing on ordinary days |
 | 5. Answer, side two | the verdict, the number, then how many of the 100 did as well |
@@ -332,11 +346,11 @@ Step 2 is where a script is cheap to change. After it come a review of every sce
 every second of voice. So before the user is asked, answer each line below at the end of `script.md`, with yes or with what is
 missing, and show them that list with the script:
 
-1. The script follows `โครงเรื่อง`, which the user agreed to: each scene is a rung in the ladder's order, every term and every step of a calculation comes before it is used, and nothing rests on a `[จำได้]` line. One question is asked first and answered last; the angle is the one the data gave.
+1. The script follows `โครงเรื่อง`, which the user agreed to, and for a tool the voice answers all five questions of [the core content](#know-the-whole-topic-then-choose): each scene is a rung in the ladder's order, every term and every step of a calculation comes before it is used, and nothing rests on a `[จำได้]` line. One question is asked first and answered last; the angle is the one the data gave.
 2. Every number is in `data/*.json` or on a quoted page, written in digits (the toolkit writes them out for the voice), with its period and its condition in the same scene.
 3. Before any result: what is measured, on what, since when, compared with what, and the pass mark.
 4. Each result stands beside its comparison and the number of cases it rests on, spoken or on screen. `ไม่ผ่าน` also says which it is: it did not help, or it helped no more than luck did.
-5. Luck is dealt with: how many of 100 do as well, how many things were tried, how many luck alone would pass.
+5. Luck is worked out: how many of 100 do as well, how many things were tried, how many luck alone would pass. It is told where the verdict hangs on it; otherwise this line says why it is not.
 6. The conclusion is no wider than the test, and rests only on what the voice has said; a result that goes against it is answered beside it, not left a scene earlier; both sides are told; what was left out or not tested is said in a scene.
 7. Told, not written ([Talk like a kind teacher](#talk-like-a-kind-teacher)); the speaker claims no title and asks for no trust.
 8. Every English term is in the glossary, explained where it is first said, and the voice has a way to say it ([audio.md](audio.md)).
@@ -417,10 +431,13 @@ user sees a script (a translated article too):
    > ท้ายตารางตอบสั้นๆ: คนพูดฟังเป็นคนแบบไหน และมีตรงไหนที่ฟังเหมือนอ่านให้ฟัง ดูถูกคนฟัง หรือเยิ่นเย้อบ้าง
    > แล้วตอบอีกสามข้อ: (1) ฟังจบแล้ว คลิปนี้บอกอะไรคุณ ตอบหนึ่งประโยค (2) คำไหนโผล่มาก่อนที่จะมีใครอธิบาย (3) ตรงไหนที่รู้สึกว่าข้ามขั้น คือต้องรู้อะไรบางอย่างที่คลิปยังไม่ได้บอก
    > (4) เลขหรือคำบนจอตัวไหนที่เสียงไม่ได้อธิบาย (5) ถ้าคลิปพูดถึงเครื่องมือ เล่าให้เพื่อนฟังทีละขั้นว่ามันคิดมาจากอะไร ขั้นไหนบอกไม่ได้ให้บอก
+   > (6) ถ้าพรุ่งนี้จะเอาไปใช้ จะใช้ยังไง ข้อดีคืออะไร ข้อเสียคืออะไร เพราะอะไร ข้อไหนตอบไม่ได้ให้บอก (7) ฟังจบแล้วรู้สึกกับเครื่องมือนี้ยังไง และตรงไหนที่ขัดกันเอง (8) ก่อนอ่าน คุณเห็นอะไรเกี่ยวกับคลิปนี้มาแล้วบ้าง
 
    For an article, `ฟังคลิป` becomes `อ่านบทความ` and `พูดแบบนี้เวลาคุยกัน` becomes `เขียนแบบนี้`.
 2. Compare (ก) with what the line is meant to say. A line understood wrongly comes first, however smooth it is. Compare the reader's one
-   sentence with `แก่น`: when they differ, or the reader names a jump, the outline is what is wrong. Go back to the ladder, not to the words.
+   sentence with `แก่น`: when they differ, or the reader names a jump, or cannot say how to use the tool, its good and its cost, the outline is what is wrong. Go back to the ladder, not to the words.
+   A script can be understood line by line and still not be wanted: the first one on moving average was. A reader who had seen the user's words on this script (question 8: the notebook
+   may reach it) counts for what it stumbled on, not for whether it likes it.
 3. Rewrite with the source and the data open. Never paste a suggestion in unchecked: `ถึงจะเชื่อว่าไม่ฟลุก` was smooth, and wrong,
    because passing a test is not proof. For a line that says how something was counted, work out from the data the number its words
    literally describe; when that is not the number in the line, the line is wrong. Do this before the user

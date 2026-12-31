@@ -23,10 +23,10 @@ claim to be a quant · English terms kept · under 3 minutes · nothing in the c
 - The writer could not start a fresh reader itself, so the first draft had skipped that step; the report was handed to it raw, with no hints. **The step is what
   turned the draft into a script: a script shown without it is not finished.**
 - Told by the writer about the guide: the preset table still sent a tested belief to a `DO / DON'T` scene (fixed in `.45`); `codecraft.signals` has no money at the
-  end and no deepest fall, so it wrote its own (`data/gen_ma.py`): move it into the skill when an episode needs it.
+  end and no deepest fall, so it wrote its own ([gen_ma.py](../../../videos/ep12-moving-average/data/gen_ma.py)): move it into the skill when a second episode needs it.
 - Cost: 19 minutes to the first draft, 7 more for the second; about 260,000 tokens for the writer, 160,000 for its two readers.
 
-Not measured: a second run, a topic with no prices to test, whether the owner likes it. To make it an episode, copy the folder to `videos/` and run `cc prices`.
+Not measured: a second run, a topic with no prices to test, whether the owner likes it. The data scripts and their results moved to the episode with the approved script.
 
 ## What the owner said, and the rewrite
 
@@ -41,7 +41,7 @@ whether a listener followed the script, not whether it was the script the owner 
 | The drawback | | follows from the principle just taught (squares) | a result, its cause only in small text |
 | "How it is used", "the good", "the bad" said aloud | no (it tests a formula everyone knows) | use and drawback, yes | no |
 
-[script-short.md](moving-average/script-short.md) puts those right: one cause (an average is slow) gives both the good and the bad, the shop runs through, about 145 s.
+The short version ([script.md](../../../videos/ep12-moving-average/script.md) of the episode) puts those right: one cause (an average is slow) gives both the good and the bad, the shop runs through, about 145 s.
 Two new listeners read it on the way; the second could say how to use it, its good and its bad, and answered `อยากลอง`. Their stumbles are put right in the file;
 nobody has read those last lines fresh. Whether the owner wants it is not known yet, and the guide is not changed until they say so.
 
@@ -52,3 +52,8 @@ A lesson for the outline: "the kinds it comes in" is part of what is told, or th
 
 The start-of-session hook prints the notebook to every agent, a "fresh" reader too: the last one said that it had seen the owner's words on this script before reading. Its
 stumbles stand; its liking for the tool is worth less. A reader's order should not be answered by an agent that has seen the notebook.
+
+## The yes, and what went into the guide (2026-12-31)
+
+`ผมว่ามัน perfect เลยสำหรับ moving average แบบ short`, and `จริงๆ ทีมเราควรเขียนได้แบบนี้ เพราะถ้ามองดีๆ มันคือ core content และสอดคล้องไปกับ RSI และ linear regression`. The script is
+now episode 12. The guide (`2026-12-31.47`) holds the way of telling as "the core content" in `references/narrative.md`, with the script scene by scene in `references/example-tool.md`.

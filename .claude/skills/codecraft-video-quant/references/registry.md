@@ -102,3 +102,6 @@ One more run (`2026-12-31.43`), on moving average, from one sentence to a finish
 draft; four places a listener lost were not, and only the fresh reader found them. The writer then put them right from the raw report. So the second pass
 is never skipped, and a writer that cannot start a reader says so before showing the script. Record: `docs/superpowers/trials/moving-average-script.md` of the
 channel's repository.
+
+2026-12-31, `.47`: "the core content" for a script on a tool ([narrative.md](narrative.md#know-the-whole-topic-then-choose), [example-tool.md](example-tool.md)), from the moving average Short the user called
+`perfect`. Before it, the guide asked that a tool be tested and only allowed its good and its cost to be told; it did not ask that the viewer be able to use it.
