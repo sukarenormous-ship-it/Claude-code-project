@@ -9,6 +9,7 @@ import numpy as np
 from ..episode import timeline as T
 
 MIN_COVERAGE = 0.9      # share of the script's characters that must be heard; good takes give 0.95-1.00
+PACE = 13.8             # characters a second in the channel's local voice, numbers written out and single spaces counted (two finished clips, 30 scenes)
 DROPPED = 3             # a word is lost when this many Thai letters of the script have nothing in their place (ไม่, ได้, เกิน)
 NEAR = 8                # a marker's time counts only when this many characters after it...
 NEAR_HIT = 3            # ...hold this many that were heard
@@ -28,6 +29,12 @@ def spoken(words: str) -> str:
     """Numbers written out in Thai, so the voice never guesses how to read them. The space that sets a number
     apart from its Thai neighbours is dropped with it: the voice would pause there."""
     return _SAY_RE.sub(lambda m: m["keep"] or T.read_number(T.NUMBER_RE.fullmatch(m["number"])), words)
+
+
+def seconds(words: str) -> float:
+    """About how long the channel's voice takes to say it. Over a whole clip this was within 2% of the real voice;
+    one scene can be a third off, most of all a scene full of numbers."""
+    return len(spoken(T.spoken_text(words))) / PACE
 
 
 def _letters(s: str) -> list[str]:

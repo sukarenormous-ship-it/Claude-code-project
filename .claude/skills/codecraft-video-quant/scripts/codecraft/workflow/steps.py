@@ -10,7 +10,7 @@ from ..episode import fingerprint, timeline as T
 from ..episode.manifest import STEP_COMMAND, STEPS, read, timestamp, write
 from ..facts import decisions
 from ..validate import validate
-from . import notebook, shelf
+from . import draft, notebook, shelf
 
 STOP_GATES = (2, 3, 5)     # the steps the user approves: the script, the storyboard, the finished clip
 
@@ -155,6 +155,8 @@ def status_main(argv: list[str]) -> int:
     print(f"approved steps: {gates or 'none'}")
     print(f"content check: {f'{len(open_)} to fix (`cc facts {ep}`)' if (open_ := decisions.blockers(ep)) else 'clear'}")
     print(f"steps done: {', '.join(n for n in STEPS if n in m['steps']) or 'none'}")
+    if (ep / "script.md").is_file() and "2" not in m["approved_gates"]:
+        print("\n".join(draft.report(ep)))
     if a.times:
         starts = T.scene_starts(tl)
         print("scene, start in the episode, length; markers in seconds from the scene's start:")

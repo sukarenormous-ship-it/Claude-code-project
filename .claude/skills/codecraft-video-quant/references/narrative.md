@@ -253,6 +253,8 @@ For the five-beat pattern (a tested belief opens with `AskHook`). Say in `script
 
 - The channel's `local` voice says about 13.8 characters of Thai a second (letters, vowels, tone marks and single spaces counted), measured on the
   12 scenes of the RSI Short: from 11.7 in a scene full of numbers to 16.3. Add 0.55 s a scene. Two minutes hold about 1,600 characters. Another voice may differ.
+- Do not count by hand: `cc status <episode_dir>` prints this for a script that has no yes yet, each scene and the whole. Over a whole clip the
+  estimate was within 2% of the finished voice (RSI Short 0.9%, quant Short 1.6%); a single scene can be a third off, most of all one full of numbers.
 - Thai narration runs at about 3–4 syllables per second. A 5-minute video is about
   650–800 Thai words.
 - Treat this as a drafting budget only. Real scene durations come from the generated WAVs
@@ -279,7 +281,7 @@ missing, and show them that list with the script:
 7. Told, not written ([Talk like a kind teacher](#talk-like-a-kind-teacher)); the speaker claims no title and asks for no trust.
 8. Every English term is in the glossary, explained where it is first said, and the voice has a way to say it ([audio.md](audio.md)).
 9. Read aloud once, as the voice will say it: no number, year or term a speaker would stumble on, no scene ending on its key word, a space only where the speaker breathes.
-10. With it: the length estimated at the voice's pace ([Script pacing](#script-pacing)), what differs from the template and why, what the fresh reader stumbled on, and its one sentence beside `แก่น` ([The second pass](#the-second-pass)). A draft that fails lines 1 to 7 is rewritten before any reader sees it.
+10. With it: the length `cc status <episode_dir>` gives ([Script pacing](#script-pacing)), what differs from the template and why, what the fresh reader stumbled on, and its one sentence beside `แก่น` ([The second pass](#the-second-pass)). A draft that fails lines 1 to 7 is rewritten before any reader sees it.
 
 A topic with nothing to test answers 3 to 5 with "nothing to test" and says what it shows instead.
 

@@ -31,13 +31,14 @@ it belongs in the earlier one. Import a module, not another file's private name:
 | The brief for the independent reviewer, and its answer | `facts/reviewer.py` |
 | `facts.md` · what an approval covers | `facts/report.py` · `facts/decisions.py` |
 | The channel's own voice · how it sounds · a paid voice | `voice/local.py`, `voice/worker.py` · `voice/trim.py` · `voice/gemini.py` |
-| When each word was heard, which were misread | `voice/transcript.py` |
+| When each word was heard, which were misread; how long the voice takes to say a line (`seconds`) | `voice/transcript.py` |
 | English words cut from a recording | `voice/words.py`; the recordings: `assets/voices/male-words/` |
 | `cc tts` | `voice/narration.py`; takes on disk: `episode/takes.py` |
 | The storyboard and the contact sheet | `video/sheets.py` |
 | Rendering · motion and layout checks · sound · final check | `video/render.py` · `video/probe.py`, `video/lint.py` · `video/sound.py` · `video/qc.py` |
 | The six steps, `cc status`, `cc gate` (approve, close, reopen), `cc init` | `workflow/steps.py` |
 | What `cc status` and `cc init` say is already there: in each episode, and for the whole channel | `workflow/shelf.py` |
+| What `cc status <episode_dir>` says of a script with no yes yet: length, words not settled, lines from memory | `workflow/draft.py` |
 | What `cc status` reads from the channel's notebook, and when it calls it old | `workflow/notebook.py` |
 | The review page · the delivery pack | `workflow/review.py`, `workflow/review.html` · `workflow/pack.py` |
 | One market from the feed, the price file · `cc prices`, the prices kept between episodes · indicators | `signals/prices.py` · `signals/store.py` · `signals/indicators.py` |

@@ -1,4 +1,6 @@
 """script.md is read the same way by every command that needs it."""
+import pytest
+
 from codecraft.episode import script
 
 TEXT = """# RSI เกิน 70 ต้องขาย จริงไหม (Short)
@@ -54,3 +56,25 @@ def test_a_script_with_no_table_has_no_scenes():
 def test_a_table_that_is_not_about_scenes_is_passed_over():
     text = "## รู้อะไรบ้าง\n\n| ค่า | ความหมาย |\n|---|---|\n| 70 | overbought |\n\n| ฉาก | เสียงพูด | บนจอ |\n|---|---|---|\n| 1 | ก | ข |\n"
     assert [r.id for r in script.scenes(text)] == ["1"]
+
+
+def test_a_table_whose_columns_are_not_words_then_screen_is_refused_and_not_guessed():
+    with pytest.raises(script.ScriptError) as e:
+        script.scenes("| ฉาก | บนจอ | เสียงพูด |\n|---|---|---|\n| 1 | ภาพ | คำ |\n")
+    assert "`| ฉาก | บนจอ | เสียงพูด |`" in str(e.value) and "| ฉาก | เสียงพูด | บนจอ |" in str(e.value)
+
+
+def test_a_table_with_only_two_columns_is_refused():
+    with pytest.raises(script.ScriptError):
+        script.scenes("| ฉาก | เสียงพูด |\n|---|---|\n| 1 | คำ |\n")
+
+
+def test_a_row_with_a_cell_missing_is_refused_by_its_name():
+    with pytest.raises(script.ScriptError) as e:
+        script.scenes("| ฉาก | เสียงพูด | บนจอ |\n|---|---|---|\n| 1 | ก | ข |\n| 2 | ค |\n")
+    assert "row `2`" in str(e.value)
+
+
+def test_the_lines_still_from_memory_are_those_of_the_sheet():
+    text = "## รู้อะไรบ้าง\n- Wilder คิด RSI ปี 1978 [จำได้]\n- RSI ใช้ 14 วัน [แหล่ง: https://example.org]\n- ไม่มีบรรทัด `[จำได้]` เหลืออยู่\n\n## บทเสร็จหรือยัง\n1. ไม่มีอะไรพิงบรรทัด [จำได้]: ใช่\n"
+    assert script.from_memory(text) == ["- Wilder คิด RSI ปี 1978 [จำได้]"] and script.from_memory("# ไม่มีใบความรู้\n") == []
