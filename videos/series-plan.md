@@ -16,3 +16,5 @@ Short ตอบคำถามเดียวและดูแยกได้ �
 ชุด arbitrage แยกแผนไว้ที่ `videos/series-arbitrage.md` ถ้าผ่าน จับคู่หุ้นกับ stat arb ของชุด 6 จะย้ายไปที่นั่น
 
 ชุด essential financial math แยกแผนไว้ที่ `videos/series-financial-math.md` ถ้าผ่าน ตอน "ขาดทุน 50% ต้องได้คืนกี่ %" ของชุด 5 จะย้ายไปที่นั่น
+
+ชุด advanced quant trading ร่างไว้ที่ `videos/series-advanced-quant.md`
