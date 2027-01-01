@@ -10,7 +10,7 @@ description: >-
   episode; or mentions Codecraft, timeline.json, or an episode folder under videos/.
 compatibility: Python 3.10+, numpy, Pillow with RAQM, ffmpeg with libass, libharfbuzz and libx264; `cc preflight` checks them
 metadata:
-  version: 2026-12-31.54
+  version: 2027-01-01.55
   base: codecraft-video (2026-12-17)
 ---
 

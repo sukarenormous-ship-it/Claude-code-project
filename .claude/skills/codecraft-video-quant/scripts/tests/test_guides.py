@@ -47,3 +47,8 @@ def test_every_picture_a_page_names_is_kept_and_every_kept_one_is_named():
         assert named <= kept, f"{page.name} names {sorted(named - kept)}: not in assets/art"
     told = (SKILL_DIR / "references" / "visual-system.md").read_text(encoding="utf-8")
     assert not [p for p in sorted(kept) if f"`{p}`" not in told]
+
+
+def test_what_the_example_outline_keeps_for_later_names_the_clip_that_will_tell_it():
+    kept = [line for line in (SKILL_DIR / "references" / "example-rsi.md").read_text(encoding="utf-8").splitlines() if line.startswith("- เก็บ")]
+    assert kept and all(re.match(r"- เก็บ → คลิป\S* ?.*: \S", line) for line in kept), kept

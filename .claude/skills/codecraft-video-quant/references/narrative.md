@@ -130,7 +130,7 @@ what is only quoted is where a script goes wrong with confidence.
 | `กี่คลิป` | the one question this clip answers, and what happens to the rest: `คลิปเดียวจบ`, or the clips it is split into ([One clip, or several?](#one-clip-or-several)) |
 | `คนดู` | who, and what they already know. Unless the user says otherwise: someone with a trading app who has never studied this topic |
 | `บันได` | the ideas in the order they are told, one line a rung. A rung uses only the rungs before it and what `คนดู` already knows. The first rung is something from daily life, or something they have seen on their own screen. A new term is written at the rung that explains it. A calculation gets a rung for each step: a number the viewer cannot work out from what they have been shown is a jump |
-| `เอา / เก็บ / ไม่เอา` | every line under `ทำจากอะไร` and `คนใช้ยังไง`: in this video, kept for the long one, or left out and why. Leaving out a part the viewer sees on their own screen needs a reason they would accept, said in the video or its description |
+| `เอา / เก็บ / ไม่เอา` | every line under `ทำจากอะไร` and `คนใช้ยังไง`: in this video; kept, with the clip that will tell it (`เก็บ → คลิปยาว`, `เก็บ → คลิปของมันเอง: <its question>`); or left out and why. Leaving out a part the viewer sees on their own screen needs a reason they would accept, said in the video or its description |
 
 The six moves say what is told, and the ladder in which steps. A topic that is an idea rather than a
 belief (a concept, what a word means) is mostly ladder: start from what the viewer knows, show the idea working once, then give it
@@ -153,7 +153,7 @@ this order:
 
 1. `หกจังหวะ`, `แก่น`, `กี่คลิป` and `คนดู`.
 2. `บันได`, one line a rung, saying what the viewer learns at it.
-3. The sheet as names only: one line naming everything under `ทำจากอะไร` and one for `คนใช้ยังไง`, each name tagged เอา, เก็บ or ไม่เอา;
+3. The sheet as names only: one line naming everything under `ทำจากอะไร` and one for `คนใช้ยังไง`, each name tagged เอา, เก็บ (with the clip that will tell it) or ไม่เอา;
    then each line still marked `[จำได้]`, and what is under `ยังไม่รู้`. The full sheet stays in `script.md`: give its path.
 4. The questions: what is missing or wrong, and whatever else only they can decide.
 
@@ -178,7 +178,7 @@ one; the same holds for long videos.
 | It fits | One clip, also when its answer has a `แต่` in it |
 | Too long, and `แก่น` holds two answers, each to a question a viewer would ask on its own (`หุ้นไทยขึ้นตามไหม`, `งั้นซื้อตอนเปิดทันไหม`). Buy and sell of one belief are one question | Two clips, cut between the two answers |
 | Too long with one answer, and the long part is an idea the viewer cannot do without | Two clips: the idea, then what it is used for |
-| Too long with one answer, and there is simply more to say | One clip. The rest goes to `เก็บ` |
+| Too long with one answer, and there is simply more to say | One clip. The rest goes to `เก็บ`, each line with its clip |
 
 Not sure whether a rung is needed? Take it out and give the script to the fresh reader. If they still say `แก่น` back, it was not.
 
@@ -195,8 +195,15 @@ worked out, how the test was set up and why, the objections, the limits. For a s
 Short with longer sentences, nor the Short with the cut parts glued on at the end. When nothing under `เก็บ` would change what the viewer
 understands, say so before making one. Over 6 minutes, the same table decides.
 
+**A topic is taught in full, across its clips.** The user's words (2027-01-01): `RSI คุณต้องสอนให้ครบ ไม่ใช่สอนแค่ >70 … แต่ไม่ได้สอน <30 … หรือไม่ได้สอนเรื่อง rsi divergence
+หรือวิธีการใช้งานหลักๆของ rsi`. One Short need not hold everything; the topic's clips together do. The two sides of one rule (above 70 and below 30) are told in
+the same clip. Every line under `คนใช้ยังไง` ends in one of three places: told in this clip, told in a named clip that is a row of the plan, or left
+out for a reason the user has seen. A line marked `เก็บ` whose clip is not in the plan means the topic is not yet taught in full: add that clip to the
+plan in the same turn, and never drop a planned clip while a `เก็บ` line still points at it.
+
 A plan of several clips is one page, `videos/series-<topic>.md`: for each clip its question, its `แก่น`, what it leans on, what the first look at
-the data gave, and where it stands. The user sees it with the first outline; each clip still has its own outline, script and approvals.
+the data gave, and where it stands; and one table for the topic: each line of `คนใช้ยังไง`, the clip that tells it, and whether it has been tried on
+real prices. A channel that keeps one plan for all its topics holds these tables there. The user sees it with the first outline; each clip still has its own outline, script and approvals.
 
 ## Testing a belief: the channel's own story
 
@@ -380,7 +387,7 @@ missing, and show them that list with the script:
 7. Told, not written ([Talk like a kind teacher](#talk-like-a-kind-teacher)); the speaker claims no title and asks for no trust.
 8. Every English term is in the glossary, explained where it is first said, and the voice has a way to say it ([audio.md](audio.md)).
 9. Read aloud once, as the voice will say it: no number, year or term a speaker would stumble on, no scene ending on its key word, a space only where the speaker breathes.
-10. With it: the length `cc status <episode_dir>` gives ([Script pacing](#script-pacing)), what differs from the template and why, what the fresh reader stumbled on, and its one sentence beside `แก่น` ([The second pass](#the-second-pass)). A draft that fails lines 1 to 7 is rewritten before any reader sees it.
+10. With it: the length `cc status <episode_dir>` gives ([Script pacing](#script-pacing)), what differs from the template and why, what the fresh reader stumbled on, and its one sentence beside `แก่น` ([The second pass](#the-second-pass)); each `เก็บ` line with its clip, and that clip in the plan. A draft that fails lines 1 to 7 is rewritten before any reader sees it.
 
 A topic with nothing to test answers 3 to 5 with "nothing to test" and says what it shows instead.
 
