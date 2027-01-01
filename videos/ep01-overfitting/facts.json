@@ -1,0 +1,145 @@
+{
+ "claims": [
+  {
+   "id": "c1",
+   "scenes": [
+    "s01",
+    "s08"
+   ],
+   "says": "ยิ่งสวยเท่าไหร่ ยิ่งต้องสงสัย",
+   "kind": "advice",
+   "why": "ผลที่ดีที่สุดจากการลองหลายแบบถูกเลือกมาเพราะสูง จึงสูงเกินจริงโดยเฉลี่ย (selection bias) ยิ่งลองมากยิ่งเกินมาก"
+  },
+  {
+   "id": "c2",
+   "scenes": [
+    "s02"
+   ],
+   "says": "ปรับกลยุทธ์ไปสัก 200 แบบ",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_overfit.py",
+    "data": "data/overfit_summary.json"
+   },
+   "numbers": {
+    "200": "data/overfit_summary.json#rules"
+   }
+  },
+  {
+   "id": "c3",
+   "scenes": [
+    "s02"
+   ],
+   "says": "แค่บังเอิญเข้ากับราคาช่วงนั้นพอดี นี่แหละที่เรียกว่า overfitting",
+   "kind": "sourced",
+   "evidence": {
+    "url": "https://en.wikipedia.org/wiki/Overfitting",
+    "passage": "The essence of overfitting is to unknowingly extract some of the residual variation"
+   }
+  },
+  {
+   "id": "c4",
+   "scenes": [
+    "s03"
+   ],
+   "says": "กำไรแกว่งขึ้นลง แล้วก็จบแทบที่เดิมเลย",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_overfit.py",
+    "data": "data/overfit_equity.csv"
+   },
+   "numbers": {
+    "100": {
+     "why": "ฐานดัชนีของกราฟ ไม่ใช่ผลวัด"
+    },
+    "1,000": {
+     "why": "ความยาวกราฟ: 500 วันที่ใช้เลือก + 500 วันข้อมูลใหม่ (days_each_half สองช่วง)"
+    }
+   },
+   "true_only_if": "เป็นตลาดจำลองตลาดเดียว (seed 700) ที่เลือกมาแสดงเพราะใกล้ค่าเฉลี่ย ไม่ใช่ทุกตลาดจะหน้าตาแบบนี้",
+   "viewer_is_told": {
+    "scene": "s03",
+    "words": "ตลาดตัวอย่างตลาดเดียว"
+   }
+  },
+  {
+   "id": "c5",
+   "scenes": [
+    "s04"
+   ],
+   "says": "ตัวที่ชนะของแต่ละตลาด ก็ยังทำกำไรเฉลี่ยได้ตั้ง 34%",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_overfit.py",
+    "data": "data/overfit_summary.json"
+   },
+   "numbers": {
+    "34%": "data/overfit_summary.json#best_in_sample_mean_pct",
+    "34.4": "data/overfit_summary.json#best_in_sample_mean_pct",
+    "1,000": "data/overfit_summary.json#markets",
+    "500": "data/overfit_summary.json#days_each_half"
+   },
+   "true_only_if": "ราคาในตลาดจำลองเป็นการสุ่มล้วน ไม่มีกฎไหนได้เปรียบจริง และ 34% เป็นกำไรรวมตลอด 500 วัน ไม่คิด fee",
+   "viewer_is_told": {
+    "scene": "s04",
+    "words": "ราคาสุ่มล้วน ๆ ไม่มีแบบไหนได้เปรียบจริง"
+   }
+  },
+  {
+   "id": "c6",
+   "scenes": [
+    "s05"
+   ],
+   "says": "เฉลี่ยเหลือแค่ราว ๆ 1% แล้วราวครึ่งหนึ่งก็ขาดทุน",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_overfit.py",
+    "data": "data/overfit_summary.json"
+   },
+   "numbers": {
+    "1%": "data/overfit_summary.json#same_rule_new_data_mean_pct",
+    "1.1": "data/overfit_summary.json#same_rule_new_data_mean_pct",
+    "1,000": "data/overfit_summary.json#markets",
+    "500": "data/overfit_summary.json#days_each_half",
+    "51.6%": "data/overfit_summary.json#same_rule_loses_on_new_data_pct"
+   },
+   "true_only_if": "1% เป็นค่าเฉลี่ย ค่ากลางคือ -0.6% และกฎที่ชนะขาดทุนบนข้อมูลใหม่ใน 51.6% ของตลาด",
+   "viewer_is_told": {
+    "scene": "s05",
+    "words": "ราวครึ่งหนึ่งก็ขาดทุน"
+   }
+  },
+  {
+   "id": "c7",
+   "scenes": [
+    "s06"
+   ],
+   "says": "ยิ่งลองเยอะ เราก็ยิ่งมีโอกาสเจอกลยุทธ์ดี ๆ แต่ก็ยิ่งเจอตัวที่แค่โชคดีด้วยเหมือนกัน",
+   "kind": "advice",
+   "why": "ค่าสูงสุดของผลลัพธ์สุ่ม N ตัวสูงขึ้นตาม N (multiple comparisons) แม้ไม่มีตัวไหนได้เปรียบจริง"
+  },
+  {
+   "id": "c8",
+   "scenes": [
+    "s07"
+   ],
+   "says": "กันข้อมูลช่วงท้ายไว้เป็น out-of-sample แล้วทดสอบกับมันแค่ครั้งเดียว",
+   "kind": "advice",
+   "why": "ถ้าปรับกฎแล้วทดสอบกับชุดที่กันไว้ซ้ำ ๆ ชุดนั้นก็กลายเป็นข้อมูลที่ใช้เลือก ผลจะเกินจริงแบบเดียวกัน"
+  },
+  {
+   "id": "c9",
+   "scenes": [
+    "s08"
+   ],
+   "says": "ถ้าไม่ผ่าน out-of-sample ก็ทิ้งกลยุทธ์นั้นไปเลย ไม่ต้องปรับต่อ",
+   "kind": "advice",
+   "why": "การปรับต่อหลังเห็นผลบนข้อมูลใหม่คือการเลือกกฎด้วยข้อมูลใหม่ ทำให้ข้อมูลนั้นใช้ตัดสินไม่ได้อีก",
+   "true_only_if": "การผ่านข้อมูลใหม่ครั้งเดียวไม่ได้พิสูจน์ว่ากฎดี: ในตลาดจำลองนี้กฎไร้ฝีมือก็ไม่ขาดทุนบนข้อมูลใหม่ 48.4% ของตลาด",
+   "viewer_is_told": {
+    "scene": "s08",
+    "words": "ก็ยังไม่ได้แปลว่าดีจริง"
+   }
+  }
+ ]
+}

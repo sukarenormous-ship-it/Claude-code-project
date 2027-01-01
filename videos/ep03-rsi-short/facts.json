@@ -1,0 +1,295 @@
+{
+ "claims": [
+  {
+   "id": "c1",
+   "scenes": [
+    "s01"
+   ],
+   "says": "RSI เกิน 70 ให้ขาย ต่ำกว่า 30 ให้ซื้อ",
+   "kind": "sourced",
+   "numbers": {
+    "70": {
+     "why": "the RSI level the scene is about, a setting"
+    },
+    "30": {
+     "why": "the RSI level the scene is about, a setting"
+    }
+   },
+   "evidence": {
+    "url": "https://en.wikipedia.org/wiki/Relative_strength_index",
+    "passage": "The RSI provides signals that tell investors to buy when the security or currency is oversold and to sell when it is overbought."
+   }
+  },
+  {
+   "id": "c2",
+   "scenes": [
+    "s02"
+   ],
+   "says": "เกิน 70 เรียก overbought",
+   "kind": "sourced",
+   "numbers": {
+    "70": "passage",
+    "30": "passage",
+    "0": {
+     "why": "RSI runs from 0 to 100"
+    },
+    "100": {
+     "why": "RSI runs from 0 to 100"
+    }
+   },
+   "evidence": {
+    "url": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/relative-strength-index-rsi",
+    "passage": "Wilder considered RSI overbought above 70 and oversold below 30"
+   }
+  },
+  {
+   "id": "c3",
+   "scenes": [
+    "s02"
+   ],
+   "says": "ฝั่งขึ้นหรือฝั่งลงแรงกว่ากัน",
+   "kind": "sourced",
+   "numbers": {
+    "14": {
+     "why": "the default look-back period, stated by the ChartSchool page"
+    }
+   },
+   "evidence": {
+    "url": "https://en.wikipedia.org/wiki/Relative_strength_index",
+    "passage": "stocks which have had more or stronger positive changes have a higher RSI"
+   }
+  },
+  {
+   "id": "c4",
+   "scenes": [
+    "s03"
+   ],
+   "says": "ถ้ามีไม่ถึง 5 รอบที่ได้ดีเท่าของจริง เราถึงนับว่าผ่าน",
+   "kind": "computed",
+   "numbers": {
+    "1970": "data/rsi_summary.json#assets.S&P 500.from_year",
+    "2026": {
+     "why": "end of the data; exact dates in rsi_summary.json"
+    },
+    "500": {
+     "why": "part of a market name"
+    },
+    "20": "data/rsi_summary.json#horizon_days",
+    "70": {
+     "why": "the RSI level the scene is about, a setting"
+    },
+    "30": {
+     "why": "the RSI level the scene is about, a setting"
+    },
+    "5": "data/rsi_summary.json#pass_below_pct",
+    "100": {
+     "why": "5% written as rounds out of 100; the code compares with every possible shift in time"
+    }
+   },
+   "evidence": {
+    "script": "data/gen_rsi.py",
+    "data": "data/rsi_summary.json"
+   },
+   "true_only_if": "only the day RSI first crosses the line is counted, and only the 20-day result",
+   "viewer_is_told": {
+    "scene": "s03",
+    "words": "นับวันที่ RSI เพิ่งข้ามเส้น"
+   }
+  },
+  {
+   "id": "c5",
+   "scenes": [
+    "s04"
+   ],
+   "says": "ขายไปก็ไม่ได้เปรียบ เพราะโดยเฉลี่ยราคายังขึ้นต่อ",
+   "kind": "computed",
+   "numbers": {
+    "1970": "data/rsi_summary.json#assets.S&P 500.from_year",
+    "2026": {
+     "why": "end of the data; exact dates in rsi_summary.json"
+    },
+    "500": {
+     "why": "part of a market name"
+    },
+    "20": "data/rsi_summary.json#horizon_days",
+    "70": {
+     "why": "the RSI level the scene is about, a setting"
+    },
+    "30": {
+     "why": "the RSI level the scene is about, a setting"
+    },
+    "0.78%": "data/rsi_summary.json#assets.S&P 500.tests.cross70_sell.after_pct",
+    "+0.78%": "data/rsi_summary.json#assets.S&P 500.tests.cross70_sell.after_pct",
+    "0.71%": "data/rsi_summary.json#assets.S&P 500.tests.cross70_sell.normal_pct",
+    "+0.71%": "data/rsi_summary.json#assets.S&P 500.tests.cross70_sell.normal_pct",
+    "324": "data/rsi_summary.json#assets.S&P 500.tests.cross70_sell.signals"
+   },
+   "viewer_is_told": {
+    "scene": "s04",
+    "words": "ไม่รวมปันผล fee และ slippage"
+   },
+   "evidence": {
+    "script": "data/gen_rsi.py",
+    "data": "data/rsi_summary.json"
+   },
+   "true_only_if": "S&P 500, daily, entry one day after the signal, no dividends, fee or slippage"
+  },
+  {
+   "id": "c6",
+   "scenes": [
+    "s05"
+   ],
+   "says": "ก็มีราว 18 รอบที่ได้ดีเท่านี้",
+   "kind": "computed",
+   "numbers": {
+    "1970": "data/rsi_summary.json#assets.S&P 500.from_year",
+    "2026": {
+     "why": "end of the data; exact dates in rsi_summary.json"
+    },
+    "500": {
+     "why": "part of a market name"
+    },
+    "20": "data/rsi_summary.json#horizon_days",
+    "70": {
+     "why": "the RSI level the scene is about, a setting"
+    },
+    "30": {
+     "why": "the RSI level the scene is about, a setting"
+    },
+    "1.15%": "data/rsi_summary.json#assets.S&P 500.tests.cross30_buy.after_pct",
+    "+1.15%": "data/rsi_summary.json#assets.S&P 500.tests.cross30_buy.after_pct",
+    "+0.71%": "data/rsi_summary.json#assets.S&P 500.tests.cross30_buy.normal_pct",
+    "151": "data/rsi_summary.json#assets.S&P 500.tests.cross30_buy.signals",
+    "10": "data/rsi_summary.json#sp_cross30_other_horizons.d10.days",
+    "40": "data/rsi_summary.json#sp_cross30_other_horizons.d40.days",
+    "60": "data/rsi_summary.json#sp_cross30_other_horizons.d60.days",
+    "5": {
+     "why": "5 rounds of 100 = pass_below_pct; 5 days = sp_cross30_other_horizons.d5.days"
+    },
+    "100": {
+     "why": "rounds of 100 = percent"
+    },
+    "18": {
+     "why": "the p value 0.1774 in rsi_summary.json, assets.S&P 500.tests.cross30_buy.p"
+    }
+   },
+   "viewer_is_told": {
+    "scene": "s05",
+    "words": "ไม่รวมปันผล fee และ slippage"
+   },
+   "evidence": {
+    "script": "data/gen_rsi.py",
+    "data": "data/rsi_summary.json"
+   },
+   "true_only_if": "S&P 500, daily, entry one day after the signal, no dividends, fee or slippage"
+  },
+  {
+   "id": "c7",
+   "scenes": [
+    "s05"
+   ],
+   "says": "พอลองถือ 40 กับ 60 วันกลับผ่าน แต่เราลองเพิ่มทีหลัง เลยยังสรุปไม่ได้",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_rsi.py",
+    "data": "data/rsi_summary.json"
+   },
+   "true_only_if": "these holding periods were tried after the 20-day result was known; same data",
+   "viewer_is_told": {
+    "scene": "s05",
+    "words": "ลองเพิ่มทีหลัง"
+   }
+  },
+  {
+   "id": "c8",
+   "scenes": [
+    "s06"
+   ],
+   "says": "ผ่านแค่แบบเดียว คือทองคำตอนหลุด 30",
+   "kind": "computed",
+   "numbers": {
+    "8": "data/rsi_summary.json#totals.assets",
+    "20": "data/rsi_summary.json#horizon_days",
+    "16": "data/rsi_summary.json#levels_only.tests",
+    "1": "data/rsi_summary.json#levels_only.passed",
+    "70": {
+     "why": "the RSI level the scene is about, a setting"
+    },
+    "30": {
+     "why": "the RSI level the scene is about, a setting"
+    },
+    "500": {
+     "why": "part of a market name"
+    },
+    "100": {
+     "why": "part of a market name"
+    },
+    "225": {
+     "why": "part of a market name"
+    },
+    "2026": {
+     "why": "end of the data; exact dates in rsi_summary.json"
+    },
+    "1970": "data/rsi_summary.json#assets.S&P 500.from_year",
+    "1985": "data/rsi_summary.json#assets.Nasdaq 100.from_year",
+    "2000": "data/rsi_summary.json#assets.Gold.from_year",
+    "2014": "data/rsi_summary.json#assets.Bitcoin.from_year",
+    "2008": "data/rsi_summary.json#assets.TDEX.from_year",
+    "2001": "data/rsi_summary.json#assets.PTT.from_year",
+    "2004": "data/rsi_summary.json#assets.AOT.from_year"
+   },
+   "evidence": {
+    "script": "data/gen_rsi.py",
+    "data": "data/rsi_summary.json"
+   }
+  },
+  {
+   "id": "c9",
+   "scenes": [
+    "s06"
+   ],
+   "says": "ก็บังเอิญผ่านได้ราวหนึ่งแบบอยู่แล้ว",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_rsi.py",
+    "data": "data/rsi_summary.json"
+   },
+   "true_only_if": "expected number is 0.8 (16 x 5%); the markets move together, so it is an average, not a limit"
+  },
+  {
+   "id": "c10",
+   "scenes": [
+    "s07"
+   ],
+   "says": "แต่ 70 กับ 30 ยังไม่ใช่คำสั่งซื้อขาย",
+   "kind": "advice",
+   "numbers": {
+    "70": {
+     "why": "the RSI level the scene is about, a setting"
+    },
+    "30": {
+     "why": "the RSI level the scene is about, a setting"
+    }
+   },
+   "why": "1 pass in 16 is what chance gives; it is not proof that RSI never works"
+  },
+  {
+   "id": "c11",
+   "scenes": [
+    "s08"
+   ],
+   "says": "ถามกลับไปว่า ทดสอบแล้วหรือยัง",
+   "kind": "advice",
+   "numbers": {
+    "70": {
+     "why": "the RSI level the scene is about, a setting"
+    },
+    "30": {
+     "why": "the RSI level the scene is about, a setting"
+    }
+   },
+   "why": "a claimed level without a test cannot be told from luck"
+  }
+ ],
+ "no_claims": {}
+}
