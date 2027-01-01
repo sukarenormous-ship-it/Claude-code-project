@@ -416,7 +416,7 @@ class Faster(Price):
 
     def plan(self):
         c, p = self.ctx, self.p
-        top, chart, two, tried, others, note = rows(self.area, [c.px(140), None, c.px(290), c.px(60), c.px(54), c.px(56)], c.px(18))
+        top, chart, two, tried, others, note = rows(self.area, [c.px(140), None, c.px(270), c.px(110), c.px(50), c.px(56)], c.px(14))
         self.head(top)
         self.k = self.piece("escape", chart)
         self.fast = self.at(p["fast_at"])
@@ -473,7 +473,7 @@ class Falls(Smooth):
                     y = self.zero + (self.deep - self.zero) * abs(v[key]) / most * grow
                     d.rectangle((round(x0), self.zero, round(x0 + self.w * 0.38), round(y)), fill=colour + (255,))
                     if grow > 0.98:
-                        self.say(lay, (x0 + self.w * 0.19, y + c.px(4)), f"{abs(v[key]):.0f}", 32, colour, "bold", "ma", f"fall{i}{k}")
+                        self.say(lay, (x0 + self.w * 0.19, y + c.px(4)), whole(v[key])[:-1], 32, colour, "bold", "ma", f"fall{i}{k}")
         return []
 
 

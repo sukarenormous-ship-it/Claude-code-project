@@ -75,7 +75,11 @@
    "numbers": {
     "14": "passage"
    },
-   "true_only_if": "ตั้งค่าตามปกติที่ 14 วัน และวันที่เก่ากว่านั้นยังมีน้ำหนักเหลืออยู่เล็กน้อยตามวิธีเฉลี่ยของ Wilder (ไม่ได้บอกคนดู เก็บไว้ในฉบับยาว)"
+   "true_only_if": "ตั้งค่าตามปกติที่ 14 วัน และวันที่เก่ากว่านั้นยังนับอยู่ด้วย น้ำหนักรวมราว 35% ตามวิธีเฉลี่ยของ Wilder (ส่วนนี้ไม่ได้บอกคนดู เก็บไว้ในฉบับยาว)",
+   "viewer_is_told": {
+    "scene": "s02",
+    "words": "ปกติตั้งไว้ 14 วัน"
+   }
   },
   {
    "id": "c06",
@@ -162,7 +166,7 @@
    "true_only_if": "ซื้อขายที่ราคาปิดของวันถัดไป ไม่รวมปันผล fee และ slippage",
    "viewer_is_told": {
     "scene": "s08",
-    "words": "ไม่รวมปันผล fee และ slippage"
+    "words": "ไม่รวมปันผลและค่าซื้อขาย (fee, slippage)"
    }
   },
   {
@@ -359,7 +363,7 @@
    "true_only_if": "นับเฉพาะ 20 วันทำการถัดไปของ S&P 500 ใน 100 คนที่ไม่ดู RSI มี 59 คนที่ได้ผลแย่เท่านี้หรือแย่กว่า",
    "viewer_is_told": {
     "scene": "s08",
-    "words": "20 วันทำการถัดไป"
+    "words": "20 วันทำการ นับจากราคาปิดวันถัดไป"
    }
   },
   {
@@ -542,7 +546,7 @@
    "scenes": [
     "s10"
    ],
-   "says": "โชคอย่างเดียว ก็คาดว่าราว 0.8 รอบ",
+   "says": "ฟลุกอย่างเดียว ก็ผ่านได้ราว 0.8 รอบ",
    "kind": "computed",
    "evidence": {
     "script": "data/gen_rsi.py",
@@ -656,14 +660,20 @@
    "scenes": [
     "s12"
    ],
-   "says": "ลองทีหลังอีก 96 รอบ: สูตรเดิม เปลี่ยนแค่เลขกับจำนวนวันที่ถือ",
+   "says": "ลองทีหลังรวม 96 รอบ (รวม 80 กับ 20)",
    "kind": "computed",
    "evidence": {
     "script": "data/gen_rsi.py",
     "data": "data/rsi_summary.json"
    },
    "numbers": {
-    "96": "data/rsi_summary.json#tried_after.all.tests"
+    "96": "data/rsi_summary.json#tried_after.all.tests",
+    "80": {
+     "why": "เลขที่ลองใน s11"
+    },
+    "20": {
+     "why": "เลขที่ลองใน s11"
+    }
    }
   },
   {
@@ -671,19 +681,15 @@
    "scenes": [
     "s12"
    ],
-   "says": "ผ่าน 4 รอบ เช่น S&P 500 ฝั่ง 30 ที่ถือ 40 และ 60 วัน",
+   "says": "S&P 500 ถือ 40, 60 วัน",
    "kind": "computed",
    "evidence": {
     "script": "data/gen_rsi.py",
     "data": "data/rsi_summary.json"
    },
    "numbers": {
-    "4": "data/rsi_summary.json#tried_after.all.passed",
     "40": "data/rsi_summary.json#other_days.buy30.S&P 500.d40.days",
-    "60": "data/rsi_summary.json#other_days.buy30.S&P 500.d60.days",
-    "30": {
-     "why": "เส้นของสูตรที่ทดสอบ"
-    }
+    "60": "data/rsi_summary.json#other_days.buy30.S&P 500.d60.days"
    }
   },
   {
@@ -691,7 +697,41 @@
    "scenes": [
     "s12"
    ],
-   "says": "โชคอย่างเดียวก็คาดว่าผ่านราว 5 รอบ จึงยังไม่นับ",
+   "says": "ทองคำ ถือ 5, 10 วัน",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_rsi.py",
+    "data": "data/rsi_summary.json"
+   },
+   "numbers": {
+    "5": "data/rsi_summary.json#other_days.buy30.ทองคำ.d5.days",
+    "10": "data/rsi_summary.json#other_days.buy30.ทองคำ.d10.days"
+   }
+  },
+  {
+   "id": "c35",
+   "scenes": [
+    "s12"
+   ],
+   "says": "ผ่าน 4 รอบ ฝั่ง 30 ทั้งหมด",
+   "kind": "computed",
+   "evidence": {
+    "script": "data/gen_rsi.py",
+    "data": "data/rsi_summary.json"
+   },
+   "numbers": {
+    "4": "data/rsi_summary.json#tried_after.all.passed",
+    "30": {
+     "why": "เส้นของสูตรที่ทดสอบ"
+    }
+   }
+  },
+  {
+   "id": "c36",
+   "scenes": [
+    "s12"
+   ],
+   "says": "ฟลุกอย่างเดียวก็ผ่านได้ราว 5 รอบ เลยยังไม่นับ",
    "kind": "computed",
    "evidence": {
     "script": "data/gen_rsi.py",
@@ -702,7 +742,7 @@
    }
   },
   {
-   "id": "c35",
+   "id": "c37",
    "scenes": [
     "s13"
    ],
