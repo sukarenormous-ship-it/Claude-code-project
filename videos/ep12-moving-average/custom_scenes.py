@@ -381,7 +381,7 @@ class TheRule(Price):
 
 
 class TwoMarkets(Price):
-    """`long`, `swing`: {text, at}: a fall that lasts, and a price that only goes up and down. Red days: sold, in cash."""
+    """`long`, `swing`: {text, at, text_at}: a fall that lasts, and a price that only goes up and down. Red days: sold, in cash."""
     HERO = "swing"
 
     def plan(self):
@@ -389,8 +389,8 @@ class TwoMarkets(Price):
         h1, a, h2, b, key, note = rows(self.area, [c.px(120), None, c.px(120), c.px(500), c.px(52), c.px(56)], c.px(16))
         self.a, self.b = self.piece("escape", a), self.piece("swing", b)
         self.t = self.at(p["long"]["at"]), self.at(p["swing"]["at"])
-        self.later("long", self.at(p["long"]["then"]), self.label("long.text", p["long"]["text"], h1, MID, "do"))
-        self.later("swing", self.at(p["swing"]["then"]), self.label("swing.text", p["swing"]["text"], h2, MID, "risk"))
+        self.later("long", self.at(p["long"]["text_at"]), self.label("long.text", p["long"]["text"], h1, MID, "do"))
+        self.later("swing", self.at(p["swing"]["text_at"]), self.label("swing.text", p["swing"]["text"], h2, MID, "risk"))
         self.fixed(self.words("key", p["key"], key, (34, 32, 30, 28), self.col("text2"), "medium"), self.note(note))
 
     def moving(self, lay, t, hero):
@@ -418,7 +418,7 @@ class Faster(Price):
         c, p = self.ctx, self.p
         top, chart, two, tried, others, note = rows(self.area, [c.px(140), None, c.px(290), c.px(60), c.px(54), c.px(56)], c.px(18))
         self.head(top)
-        self.k = self.piece(p["piece"], chart)
+        self.k = self.piece("escape", chart)
         self.fast = self.at(p["fast_at"])
         self.later("simple", 0.1, self.badge((chart[2] - c.px(30), chart[1] + c.px(24)), "Simple", "accent", "r", 40, "simple"))
         self.later("fast", self.fast, self.badge((chart[2] - c.px(30), chart[1] + c.px(108)), "Exponential", "warn", "r", 40, "fast"))
